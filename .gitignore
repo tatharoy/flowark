@@ -44,3 +44,8 @@ venv/
 
 # Docker / local runtime
 *.local
+
+# Local databases
+flowark-data/
+*.db
+*.mv.db

@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Source of truth
+
+- `docs/prd.md` — product requirements (PR-01..PR-16). Authority for behaviour.
+- `docs/technical-architecture.md` — stack, schema, API, deployment. Authority for structure.
+- `docs/decisions.md` — resolutions where the two conflict, plus implementation decisions. Read before implementing; it overrides both docs.
+
+Each app folder has its own `CLAUDE.md` with module-specific rules and test scenarios.
+
+## Current state
+
+- `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
+- `apps/flowark-web` is empty. No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
+- Not implemented on purpose (out of MVP): AI calls, auth, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
+
+## Product principles that constrain code
+
+- Read-only: never write to or modify investigated systems, and never call the tools being linked to (this is why `validate-tool` checks URL format only).
+- Links-only MVP: generate deep links into Splunk/Datadog/ELK/Dynatrace/Grafana/CloudWatch/custom tools; no log querying, no AI, no raw log storage.
+- Investigation modes: **A** identifier + workflow and/or system (per-system links table), **B** identifier only (one aggregated link), **C** workflow and/or system only (health table). Environment is mandatory; at least one of identifier/workflow/system is required.
+
+## Architecture
+
+| App | Stack | Notes |
+|---|---|---|
+| `apps/flowark-model` | Java 21 library, produces `flowark-model.jar` | Contracts only: DTO records, enums, topology/log-hints POJOs, Bean Validation, error envelope. No logic, no Spring/JPA/Lombok. |
+| `apps/flowark-api-service` | Spring Boot 3.5, Java 21, JPA, Flyway, Lombok | Depends on the model JAR. H2 (default, tests) and SQLite. |
+| `apps/flowark-web` | React 18 + Vite | Independent npm project; mirrors model DTOs as TypeScript types. |
+
+## Conventions
+
+- JSON is **camelCase**, DB columns `snake_case`, Java fields `camelCase`. Enum wire values are lowercase (`message_broker`), HTTP methods uppercase.
+- Paths: `/api/v1/products/{productId}/...` (products at `/api/v1/products`).
+- Error envelope: `{timestamp, status, error, message, details:[{field,message}]}` (type in the model). Unexpected errors return a generic 500 with no internals.
+- Pagination: `?page=0&size=20&sort=name,asc` (size capped at 200; sort fields are whitelisted per resource).
+- Controllers are thin, services hold logic, entities never leave the service layer; `DtoMapper` converts entities to model DTOs.
+- **TDD for the API**: scenarios come from the PRD; unit tests `*Test` (`src/test`), integration tests `*IT` (`src/integrationTest`, full Spring context on H2; `SqliteIT` on SQLite). Test names use `shouldXxx`.
+- Model changes are additive only; every DTO needs a golden JSON fixture and a contract test.
+- Free text is stripped of HTML tags on input (`TextSanitizer`); user-supplied URLs must be http(s) (`@ValidHttpUrl`).
+
+## Quality gates (`./gradlew check`)
+
+Tests (unit + integration), JaCoCo 80% line coverage on `service`/`deeplink`/`importing`, Checkstyle (`config/checkstyle`), SpotBugs with Find Security Bugs (`config/spotbugs`). All must pass; no warnings are tolerated.
+
+## Commands
+
+Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOME` if `java` is not on PATH.
+
+```bash
+./gradlew check                                          # everything
+./gradlew :apps:flowark-model:test
+./gradlew :apps:flowark-api-service:test                 # unit tests
+./gradlew :apps:flowark-api-service:integrationTest      # integration tests
+./gradlew :apps:flowark-api-service:test --tests "com.flowark.api.deeplink.LinkRendererTest"
+./gradlew :apps:flowark-api-service:integrationTest --tests "com.flowark.api.WorkflowIT"
+./gradlew :apps:flowark-api-service:bootRun
+./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"
+./gradlew :apps:flowark-model:publishToMavenLocal
+```
+
+Swagger UI: `http://localhost:8080/swagger-ui.html`. Profiles: default (H2 in memory), `h2-file`, `sqlite` (file `./flowark.db`, override with `FLOWARK_SQLITE_PATH`). Set `FLOWARK_SECURITY_SECRET` to encrypt stored secrets with your own key.

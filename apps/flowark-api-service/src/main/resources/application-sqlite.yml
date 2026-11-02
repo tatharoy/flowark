@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    # SQLite creates the file but not its folder; override the path with FLOWARK_SQLITE_PATH.
+    url: jdbc:sqlite:${FLOWARK_SQLITE_PATH:./flowark.db}?foreign_keys=on
+    driver-class-name: org.sqlite.JDBC
+    username:
+    password:
+    hikari:
+      maximum-pool-size: 1
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+  flyway:
+    locations: classpath:db/migration/sqlite
