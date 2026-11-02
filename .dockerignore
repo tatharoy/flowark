@@ -1,0 +1,23 @@
+node_modules
+npm-debug.log
+
+dist
+build
+coverage
+
+.git
+.gitignore
+
+# Java / Maven / Gradle
+**/target/
+**/build/
+**/.gradle/
+
+# Python
+**/__pycache__/
+**/.venv/
+**/venv/
+
+# IDE
+.vscode
+.idea

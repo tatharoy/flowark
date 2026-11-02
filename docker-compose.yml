@@ -1,0 +1,23 @@
+version: "3.9"
+
+services:
+  web:
+    build: ./apps/flowark-web
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+
+  api:
+    build: ./apps/flowark-api-service
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+
+  model:
+    build: ./apps/flowark-model
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHON_ENV=development
