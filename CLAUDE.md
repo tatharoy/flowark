@@ -61,4 +61,6 @@ Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOM
 ./gradlew :apps:flowark-model:publishToMavenLocal
 ```
 
+Demo data: `flowark.seed.enabled` (default `true`) loads two populated products on startup via `DemoDataSeeder` ("Flowark Demo": 3 environments, 7 tools, 14 systems of every type, 4 enriched workflows, 14 dashboard links, settings, completed wizard; "Logistics Platform": a small second product). It runs in one transaction and skips itself when the data already exists, so file-backed databases keep their data. Set `flowark.seed.enabled=false` (or `FLOWARK_SEED_ENABLED=false`) for real use. Integration tests disable it, except `SeedIT`, which uses its own H2 database. The datasource is HikariCP (`flowark-hikari`, 10 max / 2 idle on H2, 1 connection on SQLite).
+
 Swagger UI: `http://localhost:8080/swagger-ui.html`. Profiles: default (H2 in memory), `h2-file`, `sqlite` (file `./flowark.db`, override with `FLOWARK_SQLITE_PATH`). Set `FLOWARK_SECURITY_SECRET` to encrypt stored secrets with your own key.

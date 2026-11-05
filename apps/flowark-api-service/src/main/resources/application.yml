@@ -5,6 +5,15 @@ spring:
     url: jdbc:h2:mem:flowark;DB_CLOSE_DELAY=-1
     username: sa
     password:
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      pool-name: flowark-hikari
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      leak-detection-threshold: 60000
   jpa:
     open-in-view: false
     hibernate:
@@ -50,6 +59,9 @@ springdoc:
     path: /swagger-ui.html
 
 flowark:
+  seed:
+    # Loads a populated demo data set on startup (skipped when it is already present). Set false for real use.
+    enabled: true
   cors:
     allowed-origins: http://localhost:5173
   security:

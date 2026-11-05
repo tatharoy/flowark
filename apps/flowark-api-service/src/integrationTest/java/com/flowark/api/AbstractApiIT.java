@@ -32,8 +32,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Boots the full application on in-memory H2; each test rolls back its own data. */
-@SpringBootTest
+/** Boots the full application on in-memory H2 without demo data; each test rolls back its own data. */
+@SpringBootTest(properties = "flowark.seed.enabled=false")
 @AutoConfigureMockMvc
 @Transactional
 public abstract class AbstractApiIT {

@@ -27,6 +27,8 @@
 | Secrets | The AI API key is encrypted with AES-GCM using `FLOWARK_SECURITY_SECRET`, never returned by the API (only `aiApiKeySet`). |
 | Actuator | Only `health` and `info` are exposed; enable `metrics`/`prometheus` explicitly behind a trusted network. Micrometer counters `flowark.investigations.*` are registered. |
 | Frameworks | Spring Boot 3.5.16 (3.3 is out of support). |
+| Demo data | `DemoDataSeeder` (package `seed`) loads a populated data set through the normal services on startup when `flowark.seed.enabled` is true (default). One transaction, idempotent (skips if "Flowark Demo" exists). Written in Java rather than SQL so JSON columns and validation stay consistent and the same seed works on H2 and SQLite. |
+| Connection pool | HikariCP is explicit: pool `flowark-hikari`, 10 max / 2 idle, 30 s connection timeout, leak detection at 60 s. SQLite profile uses a single connection. |
 | Gradle DSL | Groovy (`build.gradle`, `settings.gradle`), not Kotlin DSL, so the build works where Kotlin DSL is not approved. The Kotlin snippet in the architecture doc (section 6.6) is illustrative only. |
 
 ## Resolved conflicts
