@@ -24,6 +24,19 @@ Implementation decisions that differ from or extend the architecture doc are in 
 
 Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 
+## Gotchas (learned the hard way)
+
+- **Child collections are synced in place**, never `clear()` then re-add. Hibernate inserts before it deletes, so re-adding the same (tool, environment), (workflow, system) or connection key violates the unique constraint. See `ToolService.replaceEnvironments` and `WorkflowService.syncSystems`/`syncConnections`.
+- **Do not rely on database `ON DELETE` cascades for behaviour.** Integration tests share one persistence context per test, so cascaded rows look stale. Unlink explicitly with `@Modifying(clearAutomatically = true, flushAutomatically = true)` queries (`DashboardLinkRepository.untagWorkflow`, `deleteBySystemId`); this also keeps H2 and SQLite identical.
+- **Test database isolation:** all contexts using the default URL share the in-memory H2 `flowark`. `AbstractApiIT` sets `flowark.seed.enabled=false`; any test that needs seeded data must use its own database URL (see `SeedIT`).
+- **Pageable needs `@ParameterObject`**, otherwise Swagger UI shows one required object and sends `sort=["name"]`, which the sort whitelist rejects. Sort fields are whitelisted in each controller through `Sorts.allow`.
+- **OpenAPI parameter examples must match the schema type** (array parameters need an array example, integers a number). Otherwise Swagger UI logs `Could not parse parameter value string as JSON Object or JSON Array` and "Execute" spins forever without sending a request. `OpenApiConfig.typedExample` handles it and `OpenApiDocsIT` checks it; after changing parameter docs, click Execute in Swagger UI once.
+- **Spring Data derived queries with underscores** (`existsByEnvironments_Id`) break Checkstyle's `MethodName`; write a `@Query` instead.
+- **Find Security Bugs fails the build on** string-concatenated SQL (even in tests: use literal SQL) and on passing `null` to Spring methods (package `@NonNullApi`).
+- **Jackson tests:** `IntNode(1)` is not equal to `LongNode(1)`; compare a round trip through JSON text, not `valueToTree`.
+- **Instants in links** are truncated to seconds so deep links stay readable.
+- JSON columns are plain TEXT handled by `JsonSupport`; keep `db/migration/h2` and `db/migration/sqlite` in step.
+
 ## Business rules
 
 - Workflow needs an entry point and at least one system; connections reference workflow systems only; removing a system drops its connections.

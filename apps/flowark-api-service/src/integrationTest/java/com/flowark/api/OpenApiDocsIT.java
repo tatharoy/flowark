@@ -93,6 +93,45 @@ class OpenApiDocsIT extends AbstractApiIT {
         }
     }
 
+    /** Swagger UI aborts "Execute" (spinner forever, no request sent) when an example does not fit its type. */
+    @Test
+    void shouldGiveEveryParameterAnExampleOfItsOwnType() {
+        int checked = 0;
+        for (String key : operations()) {
+            for (JsonNode p : operation(key).path("parameters")) {
+                if (!p.has("example")) {
+                    continue;
+                }
+                checked++;
+                JsonNode schema = p.get("schema");
+                String type = schema.path("type").asText();
+                String label = key + " " + p.get("name").asText() + " = " + p.get("example");
+                if ("array".equals(type)) {
+                    assertThat(p.get("example").isArray()).as(label).isTrue();
+                } else if ("integer".equals(type) || "number".equals(type)) {
+                    assertThat(p.get("example").isNumber()).as(label).isTrue();
+                } else if ("boolean".equals(type)) {
+                    assertThat(p.get("example").isBoolean()).as(label).isTrue();
+                }
+            }
+        }
+        assertThat(checked).isGreaterThan(40);
+    }
+
+    @Test
+    void shouldDescribePagingParametersWithTheAllowedSortProperties() {
+        JsonNode parameters = operation("GET /api/v1/products").get("parameters");
+        List<String> names = new ArrayList<>();
+        for (JsonNode p : parameters) {
+            names.add(p.get("name").asText());
+            if ("sort".equals(p.get("name").asText())) {
+                assertThat(p.get("description").asText()).contains("property,direction");
+                assertThat(p.get("example").get(0).asText()).isEqualTo("name,asc");
+            }
+        }
+        assertThat(names).containsExactlyInAnyOrder("page", "size", "sort");
+    }
+
     @Test
     void shouldDocumentErrorResponsesWithTheSharedErrorBody() {
         assertThat(docs.get("components").get("schemas").has("ErrorResponse")).isTrue();

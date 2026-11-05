@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -164,6 +165,8 @@ public class OpenApiConfig {
         };
     }
 
+    private static final Set<String> PAGING = Set.of("page", "size", "sort");
+
     private static final Map<String, String[]> PARAMETERS = Map.ofEntries(
             Map.entry("productId", new String[] {"Product the request applies to.", "1"}),
             Map.entry("page", new String[] {"Zero-based page index. Optional, default 0.", "0"}),
@@ -197,12 +200,35 @@ public class OpenApiConfig {
         if (documented == null) {
             return;
         }
-        if (parameter.getDescription() == null || parameter.getDescription().isBlank()) {
+        boolean generic = parameter.getDescription() == null || parameter.getDescription().isBlank();
+        if (generic || PAGING.contains(name)) {
             parameter.setDescription(documented[0]);
         }
         if (parameter.getExample() == null && documented[1] != null) {
-            parameter.setExample(documented[1]);
+            parameter.setExample(typedExample(parameter, documented[1]));
         }
+    }
+
+    /** Swagger UI cannot send an array parameter whose example is plain text, so match the schema type. */
+    private static Object typedExample(Parameter parameter, String example) {
+        return switch (schemaType(parameter)) {
+            case "array" -> List.of(example);
+            case "integer" -> Long.valueOf(example);
+            case "boolean" -> Boolean.valueOf(example);
+            default -> example;
+        };
+    }
+
+    private static String schemaType(Parameter parameter) {
+        Schema<?> schema = parameter.getSchema();
+        if (schema == null) {
+            return "string";
+        }
+        if (schema.getType() != null) {
+            return schema.getType();
+        }
+        Set<String> types = schema.getTypes();
+        return types == null || types.isEmpty() ? "string" : types.iterator().next();
     }
 
     /** Names the resource of an {@code {id}} path variable from the segment before it. */

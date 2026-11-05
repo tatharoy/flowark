@@ -46,6 +46,13 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 
 Tests (unit + integration), JaCoCo 80% line coverage on `service`/`deeplink`/`importing`, Checkstyle (`config/checkstyle`), SpotBugs with Find Security Bugs (`config/spotbugs`). All must pass; no warnings are tolerated.
 
+## Gotchas (tooling)
+
+- **Windows file writes:** use the editor tools. Never write source with PowerShell 5.1 `Set-Content`/`Out-File -Encoding utf8`: it adds a BOM and javac fails with `illegal character: '﻿'`. In scripts use `[IO.File]::WriteAllText(path, text, (New-Object Text.UTF8Encoding $false))`.
+- **Static analysis noise:** `The following errors occurred during analysis: CorsRegistryCORSDetector` is a known Find Security Bugs crash on `WebConfig` and is harmless. Real findings fail the build; read them in `apps/*/build/reports/spotbugs/<sourceSet>.xml` (the console only says "exit code 3").
+- Git prints LF-to-CRLF warnings on Windows; ignore them. There is no `gh` CLI here, so open PRs through the URL git prints after a push.
+- Keep the model's `swagger-annotations` version equal to the one springdoc resolves (check `dependencies --configuration runtimeClasspath`).
+
 ## Commands
 
 Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOME` if `java` is not on PATH. Build scripts use the Groovy DSL (`build.gradle`, `settings.gradle`), not Kotlin DSL; keep it that way. In Groovy scripts write `Confidence.valueOf('MEDIUM')`, not `Confidence.MEDIUM`, for SpotBugs enums (the latter resolves to a nested class).
