@@ -37,12 +37,6 @@ public class Tool extends BaseEntity {
 
     private String icon;
 
-    @Column(name = "default_identifier_field")
-    private String defaultIdentifierField;
-
-    @Column(name = "default_log_index")
-    private String defaultLogIndex;
-
     @Column(name = "search_url_template")
     private String searchUrlTemplate;
 

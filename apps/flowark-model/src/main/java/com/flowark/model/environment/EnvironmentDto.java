@@ -12,8 +12,5 @@ public record EnvironmentDto(
         String name,
         @Schema(description = "Human-readable label.",
                 example = "Production (EU)")
-        String label,
-        @Schema(description = "Display order, lowest first.",
-                example = "3")
-        int sortOrder) {
+        String label) {
 }

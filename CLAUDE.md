@@ -35,7 +35,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - JSON is **camelCase**, DB columns `snake_case`, Java fields `camelCase`. Enum wire values are lowercase (`message_broker`), HTTP methods uppercase.
 - Paths: `/api/v1/products/{productId}/...` (products at `/api/v1/products`).
 - Error envelope: `{timestamp, status, error, message, details:[{field,message}]}` (type in the model). Unexpected errors return a generic 500 with no internals.
-- Pagination: `?page=0&size=20&sort=name,asc` (size capped at 200; sort fields are whitelisted per resource).
+- Pagination: only systems and workflows are paged, with optional `?page=0&size=20&sort=name,asc` (size capped at 200; sort fields are whitelisted per resource). Products, environments, tools and dashboard links return plain lists (products by name, environments in creation order).
 - Controllers are thin, services hold logic, entities never leave the service layer; `DtoMapper` converts entities to model DTOs.
 - **TDD for the API**: scenarios come from the PRD; unit tests `*Test` (`src/test`), integration tests `*IT` (`src/integrationTest`, full Spring context on H2; `SqliteIT` on SQLite). Test names use `shouldXxx`.
 - Model changes are additive only; every DTO needs a golden JSON fixture and a contract test.

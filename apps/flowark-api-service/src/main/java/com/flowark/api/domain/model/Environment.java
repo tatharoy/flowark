@@ -19,7 +19,4 @@ public class Environment extends BaseEntity {
     private String name;
 
     private String label;
-
-    @Column(name = "sort_order", nullable = false)
-    private int sortOrder;
 }

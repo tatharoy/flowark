@@ -21,12 +21,6 @@ public record ToolDto(
         @Schema(description = "Icon identifier for the UI.",
                 example = "splunk")
         String icon,
-        @Schema(description = "Default log field holding the identifier.",
-                example = "correlationId")
-        String defaultIdentifierField,
-        @Schema(description = "Default log index or source.",
-                example = "main")
-        String defaultLogIndex,
         @Schema(description = "Custom search URL template, if any.",
                 example = "{{base_url}}/search?q={{correlation_id}}")
         String searchUrlTemplate,

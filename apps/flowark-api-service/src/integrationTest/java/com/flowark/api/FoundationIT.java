@@ -60,12 +60,35 @@ class FoundationIT extends AbstractApiIT {
         long productId = product("P");
         long envId = environment(productId, "production");
         postJson("/api/v1/products/" + productId + "/environments",
-                new com.flowark.model.environment.EnvironmentRequest("PRODUCTION", null, null))
+                new com.flowark.model.environment.EnvironmentRequest("PRODUCTION", null))
                 .andExpect(status().isConflict());
         mvc.perform(get("/api/v1/products/" + productId + "/environments"))
                 .andExpect(jsonPath("$", hasSize(1)));
         mvc.perform(delete("/api/v1/products/" + productId + "/environments/" + envId))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldListEnvironmentsInCreationOrder() throws Exception {
+        long productId = product("P");
+        environment(productId, "staging");
+        environment(productId, "dev");
+        environment(productId, "production");
+        mvc.perform(get("/api/v1/products/" + productId + "/environments"))
+                .andExpect(jsonPath("$[0].name", is("staging")))
+                .andExpect(jsonPath("$[1].name", is("dev")))
+                .andExpect(jsonPath("$[2].name", is("production")))
+                .andExpect(jsonPath("$[0].sortOrder").doesNotExist());
+    }
+
+    @Test
+    void shouldNotExposeIdentifierFieldOrLogIndexDefaultsOnTools() throws Exception {
+        long productId = product("P");
+        long envId = environment(productId, "production");
+        long toolId = tool(productId, "Splunk", ToolVendor.SPLUNK, envId, "https://splunk.example.com");
+        mvc.perform(get("/api/v1/products/" + productId + "/tools/" + toolId))
+                .andExpect(jsonPath("$.defaultIdentifierField").doesNotExist())
+                .andExpect(jsonPath("$.defaultLogIndex").doesNotExist());
     }
 
     @Test
@@ -86,7 +109,7 @@ class FoundationIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.vendor", is("splunk")))
                 .andExpect(jsonPath("$.environments[0].baseUrl", is("https://splunk.example.com")));
         postJson("/api/v1/products/" + productId + "/tools", new com.flowark.model.tool.ToolRequest("Bad",
-                com.flowark.model.enums.ToolCategory.APM, ToolVendor.DATADOG, null, null, null, null, null,
+                com.flowark.model.enums.ToolCategory.APM, ToolVendor.DATADOG, null, null, null,
                 java.util.List.of(new com.flowark.model.tool.ToolEnvironmentDto(envId, "javascript:alert(1)"))))
                 .andExpect(status().isBadRequest());
     }

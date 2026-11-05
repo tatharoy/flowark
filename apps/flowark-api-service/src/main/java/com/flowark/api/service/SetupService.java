@@ -11,7 +11,6 @@ import com.flowark.api.web.exception.ConflictException;
 import com.flowark.model.common.FieldErrorDetail;
 import com.flowark.model.enums.ToolCategory;
 import com.flowark.model.environment.EnvironmentDto;
-import com.flowark.model.setup.LogSchemaEntry;
 import com.flowark.model.setup.SetupData;
 import com.flowark.model.setup.SetupStateDto;
 import com.flowark.model.setup.SetupStepRequest;
@@ -63,7 +62,7 @@ public class SetupService {
         SetupStateDto saved = json.read(product.getSetupState(), SetupStateDto.class);
         if (saved == null) {
             return new SetupStateDto(1, product.isSetupCompleted(),
-                    new SetupData(product.getName(), LINKS_ONLY, List.of(), List.of()));
+                    new SetupData(product.getName(), LINKS_ONLY, List.of()));
         }
         return new SetupStateDto(saved.currentStep(), product.isSetupCompleted(), saved.data());
     }
@@ -103,12 +102,9 @@ public class SetupService {
         Long firstToolId = null;
         for (ToolSelection selection : data.tools()) {
             String toolName = TextSanitizer.clean(selection.name());
-            LogSchemaEntry schema = data.logSchema().stream()
-                    .filter(s -> s.toolName().trim().equalsIgnoreCase(toolName)).findFirst().orElseThrow();
             List<ToolEnvironmentDto> toolEnvs = envIds.stream()
                     .map(id -> new ToolEnvironmentDto(id, selection.baseUrl().trim())).toList();
-            ToolRequest request = new ToolRequest(toolName, ToolCategory.LOGGING, selection.vendor(), null,
-                    TextSanitizer.clean(schema.identifierField()), TextSanitizer.clean(schema.logIndex()), null, null,
+            ToolRequest request = new ToolRequest(toolName, ToolCategory.LOGGING, selection.vendor(), null, null, null,
                     toolEnvs);
             Optional<Tool> existing = tools.findByProductIdAndNameIgnoreCase(productId, toolName);
             Long toolId = existing.isPresent()
@@ -158,8 +154,7 @@ public class SetupService {
                 }
             }
             case 3 -> validateTools(data, problems);
-            case 4 -> validateLogSchema(data, problems);
-            default -> { }
+            default -> { } // steps 4 (identifier fields are set per system) and 5 (review) collect nothing
         }
         if (!problems.isEmpty()) {
             throw new BadRequestException("Wizard step " + step + " is incomplete", problems);
@@ -185,22 +180,6 @@ public class SetupService {
             }
             if (tool.baseUrl() == null || tool.baseUrl().isBlank() || !urlValidator.isValid(tool.baseUrl(), null)) {
                 problems.add(new FieldErrorDetail("tools[" + i + "].baseUrl", "A valid http or https URL is required"));
-            }
-        }
-    }
-
-    private void validateLogSchema(SetupData data, List<FieldErrorDetail> problems) {
-        if (data.tools() == null || data.tools().isEmpty()) {
-            return;
-        }
-        List<LogSchemaEntry> schema = data.logSchema() == null ? List.of() : data.logSchema();
-        for (ToolSelection tool : data.tools()) {
-            String toolName = TextSanitizer.clean(tool.name());
-            boolean mapped = toolName != null && schema.stream().anyMatch(s -> s.toolName() != null
-                    && s.toolName().trim().equalsIgnoreCase(toolName)
-                    && TextSanitizer.clean(s.identifierField()) != null);
-            if (!mapped) {
-                problems.add(new FieldErrorDetail("logSchema", "Define the identifier field for tool " + toolName));
             }
         }
     }

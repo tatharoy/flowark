@@ -35,7 +35,8 @@ public class EnvironmentController {
 
     @GetMapping
     @Operation(operationId = "listEnvironments", summary = "List environments",
-            description = "Returns all environments of the product ordered by sortOrder then name. Not paged.")
+            description = "Returns all environments of the product in the order they were created, so create "
+                    + "dev, staging and production in that order. Not paged.")
     @Errors(404)
     public List<EnvironmentDto> list(@PathVariable Long productId) {
         return service.list(productId);

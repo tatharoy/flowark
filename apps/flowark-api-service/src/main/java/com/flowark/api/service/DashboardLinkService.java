@@ -163,7 +163,7 @@ public class DashboardLinkService {
     private Plan plan(Long productId, List<ImportRow> rows) {
         Map<String, SystemEntity> systemByName = systems.findByProductId(productId).stream()
                 .collect(Collectors.toMap(s -> lower(s.getName()), Function.identity()));
-        Map<String, Environment> envByName = environments.findByProductIdOrderBySortOrderAscNameAsc(productId).stream()
+        Map<String, Environment> envByName = environments.findByProductIdOrderByIdAsc(productId).stream()
                 .collect(Collectors.toMap(e -> lower(e.getName()), Function.identity()));
         Map<String, Tool> toolByName = tools.findByProductIdOrderByNameAsc(productId).stream()
                 .collect(Collectors.toMap(t -> lower(t.getName()), Function.identity()));
@@ -283,7 +283,7 @@ public class DashboardLinkService {
     private List<DashboardLinkDto> toDtos(Long productId, List<DashboardLink> found) {
         Map<Long, String> systemNames = systems.findByProductId(productId).stream()
                 .collect(Collectors.toMap(SystemEntity::getId, SystemEntity::getName));
-        Map<Long, String> envNames = environments.findByProductIdOrderBySortOrderAscNameAsc(productId).stream()
+        Map<Long, String> envNames = environments.findByProductIdOrderByIdAsc(productId).stream()
                 .collect(Collectors.toMap(Environment::getId, Environment::getName));
         Map<Long, String> toolNames = tools.findByProductIdOrderByNameAsc(productId).stream()
                 .collect(Collectors.toMap(Tool::getId, Tool::getName));

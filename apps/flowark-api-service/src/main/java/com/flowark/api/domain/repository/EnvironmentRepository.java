@@ -7,7 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EnvironmentRepository extends JpaRepository<Environment, Long> {
 
-    List<Environment> findByProductIdOrderBySortOrderAscNameAsc(Long productId);
+    /** Environments in the order they were created (typically dev, staging, production). */
+    List<Environment> findByProductIdOrderByIdAsc(Long productId);
 
     Optional<Environment> findByIdAndProductId(Long id, Long productId);
 

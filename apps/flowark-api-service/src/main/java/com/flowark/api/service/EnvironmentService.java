@@ -41,7 +41,7 @@ public class EnvironmentService {
     @Transactional(readOnly = true)
     public List<EnvironmentDto> list(Long productId) {
         products.require(productId);
-        return environments.findByProductIdOrderBySortOrderAscNameAsc(productId).stream().map(mapper::toDto).toList();
+        return environments.findByProductIdOrderByIdAsc(productId).stream().map(mapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +113,5 @@ public class EnvironmentService {
     private static void apply(Environment env, String name, EnvironmentRequest request) {
         env.setName(name);
         env.setLabel(TextSanitizer.clean(request.label()));
-        env.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
     }
 }

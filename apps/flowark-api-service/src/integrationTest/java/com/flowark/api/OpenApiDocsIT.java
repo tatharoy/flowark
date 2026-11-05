@@ -120,7 +120,7 @@ class OpenApiDocsIT extends AbstractApiIT {
 
     @Test
     void shouldDescribePagingParametersWithTheAllowedSortProperties() {
-        JsonNode parameters = operation("GET /api/v1/products").get("parameters");
+        JsonNode parameters = operation("GET /api/v1/products/{productId}/systems").get("parameters");
         List<String> names = new ArrayList<>();
         for (JsonNode p : parameters) {
             names.add(p.get("name").asText());
@@ -129,7 +129,7 @@ class OpenApiDocsIT extends AbstractApiIT {
                 assertThat(p.get("example").get(0).asText()).isEqualTo("name,asc");
             }
         }
-        assertThat(names).containsExactlyInAnyOrder("page", "size", "sort");
+        assertThat(names).contains("page", "size", "sort", "q", "type", "environmentId");
     }
 
     @Test

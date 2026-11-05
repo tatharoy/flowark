@@ -63,7 +63,7 @@ public class DtoMapper {
     }
 
     public EnvironmentDto toDto(Environment e) {
-        return new EnvironmentDto(e.getId(), e.getName(), e.getLabel(), e.getSortOrder());
+        return new EnvironmentDto(e.getId(), e.getName(), e.getLabel());
     }
 
     public ToolDto toDto(Tool t) {
@@ -72,13 +72,12 @@ public class DtoMapper {
                 .sorted(Comparator.comparing(ToolEnvironmentDto::environmentId))
                 .toList();
         return new ToolDto(t.getId(), t.getName(), t.getCategory(), t.getVendor(), t.getIcon(),
-                t.getDefaultIdentifierField(), t.getDefaultLogIndex(), t.getSearchUrlTemplate(),
-                json.read(t.getVariables(), STRING_MAP), environments);
+                t.getSearchUrlTemplate(), json.read(t.getVariables(), STRING_MAP), environments);
     }
 
     public SystemDto toDto(SystemEntity s, String toolName) {
         List<EnvironmentDto> environments = s.getEnvironments().stream()
-                .sorted(Comparator.comparingInt(Environment::getSortOrder).thenComparing(Environment::getName))
+                .sorted(Comparator.comparing(Environment::getId))
                 .map(this::toDto)
                 .toList();
         return new SystemDto(s.getId(), s.getName(), s.getDescription(), s.getType(), s.getFramework(),

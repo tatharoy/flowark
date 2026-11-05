@@ -145,9 +145,8 @@ public class InvestigationService {
                 continue;
             }
             Map<String, String> vars = variables(ctx, tool, baseUrl.get(),
-                    firstNonBlank(system.getLogIndex(), tool.getDefaultLogIndex(), ANY_INDEX),
-                    firstNonBlank(system.getIdentifierField(), tool.getDefaultIdentifierField(),
-                            DEFAULT_IDENTIFIER_FIELD));
+                    firstNonBlank(system.getLogIndex(), ANY_INDEX),
+                    firstNonBlank(system.getIdentifierField(), DEFAULT_IDENTIFIER_FIELD));
             vars.put("system_name", system.getName());
             Optional<LinkRenderer.Rendered> rendered = engine.render(tool.getVendor(), tool.getSearchUrlTemplate(), vars);
             if (rendered.isEmpty()) {
@@ -174,8 +173,7 @@ public class InvestigationService {
             throw new BadRequestException("No tool is configured for environment " + ctx.env().getName());
         }
         String base = baseUrl(chosen, ctx.env()).orElseThrow();
-        Map<String, String> vars = variables(ctx, chosen, base, ANY_INDEX,
-                firstNonBlank(chosen.getDefaultIdentifierField(), DEFAULT_IDENTIFIER_FIELD));
+        Map<String, String> vars = variables(ctx, chosen, base, ANY_INDEX, DEFAULT_IDENTIFIER_FIELD);
         Optional<LinkRenderer.Rendered> rendered = engine.render(chosen.getVendor(), chosen.getSearchUrlTemplate(), vars);
         if (rendered.isEmpty()) {
             throw new BadRequestException("Tool " + chosen.getName() + " has no search URL template");

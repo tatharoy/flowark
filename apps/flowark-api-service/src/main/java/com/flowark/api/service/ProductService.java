@@ -13,11 +13,10 @@ import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ConflictException;
 import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.api.web.mapper.DtoMapper;
-import com.flowark.model.common.PageResponse;
 import com.flowark.model.product.ProductDto;
 import com.flowark.model.product.ProductRequest;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import java.util.List;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,9 +51,8 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProductDto> list(Pageable pageable) {
-        Page<Product> page = products.findAll(pageable);
-        return Pages.of(page, mapper::toDto);
+    public List<ProductDto> list() {
+        return products.findAll(Sort.by("name")).stream().map(mapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)

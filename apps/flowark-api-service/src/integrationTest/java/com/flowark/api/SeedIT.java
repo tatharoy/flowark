@@ -58,7 +58,7 @@ class SeedIT {
 
     @BeforeEach
     void locateDemoProduct() throws Exception {
-        for (JsonNode product : fetch("/api/v1/products").get("content")) {
+        for (JsonNode product : fetch("/api/v1/products")) {
             if (DemoDataSeeder.DEMO_PRODUCT.equals(product.get("name").asText())) {
                 demo = product.get("id").asLong();
             }
@@ -117,7 +117,7 @@ class SeedIT {
 
     @Test
     void shouldLoadTwoProductsWithTheExpectedVolumes() throws Exception {
-        assertThat(fetch("/api/v1/products").get("totalElements").asInt()).isEqualTo(2);
+        assertThat(fetch("/api/v1/products")).hasSize(2);
         String base = "/api/v1/products/" + demo;
         assertThat(fetch(base + "/environments")).hasSize(3);
         assertThat(fetch(base + "/tools")).hasSize(7);
@@ -217,7 +217,7 @@ class SeedIT {
     @Test
     void shouldNotDuplicateDataWhenTheSeederRunsAgain() throws Exception {
         seeder.run(new DefaultApplicationArguments());
-        assertThat(fetch("/api/v1/products").get("totalElements").asInt()).isEqualTo(2);
+        assertThat(fetch("/api/v1/products")).hasSize(2);
         assertThat(jdbc.queryForObject("select count(*) from systems", Integer.class)).isEqualTo(16);
     }
 }

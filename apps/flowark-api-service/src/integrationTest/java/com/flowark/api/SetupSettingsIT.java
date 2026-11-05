@@ -14,7 +14,6 @@ import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.settings.AdvancedSettings;
 import com.flowark.model.settings.AnalysisSettings;
 import com.flowark.model.settings.EssentialSettings;
-import com.flowark.model.setup.LogSchemaEntry;
 import com.flowark.model.setup.SetupData;
 import com.flowark.model.setup.SetupStepRequest;
 import com.flowark.model.setup.ToolSelection;
@@ -37,14 +36,13 @@ class SetupSettingsIT extends AbstractApiIT {
         settings = "/api/v1/products/" + productId + "/settings";
     }
 
-    private SetupData data(String name, String mode, List<ToolSelection> tools, List<LogSchemaEntry> schema) {
-        return new SetupData(name, mode, tools, schema);
+    private SetupData data(String name, String mode, List<ToolSelection> tools) {
+        return new SetupData(name, mode, tools);
     }
 
     private SetupData full() {
         return data("Payments Platform", "links_only",
-                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk.example.com")),
-                List.of(new LogSchemaEntry("Splunk", "correlationId", "main")));
+                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk.example.com")));
     }
 
     @Test
@@ -57,22 +55,22 @@ class SetupSettingsIT extends AbstractApiIT {
 
     @Test
     void shouldValidateEachStepBeforeAllowingProgress() throws Exception {
-        putJson(setup + "/state", new SetupStepRequest(1, data(" ", "links_only", List.of(), List.of())))
+        putJson(setup + "/state", new SetupStepRequest(1, data(" ", "links_only", List.of())))
                 .andExpect(status().isBadRequest());
-        putJson(setup + "/state", new SetupStepRequest(2, data("X", "ai_assisted", List.of(), List.of())))
+        putJson(setup + "/state", new SetupStepRequest(2, data("X", "ai_assisted", List.of())))
                 .andExpect(status().isBadRequest());
-        putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only", List.of(), List.of())))
+        putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only", List.of())))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only",
-                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "ftp://nope")), List.of())))
+                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "ftp://nope")))))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only",
                 List.of(new ToolSelection("S", ToolVendor.SPLUNK, "https://s.example.com"),
-                        new ToolSelection("s", ToolVendor.DATADOG, "https://d.example.com")), List.of())))
+                        new ToolSelection("s", ToolVendor.DATADOG, "https://d.example.com")))))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(4, data("X", "links_only",
-                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "https://s.example.com")), List.of())))
-                .andExpect(status().isBadRequest());
+                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "https://s.example.com")))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.currentStep", is(4)));
         putJson(setup + "/state", new SetupStepRequest(6, full())).andExpect(status().isBadRequest());
     }
 
@@ -104,8 +102,8 @@ class SetupSettingsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.primaryToolId").exists())
                 .andExpect(jsonPath("$.defaultEnvironmentId").exists());
         mvc.perform(get("/api/v1/products/" + productId + "/tools")).andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].defaultIdentifierField", is("correlationId")))
-                .andExpect(jsonPath("$[0].defaultLogIndex", is("main")))
+                .andExpect(jsonPath("$[0].defaultIdentifierField").doesNotExist())
+                .andExpect(jsonPath("$[0].defaultLogIndex").doesNotExist())
                 .andExpect(jsonPath("$[0].environments", hasSize(1)));
         mvc.perform(get("/api/v1/products/" + productId + "/environments")).andExpect(jsonPath("$", hasSize(1)));
     }
@@ -116,12 +114,10 @@ class SetupSettingsIT extends AbstractApiIT {
         putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         SetupData changed = data("Payments Platform", "links_only",
-                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk2.example.com")),
-                List.of(new LogSchemaEntry("splunk", "traceId", "other")));
+                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk2.example.com")));
         putJson(setup + "/state", new SetupStepRequest(5, changed)).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/products/" + productId + "/tools")).andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].defaultIdentifierField", is("traceId")))
                 .andExpect(jsonPath("$[0].environments[0].environmentId", is((int) extraEnv)))
                 .andExpect(jsonPath("$[0].environments[0].baseUrl", is("https://splunk2.example.com")));
     }

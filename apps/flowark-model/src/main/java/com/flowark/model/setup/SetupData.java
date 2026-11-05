@@ -5,7 +5,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-@Schema(description = "Everything the wizard has collected. Send the complete object on every step.")
+@Schema(description = "Everything the wizard has collected. Send the complete object on every step. "
+        + "Step 4 (log schema) has nothing to collect any more: the identifier field and "
+        + "log index are set per system.")
 public record SetupData(
         @Schema(description = "Step 1: product name.",
                 example = "Payments Platform")
@@ -14,7 +16,5 @@ public record SetupData(
                 example = "links_only")
         @Size(max = 50) String defaultMode,
         @Schema(description = "Step 3: tools the team uses.")
-        @Valid List<ToolSelection> tools,
-        @Schema(description = "Step 4: identifier field per tool; every tool needs one.")
-        @Valid List<LogSchemaEntry> logSchema) {
+        @Valid List<ToolSelection> tools) {
 }

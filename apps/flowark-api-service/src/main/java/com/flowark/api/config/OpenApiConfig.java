@@ -57,7 +57,7 @@ public class OpenApiConfig {
 
             ## Conventions
             * JSON field names are camelCase; enum values are lowercase (`message_broker`), HTTP methods uppercase.
-            * Collections that can grow (products, systems, workflows) are paged with the optional \
+            * Collections that can grow (systems, workflows) are paged with the optional \
             `page`, `size` (max 200) and `sort` query parameters. Others return a plain list.
             * Every error has the same shape, see the `ErrorResponse` schema. No stack traces are ever returned.
             * Names are unique within their product and compared case-insensitively. HTML tags in text are removed.

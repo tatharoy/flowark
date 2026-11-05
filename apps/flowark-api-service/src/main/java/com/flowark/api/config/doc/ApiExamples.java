@@ -20,8 +20,7 @@ public final class ApiExamples {
     public static final String ENVIRONMENT = """
             {
               "name": "production",
-              "label": "Production (EU)",
-              "sortOrder": 3
+              "label": "Production (EU)"
             }""";
 
     public static final String TOOL_SPLUNK = """
@@ -29,8 +28,6 @@ public final class ApiExamples {
               "name": "Splunk",
               "category": "logging",
               "vendor": "splunk",
-              "defaultIdentifierField": "correlationId",
-              "defaultLogIndex": "main",
               "environments": [
                 { "environmentId": 1, "baseUrl": "https://splunk-dev.example.com" },
                 { "environmentId": 3, "baseUrl": "https://splunk.example.com" }
@@ -42,7 +39,6 @@ public final class ApiExamples {
               "name": "Internal Log Portal",
               "category": "logging",
               "vendor": "custom",
-              "defaultIdentifierField": "traceId",
               "searchUrlTemplate": "{{base_url}}/search?field={{identifier_field}}&value={{correlation_id}}&from={{time_from}}&to={{time_to}}",
               "environments": [ { "environmentId": 3, "baseUrl": "https://logs.example.com" } ]
             }""";
@@ -149,12 +145,11 @@ public final class ApiExamples {
 
     public static final String SETUP_STEP = """
             {
-              "step": 4,
+              "step": 3,
               "data": {
                 "productName": "Payments Platform",
                 "defaultMode": "links_only",
-                "tools": [ { "name": "Splunk", "vendor": "splunk", "baseUrl": "https://splunk.example.com" } ],
-                "logSchema": [ { "toolName": "Splunk", "identifierField": "correlationId", "logIndex": "main" } ]
+                "tools": [ { "name": "Splunk", "vendor": "splunk", "baseUrl": "https://splunk.example.com" } ]
               }
             }""";
 

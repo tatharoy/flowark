@@ -44,7 +44,6 @@ class HardeningIT extends AbstractApiIT {
     @Test
     void shouldRejectSortingOnNonWhitelistedProperties() throws Exception {
         long productId = product("P");
-        mvc.perform(get("/api/v1/products").param("sort", "setupState,asc")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/products/" + productId + "/systems").param("sort", "environments"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/products/" + productId + "/workflows").param("sort", "topology"))

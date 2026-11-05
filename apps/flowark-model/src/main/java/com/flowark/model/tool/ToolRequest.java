@@ -24,12 +24,6 @@ public record ToolRequest(
         @Schema(description = "Optional icon identifier for the UI.",
                 example = "splunk")
         @Size(max = 100) String icon,
-        @Schema(description = "Log field that holds the identifier, used when a system does not set its own.",
-                example = "correlationId")
-        @Size(max = 255) String defaultIdentifierField,
-        @Schema(description = "Log index or source searched, used when a system does not set its own.",
-                example = "main")
-        @Size(max = 255) String defaultLogIndex,
         @Schema(description = "Optional. Overrides the vendor's search URL. Must start with {{base_url}} or "
                 + "http(s). Tokens: {{base_url}}, {{index}}, {{identifier_field}}, "
                 + "{{correlation_id}}, {{time_from}}, {{time_to}}, {{time_from_epoch}}, "

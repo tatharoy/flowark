@@ -47,7 +47,8 @@ public class SetupController {
                     + "step you are saving are validated, and an incomplete step is rejected with `details` "
                     + "naming the fields.\n\n"
                     + "1. product name  2. default mode (`links_only`)  3. tools with base URLs  "
-                    + "4. identifier field per tool  5. review. Going back is saving a lower step number.",
+                    + "4. nothing to collect (identifier fields are set per system)  5. review. "
+                    + "Going back is saving a lower step number.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     examples = @ExampleObject(name = "After step 4", value = ApiExamples.SETUP_STEP))))

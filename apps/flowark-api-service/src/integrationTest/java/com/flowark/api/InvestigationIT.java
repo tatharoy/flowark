@@ -97,7 +97,7 @@ class InvestigationIT extends AbstractApiIT {
         assertThat(result.get("missingLinks").get(0).get("reason").asText()).contains("staging");
 
         long stagingTool = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Kibana",
-                ToolCategory.LOGGING, ToolVendor.ELK, null, null, null, null, null, List.of()));
+                ToolCategory.LOGGING, ToolVendor.ELK, null, null, null, List.of()));
         long noBase = system(productId, "No Base", SystemType.CACHE, stagingTool, prod);
         JsonNode single = call(new InvestigationRequest("x", null, noBase, prod, FROM, TO));
         assertThat(single.get("missingLinks").get(0).get("reason").asText()).contains("no base URL");
@@ -188,10 +188,12 @@ class InvestigationIT extends AbstractApiIT {
     @Test
     void shouldUseAToolSpecificSearchTemplateAndCustomVariables() throws Exception {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Homegrown",
-                ToolCategory.LOGGING, ToolVendor.CUSTOM, null, "reqId", null,
+                ToolCategory.LOGGING, ToolVendor.CUSTOM, null,
                 "{{base_url}}/find?{{identifier_field}}={{correlation_id}}&team={{team}}&e={{environment}}",
                 Map.of("team", "payments"), List.of(new ToolEnvironmentDto(prod, "https://logs.example.com"))));
-        long sys = system(productId, "Custom Sys", SystemType.CACHE, custom, prod);
+        long sys = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Custom Sys", null,
+                SystemType.CACHE, null, null, null, custom, null, "reqId", null, null, null, null, null,
+                Set.of(prod)));
         JsonNode result = call(new InvestigationRequest("a/b", null, sys, prod, FROM, TO));
         assertThat(result.get("links").get(0).get("url").asText())
                 .isEqualTo("https://logs.example.com/find?reqId=a%2Fb&team=payments&e=production");
@@ -200,7 +202,7 @@ class InvestigationIT extends AbstractApiIT {
     @Test
     void shouldReportCustomToolWithoutTemplateAsMissing() throws Exception {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Bare",
-                ToolCategory.APM, ToolVendor.CUSTOM, null, null, null, null, null,
+                ToolCategory.APM, ToolVendor.CUSTOM, null, null, null,
                 List.of(new ToolEnvironmentDto(prod, "https://bare.example.com"))));
         long sys = system(productId, "Bare Sys", SystemType.CACHE, custom, prod);
         JsonNode result = call(new InvestigationRequest("x", null, sys, prod, FROM, TO));
@@ -213,6 +215,14 @@ class InvestigationIT extends AbstractApiIT {
         long sys = system(productId, "Graf Sys", SystemType.CACHE, grafana, prod);
         JsonNode result = call(new InvestigationRequest("x", null, sys, prod, FROM, TO));
         assertThat(result.get("links").get(0).get("unresolvedVariables").get(0).asText()).isEqualTo("datasource");
+    }
+
+    @Test
+    void shouldSearchTheSystemIdentifierFieldAndFallBackToCorrelationId() throws Exception {
+        JsonNode custom = call(new InvestigationRequest("x", null, api, prod, FROM, TO));
+        assertThat(custom.get("links").get(0).get("url").asText()).contains("orderId%3D%22x%22");
+        JsonNode fallback = call(new InvestigationRequest("x", null, db, prod, FROM, TO));
+        assertThat(fallback.get("links").get(0).get("url").asText()).contains("correlationId%3Ax");
     }
 
     @Test

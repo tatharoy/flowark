@@ -71,13 +71,13 @@ public abstract class AbstractApiIT {
     }
 
     protected long environment(long productId, String name) throws Exception {
-        return createdId("/api/v1/products/" + productId + "/environments", new EnvironmentRequest(name, null, null));
+        return createdId("/api/v1/products/" + productId + "/environments", new EnvironmentRequest(name, null));
     }
 
     protected long tool(long productId, String name, ToolVendor vendor, long environmentId, String baseUrl)
             throws Exception {
-        ToolRequest request = new ToolRequest(name, ToolCategory.LOGGING, vendor, null, "correlationId", "main",
-                null, null, List.of(new ToolEnvironmentDto(environmentId, baseUrl)));
+        ToolRequest request = new ToolRequest(name, ToolCategory.LOGGING, vendor, null, null, null,
+                List.of(new ToolEnvironmentDto(environmentId, baseUrl)));
         return createdId("/api/v1/products/" + productId + "/tools", request);
     }
 

@@ -122,8 +122,6 @@ public class ToolService {
         tool.setCategory(request.category());
         tool.setVendor(request.vendor());
         tool.setIcon(TextSanitizer.clean(request.icon()));
-        tool.setDefaultIdentifierField(TextSanitizer.clean(request.defaultIdentifierField()));
-        tool.setDefaultLogIndex(TextSanitizer.clean(request.defaultLogIndex()));
         tool.setSearchUrlTemplate(requireTemplate(request.searchUrlTemplate()));
         tool.setVariables(request.variables() == null || request.variables().isEmpty()
                 ? null : json.write(request.variables()));

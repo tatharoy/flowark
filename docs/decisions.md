@@ -15,7 +15,9 @@
 | Topic | Decision |
 |---|---|
 | Deep links vs dashboard links | Investigation links are built from the tool's per-environment base URL by a vendor adapter (search URL template). `dashboard_links` are static, registered dashboards used for Mode C and the tagged-dashboards section. |
-| Tool fields | `vendor` selects the adapter; optional `searchUrlTemplate` (must start with `{{base_url}}` or http(s)) overrides it; `variables` supply extra tokens (e.g. `datasource`, `region`); `defaultIdentifierField` / `defaultLogIndex` apply when a system has none. Replaces the `log_schema_fields` table, which is not created. |
+| Tool fields | `vendor` selects the adapter; optional `searchUrlTemplate` (must start with `{{base_url}}` or http(s)) overrides it; `variables` supply extra tokens (e.g. `datasource`, `region`). Tools carry no identifier field or log index: those are optional per system (`identifierField` defaults to `correlationId`, `logIndex` to all indexes). The `log_schema_fields` table is not created. |
+| Product and environment lists | Products are not paged (a plain list ordered by name). Environments have no `sortOrder`; they are listed in creation order, so create dev, staging, production in that order. Both changes are in migration V2, which also drops the tool default columns. |
+| Wizard step 4 | Step 4 (log schema) collects nothing now that identifier fields live on systems. It stays in the sequence so the five-step flow and saved progress keep working; a UI can show it as an info step or drop it. |
 | Template tokens | `{{base_url}}`, `{{index}}`, `{{identifier_field}}`, `{{correlation_id}}`, `{{time_from}}`, `{{time_to}}`, `{{time_from_epoch}}`, `{{time_to_epoch}}` (ms), `{{environment}}`, `{{system_name}}` plus tool variables. Values are percent-encoded; unknown tokens stay literal and are returned in `unresolvedVariables`. |
 | Primary tool | The first tool created becomes `primaryToolId`; Mode B prefers it, else the first tool with a base URL for the environment. Mode B with no tool for the environment returns 400. |
 | Default time range | Missing `timeFrom`/`timeTo` default to the last hour. |

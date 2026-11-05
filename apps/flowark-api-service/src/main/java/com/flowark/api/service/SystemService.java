@@ -182,7 +182,7 @@ public class SystemService {
     }
 
     private ImportPlan plan(Long productId, List<ImportRow> rows) {
-        Map<String, Environment> envByName = environments.findByProductIdOrderBySortOrderAscNameAsc(productId).stream()
+        Map<String, Environment> envByName = environments.findByProductIdOrderByIdAsc(productId).stream()
                 .collect(Collectors.toMap(e -> e.getName().toLowerCase(Locale.ROOT), Function.identity()));
         Map<String, Tool> toolByName = tools.findByProductIdOrderByNameAsc(productId).stream()
                 .collect(Collectors.toMap(t -> t.getName().toLowerCase(Locale.ROOT), Function.identity()));

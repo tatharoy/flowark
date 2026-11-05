@@ -80,7 +80,8 @@ public class SystemController {
             description = "Adds an application, database, broker or other component to the inventory. Name is "
                     + "unique within the product (case-insensitive). The system must run in at least one "
                     + "environment. Link it to a `toolId` so investigations can build a deep link for it; "
-                    + "`logIndex` and `identifierField` override the tool's defaults. Mark third-party services "
+                    + "`identifierField` (the log field that holds the identifier, default `correlationId`) and "
+                    + "`logIndex` are optional. Mark third-party services "
                     + "with `boundary: external` and fill `externalInfo` with who to contact; external systems "
                     + "are terminal nodes in a workflow.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(

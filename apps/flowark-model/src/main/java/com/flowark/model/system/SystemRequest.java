@@ -36,10 +36,12 @@ public record SystemRequest(
                 + "Without it, investigations report the system as having no link.",
                 example = "1")
         Long toolId,
-        @Schema(description = "Optional. Log index or source in the tool; overrides the tool default.",
+        @Schema(description = "Optional. Log index or source searched for this system. Leave out to search all "
+                + "indexes.",
                 example = "payments")
         @Size(max = 255) String logIndex,
-        @Schema(description = "Optional. Log field holding the identifier; overrides the tool default.",
+        @Schema(description = "Optional. Log field that holds the identifier in this system's logs. Defaults to "
+                + "correlationId when not set.",
                 example = "orderId")
         @Size(max = 255) String identifierField,
         @Schema(description = "Optional source repository URL (http or https).",

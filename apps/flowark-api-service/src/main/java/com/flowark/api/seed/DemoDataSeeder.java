@@ -24,7 +24,6 @@ import com.flowark.model.product.ProductRequest;
 import com.flowark.model.settings.AdvancedSettings;
 import com.flowark.model.settings.AnalysisSettings;
 import com.flowark.model.settings.EssentialSettings;
-import com.flowark.model.setup.LogSchemaEntry;
 import com.flowark.model.setup.SetupData;
 import com.flowark.model.setup.SetupStateDto;
 import com.flowark.model.setup.ToolSelection;
@@ -118,34 +117,33 @@ public class DemoDataSeeder implements ApplicationRunner {
     private void seedDemoProduct() {
         long product = products.create(new ProductRequest(DEMO_PRODUCT,
                 "Payments and order fulfilment platform used to demonstrate Flowark investigations.", null, null)).id();
-        long dev = environment(product, "dev", "Development", 1);
-        long staging = environment(product, "staging", "Staging", 2);
-        long prod = environment(product, "production", "Production", 3);
+        long dev = environment(product, "dev", "Development");
+        long staging = environment(product, "staging", "Staging");
+        long prod = environment(product, "production", "Production");
         Set<Long> allEnvs = Set.of(dev, staging, prod);
 
-        long splunk = tool(product, "Splunk", ToolCategory.LOGGING, ToolVendor.SPLUNK, "correlationId", "main", null,
-                null, urls(dev, "https://splunk-dev.example.com", staging, "https://splunk-stg.example.com",
+        long splunk = tool(product, "Splunk", ToolCategory.LOGGING, ToolVendor.SPLUNK, null, null,
+                urls(dev, "https://splunk-dev.example.com", staging, "https://splunk-stg.example.com",
                         prod, "https://splunk.example.com"));
-        long datadog = tool(product, "Datadog", ToolCategory.APM, ToolVendor.DATADOG, "correlationId", null, null,
-                null, urls(dev, "https://app.datadoghq.com", staging, "https://app.datadoghq.com",
+        long datadog = tool(product, "Datadog", ToolCategory.APM, ToolVendor.DATADOG, null, null,
+                urls(dev, "https://app.datadoghq.com", staging, "https://app.datadoghq.com",
                         prod, "https://app.datadoghq.com"));
-        long kibana = tool(product, "Kibana", ToolCategory.LOGGING, ToolVendor.ELK, "correlation_id", "logs-*", null,
-                null, urls(dev, "https://kibana-dev.example.com", staging, "https://kibana-stg.example.com",
+        long kibana = tool(product, "Kibana", ToolCategory.LOGGING, ToolVendor.ELK, null, null,
+                urls(dev, "https://kibana-dev.example.com", staging, "https://kibana-stg.example.com",
                         prod, "https://kibana.example.com"));
-        long dynatrace = tool(product, "Dynatrace", ToolCategory.TRACING, ToolVendor.DYNATRACE, "correlationId",
-                null, null, null, urls(staging, "https://dt-stg.example.live.dynatrace.com",
+        long dynatrace = tool(product, "Dynatrace", ToolCategory.TRACING, ToolVendor.DYNATRACE, null, null,
+                urls(staging, "https://dt-stg.example.live.dynatrace.com",
                         prod, "https://dt.example.live.dynatrace.com"));
-        long grafana = tool(product, "Grafana", ToolCategory.METRICS, ToolVendor.GRAFANA, "correlationId", null, null,
+        long grafana = tool(product, "Grafana", ToolCategory.METRICS, ToolVendor.GRAFANA, null,
                 Map.of("datasource", "loki"), urls(dev, "https://grafana-dev.example.com",
                         staging, "https://grafana-stg.example.com", prod, "https://grafana.example.com"));
-        long cloudwatch = tool(product, "CloudWatch", ToolCategory.LOGGING, ToolVendor.CLOUDWATCH, "requestId", null,
-                null, Map.of("region", "us-east-1"), urls(staging, "https://console.aws.amazon.com",
+        long cloudwatch = tool(product, "CloudWatch", ToolCategory.LOGGING, ToolVendor.CLOUDWATCH, null,
+                Map.of("region", "us-east-1"), urls(staging, "https://console.aws.amazon.com",
                         prod, "https://console.aws.amazon.com"));
-        long portal = tool(product, "Internal Log Portal", ToolCategory.LOGGING, ToolVendor.CUSTOM, "traceId", null,
+        long portal = tool(product, "Internal Log Portal", ToolCategory.LOGGING, ToolVendor.CUSTOM,
                 "{{base_url}}/search?field={{identifier_field}}&value={{correlation_id}}"
                         + "&from={{time_from}}&to={{time_to}}", null,
                 urls(staging, "https://logs-stg.example.com", prod, "https://logs.example.com"));
-
         system(product, "Edge Load Balancer", SystemType.LOAD_BALANCER, "NGINX", "AWS ALB", "Platform",
                 null, null, null, null, allEnvs);
         long gateway = system(product, "API Gateway", SystemType.API_GATEWAY, "Kong", "EKS", "Platform", datadog,
@@ -293,8 +291,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "horizontal"));
         Product entity = productRepository.findById(product).orElseThrow();
         SetupData data = new SetupData(DEMO_PRODUCT, "links_only",
-                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk.example.com")),
-                List.of(new LogSchemaEntry("Splunk", "correlationId", "main")));
+                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk.example.com")));
         entity.setSetupState(json.write(new SetupStateDto(5, true, data)));
         entity.setSetupCompleted(true);
         productRepository.save(entity);
@@ -305,8 +302,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     private void seedSecondProduct() {
         long product = products.create(new ProductRequest(SECOND_PRODUCT,
                 "Shipment tracking, a smaller product showing that data is isolated per product.", null, null)).id();
-        long prod = environment(product, "production", "Production", 1);
-        long datadog = tool(product, "Datadog", ToolCategory.APM, ToolVendor.DATADOG, "correlationId", null, null,
+        long prod = environment(product, "production", "Production");
+        long datadog = tool(product, "Datadog", ToolCategory.APM, ToolVendor.DATADOG, null,
                 null, urls(prod, "https://app.datadoghq.com"));
         long shipmentApi = system(product, "Shipment API", SystemType.MICROSERVICE, "Spring Boot", "AKS",
                 "Logistics", datadog, null, "shipmentId", "https://git.example.com/logistics/shipment-api",
@@ -324,8 +321,8 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    private long environment(long product, String name, String label, int order) {
-        return environments.create(product, new EnvironmentRequest(name, label, order)).id();
+    private long environment(long product, String name, String label) {
+        return environments.create(product, new EnvironmentRequest(name, label)).id();
     }
 
     private static List<ToolEnvironmentDto> urls(long env1, String url1) {
@@ -342,11 +339,10 @@ public class DemoDataSeeder implements ApplicationRunner {
                 new ToolEnvironmentDto(env3, url3));
     }
 
-    private long tool(long product, String name, ToolCategory category, ToolVendor vendor, String identifierField,
-                      String logIndex, String template, Map<String, String> variables,
-                      List<ToolEnvironmentDto> environmentUrls) {
-        return tools.create(product, new ToolRequest(name, category, vendor, null, identifierField, logIndex,
-                template, variables, environmentUrls)).id();
+    private long tool(long product, String name, ToolCategory category, ToolVendor vendor, String template,
+                      Map<String, String> variables, List<ToolEnvironmentDto> environmentUrls) {
+        return tools.create(product, new ToolRequest(name, category, vendor, null, template, variables,
+                environmentUrls)).id();
     }
 
     private long system(long product, String name, SystemType type, String framework, String platform, String team,

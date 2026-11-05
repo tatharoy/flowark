@@ -3,7 +3,6 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.ProductService;
-import com.flowark.model.common.PageResponse;
 import com.flowark.model.product.ProductDto;
 import com.flowark.model.product.ProductRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,11 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.Set;
-import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,14 +35,10 @@ public class ProductController {
 
     @GetMapping
     @Operation(operationId = "listProducts", summary = "List products",
-            description = "Returns a page of products. All parameters are optional: without them you get the "
-                    + "first 20 products sorted by name. Sortable properties: `name`, `createdAt`, `updatedAt`.\n\n"
-                    + "Example: `GET /api/v1/products?page=0&size=10&sort=name,desc`")
-    @Errors(400)
-    public PageResponse<ProductDto> list(
-            @ParameterObject @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
-            Pageable pageable) {
-        return service.list(Sorts.allow(pageable, Set.of("name", "createdAt", "updatedAt")));
+            description = "Returns all products ordered by name. There are few products, so the list is not "
+                    + "paged and takes no parameters.\n\nExample: `GET /api/v1/products`")
+    public List<ProductDto> list() {
+        return service.list();
     }
 
     @GetMapping("/{id}")
