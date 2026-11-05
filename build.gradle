@@ -1,0 +1,32 @@
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+
+plugins {
+    alias(libs.plugins.spotbugs) apply false
+}
+
+// Static analysis shared by the Java modules: Checkstyle (lint), SpotBugs + Find Security Bugs (bugs, security).
+subprojects {
+    apply plugin: 'checkstyle'
+    apply plugin: 'com.github.spotbugs'
+
+    checkstyle {
+        toolVersion = '10.17.0'
+        configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+        ignoreFailures = false
+        maxWarnings = 0
+    }
+
+    spotbugs {
+        toolVersion = '4.8.6'
+        // valueOf: in Groovy, Confidence.MEDIUM would resolve to a nested class instead of the enum constant.
+        effort = Effort.valueOf('MAX')
+        reportLevel = Confidence.valueOf('MEDIUM')
+        excludeFilter = rootProject.file('config/spotbugs/exclude.xml')
+        ignoreFailures = false
+    }
+
+    dependencies {
+        spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.13.0'
+    }
+}

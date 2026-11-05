@@ -47,7 +47,7 @@ Tests (unit + integration), JaCoCo 80% line coverage on `service`/`deeplink`/`im
 
 ## Commands
 
-Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOME` if `java` is not on PATH.
+Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOME` if `java` is not on PATH. Build scripts use the Groovy DSL (`build.gradle`, `settings.gradle`), not Kotlin DSL; keep it that way. In Groovy scripts write `Confidence.valueOf('MEDIUM')`, not `Confidence.MEDIUM`, for SpotBugs enums (the latter resolves to a nested class).
 
 ```bash
 ./gradlew check                                          # everything

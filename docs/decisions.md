@@ -27,6 +27,7 @@
 | Secrets | The AI API key is encrypted with AES-GCM using `FLOWARK_SECURITY_SECRET`, never returned by the API (only `aiApiKeySet`). |
 | Actuator | Only `health` and `info` are exposed; enable `metrics`/`prometheus` explicitly behind a trusted network. Micrometer counters `flowark.investigations.*` are registered. |
 | Frameworks | Spring Boot 3.5.16 (3.3 is out of support). |
+| Gradle DSL | Groovy (`build.gradle`, `settings.gradle`), not Kotlin DSL, so the build works where Kotlin DSL is not approved. The Kotlin snippet in the architecture doc (section 6.6) is illustrative only. |
 
 ## Resolved conflicts
 

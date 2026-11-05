@@ -110,7 +110,7 @@ All three engines use the same JPA entities and Flyway migrations (with engine-s
 
 | Tool | Role |
 | --- | --- |
-| Gradle 8.x (Kotlin DSL) | Build orchestration with Kotlin DSL, multi-module (frontend + backend) |
+| Gradle 8.x (Groovy DSL) | Build orchestration with Groovy DSL (`build.gradle`), multi-module |
 | com.github.node-gradle.node plugin | Runs `npm install` and `npm run build` during Gradle build |
 | Docker (multi-stage) | Produces a \~200 MB image: JRE 21 slim + the fat JAR |
 | Helm 3 | Kubernetes deployment chart (Deployment, Service, ConfigMap, optional PVC) |
@@ -860,7 +860,7 @@ InvestigatePage
 Vite builds the React app into `frontend/dist/`. The Gradle build copies this into `src/main/resources/static/` via the `com.github.node-gradle.node` plugin during the `processResources` phase. Spring Boot serves the SPA with a catch-all forwarding rule: any request not matching `/api/**` or `/actuator/**` returns `index.html`, allowing client-side routing.
 
 ```kotlin
-// build.gradle.kts snippet
+// build.gradle snippet (illustrative; this repo uses the Groovy DSL)
 plugins {
     id("com.github.node-gradle.node") version "7.0.1"
 }
