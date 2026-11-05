@@ -126,11 +126,11 @@ public class DashboardLinkService {
                 }
                 continue;
             }
-            Optional<DashboardLink> existing = links.findOne(Specification.where(
+            Optional<DashboardLink> existing = links.findOne(
                     (root, query, cb) -> cb.and(cb.equal(root.get("productId"), productId),
                             cb.equal(root.get("systemId"), row.request().systemId()),
                             cb.equal(root.get("environmentId"), row.request().environmentId()),
-                            cb.equal(root.get("url"), row.request().url()))));
+                            cb.equal(root.get("url"), row.request().url())));
             if (existing.isPresent()) {
                 if (policy == DuplicatePolicy.UPDATE) {
                     apply(existing.get(), row.request());

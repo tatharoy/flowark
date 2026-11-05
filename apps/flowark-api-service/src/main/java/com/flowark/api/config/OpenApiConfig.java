@@ -1,18 +1,221 @@
 package com.flowark.api.config;
 
+import com.flowark.api.config.doc.Errors;
+import com.flowark.model.common.ErrorResponse;
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.examples.Example;
+import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.parameters.Parameter;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.tags.Tag;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 
+/** OpenAPI metadata: overview and quick start, tag descriptions, shared error responses, parameter descriptions. */
 @Configuration
 public class OpenApiConfig {
 
+    private static final String OVERVIEW = """
+            Flowark helps support teams find where a transaction went across a distributed system, and where it \
+            stopped. It is **read-only**: it never calls or changes the systems it investigates. Instead it builds \
+            **deep links** into the tools you already use (Splunk, Datadog, Kibana, Dynatrace, Grafana, CloudWatch or \
+            your own) with the identifier, time range and index pre-filled.
+
+            ## Quick start
+            1. **Create a product** (`POST /api/v1/products`). Everything else lives under \
+            `/api/v1/products/{productId}/...`.
+            2. **Add environments** (dev, staging, production) and **tools** with a base URL per environment.
+            3. **Register systems** (applications, databases, brokers...) and the tool that covers each one.
+            4. **Define workflows**: an entry point plus the systems and connections a request passes through. \
+            Import many at once with the AI prompt template (`GET .../workflows/ai-prompt-template`).
+            5. **Register dashboard links** for the boards you already use (optional).
+            6. **Investigate** (`POST .../investigations`). The result mode depends on what you send:
+               * identifier + workflow and/or system: **A** (one deep link per system)
+               * identifier only: **B** (one aggregated search link)
+               * workflow and/or system only: **C** (a health table)
+
+            Each tool link comes with a **loginUrl**: open it first to sign in, then open the deep link.
+
+            The server starts with demo data (products *Flowark Demo* and *Logistics Platform*) unless \
+            `flowark.seed.enabled=false`, so every endpoint here can be tried straight away.
+
+            ## Conventions
+            * JSON field names are camelCase; enum values are lowercase (`message_broker`), HTTP methods uppercase.
+            * Collections that can grow (products, systems, workflows) are paged with the optional \
+            `page`, `size` (max 200) and `sort` query parameters. Others return a plain list.
+            * Every error has the same shape, see the `ErrorResponse` schema. No stack traces are ever returned.
+            * Names are unique within their product and compared case-insensitively. HTML tags in text are removed.
+            * The API has no authentication in this release; run it on a trusted network.
+            """;
+
     @Bean
     public OpenAPI flowarkOpenApi() {
-        return new OpenAPI().info(new Info()
-                .title("Flowark API")
-                .description("Distributed data-flow investigation platform (links-only MVP)")
-                .version("v1"));
+        return new OpenAPI()
+                .info(new Info()
+                        .title("Flowark API")
+                        .version("v1")
+                        .description(OVERVIEW)
+                        .contact(new Contact().name("Flowark").url("https://github.com/tatharoy/flowark"))
+                        .license(new License().name("AGPL-3.0")
+                                .url("https://www.gnu.org/licenses/agpl-3.0.html")))
+                .tags(List.of(
+                        tag("Investigations", "The core feature: turn an identifier, workflow or system into deep "
+                                + "links or a health table."),
+                        tag("Products", "A product is the top-level container for everything else."),
+                        tag("Environments", "Deployment stages such as dev, staging and production."),
+                        tag("Tools", "Monitoring and logging tools that investigation links open. Each tool has a "
+                                + "base URL per environment."),
+                        tag("Systems", "The inventory of applications, databases, brokers and other components. "
+                                + "Supports search, filtering and bulk import."),
+                        tag("Workflows", "One API path through the systems: entry point, systems and enriched "
+                                + "connections. Supports JSON import and a topology view."),
+                        tag("Dashboard Links", "Bookmarks to existing dashboards and status pages, per system and "
+                                + "environment, optionally tagged to a workflow."),
+                        tag("Setup Wizard", "Five-step first-run onboarding whose progress is saved on the server."),
+                        tag("Settings", "Configuration in three tiers: essential, analysis and advanced.")));
+    }
+
+    private static Tag tag(String name, String description) {
+        return new Tag().name(name).description(description);
+    }
+
+    /** Registers the shared error body and adds descriptions to common path and query parameters. */
+    @Bean
+    public OpenApiCustomizer documentationCustomizer() {
+        return openApi -> {
+            Components components = openApi.getComponents() == null ? new Components() : openApi.getComponents();
+            openApi.components(components);
+            ModelConverters.getInstance().readAll(ErrorResponse.class).forEach(components::addSchemas);
+            if (openApi.getPaths() == null) {
+                return;
+            }
+            openApi.getPaths().forEach((path, item) -> item.readOperations().forEach(op -> {
+                if (op.getParameters() != null) {
+                    op.getParameters().forEach(p -> describe(path, p));
+                }
+            }));
+        };
+    }
+
+    /** Adds the documented error responses (declared with {@link Errors}) to each operation. */
+    @Bean
+    public OperationCustomizer errorResponseCustomizer() {
+        return (operation, handlerMethod) -> {
+            Errors errors = handlerMethod.getMethodAnnotation(Errors.class);
+            if (errors != null) {
+                Arrays.stream(errors.value()).forEach(code -> addError(operation, code));
+            }
+            addError(operation, 500);
+            return operation;
+        };
+    }
+
+    private static void addError(Operation operation, int code) {
+        String key = String.valueOf(code);
+        if (operation.getResponses() != null && operation.getResponses().containsKey(key)) {
+            return;
+        }
+        Schema<?> ref = new Schema<>().$ref("#/components/schemas/ErrorResponse");
+        MediaType media = new MediaType().schema(ref).addExamples("error", new Example()
+                .summary("Error body").value(errorExample(code)));
+        operation.getResponses().addApiResponse(key, new ApiResponse().description(errorDescription(code))
+                .content(new Content().addMediaType("application/json", media)));
+    }
+
+    private static String errorExample(int code) {
+        String message = switch (code) {
+            case 400 -> "Validation failed";
+            case 404 -> "Product 99 was not found";
+            case 409 -> "A system named 'Payment API' already exists";
+            case 413 -> "The uploaded file is too large";
+            default -> "An unexpected error occurred";
+        };
+        String details = code == 400 ? "[ { \"field\": \"name\", \"message\": \"must not be blank\" } ]" : "[]";
+        return "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": " + code + ", \"error\": \""
+                + HttpStatus.valueOf(code).getReasonPhrase() + "\", \"message\": \"" + message
+                + "\", \"details\": " + details + " }";
+    }
+
+    private static String errorDescription(int code) {
+        return switch (code) {
+            case 400 -> "The request is invalid: a field failed validation, the body or a parameter is malformed, "
+                    + "or a referenced item does not belong to this product. `details` lists the problems.";
+            case 404 -> "An item in the path (or a referenced workflow/system) does not exist, or belongs to "
+                    + "another product.";
+            case 409 -> "The request conflicts with existing data, for example a duplicate name or an item that "
+                    + "is still in use. `details` names the items involved.";
+            case 413 -> "The uploaded file is larger than 5 MB.";
+            default -> "Unexpected server error. The body is generic and never contains internals.";
+        };
+    }
+
+    private static final Map<String, String[]> PARAMETERS = Map.ofEntries(
+            Map.entry("productId", new String[] {"Product the request applies to.", "1"}),
+            Map.entry("page", new String[] {"Zero-based page index. Optional, default 0.", "0"}),
+            Map.entry("size", new String[] {"Page size. Optional, default 20, maximum 200.", "20"}),
+            Map.entry("sort", new String[] {"Optional sort as `property,direction`, for example `name,desc`. "
+                    + "Only the properties named in the endpoint description are accepted.", "name,asc"}),
+            Map.entry("q", new String[] {"Optional case-insensitive text matched against the name (partial "
+                    + "matches allowed).", "pay"}),
+            Map.entry("type", new String[] {"Optional system type filter, for example `database`.", "database"}),
+            Map.entry("environmentId", new String[] {"Optional environment filter.", "3"}),
+            Map.entry("workflowId", new String[] {"Optional workflow filter.", "1"}),
+            Map.entry("systemId", new String[] {"Optional system filter.", "3"}),
+            Map.entry("tag", new String[] {"Optional tag filter (case-insensitive exact match).", "critical"}),
+            Map.entry("favorite", new String[] {"Optional favorites filter.", "true"}),
+            Map.entry("entryMethod", new String[] {"Optional entry point HTTP method filter.", "POST"}),
+            Map.entry("search", new String[] {"Optional case-insensitive text matched against the workflow name.",
+                    "payment"}),
+            Map.entry("file", new String[] {"The file to import: .csv, .xlsx, .json, .yaml or .yml, at most 5 MB "
+                    + "and 5,000 rows. The first row of a table is the header.", null}),
+            Map.entry("duplicatePolicy", new String[] {"What to do with rows that already exist: `skip` (default) "
+                    + "or `update`.", "skip"}));
+
+    private static void describe(String path, Parameter parameter) {
+        String name = parameter.getName();
+        if ("id".equals(name)) {
+            parameter.setDescription("Identifier of the " + resource(path) + ".");
+            parameter.setExample(1);
+            return;
+        }
+        String[] documented = PARAMETERS.get(name);
+        if (documented == null) {
+            return;
+        }
+        if (parameter.getDescription() == null || parameter.getDescription().isBlank()) {
+            parameter.setDescription(documented[0]);
+        }
+        if (parameter.getExample() == null && documented[1] != null) {
+            parameter.setExample(documented[1]);
+        }
+    }
+
+    /** Names the resource of an {@code {id}} path variable from the segment before it. */
+    private static String resource(String path) {
+        String[] segments = path.split("/");
+        for (int i = segments.length - 1; i > 0; i--) {
+            if ("{id}".equals(segments[i])) {
+                String plural = segments[i - 1];
+                String singular = plural.endsWith("ies") ? plural.substring(0, plural.length() - 3) + "y"
+                        : plural.endsWith("s") ? plural.substring(0, plural.length() - 1) : plural;
+                return singular.replace('-', ' ').toLowerCase(Locale.ROOT);
+            }
+        }
+        return "item";
     }
 }

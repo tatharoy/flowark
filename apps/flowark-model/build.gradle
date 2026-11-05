@@ -19,6 +19,8 @@ repositories {
 dependencies {
     api libs.jackson.annotations
     api libs.jakarta.validation.api
+    // Annotations only (no runtime behaviour): they document the contracts in the OpenAPI spec.
+    api libs.swagger.annotations
 
     testImplementation platform(libs.junit.bom)
     testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -4,7 +4,8 @@ Contracts-only Java 21 library. Produces `flowark-model.jar` (group `com.flowark
 
 ## Rules
 
-- Java records only. No logic, no Spring, JPA or Lombok. Allowed runtime deps: `jackson-annotations`, `jakarta.validation-api`.
+- Java records only. No logic, no Spring, JPA or Lombok. Allowed runtime deps: `jackson-annotations`, `jakarta.validation-api`, `swagger-annotations-jakarta` (annotations only; keep its version equal to the one springdoc brings).
+- Every record needs a class-level `@Schema(description = ...)` and every component `@Schema(description = ..., example = ...)` (objects and enums may omit the example). The API's `OpenApiDocsIT` fails when one is missing. Say what the field means, its constraints and who sets it, not just its name.
 - JSON is camelCase (Jackson default); no naming strategy.
 - Changes are additive. Never rename or remove a field once published.
 - Every DTO needs a golden JSON fixture in `src/test/resources/contracts/` and a round-trip test. Every request record needs validation tests.

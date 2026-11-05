@@ -11,7 +11,7 @@ Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...`. Dep
 
 ## Layout (`com.flowark.api`)
 
-- `config` — CORS, OpenAPI, `SecurityHeadersFilter`
+- `config` — CORS, `SecurityHeadersFilter`, `OpenApiConfig` (API overview and quick start, tag descriptions, shared error responses, parameter descriptions) and `config/doc` (`@Errors`, `ApiExamples`)
 - `domain/model`, `domain/repository` — JPA entities (JSON fields kept as TEXT and (de)serialised by `JsonSupport`), Spring Data repos
 - `service` — all business logic; never touches HTTP
 - `deeplink` — `DeepLinkEngine`, `LinkRenderer` (`{{var}}`, URL-encoded, unresolved vars flagged), `adapter/VendorAdapters` (one bean per `ToolVendor`)

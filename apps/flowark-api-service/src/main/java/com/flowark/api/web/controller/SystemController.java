@@ -1,5 +1,7 @@
 package com.flowark.api.web.controller;
 
+import com.flowark.api.config.doc.ApiExamples;
+import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.SystemService;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.common.ImportResult;
@@ -9,6 +11,10 @@ import com.flowark.model.enums.DuplicatePolicy;
 import com.flowark.model.enums.SystemType;
 import com.flowark.model.system.SystemDto;
 import com.flowark.model.system.SystemRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.Locale;
@@ -32,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/products/{productId}/systems")
+@Tag(name = "Systems")
 public class SystemController {
 
     private final SystemService service;
@@ -41,6 +48,13 @@ public class SystemController {
     }
 
     @GetMapping
+    @Operation(operationId = "searchSystems", summary = "Search and list systems",
+            description = "Returns a page of systems. All parameters are optional and can be combined: `q` matches "
+                    + "part of the name case-insensitively, `type` filters by system type, `environmentId` keeps "
+                    + "systems that run in that environment. Sortable properties: `name`, `type`, `team`, "
+                    + "`framework`, `platform`, `createdAt`.\n\n"
+                    + "Example: `GET /api/v1/products/1/systems?q=pay&type=microservice&environmentId=3`")
+    @Errors({400, 404})
     public PageResponse<SystemDto> search(@PathVariable Long productId,
                                           @RequestParam(required = false) String q,
                                           @RequestParam(required = false) String type,
@@ -53,17 +67,36 @@ public class SystemController {
     }
 
     @GetMapping("/{id}")
+    @Operation(operationId = "getSystem", summary = "Get a system",
+            description = "Returns one system with its tool and the environments it runs in.")
+    @Errors(404)
     public SystemDto get(@PathVariable Long productId, @PathVariable Long id) {
         return service.get(productId, id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Operation(operationId = "createSystem", summary = "Register a system",
+            description = "Adds an application, database, broker or other component to the inventory. Name is "
+                    + "unique within the product (case-insensitive). The system must run in at least one "
+                    + "environment. Link it to a `toolId` so investigations can build a deep link for it; "
+                    + "`logIndex` and `identifierField` override the tool's defaults. Mark third-party services "
+                    + "with `boundary: external` and fill `externalInfo` with who to contact; external systems "
+                    + "are terminal nodes in a workflow.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+                    mediaType = "application/json", examples = {
+                            @ExampleObject(name = "Internal microservice", value = ApiExamples.SYSTEM_INTERNAL),
+                            @ExampleObject(name = "External vendor", value = ApiExamples.SYSTEM_EXTERNAL)})))
+    @Errors({400, 404, 409})
     public SystemDto create(@PathVariable Long productId, @Valid @RequestBody SystemRequest request) {
         return service.create(productId, request);
     }
 
     @PutMapping("/{id}")
+    @Operation(operationId = "updateSystem", summary = "Update a system",
+            description = "Replaces all fields of the system. Workflows that use it show the new name and "
+                    + "details automatically. Send the complete object.")
+    @Errors({400, 404, 409})
     public SystemDto update(@PathVariable Long productId, @PathVariable Long id,
                             @Valid @RequestBody SystemRequest request) {
         return service.update(productId, id, request);
@@ -71,17 +104,38 @@ public class SystemController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "deleteSystem", summary = "Delete a system",
+            description = "Deletes a system and its dashboard links. Refused with 409 while the system is part of "
+                    + "any workflow; the error names those workflows in `details` so you know where to remove it "
+                    + "first.")
+    @Errors({404, 409})
     public void delete(@PathVariable Long productId, @PathVariable Long id) {
         service.delete(productId, id);
     }
 
-    @PostMapping("/import/validate")
+    @PostMapping(value = "/import/validate", consumes = "multipart/form-data")
+    @Operation(operationId = "validateSystemImport", summary = "Check a systems import file (dry run)",
+            description = "Reads a .csv, .xlsx, .json or .yaml file and reports what an import would do, without "
+                    + "saving anything: valid rows, rows with errors (with the reason) and duplicates.\n\n"
+                    + "Columns (header names are case-insensitive): `name` and `type` (required), "
+                    + "`environments` (required; names separated by `;` or `,`), `tool`, `team`, `description`, "
+                    + "`framework`, `platform`, `logIndex`, `identifierField`, `repositoryUrl`, `boundary`. "
+                    + "Environment and tool names must already exist.\n\n"
+                    + "CSV example:\n```\nname,type,environments,tool,team\n"
+                    + "Payment API,microservice,dev;production,Splunk,Payments\n```")
+    @Errors({400, 404, 413})
     public ImportValidationSummary validateImport(@PathVariable Long productId,
                                                   @RequestParam("file") MultipartFile file) throws IOException {
         return service.validateImport(productId, file.getOriginalFilename(), file.getBytes());
     }
 
-    @PostMapping("/import")
+    @PostMapping(value = "/import", consumes = "multipart/form-data")
+    @Operation(operationId = "importSystems", summary = "Import systems from a file",
+            description = "Imports the valid rows of the file (same format as the dry run). Invalid rows are "
+                    + "skipped and reported, never silently dropped. Rows whose name already exists are skipped "
+                    + "(`duplicatePolicy=skip`, the default) or overwrite the existing system "
+                    + "(`duplicatePolicy=update`). Run the dry run first to see the outcome.")
+    @Errors({400, 404, 413})
     public ImportResult importSystems(@PathVariable Long productId, @RequestParam("file") MultipartFile file,
                                       @RequestParam(defaultValue = "skip") String duplicatePolicy)
             throws IOException {

@@ -39,6 +39,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - Controllers are thin, services hold logic, entities never leave the service layer; `DtoMapper` converts entities to model DTOs.
 - **TDD for the API**: scenarios come from the PRD; unit tests `*Test` (`src/test`), integration tests `*IT` (`src/integrationTest`, full Spring context on H2; `SqliteIT` on SQLite). Test names use `shouldXxx`.
 - Model changes are additive only; every DTO needs a golden JSON fixture and a contract test.
+- **API documentation is mandatory** and enforced by `OpenApiDocsIT`: every endpoint needs `@Operation` (operationId, summary, a description that explains how to use it) and `@Errors` for the statuses it can return; every model type and field needs `@Schema(description, example)`; create/complex requests get `@ExampleObject` examples (`config/doc/ApiExamples`). Swagger UI is at `/swagger-ui.html`, the spec at `/v3/api-docs`.
 - Free text is stripped of HTML tags on input (`TextSanitizer`); user-supplied URLs must be http(s) (`@ValidHttpUrl`).
 
 ## Quality gates (`./gradlew check`)
