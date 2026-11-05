@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Set;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -44,6 +45,7 @@ public class SystemController {
                                           @RequestParam(required = false) String q,
                                           @RequestParam(required = false) String type,
                                           @RequestParam(required = false) Long environmentId,
+                                          @ParameterObject
                                           @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
                                           Pageable pageable) {
         return service.search(productId, q, parseType(type), environmentId,

@@ -6,6 +6,7 @@ import com.flowark.model.product.ProductDto;
 import com.flowark.model.product.ProductRequest;
 import jakarta.validation.Valid;
 import java.util.Set;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -32,7 +33,8 @@ public class ProductController {
 
     @GetMapping
     public PageResponse<ProductDto> list(
-            @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
+            Pageable pageable) {
         return service.list(Sorts.allow(pageable, Set.of("name", "createdAt", "updatedAt")));
     }
 

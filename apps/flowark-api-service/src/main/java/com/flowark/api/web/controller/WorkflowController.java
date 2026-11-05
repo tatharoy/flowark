@@ -17,6 +17,7 @@ import com.flowark.model.workflow.WorkflowSummaryDto;
 import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.Set;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -49,6 +50,7 @@ public class WorkflowController {
                                                  @RequestParam(required = false) Boolean favorite,
                                                  @RequestParam(required = false) String entryMethod,
                                                  @RequestParam(required = false) String search,
+                                                 @ParameterObject
                                                  @PageableDefault(size = 20, sort = "name",
                                                          direction = Sort.Direction.ASC) Pageable pageable) {
         return service.list(productId, tag, favorite, parseMethod(entryMethod), search,
