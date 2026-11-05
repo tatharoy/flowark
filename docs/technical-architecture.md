@@ -2,6 +2,8 @@
 
 Oct 28, 2026 · @tathagata roy
 
+> **Implementation note.** This document was written before the MVP was built. Where it differs from the running system, [decisions.md](decisions.md) takes precedence (product-scoped paths, camelCase JSON, H2/SQLite first, hand-written mappers, no Caffeine cache, Groovy Gradle scripts and more). Sections that changed with the latest simplification are updated below: unpaged products, environments without a sort order, and tools without an identifier field or log index.
+
 ## 1. Introduction
 
 Flowark is an open-source (AGPL-3.0) distributed data-flow investigation platform that helps support teams (L1 through L3) trace a request's journey across microservices, message queues, databases and third-party APIs — and pinpoint where it failed, stalled or produced unexpected results.
@@ -140,9 +142,8 @@ All tables use auto-increment `BIGINT` primary keys with `snake_case` column nam
 | --- | --- | --- | --- |
 | id | BIGINT | PK, AUTO\_INCREMENT | Environment identifier |
 | product\_id | BIGINT | FK → products.id, NOT NULL | Owning product |
-| name | VARCHAR(100) | NOT NULL | Environment name (e.g., dev, staging, prod) |
+| name | VARCHAR(100) | NOT NULL | Environment name (e.g., dev, staging, prod). Environments are listed in the order they were created, so there is no separate sort order |
 | label | VARCHAR(255) |  | Human-readable label |
-| sort\_order | INT | NOT NULL, DEFAULT 0 | Display ordering |
 | created\_at | TIMESTAMP | NOT NULL, DEFAULT NOW() | Creation timestamp |
 |  |  | UNIQUE(product\_id, name) | One name per product |
 
@@ -153,10 +154,15 @@ All tables use auto-increment `BIGINT` primary keys with `snake_case` column nam
 | id | BIGINT | PK, AUTO\_INCREMENT | Tool identifier |
 | product\_id | BIGINT | FK → products.id, NOT NULL | Owning product |
 | name | VARCHAR(100) | NOT NULL | Tool name (e.g., Splunk, Datadog, Dynatrace) |
-| type | VARCHAR(50) | NOT NULL | Category: logging, apm, metrics, tracing |
+| category | VARCHAR(50) | NOT NULL | Category: logging, apm, metrics, tracing |
+| vendor | VARCHAR(50) | NOT NULL | Adapter that builds the search deep links: splunk, datadog, elk, dynatrace, grafana, cloudwatch, custom |
 | icon | VARCHAR(100) |  | Icon identifier for UI |
+| search\_url\_template | VARCHAR(2000) |  | Optional. Overrides the vendor's search URL; must start with `{{base_url}}` or http(s) |
+| variables | TEXT (JSON) |  | Optional extra template tokens, for example the Grafana `datasource` or the AWS `region` |
 | created\_at | TIMESTAMP | NOT NULL, DEFAULT NOW() | Creation timestamp |
 |  |  | UNIQUE(product\_id, name) | One name per product |
+
+A tool does **not** carry an identifier field or a log index. Those are properties of each system (`systems.identifier_field`, `systems.log_index`) because every system can name the identifier differently.
 
 **tool\_environments**
 
@@ -180,8 +186,8 @@ All tables use auto-increment `BIGINT` primary keys with `snake_case` column nam
 | platform | VARCHAR(100) |  | Hosting platform (EKS, AKS, GKE, EC2, Lambda, on-prem) |
 | team | VARCHAR(255) |  | Owning team name |
 | tool\_id | BIGINT | FK → tools.id | Primary tool for this system |
-| log\_index | VARCHAR(255) |  | Log index/source name in the tool |
-| identifier\_field | VARCHAR(255) | DEFAULT 'correlationId' | Field name used to search logs |
+| log\_index | VARCHAR(255) |  | Optional. Log index/source searched for this system; when empty all indexes (`*`) are searched |
+| identifier\_field | VARCHAR(255) |  | Optional. Log field that holds the identifier in this system's logs; when empty Flowark searches `correlationId` |
 | repository\_url | VARCHAR(1000) |  | Optional: source code repository URL |
 | icon | VARCHAR(100) |  | Icon identifier for UI |
 | metadata | JSON |  | Extensible properties |
@@ -213,19 +219,7 @@ All tables use auto-increment `BIGINT` primary keys with `snake_case` column nam
 | sample\_value | VARCHAR(500) |  | Example value for documentation |
 |  |  | UNIQUE(system\_id, field\_name) | One definition per field per system |
 
-**log\_schema\_fields**
-
-| Column | Type | Constraints | Description |
-| --- | --- | --- | --- |
-| id | BIGINT | PK, AUTO\_INCREMENT | Field identifier |
-| product\_id | BIGINT | FK → products.id, NOT NULL | Owning product |
-| field\_name | VARCHAR(255) | NOT NULL | Canonical field name |
-| display\_name | VARCHAR(255) |  | Human-readable label |
-| field\_type | VARCHAR(50) | NOT NULL, DEFAULT 'string' | Data type: string, number, boolean, timestamp |
-| is\_searchable | BOOLEAN | NOT NULL, DEFAULT true | Whether this field can be used in investigations |
-| is\_required | BOOLEAN | NOT NULL, DEFAULT false | Whether systems must map this field |
-| sort\_order | INT | NOT NULL, DEFAULT 0 | Display ordering |
-|  |  | UNIQUE(product\_id, field\_name) | One definition per field per product |
+**log\_schema\_fields** is not part of the MVP schema. The log schema (which field holds the identifier, which index to search) is configured per system and is therefore not stored as a separate product-level table.
 
 **workflows**
 
@@ -520,7 +514,7 @@ This JSON is persisted as-is from the React Flow canvas state. The `systemId` an
 
 | Entity | Owns / Contains | Owned By |
 | --- | --- | --- |
-| Product | Environments, Tools, Systems, Workflows, Log Schema Fields, Settings | — (top-level) |
+| Product | Environments, Tools, Systems, Workflows, Settings | — (top-level) |
 | Environment | — | Product |
 | Tool | Tool Environments (base URLs per env) | Product |
 | System | System Log Fields, System Environments (many-to-many), boundary classification, external\_info metadata | Product, monitored by Tool |
@@ -529,7 +523,6 @@ This JSON is persisted as-is from the React Flow canvas state. The `systemId` an
 | Dashboard Link | — | System + Environment, optionally scoped to Workflow |
 | Product Settings | AI config, PII masking, theme, retention, canvas rendering preferences | Product (1:1) |
 | Investigation Session | Results JSON, AI analysis | Product + Workflow + Environment |
-| Log Schema Field | — | Product (canonical fields) |
 
 All foreign keys use `ON DELETE CASCADE` from Product downward, ensuring a product deletion cleanly removes all associated configuration. System and Workflow deletions cascade to their junction tables and connections respectively.
 
@@ -543,7 +536,6 @@ Flowark uses a hybrid storage approach: relational tables for entities with stro
 | Product | has many | Tools |
 | Product | has many | Systems |
 | Product | has many | Workflows |
-| Product | has many | Log Schema Fields |
 | Product | has one | Settings |
 | Workflow | has many (ordered) | Systems (via workflow\_systems) |
 | Workflow | has many | Connections |
@@ -602,7 +594,7 @@ All endpoints live under `/api/v1/`. Responses follow a uniform envelope for err
 ### 5.1 Conventions
 
 - **Content type**: `application/json` for request and response bodies
-- **Pagination**: offset-based with `?page=0&size=20&sort=name,asc`; response includes `totalElements`, `totalPages`, `number`, `size`
+- **Pagination**: only systems and workflows are paged, with the optional `?page=0&size=20&sort=name,asc` (size at most 200, sort fields whitelisted); the response includes `totalElements`, `totalPages`, `number`, `size`. Products, environments, tools and dashboard links return plain lists (products ordered by name, environments in creation order)
 - **Error envelope**: `{ "timestamp": "...", "status": 400, "error": "Bad Request", "message": "Validation failed", "details": [ { "field": "name", "message": "must not be blank" } ] }`
 - **Versioning**: URL path (`/api/v1/`); breaking changes increment the version
 - **CORS**: configurable origins via `flowark.cors.allowed-origins` in `application.yml`
@@ -611,7 +603,7 @@ All endpoints live under `/api/v1/`. Responses follow a uniform envelope for err
 
 | Method | Path | Description | Request Body | Response | Status Codes |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/products` | List all products | — | `Page<ProductDTO>` | 200 |
+| GET | `/api/v1/products` | List all products, ordered by name (not paged) | — | `ProductDTO[]` | 200 |
 | GET | `/api/v1/products/{id}` | Get one product | — | `ProductDTO` | 200, 404 |
 | POST | `/api/v1/products` | Create a product | `CreateProductRequest` | `ProductDTO` | 201, 400 |
 | PUT | `/api/v1/products/{id}` | Update a product | `UpdateProductRequest` | `ProductDTO` | 200, 400, 404 |
@@ -730,8 +722,12 @@ Dashboard links replace URL templates. Each link belongs to a System + Environme
 
 | Method | Path | Description | Request Body | Response | Status Codes |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/setup/status` | Check setup completion state | — | `SetupStatusDTO` | 200 |
-| POST | `/api/v1/setup/validate-tool` | Test connectivity to a tool URL | `ValidateToolRequest` | `ValidationResultDTO` | 200 |
+| GET | `/api/v1/products/{productId}/setup/state` | Saved wizard progress, so the wizard can resume | — | `SetupStateDTO` | 200, 404 |
+| PUT | `/api/v1/products/{productId}/setup/state` | Save a step; steps 1 to the saved step are validated | `SetupStepRequest` | `SetupStateDTO` | 200, 400, 404 |
+| POST | `/api/v1/products/{productId}/setup/complete` | Apply the saved choices (rename product, create or update tools, mark setup complete) | — | `SetupStateDTO` | 200, 400, 404, 409 |
+| POST | `/api/v1/products/{productId}/setup/validate-tool` | Check that a tool URL is well-formed. No connection is made: Flowark is read-only and never calls the tools it links to | `ValidateToolRequest` | `ValidationResultDTO` | 200, 400, 404 |
+
+The wizard has five steps (product name, default mode, tools with base URLs, log schema, review). Step 4 collects nothing now that the identifier field and log index are set per system; it stays in the sequence so the flow and saved progress are stable.
 
 ### 5.9 Health and Meta
 
@@ -1019,12 +1015,11 @@ https://splunk.corp.com/en-US/app/search/search?q=search%20index%3D{{index}}%20{
 
 | Category | Variables | Source |
 | --- | --- | --- |
-| Investigation input | `correlation_id`, `time_from`, `time_to` | Provided by the user at investigation time |
-| Template defaults | `index`, `environment`, `namespace` | Stored in the `dashboard_links.variables` JSON column |
-| System context | `system_name`, `system_host`, `system_type` | Resolved from the system entity linked to each node |
-| Connection context | `identifier_field`, `upstream_field`, `downstream_field` | Resolved from the connection's enrichment data |
+| Investigation input | `correlation_id`, `time_from`, `time_to`, `time_from_epoch`, `time_to_epoch` (milliseconds) | Provided by the user at investigation time (time range defaults to the last hour) |
+| Tool context | `base_url`, plus any tokens in the tool's `variables` (for example `datasource`, `region`) | The tool's base URL for the selected environment, and its configured variables |
+| System context | `system_name`, `index`, `identifier_field`, `environment` | The system's `log_index` (default `*`) and `identifier_field` (default `correlationId`), and the selected environment |
 
-Variable resolution order: investigation input overrides template defaults, which override system context. Unresolved variables are left as literal `{{var_name}}` in the URL and flagged in the response.
+Variable resolution order: tool variables are applied first, then the built-in tokens above, so a tool variable can never override `base_url`, `correlation_id` or the time range. Values are percent-encoded. Unresolved variables are left as literal `{{var_name}}` in the URL and flagged in the response.
 
 ### 8.2 Adapter Architecture
 

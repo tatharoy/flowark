@@ -31,6 +31,9 @@
 | Frameworks | Spring Boot 3.5.16 (3.3 is out of support). |
 | Demo data | `DemoDataSeeder` (package `seed`) loads a populated data set through the normal services on startup when `flowark.seed.enabled` is true (default). One transaction, idempotent (skips if "Flowark Demo" exists). Written in Java rather than SQL so JSON columns and validation stay consistent and the same seed works on H2 and SQLite. |
 | Connection pool | HikariCP is explicit: pool `flowark-hikari`, 10 max / 2 idle, 30 s connection timeout, leak detection at 60 s. SQLite profile uses a single connection. |
+| Paging | Only systems and workflows are paged (optional `page`, `size`, `sort`; size at most 200; sort fields whitelisted). Everything else is a plain list. Paging parameters use springdoc's `@ParameterObject` so Swagger UI shows them as separate optional parameters. |
+| Migrations | Applied Flyway migrations are never edited. A schema change is a new `V<n>` script for both `h2` and `sqlite` (see V2), so existing H2-file and SQLite databases upgrade in place. |
+| API documentation | Every endpoint, model type and field is documented in the OpenAPI spec (summary, usage description, errors, examples). `OpenApiDocsIT` fails when something is missing; Swagger UI is the reference for clients. |
 | Gradle DSL | Groovy (`build.gradle`, `settings.gradle`), not Kotlin DSL, so the build works where Kotlin DSL is not approved. The Kotlin snippet in the architecture doc (section 6.6) is illustrative only. |
 
 ## Resolved conflicts
@@ -52,4 +55,6 @@
 | JSON column storage varies per vendor | Portable `AttributeConverter` to `TEXT` on H2 and SQLite |
 | Flyway path under the Java package | `src/main/resources/db/migration/{h2,sqlite}/` |
 | Mode B needs a primary tool | `products.primary_tool_id` |
+| PRD PR-15 step 4 and the architecture's `log_schema_fields` define identifiers per tool / product | The identifier field and log index are per system (optional, default `correlationId` and all indexes). Tools and the product carry no defaults and `log_schema_fields` is not created; wizard step 4 collects nothing. |
+| Architecture §5.2 returns a page of products and §4.1 gives environments a `sort_order` | Products are a plain list ordered by name; environments have no sort order and are listed in creation order. |
 | Wizard must save intermediate progress | `products.setup_state` (JSON) and `setup_completed` |

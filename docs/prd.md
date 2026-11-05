@@ -48,7 +48,7 @@ The MVP operates in Links-Only mode: given any combination of an identifier (cor
 
 **4. Dashboard Links** A registry of links to existing APM dashboards, Grafana boards, status pages, and vendor health URLs. Teams register the dashboards they already use, organized by system and environment, with an optional workflow tag so that tagged dashboards appear automatically in investigation results for that workflow. Anyone investigating an issue can jump to the relevant dashboard in one click. Links can be added individually or bulk-imported from YAML, JSON, Excel, Google Sheets, or CSV.
 
-**5. Setup Wizard** A guided five-step onboarding flow for first-time users: name your product, choose your default investigation mode, register your tools, define your log schema (how identifiers appear in each tool), and review a summary. The wizard produces a working configuration that lets the user start investigating immediately.
+**5. Setup Wizard** A guided five-step onboarding flow for first-time users: name your product, choose your default investigation mode, register your tools, see how identifiers are configured (the identifier field is set on each system, so this step collects nothing), and review a summary. The wizard produces a working configuration that lets the user start investigating immediately.
 
 **6. Settings** A three-tier settings interface organized by complexity: Essential (product name, environments, teams), Analysis (connector configuration, PII masking rules), and Advanced (AI model selection, API keys, deployment options). Settings unlock progressively — a new user sees only what they need to get started, with advanced options available as they grow into the tool.
 
@@ -174,7 +174,7 @@ Each requirement is a business-level specification of a capability Flowark must 
 
 **Description:** A user can register a system in the inventory by filling out a form with the system's details.
 
-**Input:** System name, system type (selected from a predefined list: microservice, database, message broker, Lambda, API gateway, load balancer, integration platform, etc.), environments the system runs in, the tool that covers it, and optional metadata (team owner, description).
+**Input:** System name, system type (selected from a predefined list: microservice, database, message broker, Lambda, API gateway, load balancer, integration platform, etc.), environments the system runs in, the tool that covers it, and optional metadata (team owner, description), plus an optional log index and an optional identifier field (the log field that holds the identifier in this system's logs; when left empty Flowark searches `correlationId` and all indexes). The identifier field and log index belong to the system, not to the tool, because each system can name them differently.
 
 **Output:** The system is saved to the inventory and appears in the systems list. It becomes available for selection when building workflows.
 
@@ -362,9 +362,9 @@ Each requirement is a business-level specification of a capability Flowark must 
 
 **Description:** A first-time user is guided through a five-step wizard that produces a working Flowark configuration.
 
-**Input:** Step 1: Product name. Step 2: Default investigation mode selection (Links-Only in MVP). Step 3: Tools the team uses (selected from a list). Step 4: Log schema definition (how identifiers appear in each tool). Step 5: Review summary of all choices.
+**Input:** Step 1: Product name. Step 2: Default investigation mode selection (Links-Only in MVP). Step 3: Tools the team uses (selected from a list). Step 4: Identifier configuration (informational: the identifier field and log index are set per system under PR-04, so this step collects nothing and is shown as an information step). Step 5: Review summary of all choices.
 
-**Output:** A saved configuration that includes the product name, selected tools, log schema mappings, and default settings. The user can start investigating immediately after completing the wizard.
+**Output:** A saved configuration that includes the product name, selected tools with their base URLs, and default settings (identifier fields are stored on the systems). The user can start investigating immediately after completing the wizard.
 
 **Flow:** User opens Flowark for the first time → the Setup Wizard launches → user completes all five steps → clicks Finish → configuration is saved → user is taken to the Investigate screen.
 
