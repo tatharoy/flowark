@@ -1,0 +1,810 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:flowark:schema:product-definition:v1",
+  "title": "Flowark product definition",
+  "description": "Declarative description of one product: environments, tools, platforms, systems and workflows. Cross-references (ids, names, regions) and unique names are validated by the server.",
+  "type": "object",
+  "required": [
+    "version",
+    "product"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "flowark/v1"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "product": {
+      "$ref": "#/$defs/name"
+    },
+    "description": {
+      "$ref": "#/$defs/description"
+    },
+    "investigationModeDefault": {
+      "enum": [
+        "links_only",
+        "ai_assisted"
+      ],
+      "default": "links_only"
+    },
+    "setupCompleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "defaultToolId": {
+      "$ref": "#/$defs/id"
+    },
+    "defaultTool": {
+      "$ref": "#/$defs/name"
+    },
+    "attributes": {
+      "$ref": "#/$defs/attributes"
+    },
+    "dashboards": {
+      "$ref": "#/$defs/dashboards"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "environments": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/environment"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/platform"
+      }
+    },
+    "systems": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "$ref": "#/$defs/system"
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/workflow"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "metadata": {
+      "type": "object",
+      "maxProperties": 50,
+      "description": "Free-form informational key/value pairs (owner, contact, host, port...). Never used to build queries."
+    },
+    "toolCategory": {
+      "enum": [
+        "logging",
+        "apm",
+        "metrics",
+        "tracing",
+        "other"
+      ]
+    },
+    "deploymentModel": {
+      "enum": [
+        "cloud",
+        "saas",
+        "on-prem",
+        "other"
+      ]
+    },
+    "provider": {
+      "enum": [
+        "azure",
+        "aws",
+        "gcp",
+        "other"
+      ]
+    },
+    "platformType": {
+      "enum": [
+        "aks",
+        "eks",
+        "gke",
+        "lambda",
+        "function",
+        "ecs",
+        "linux",
+        "weblogic",
+        "tomcat",
+        "kafka",
+        "other"
+      ]
+    },
+    "httpUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "maxLength": 2000
+    },
+    "fieldName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,127}$"
+    },
+    "environmentRef": {
+      "description": "An environment by numeric id or by name.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/id"
+        },
+        {
+          "$ref": "#/$defs/name"
+        }
+      ]
+    },
+    "systemRef": {
+      "description": "A system by numeric id or by name.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/id"
+        },
+        {
+          "$ref": "#/$defs/name"
+        }
+      ]
+    },
+    "attributeField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ],
+      "description": "A field as the tool knows it. Without environmentId/environment it applies to every environment; region only for multi-region environments.",
+      "properties": {
+        "environmentId": {
+          "$ref": "#/$defs/id"
+        },
+        "environment": {
+          "$ref": "#/$defs/name"
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "name": {
+          "$ref": "#/$defs/fieldName"
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "attributeEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fields for one tool (toolId/tool) or for every tool of a type; with neither, usable by any tool as a base. An entry needs at least one field or a toolId/tool.",
+      "anyOf": [
+        {
+          "required": [
+            "fields"
+          ],
+          "properties": {
+            "fields": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "toolId"
+          ]
+        },
+        {
+          "required": [
+            "tool"
+          ]
+        }
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/toolCategory"
+        },
+        "toolId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "tool": {
+          "$ref": "#/$defs/name"
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/attributeField"
+          }
+        }
+      }
+    },
+    "attributes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/attributeEntry"
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url"
+      ],
+      "description": "A static, pre-built dashboard (not generated from attributes). On a system or platform, workflow tags it to a workflow.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "url": {
+          "$ref": "#/$defs/httpUrl"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "toolId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "tool": {
+          "$ref": "#/$defs/name"
+        },
+        "environmentId": {
+          "$ref": "#/$defs/id"
+        },
+        "environment": {
+          "$ref": "#/$defs/name"
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "workflow": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "dashboards": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/dashboard"
+      }
+    },
+    "toolUrl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseUrl"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "environmentId"
+          ]
+        },
+        {
+          "required": [
+            "environment"
+          ]
+        }
+      ],
+      "properties": {
+        "environmentId": {
+          "$ref": "#/$defs/id"
+        },
+        "environment": {
+          "$ref": "#/$defs/name"
+        },
+        "baseUrl": {
+          "$ref": "#/$defs/httpUrl"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "multiRegion": {
+          "type": "boolean",
+          "default": false
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "vendor",
+        "category"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "vendor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,49}$"
+        },
+        "category": {
+          "$ref": "#/$defs/toolCategory"
+        },
+        "urls": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/toolUrl"
+          }
+        },
+        "searchUrlTemplate": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "deploymentModel"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "deploymentModel": {
+          "$ref": "#/$defs/deploymentModel"
+        },
+        "provider": {
+          "$ref": "#/$defs/provider"
+        },
+        "locations": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Cloud regions or data-centre names. At most one entry has default true; it is used when an investigation passes no region.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "default": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/platformType"
+        },
+        "environments": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Environments this platform exists in; omitted or empty means all environments. Systems on the platform are available in the same environments.",
+          "items": {
+            "$ref": "#/$defs/environmentRef"
+          }
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "dashboards": {
+          "$ref": "#/$defs/dashboards"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        }
+      },
+      "if": {
+        "properties": {
+          "deploymentModel": {
+            "const": "cloud"
+          }
+        },
+        "required": [
+          "deploymentModel"
+        ]
+      },
+      "then": {
+        "required": [
+          "provider"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "provider"
+          ]
+        }
+      }
+    },
+    "systemMetadata": {
+      "type": "object",
+      "maxProperties": 50,
+      "description": "Free-form. Well-known keys are interpreted via the system type descriptor.",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "framework": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "repository": {
+          "$ref": "#/$defs/httpUrl"
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "An icon URL or identifier for the UI."
+        },
+        "identifierField": {
+          "$ref": "#/$defs/fieldName"
+        },
+        "logIndex": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "boundary": {
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "externalInfo": {
+          "type": "object"
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "The system category before the type simplification (set by migration)."
+        }
+      }
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "platformId"
+          ]
+        },
+        {
+          "required": [
+            "platform"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "platformId": {
+          "$ref": "#/$defs/id"
+        },
+        "platform": {
+          "$ref": "#/$defs/name"
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,49}$",
+          "description": "Coarse category: application, database, messaging, ... Technology details go in metadata."
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "dashboards": {
+          "$ref": "#/$defs/dashboards"
+        },
+        "metadata": {
+          "$ref": "#/$defs/systemMetadata"
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "entryPoint",
+        "systems"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "favorite": {
+          "type": "boolean",
+          "default": false
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          }
+        },
+        "entryPoint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "system",
+            "method",
+            "endpoint"
+          ],
+          "properties": {
+            "system": {
+              "$ref": "#/$defs/systemRef"
+            },
+            "method": {
+              "enum": [
+                "GET",
+                "POST",
+                "PUT",
+                "DELETE",
+                "PATCH"
+              ]
+            },
+            "endpoint": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        },
+        "systems": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/systemRef"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to",
+              "protocol"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/systemRef"
+              },
+              "to": {
+                "$ref": "#/$defs/systemRef"
+              },
+              "protocol": {
+                "enum": [
+                  "http",
+                  "grpc",
+                  "kafka",
+                  "sqs",
+                  "sns",
+                  "kinesis",
+                  "rabbitmq",
+                  "ibm_mq",
+                  "activemq",
+                  "database_write",
+                  "database_read",
+                  "service_mesh"
+                ]
+              },
+              "mode": {
+                "enum": [
+                  "sync",
+                  "async"
+                ],
+                "default": "sync"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "identifierField": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "response": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "successCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "errorCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "responseFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "correlationMapping": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "upstreamField",
+                  "downstreamField"
+                ],
+                "properties": {
+                  "upstreamField": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "downstreamField": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                }
+              },
+              "logHints": {
+                "type": "object"
+              },
+              "metadata": {
+                "$ref": "#/$defs/metadata"
+              }
+            }
+          }
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "dashboards": {
+          "$ref": "#/$defs/dashboards"
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
+        }
+      }
+    }
+  }
+}

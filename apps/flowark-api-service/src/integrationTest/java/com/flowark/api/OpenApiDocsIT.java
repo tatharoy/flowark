@@ -61,7 +61,7 @@ class OpenApiDocsIT extends AbstractApiIT {
             assertThat(tag.path("description").asText()).as("tag " + tag.get("name")).isNotBlank();
         }
         assertThat(names).containsExactly("Investigations", "Products", "Environments", "Tools", "Systems",
-                "Workflows", "Dashboard Links", "Setup Wizard", "Settings");
+                "Workflows", "Dashboard Links", "Setup Wizard", "Settings", "Schemas");
         Set<String> used = new HashSet<>();
         operations().forEach(op -> operation(op).get("tags").forEach(t -> used.add(t.asText())));
         assertThat(names).containsAll(used);

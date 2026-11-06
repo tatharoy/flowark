@@ -88,7 +88,9 @@ public class OpenApiConfig {
                         tag("Dashboard Links", "Bookmarks to existing dashboards and status pages, per system and "
                                 + "environment, optionally tagged to a workflow."),
                         tag("Setup Wizard", "Five-step first-run onboarding whose progress is saved on the server."),
-                        tag("Settings", "Configuration in three tiers: essential, analysis and advanced.")));
+                        tag("Settings", "Configuration in three tiers: essential, analysis and advanced."),
+                        tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
+                                + "definition document.")));
     }
 
     private static Tag tag(String name, String description) {

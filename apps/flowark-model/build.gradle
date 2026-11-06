@@ -29,7 +29,25 @@ dependencies {
     testImplementation libs.jackson.databind
     testImplementation libs.jackson.jsr310
     testImplementation libs.hibernate.validator
+    testImplementation libs.json.schema.validator
     testRuntimeOnly 'org.glassfish.expressly:expressly:5.0.0'
+}
+
+// The JSON Schema lives in docs/schema (single source) and is packaged into the jar so clients and the API can serve it.
+tasks.named('processResources') {
+    from(rootProject.file('docs/schema')) {
+        include '*.schema.json'
+        into 'schema'
+    }
+}
+
+// The example document is test data for the schema tests.
+sourceSets {
+    test {
+        resources {
+            srcDir rootProject.file('docs/schema/examples')
+        }
+    }
 }
 
 tasks.named('test') {
