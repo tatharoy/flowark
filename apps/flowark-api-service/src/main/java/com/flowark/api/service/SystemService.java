@@ -91,6 +91,16 @@ public class SystemService {
         return Pages.of(page, view::dto);
     }
 
+    /** Every system of the product ordered by name; used to export the product definition. */
+    @Transactional(readOnly = true)
+    public List<SystemDto> listAll(Long productId) {
+        products.require(productId);
+        View view = view(productId);
+        return systems.findByProductId(productId).stream()
+                .sorted(java.util.Comparator.comparing(s -> s.getName().toLowerCase(Locale.ROOT)))
+                .map(view::dto).toList();
+    }
+
     @Transactional(readOnly = true)
     public SystemDto get(Long productId, Long id) {
         return view(productId).dto(require(productId, id));

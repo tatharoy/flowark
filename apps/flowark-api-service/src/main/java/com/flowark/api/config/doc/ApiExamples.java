@@ -160,6 +160,55 @@ public final class ApiExamples {
               "selectedIndexes": [0]
             }""";
 
+    public static final String CONFIGURATION = """
+            {
+              "version": "flowark/v1",
+              "product": "Payments Platform",
+              "environments": [
+                { "name": "dev" },
+                { "name": "production", "multiRegion": true }
+              ],
+              "tools": [
+                {
+                  "name": "Splunk",
+                  "vendor": "splunk",
+                  "category": "logging",
+                  "urls": [
+                    { "environment": "dev", "baseUrl": "https://splunk-dev.example.com" },
+                    { "environment": "production", "baseUrl": "https://splunk.example.com" }
+                  ]
+                }
+              ],
+              "platforms": [
+                {
+                  "name": "Azure AKS cluster",
+                  "deploymentModel": "cloud",
+                  "provider": "azure",
+                  "type": "aks",
+                  "locations": [ { "name": "eastus", "default": true }, { "name": "northcentralus" } ],
+                  "attributes": [
+                    {
+                      "type": "logging",
+                      "fields": [
+                        { "environment": "production", "region": "eastus", "name": "kubernetes.cluster",
+                          "value": "aks-prod-eastus" },
+                        { "environment": "dev", "name": "kubernetes.cluster", "value": "aks-dev" }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "systems": [
+                {
+                  "name": "Payment API",
+                  "type": "application",
+                  "platform": "Azure AKS cluster",
+                  "attributes": [ { "tool": "Splunk", "fields": [ { "name": "kubernetes.namespace", "value": "payments" } ] } ],
+                  "metadata": { "owner": "Payments", "language": "Java", "identifierField": "orderId" }
+                }
+              ]
+            }""";
+
     public static final String INVESTIGATION_A = """
             {
               "identifier": "ord-2026-7f3a",

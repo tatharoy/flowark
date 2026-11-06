@@ -91,6 +91,15 @@ public class WorkflowService {
                 w -> mapper.toSummary(w, names.get(w.getEntrySystemId())));
     }
 
+    /** Every workflow of the product in full, ordered by name; used to export the product definition. */
+    @Transactional(readOnly = true)
+    public List<WorkflowDetailDto> listAll(Long productId) {
+        products.require(productId);
+        return workflows.findByProductId(productId).stream()
+                .sorted(java.util.Comparator.comparing(w -> w.getName().toLowerCase(Locale.ROOT)))
+                .map(this::detail).toList();
+    }
+
     @Transactional(readOnly = true)
     public WorkflowDetailDto get(Long productId, Long id) {
         return detail(require(productId, id));

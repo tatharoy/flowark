@@ -6,6 +6,7 @@ import com.flowark.api.domain.model.Environment;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.repository.ToolRepository;
 import com.flowark.api.support.JsonSupport;
+import com.flowark.api.support.Suggestions;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.context.AttributeEntry;
@@ -124,7 +125,8 @@ public class AttributeSupport {
                 () -> new BadRequestException(path + ": tool " + id + " does not belong to this product"));
         String cleaned = TextSanitizer.clean(name);
         Tool byName = cleaned == null ? null : tools.findByProductIdAndNameIgnoreCase(productId, cleaned).orElseThrow(
-                () -> new BadRequestException(path + ": unknown tool '" + cleaned + "'"));
+                () -> new BadRequestException(path + ": unknown tool '" + cleaned + "'" + Suggestions.hint(cleaned,
+                        tools.findByProductIdOrderByNameAsc(productId).stream().map(Tool::getName).toList())));
         if (byId != null && byName != null && !byId.getId().equals(byName.getId())) {
             throw new BadRequestException(path + ": toolId " + id + " and tool '" + cleaned + "' are different tools");
         }
@@ -136,7 +138,8 @@ public class AttributeSupport {
                 () -> new BadRequestException(path + ": environment " + id + " does not belong to this product"));
         String cleaned = TextSanitizer.clean(name);
         Environment byName = cleaned == null ? null : environments.findByName(productId, cleaned).orElseThrow(
-                () -> new BadRequestException(path + ": unknown environment '" + cleaned + "'"));
+                () -> new BadRequestException(path + ": unknown environment '" + cleaned + "'" + Suggestions.hint(cleaned,
+                        environments.list(productId).stream().map(Environment::getName).toList())));
         if (byId != null && byName != null && !byId.getId().equals(byName.getId())) {
             throw new BadRequestException(path + ": environmentId " + id + " and environment '" + cleaned
                     + "' are different environments");

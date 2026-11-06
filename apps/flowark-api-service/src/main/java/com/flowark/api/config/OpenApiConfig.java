@@ -91,6 +91,8 @@ public class OpenApiConfig {
                                 + "connections. Supports JSON import and a topology view."),
                         tag("Setup Wizard", "Five-step first-run onboarding whose progress is saved on the server."),
                         tag("Settings", "Configuration in three tiers: essential, analysis and advanced."),
+                        tag("Configuration", "Export, check and apply everything configured for a product as one "
+                                + "JSON document (environments, tools, platforms, systems, workflows)."),
                         tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
                                 + "definition document.")));
     }
@@ -193,6 +195,11 @@ public class OpenApiConfig {
                     "payment"}),
             Map.entry("file", new String[] {"The file to import: .csv, .xlsx, .json, .yaml or .yml, at most 5 MB "
                     + "and 5,000 rows. The first row of a table is the header.", null}),
+            Map.entry("mode", new String[] {"How to apply: `merge` (default) creates and updates; `sync` also "
+                    + "deletes what the document leaves out and needs `prune=true`.", "merge"}),
+            Map.entry("dryRun", new String[] {"When true nothing is written and the plan is returned.", "true"}),
+            Map.entry("prune", new String[] {"Confirms that `mode=sync` may delete items the document leaves out.",
+                    "false"}),
             Map.entry("duplicatePolicy", new String[] {"What to do with rows that already exist: `skip` (default) "
                     + "or `update`.", "skip"}));
 

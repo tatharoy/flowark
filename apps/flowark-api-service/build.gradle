@@ -30,6 +30,7 @@ dependencies {
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
     implementation libs.poi.ooxml
     implementation libs.springdoc.openapi
+    implementation libs.json.schema.validator
     implementation 'org.hibernate.orm:hibernate-community-dialects'
 
     runtimeOnly 'com.h2database:h2'
