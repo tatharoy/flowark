@@ -118,6 +118,13 @@ The wireframe file is attached to this project as `flowark-mvp-wireframes.html`.
 
 ## Product Requirements
 
+> **Update (product definition model).** Systems now belong to **platforms** and carry a coarse `type` plus free-form
+> `metadata`; environments of a system come from its platform; search links are filtered by typed **attributes**
+> (per tool type or tool, environment and region); static dashboards are embedded on systems, platforms, workflows and
+> the product; and a whole product can be exported, checked and applied as one JSON document. This changes PR-04 to
+> PR-07, PR-13, PR-14 and PR-15. See `decisions.md` ("Product definition model") for the rules.
+
+
 Each requirement is a business-level specification of a capability Flowark must deliver in the MVP. Requirements are numbered PR-01 through PR-16.
 
 ---
@@ -328,6 +335,8 @@ Each requirement is a business-level specification of a capability Flowark must 
 
 ### PR-13: Dashboard Links Registry
 
+> Replaced by embedded `dashboards[]` (see the update above); the scenarios below still describe the behaviour.
+
 **Description:** A user can register links to existing APM dashboards, Grafana boards, status pages, and vendor health URLs so that anyone investigating an issue can jump to the relevant dashboard.
 
 **Input:** Dashboard name, URL, the system it belongs to, the environment, the tool type, an optional workflow tag (to associate the dashboard with a specific workflow), and an optional description.
@@ -343,6 +352,8 @@ Each requirement is a business-level specification of a capability Flowark must 
 ---
 
 ### PR-14: Dashboard Links — Bulk Import
+
+> Replaced by importing a product definition document (`PUT .../configuration`), which carries dashboards.
 
 **Description:** A user can import multiple dashboard links at once from a structured file.
 

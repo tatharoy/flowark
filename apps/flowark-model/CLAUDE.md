@@ -7,16 +7,20 @@ Contracts-only Java 21 library. Produces `flowark-model.jar` (group `com.flowark
 - Java records only. No logic, no Spring, JPA or Lombok. Allowed runtime deps: `jackson-annotations`, `jakarta.validation-api`, `swagger-annotations-jakarta` (annotations only; keep its version equal to the one springdoc brings).
 - Every record needs a class-level `@Schema(description = ...)` and every component `@Schema(description = ..., example = ...)` (objects and enums may omit the example). The API's `OpenApiDocsIT` fails when one is missing. Say what the field means, its constraints and who sets it, not just its name.
 - JSON is camelCase (Jackson default); no naming strategy.
-- Changes are additive. Never rename or remove a field once published.
+- Changes are additive. Never rename or remove a field once published (the v0.2 product definition redesign was the one deliberate exception).
 - Every DTO needs a golden JSON fixture in `src/test/resources/contracts/` and a round-trip test. Every request record needs validation tests.
 - Validators here are structural only (blank, size, URL shape, "at least one of identifier/workflowId/systemId"). Cross-entity checks (system exists, name unique) live in the API.
 
 ## Package `com.flowark.model`
 
-- `enums`: SystemType, Boundary, Protocol, ConnectionMode, HttpMethod, ToolCategory, ToolVendor, InvestigationResultMode (A/B/C), DuplicatePolicy, ThemeMode
+- `enums`: Boundary, Protocol, ConnectionMode, HttpMethod, ToolCategory (incl. `other`), InvestigationMode, InvestigationResultMode (A/B/C), DeploymentModel, CloudProvider, PlatformType, ConfigurationMode, ChangeAction, DefinitionKind, DuplicatePolicy, ThemeMode
 - `common`: PageResponse, ErrorResponse + FieldErrorDetail, ImportValidationSummary
-- `product`, `environment`, `tool`, `system`, `workflow` (EntryPoint, ConnectionDto, RequestSpec, ResponseSpec, CorrelationMapping, LogHints), `topology` (layout only), `dashboardlink`, `investigation`, `setup`, `settings`
+- `product`, `environment`, `tool`, `platform` (Location), `system`, `workflow` (EntryPoint, ConnectionDto, RequestSpec, ResponseSpec, CorrelationMapping, LogHints), `topology` (layout only), `context` (AttributeEntry, AttributeField, Dashboard, ContextField, ContextPreview), `configuration` (ConfigurationPlan, ConfigurationChange, ConfigurationIssue), `investigation`, `setup`, `settings`
 - `validation`: custom constraints (`@AtLeastOneOf`, `@ValidHttpUrl`)
+
+## Product definition schema
+
+`docs/schema/product-definition-v1.schema.json` is copied into the jar (`schema/`) at build time and the examples in `docs/schema/examples` are test resources; `ProductDefinitionSchemaTest` validates the example and rejects typical mistakes. Change the schema and the records together.
 
 ## Commands
 

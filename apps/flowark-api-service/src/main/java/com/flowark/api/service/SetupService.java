@@ -1,15 +1,18 @@
 package com.flowark.api.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.flowark.api.definition.ProductDefinitionStore;
 import com.flowark.api.domain.model.Product;
-import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.repository.ProductRepository;
-import com.flowark.api.domain.repository.ToolRepository;
 import com.flowark.api.support.JsonSupport;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ConflictException;
 import com.flowark.model.common.FieldErrorDetail;
-import com.flowark.model.enums.ToolCategory;
+import com.flowark.model.configuration.ConfigurationPlan;
+import com.flowark.model.enums.ConfigurationMode;
 import com.flowark.model.environment.EnvironmentDto;
 import com.flowark.model.setup.SetupData;
 import com.flowark.model.setup.SetupStateDto;
@@ -17,14 +20,11 @@ import com.flowark.model.setup.SetupStepRequest;
 import com.flowark.model.setup.ToolSelection;
 import com.flowark.model.setup.ValidateToolRequest;
 import com.flowark.model.setup.ValidationResultDto;
-import com.flowark.model.tool.ToolEnvironmentDto;
-import com.flowark.model.tool.ToolRequest;
 import com.flowark.model.validation.ValidHttpUrlValidator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,18 +40,16 @@ public class SetupService {
 
     private final ProductService products;
     private final ProductRepository productRepository;
-    private final ToolRepository tools;
-    private final ToolService toolService;
+    private final ProductDefinitionStore definitions;
     private final EnvironmentService environmentService;
     private final JsonSupport json;
     private final ValidHttpUrlValidator urlValidator = new ValidHttpUrlValidator();
 
-    public SetupService(ProductService products, ProductRepository productRepository, ToolRepository tools,
-                        ToolService toolService, EnvironmentService environmentService, JsonSupport json) {
+    public SetupService(ProductService products, ProductRepository productRepository,
+                        ProductDefinitionStore definitions, EnvironmentService environmentService, JsonSupport json) {
         this.products = products;
         this.productRepository = productRepository;
-        this.tools = tools;
-        this.toolService = toolService;
+        this.definitions = definitions;
         this.environmentService = environmentService;
         this.json = json;
     }
@@ -92,39 +90,74 @@ public class SetupService {
         if (productRepository.existsByNameIgnoreCaseAndIdNot(name, productId)) {
             throw new ConflictException("A product named '" + name + "' already exists");
         }
-        product.setName(name);
-        product.setInvestigationModeDefault(data.defaultMode());
+        applyDefinition(productId, name, data);
 
-        List<EnvironmentDto> existingEnvs = environmentService.list(productId);
-        List<Long> envIds = existingEnvs.isEmpty()
-                ? List.of(environmentService.findOrCreate(productId, DEFAULT_ENVIRONMENT).getId())
-                : existingEnvs.stream().map(EnvironmentDto::id).toList();
-        Long firstToolId = null;
-        for (ToolSelection selection : data.tools()) {
-            String toolName = TextSanitizer.clean(selection.name());
-            List<ToolEnvironmentDto> toolEnvs = envIds.stream()
-                    .map(id -> new ToolEnvironmentDto(id, selection.baseUrl().trim())).toList();
-            ToolRequest request = new ToolRequest(toolName, ToolCategory.LOGGING, selection.vendor(), null, null, null,
-                    null, null, toolEnvs);
-            Optional<Tool> existing = tools.findByProductIdAndNameIgnoreCase(productId, toolName);
-            Long toolId = existing.isPresent()
-                    ? toolService.update(productId, existing.get().getId(), request).id()
-                    : toolService.create(productId, request).id();
-            if (firstToolId == null) {
-                firstToolId = toolId;
-            }
-        }
-        if (product.getDefaultToolId() == null || tools.findByIdAndProductId(product.getDefaultToolId(), productId).isEmpty()) {
-            product.setDefaultToolId(firstToolId);
-        }
+        List<EnvironmentDto> envs = environmentService.list(productId);
         if (product.getDefaultEnvironmentId() == null) {
-            product.setDefaultEnvironmentId(envIds.get(0));
+            product.setDefaultEnvironmentId(envs.get(0).id());
         }
         product.setSetupCompleted(true);
         SetupStateDto done = new SetupStateDto(LAST_STEP, true, data);
         product.setSetupState(json.write(done));
         productRepository.save(product);
         return done;
+    }
+
+    /**
+     * The wizard builds a product definition from what it collected and applies it like any other definition: the
+     * current definition is exported, the wizard's tools and name are merged in, and the result is applied with
+     * mode merge, so everything the wizard does not ask about is left as it was.
+     */
+    private void applyDefinition(Long productId, String name, SetupData data) {
+        ObjectNode document = definitions.load(productId);
+        document.put("product", name);
+        document.put("investigationModeDefault", data.defaultMode());
+        ArrayNode envs = document.withArray("environments");
+        if (envs.isEmpty()) {
+            envs.addObject().put("name", DEFAULT_ENVIRONMENT);
+        }
+        ArrayNode toolNodes = document.withArray("tools");
+        String firstTool = null;
+        for (ToolSelection selection : data.tools()) {
+            String toolName = TextSanitizer.clean(selection.name());
+            ObjectNode tool = findByName(toolNodes, toolName);
+            if (tool == null) {
+                tool = toolNodes.addObject();
+                tool.put("name", toolName);
+                tool.put("category", "logging");
+            }
+            tool.put("vendor", selection.vendor().trim());
+            ArrayNode urls = tool.putArray("urls");
+            for (JsonNode env : envs) {
+                ObjectNode url = urls.addObject();
+                if (env.has("id")) {
+                    url.put("environmentId", env.get("id").asLong());
+                } else {
+                    url.put("environment", env.get("name").asText());
+                }
+                url.put("baseUrl", selection.baseUrl().trim());
+            }
+            if (firstTool == null) {
+                firstTool = toolName;
+            }
+        }
+        if (!document.has("defaultToolId") && firstTool != null) {
+            document.put("defaultTool", firstTool);
+        }
+        ConfigurationPlan plan = definitions.save(productId, document, ConfigurationMode.MERGE, false, false);
+        if (!plan.valid()) {
+            throw new BadRequestException("The wizard data could not be applied", plan.errors().stream()
+                    .map(e -> new FieldErrorDetail(e.pointer(), e.message())).toList());
+        }
+    }
+
+    private static ObjectNode findByName(ArrayNode nodes, String name) {
+        for (JsonNode node : nodes) {
+            if (node.get("name").asText().equalsIgnoreCase(name)) {
+                return (ObjectNode) node;
+            }
+        }
+        return null;
     }
 
     /**

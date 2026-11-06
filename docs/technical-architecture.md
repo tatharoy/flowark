@@ -313,6 +313,31 @@ A tool does **not** carry an identifier field or a log index. Those are properti
 | created\_at | TIMESTAMP | NOT NULL, DEFAULT NOW() | Session start time |
 | completed\_at | TIMESTAMP |  | Session completion time |
 
+
+> **Update (product definition model).** Section 4.1 and sections 5.3, 5.4 and 5.6 predate the platform model. The
+> current schema is migrations V1 to V4, the current API is the OpenAPI spec (`/v3/api-docs`), and the current rules are in
+> `decisions.md` ("Product definition model"). In short: `platforms` is a new table; systems reference one platform;
+> `systems.type`, `attributes`, `dashboards` and `metadata` carry what separate columns used to; `dashboard_links` is
+> unused; products, environments, tools and workflows gained `attributes` / `metadata` (and `dashboards`) JSON columns.
+
+### 4.4 Product Definition Document
+
+One JSON document (`flowark/v1`) describes a product: `environments`, `tools`, `platforms`, `systems`, `workflows`,
+plus product-level `attributes`, `dashboards` and `metadata`. Its JSON Schema is `docs/schema/product-definition-v1.schema.json`
+(packaged in the model jar, served at `GET /api/v1/schemas/product-definition`). It is the unit that is exported, validated
+and applied (`/configuration`), and it is storage neutral: the `ProductDefinitionStore` port has one relational adapter
+today, and a document database would keep one JSON per product with a version for optimistic locking.
+
+Resolution of a link for system S in environment E (optional region R, optional workflow W):
+
+1. S is available in E when its platform exists in E (no list = everywhere).
+2. Covering tools are those named in S's and its platform's `attributes`, else the product's default tool (not for external systems).
+3. For each tool, attribute fields are merged by name over the layers environment, platform, product, system, workflow (later wins).
+   Within a layer: tool-bound beats type-only beats untyped, then environment+region beats environment beats unscoped.
+4. The region (multi-region environments only) is the requested one or the platform's default location.
+5. The vendor adapter renders the merged fields as filter clauses into the `{{filters}}` template token; the same fields are
+   available as `{{attr.<name>}}` and are returned as `context` in the result.
+
 ### 4.2 Topology JSON Schema
 
 The `topology` column in the `workflows` table stores React Flow layout data. JSON fields use `camelCase` naming convention throughout the API and storage layer.

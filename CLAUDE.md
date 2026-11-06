@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `docs/prd.md` — product requirements (PR-01..PR-16). Authority for behaviour.
 - `docs/technical-architecture.md` — stack, schema, API, deployment. Authority for structure.
-- `docs/decisions.md` — resolutions where the two conflict, plus implementation decisions. Read before implementing; it overrides both docs.
+- `docs/decisions.md` — resolutions where the two conflict, plus implementation decisions and the **product definition model** (platforms, attributes, regions, the `/configuration` API). Read before implementing; it overrides both docs.
+- `docs/schema/product-definition-v1.schema.json` (+ `examples/`) — JSON Schema of the product definition document; packaged in the model jar.
 
 Each app folder has its own `CLAUDE.md` with module-specific rules and test scenarios.
 
@@ -14,6 +15,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 
 - `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
 - `apps/flowark-web` is empty. No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
+- The API models a product as environments, tools, platforms, systems (each on one platform) and workflows with typed `attributes`, embedded `dashboards` and `metadata`; the whole product can be exported/validated/applied as one JSON document (`/configuration`).
 - Not implemented on purpose (out of MVP): AI calls, auth, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
 
 ## Product principles that constrain code
@@ -35,6 +37,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - JSON is **camelCase**, DB columns `snake_case`, Java fields `camelCase`. Enum wire values are lowercase (`message_broker`), HTTP methods uppercase.
 - Paths: `/api/v1/products/{productId}/...` (products at `/api/v1/products`).
 - Error envelope: `{timestamp, status, error, message, details:[{field,message}]}` (type in the model). Unexpected errors return a generic 500 with no internals.
+- Systems carry a coarse lowercase `type` (`application`, `database`, `messaging`...); owner, language, framework, `identifierField`, `logIndex`, `boundary` and the like are free-form `metadata`. Environments and platforms are read through `EnvironmentCatalog` / `PlatformCatalog` only (`ArchitectureTest`).
 - Pagination: only systems and workflows are paged, with optional `?page=0&size=20&sort=name,asc` (size capped at 200; sort fields are whitelisted per resource). Products, environments, tools and dashboard links return plain lists (products by name, environments in creation order).
 - Controllers are thin, services hold logic, entities never leave the service layer; `DtoMapper` converts entities to model DTOs.
 - **TDD for the API**: scenarios come from the PRD; unit tests `*Test` (`src/test`), integration tests `*IT` (`src/integrationTest`, full Spring context on H2; `SqliteIT` on SQLite). Test names use `shouldXxx`.
@@ -47,6 +50,8 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 Tests (unit + integration), JaCoCo 80% line coverage on `service`/`deeplink`/`importing`, Checkstyle (`config/checkstyle`), SpotBugs with Find Security Bugs (`config/spotbugs`). All must pass; no warnings are tolerated.
 
 ## Gotchas (tooling)
+
+- **Python and PowerShell heredocs:** pasting Java with quotes through a shell heredoc breaks easily. For multi-line edits write a script file with the editor tools and run it; open files with `os.path.join` absolute paths (relative paths after `os.chdir` failed with `Errno 22`).
 
 - **Windows file writes:** use the editor tools. Never write source with PowerShell 5.1 `Set-Content`/`Out-File -Encoding utf8`: it adds a BOM and javac fails with `illegal character: '﻿'`. In scripts use `[IO.File]::WriteAllText(path, text, (New-Object Text.UTF8Encoding $false))`.
 - **Static analysis noise:** `The following errors occurred during analysis: CorsRegistryCORSDetector` is a known Find Security Bugs crash on `WebConfig` and is harmless. Real findings fail the build; read them in `apps/*/build/reports/spotbugs/<sourceSet>.xml` (the console only says "exit code 3").

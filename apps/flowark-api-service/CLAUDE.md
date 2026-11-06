@@ -6,15 +6,18 @@ Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...`. Dep
 
 1. Pick a PRD requirement; write its scenarios as failing tests (names `shouldXxx`).
 2. Implement the minimum to pass; refactor.
-3. Levels: unit tests in `src/test` (`LinkRendererTest`, `DeepLinkEngineTest`, `TabularReaderTest`, `TopologyLayouterTest`, `SupportTest`); integration tests in `src/integrationTest` extending `AbstractApiIT` (full context, MockMvc, each test rolls back): `FoundationIT`, `SystemIT`, `WorkflowIT`, `DashboardLinkIT`, `InvestigationIT`, `SetupSettingsIT`, `HardeningIT`, and `SqliteIT` (same flows on the `sqlite` profile).
+3. Levels: unit tests in `src/test` (`LinkRendererTest`, `DeepLinkEngineTest`, `TabularReaderTest`, `TopologyLayouterTest`, `SupportTest`); integration tests in `src/integrationTest` extending `AbstractApiIT` (full context, MockMvc, each test rolls back): `FoundationIT`, `PlatformIT`, `SystemIT`, `WorkflowIT`, `InvestigationIT`, `ContextIT`, `ConfigurationIT`, `ConfigurationAtomicityIT`, `MigrationIT`, `SetupSettingsIT`, `HardeningIT`, and `SqliteIT` (same flows on the `sqlite` profile).
 4. Coverage gate: 80% lines on `service`, `deeplink`, `importing` (currently about 95-100%). `./gradlew check` also runs Checkstyle and SpotBugs/Find Security Bugs.
 
 ## Layout (`com.flowark.api`)
 
 - `config` — CORS, `SecurityHeadersFilter`, `OpenApiConfig` (API overview and quick start, tag descriptions, shared error responses, parameter descriptions) and `config/doc` (`@Errors`, `ApiExamples`)
+- `catalog` — `EnvironmentCatalog` / `PlatformCatalog` ports and relational implementations; the only readers of those tables besides `EnvironmentService` / `PlatformService` (`ArchitectureTest`)
+- `definition` — the product definition document: `ProductDefinitionStore` port + relational adapter, `DefinitionExporter`, `DefinitionApplier`, `DefinitionSchemaValidator`
+- `migration` and `db/migration/*` Java classes — the V4 data migration (shared logic, one thin class per database folder)
 - `domain/model`, `domain/repository` — JPA entities (JSON fields kept as TEXT and (de)serialised by `JsonSupport`), Spring Data repos
 - `service` — all business logic; never touches HTTP
-- `deeplink` — `DeepLinkEngine`, `LinkRenderer` (`{{var}}`, URL-encoded, unresolved vars flagged), `adapter/VendorAdapters` (one bean per `ToolVendor`)
+- `deeplink` — `DeepLinkEngine`, `LinkRenderer` (`{{var}}`, URL-encoded, unresolved vars flagged), `adapter/VendorAdapters` (one bean per vendor key, with filter clause syntax)
 - `importing` — `TabularReader` (CSV/XLSX/JSON/YAML into rows); each service validates rows, reports a summary, and commits in a separate call
 - `support` — `JsonSupport`, `TextSanitizer`, `SecretCipher`
 - `web` — thin controllers, `DtoMapper`, `GlobalExceptionHandler` (404/409/400/500 to model `ErrorResponse`)
@@ -26,8 +29,13 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 
 ## Gotchas (learned the hard way)
 
+- **Rollback is invisible inside `@Transactional` tests.** `AbstractApiIT` wraps each test in a transaction, so a service that marks the transaction rollback-only (dry run, failed apply) still shows its writes to the test. Tests that check atomicity or dry runs must not be transactional: see `ConfigurationAtomicityIT` (own cleanup in `@AfterEach`).
+- **SQLite returns `Integer` for integer columns** from `ResultSet.getObject`; read ids with `getLong` + `wasNull` (the V4 migration had a `ClassCastException`). `MigrationIT` upgrades a V2 database with data on both H2 and SQLite.
+- **Flyway 11 `JavaMigration` has no `isUndo`/`isBaselineMigration`.** The migration classes live in `db.migration.h2` / `db.migration.sqlite` (Flyway scans one package per location).
+- **Find Security Bugs also flags tests:** hard-coded `"sa"`/empty passwords and SQL built by concatenation. Use constant SQL and `USER=sa` in the H2 URL.
+
 - **Child collections are synced in place**, never `clear()` then re-add. Hibernate inserts before it deletes, so re-adding the same (tool, environment), (workflow, system) or connection key violates the unique constraint. See `ToolService.replaceEnvironments` and `WorkflowService.syncSystems`/`syncConnections`.
-- **Do not rely on database `ON DELETE` cascades for behaviour.** Integration tests share one persistence context per test, so cascaded rows look stale. Unlink explicitly with `@Modifying(clearAutomatically = true, flushAutomatically = true)` queries (`DashboardLinkRepository.untagWorkflow`, `deleteBySystemId`); this also keeps H2 and SQLite identical.
+- **Do not rely on database `ON DELETE` cascades for behaviour.** Integration tests share one persistence context per test, so cascaded rows look stale. Unlink explicitly (or with `@Modifying(clearAutomatically = true, flushAutomatically = true)` queries); this also keeps H2 and SQLite identical.
 - **Test database isolation:** all contexts using the default URL share the in-memory H2 `flowark`. `AbstractApiIT` sets `flowark.seed.enabled=false`; any test that needs seeded data must use its own database URL (see `SeedIT`).
 - **Pageable needs `@ParameterObject`**, otherwise Swagger UI shows one required object and sends `sort=["name"]`, which the sort whitelist rejects. Sort fields are whitelisted in each controller through `Sorts.allow`.
 - **OpenAPI parameter examples must match the schema type** (array parameters need an array example, integers a number). Otherwise Swagger UI logs `Could not parse parameter value string as JSON Object or JSON Array` and "Execute" spins forever without sending a request. `OpenApiConfig.typedExample` handles it and `OpenApiDocsIT` checks it; after changing parameter docs, click Execute in Swagger UI once.
@@ -43,6 +51,9 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 - Missing correlation mapping is a non-blocking warning.
 - A system in any workflow cannot be deleted (409, message lists workflow names). Deleting a workflow never touches systems.
 - Workflow import: array only; systems not in inventory are flagged, never auto-created; partial selection works.
+- A system runs on one platform and is available in the platform's environments (none listed = all). Attribute entries, dashboards and metadata are stored with ids (names are resolved on write by `AttributeSupport`).
+- Link building is `ContextResolver` (layers, specificity, regions) + `DeepLinkEngine` (`{{filters}}`, `{{attr.x}}`); external systems are not searched unless a tool is named; the product default tool covers systems that name none.
+- Configuration API: `PUT /configuration` applies a document in one transaction (`merge` or `sync`+`prune`, `dryRun`); the plan is the diff of the exported document before and after. `validate` and dry runs roll back.
 - Investigation: environment mandatory, at least one of identifier/workflow/system; mode A/B/C derived; Login URL is the tool's base URL for the selected environment; unlinkable systems go to `missingLinks`; results under 2 s.
 
 ## Test scenario catalog (from PRD v2)
@@ -58,8 +69,8 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 - **PR-10 AI prompt**: shouldReturnPromptRequestingJsonArray, shouldDescribeEnrichedConnectionSchema
 - **PR-11 topology**: shouldIncludeEveryNodeAndEdge, shouldMarkEntryPoint, shouldFlagEdgesWithoutCorrelation
 - **PR-12 edit/delete workflow**: shouldUpdateWorkflowKeepingConnections, shouldDeleteWorkflowLeavingSystems
-- **PR-13 dashboard links**: shouldCreateLinkWithSystemAndEnvironment, shouldRejectInvalidUrl, shouldTagLinkToWorkflow, shouldEditAndRemoveLink
-- **PR-14 import links**: shouldImportYamlJsonCsvXlsx, shouldReportErrorsAndDuplicates, shouldAssociateCorrectSystem
+- **PR-13/14 dashboards** (embedded now): `SystemIT`, `InvestigationIT` (shouldReturnWorkflowHealthTableForModeC...) and `ConfigurationIT`
+- **Definition model**: `PlatformIT`, `ContextIT` (layers, regions, exclusions), `ConfigurationIT`/`ConfigurationAtomicityIT` (export, round trip, plan, prune), `MigrationIT`
 - **PR-01 mode A**: shouldReturnLinkPerSystemInScope, shouldPrefillIdentifierTimeRangeEnvironment, shouldIncludeLoginUrl, shouldListTaggedDashboardLinks, shouldReportSystemsWithoutTool
 - **PR-02 mode B**: shouldReturnSingleAggregatedLink, shouldFailWhenNoToolConfigured
 - **PR-03 mode C**: shouldListEverySystemInWorkflow, shouldMarkSystemsWithoutDashboardLink, shouldUseSelectedEnvironmentLinks, shouldNotListSystemsOutsideWorkflow
