@@ -7,7 +7,6 @@ import com.flowark.api.domain.model.Connection;
 import com.flowark.api.domain.model.SystemEntity;
 import com.flowark.api.domain.model.Workflow;
 import com.flowark.api.domain.model.WorkflowSystem;
-import com.flowark.api.domain.repository.DashboardLinkRepository;
 import com.flowark.api.domain.repository.SystemRepository;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.support.JsonSupport;
@@ -64,20 +63,20 @@ public class WorkflowService {
     private final ProductService products;
     private final WorkflowRepository workflows;
     private final SystemRepository systems;
-    private final DashboardLinkRepository dashboardLinks;
+    private final AttributeSupport attributes;
     private final JsonSupport json;
     private final ObjectMapper objectMapper;
     private final DtoMapper mapper;
     private final Validator validator;
 
     public WorkflowService(ProductService products, WorkflowRepository workflows, SystemRepository systems,
-                           DashboardLinkRepository dashboardLinks, JsonSupport json, ObjectMapper objectMapper,
+                           AttributeSupport attributes, JsonSupport json, ObjectMapper objectMapper,
                            DtoMapper mapper, Validator validator) {
         this.validator = validator;
         this.products = products;
         this.workflows = workflows;
         this.systems = systems;
-        this.dashboardLinks = dashboardLinks;
+        this.attributes = attributes;
         this.json = json;
         this.objectMapper = objectMapper;
         this.mapper = mapper;
@@ -128,7 +127,6 @@ public class WorkflowService {
 
     public void delete(Long productId, Long id) {
         require(productId, id);
-        dashboardLinks.untagWorkflow(id);
         workflows.deleteById(id);
         workflows.flush();
     }
@@ -166,7 +164,7 @@ public class WorkflowService {
             double[] position = auto.get(s.getId());
             double x = layout != null ? layout.x() : position[0];
             double y = layout != null ? layout.y() : position[1];
-            nodes.add(new TopologyNode(s.getId(), s.getName(), s.getType(), s.getBoundary(), entry,
+            nodes.add(new TopologyNode(s.getId(), s.getName(), s.getType(), mapper.boundary(s), entry,
                     entry ? workflow.getEntryMethod().name() : null, entry ? workflow.getEntryEndpoint() : null, x, y));
         }
         List<TopologyEdge> topologyEdges = detail.connections().stream()
@@ -339,7 +337,7 @@ public class WorkflowService {
             }
         }
         return new WorkflowRequest(item.name(), item.description(), entry, item.favorite(), item.tags(), ids,
-                connections, null);
+                connections, null, null, null, null);
     }
 
     private Map<String, SystemEntity> inventory(Long productId) {
@@ -380,6 +378,16 @@ public class WorkflowService {
         if (request.topology() != null) {
             validateLayout(request.topology(), byId.keySet());
             workflow.setTopology(json.write(request.topology()));
+        }
+        if (request.attributes() != null) {
+            workflow.setAttributes(attributes.store(attributes.normalize(productId, request.attributes(), null)));
+        }
+        if (request.dashboards() != null) {
+            workflow.setDashboards(attributes.store(
+                    attributes.normalizeDashboards(productId, request.dashboards(), null)));
+        }
+        if (request.metadata() != null) {
+            workflow.setMetadata(mapper.writeMetadata(request.metadata()));
         }
     }
 

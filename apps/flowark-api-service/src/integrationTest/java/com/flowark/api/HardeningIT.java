@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.product.ProductRequest;
 import com.flowark.model.workflow.WorkflowImportRequest;
 import java.nio.charset.StandardCharsets;
@@ -58,7 +57,7 @@ class HardeningIT extends AbstractApiIT {
     void shouldTreatSearchInputAsDataNotQuerySyntax() throws Exception {
         long productId = product("P");
         long env = environment(productId, "production");
-        system(productId, "Payments", SystemType.MICROSERVICE, null, env);
+        systemInEnv(productId, "Payments", "application", null, env);
         mvc.perform(get("/api/v1/products/" + productId + "/systems").param("q", "' OR '1'='1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements", is(0)));
         mvc.perform(get("/api/v1/products/" + productId + "/systems").param("q", "%"))
@@ -82,7 +81,8 @@ class HardeningIT extends AbstractApiIT {
     void shouldReportOverlongImportedValuesAsRowErrors() throws Exception {
         long productId = product("P");
         long env = environment(productId, "production");
-        String csv = "name,type,environments\n" + "x".repeat(300) + ",microservice,production\nOk,database,production\n";
+        platform(productId, "P1", env);
+        String csv = "name,type,platform\n" + "x".repeat(300) + ",application,P1\nOk,database,P1\n";
         MockMultipartFile file = new MockMultipartFile("file", "s.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
         mvc.perform(multipart("/api/v1/products/" + productId + "/systems/import/validate").file(file))
                 .andExpect(jsonPath("$.validRows", is(1))).andExpect(jsonPath("$.errors", hasSize(1)))
@@ -96,7 +96,7 @@ class HardeningIT extends AbstractApiIT {
     void shouldFlagOverlongImportedWorkflowNames() throws Exception {
         long productId = product("P");
         long env = environment(productId, "production");
-        system(productId, "Api", SystemType.MICROSERVICE, null, env);
+        systemInEnv(productId, "Api", "application", null, env);
         String json = "[{\"name\":\"" + "w".repeat(300) + "\",\"entryPoint\":{\"system\":\"Api\",\"method\":\"GET\","
                 + "\"endpoint\":\"/x\"},\"systems\":[\"Api\"]}]";
         postJson("/api/v1/products/" + productId + "/workflows/import", new WorkflowImportRequest(json, null))
@@ -109,7 +109,8 @@ class HardeningIT extends AbstractApiIT {
     void shouldClearTheProductDefaultEnvironmentWhenItIsDeleted() throws Exception {
         long productId = product("P");
         long env = environment(productId, "production");
-        putJson("/api/v1/products/" + productId, new ProductRequest("P", null, env, null)).andExpect(status().isOk())
+        putJson("/api/v1/products/" + productId, new ProductRequest("P", null, env, null, null, null, null, null))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultEnvironmentId", is((int) env)));
         mvc.perform(delete("/api/v1/products/" + productId + "/environments/" + env)).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/products/" + productId)).andExpect(jsonPath("$.defaultEnvironmentId").doesNotExist());
@@ -120,9 +121,9 @@ class HardeningIT extends AbstractApiIT {
         long first = product("First");
         long second = product("Second");
         long foreignEnv = environment(second, "production");
-        putJson("/api/v1/products/" + first, new ProductRequest("First", null, foreignEnv, null))
+        putJson("/api/v1/products/" + first, new ProductRequest("First", null, foreignEnv, null, null, null, null, null))
                 .andExpect(status().isBadRequest());
-        putJson("/api/v1/products/" + first, new ProductRequest("First", null, null, 12345L))
+        putJson("/api/v1/products/" + first, new ProductRequest("First", null, null, 12345L, null, null, null, null))
                 .andExpect(status().isBadRequest());
     }
 
@@ -130,7 +131,7 @@ class HardeningIT extends AbstractApiIT {
     void shouldBlockDeletingAProductThatStillHasSystems() throws Exception {
         long productId = product("P");
         long env = environment(productId, "production");
-        long sys = system(productId, "Api", SystemType.MICROSERVICE, null, env);
+        long sys = systemInEnv(productId, "Api", "application", null, env);
         mvc.perform(delete("/api/v1/products/" + productId)).andExpect(status().isConflict());
         mvc.perform(delete("/api/v1/products/" + productId + "/systems/" + sys)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/v1/products/" + productId)).andExpect(status().isNoContent());

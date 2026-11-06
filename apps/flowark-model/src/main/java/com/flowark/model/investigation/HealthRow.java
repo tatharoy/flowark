@@ -1,6 +1,5 @@
 package com.flowark.model.investigation;
 
-import com.flowark.model.enums.SystemType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "One system of a health table (mode C).")
@@ -11,17 +10,21 @@ public record HealthRow(
         @Schema(description = "System name.",
                 example = "Payment API")
         String systemName,
-        @Schema(description = "Kind of system.")
-        SystemType systemType,
+        @Schema(description = "Coarse system category.",
+                example = "application")
+        String systemType,
         @Schema(description = "Environment name.",
                 example = "production")
         String environment,
+        @Schema(description = "Platform the system runs on.",
+                example = "Azure Greenfield AKS cluster")
+        String platformName,
         @Schema(description = "Covering tool, if any.",
                 example = "Splunk")
         String toolName,
-        @Schema(description = "Registered dashboard for this system in this environment; a workflow-tagged one "
-                + "is preferred. Absent when none exists.",
-                example = "https://grafana.example.com/d/pay-latency")
+        @Schema(description = "First matching static dashboard for this system in this environment; absent when "
+                + "none exists.",
+                example = "https://dynatrace.example.com/d/aks")
         String dashboardUrl,
         @Schema(description = "The covering tool's base URL for this environment.",
                 example = "https://splunk.example.com")

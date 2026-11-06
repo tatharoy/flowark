@@ -9,10 +9,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.flowark.model.common.ErrorResponse;
+import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.investigation.InvestigationResult;
+import com.flowark.model.platform.PlatformRequest;
 import com.flowark.model.workflow.WorkflowImportItem;
 import com.flowark.model.workflow.WorkflowRequest;
 import java.io.IOException;
@@ -50,6 +51,14 @@ class ContractSerializationTest {
     }
 
     @Test
+    void shouldRoundTripPlatformRequestWithDefaultLocationFlag() throws IOException {
+        assertRoundTrip("platform-request.json", PlatformRequest.class);
+        PlatformRequest request = mapper.treeToValue(fixture("platform-request.json"), PlatformRequest.class);
+        assertThat(request.locations().get(0).defaultLocation()).isTrue();
+        assertThat(request.deploymentModel()).isEqualTo(DeploymentModel.CLOUD);
+    }
+
+    @Test
     void shouldRoundTripErrorResponseEnvelope() throws IOException {
         assertRoundTrip("error-response.json", ErrorResponse.class);
     }
@@ -58,12 +67,13 @@ class ContractSerializationTest {
     void shouldRoundTripInvestigationResult() throws IOException {
         assertRoundTrip("investigation-result.json", InvestigationResult.class);
         InvestigationResult result = mapper.treeToValue(fixture("investigation-result.json"), InvestigationResult.class);
-        assertThat(result.links().get(0).systemType()).isEqualTo(SystemType.MICROSERVICE);
+        assertThat(result.links().get(0).systemType()).isEqualTo("application");
+        assertThat(result.dashboards().get(0).ownerType()).isEqualTo("platform");
     }
 
     @Test
     void shouldSerializeEnumsAsLowercaseWireValues() {
-        assertThat(mapper.valueToTree(SystemType.MESSAGE_BROKER).asText()).isEqualTo("message_broker");
+        assertThat(mapper.valueToTree(DeploymentModel.ON_PREM).asText()).isEqualTo("on-prem");
         assertThat(mapper.valueToTree(Protocol.IBM_MQ).asText()).isEqualTo("ibm_mq");
         assertThat(mapper.valueToTree(HttpMethod.PATCH).asText()).isEqualTo("PATCH");
     }

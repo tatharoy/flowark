@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.InvestigationService;
+import com.flowark.model.context.ContextPreview;
 import com.flowark.model.investigation.InvestigationRequest;
 import com.flowark.model.investigation.InvestigationResult;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,10 +11,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,12 +40,18 @@ public class InvestigationController {
                     + "`environmentId`. The `mode` in the response depends on what you sent:\n\n"
                     + "* **A** - identifier + workflow and/or system: `links` has one deep link per system, each "
                     + "with a `loginUrl` (open it first to sign in). Systems that cannot be linked are in "
-                    + "`missingLinks` with the reason. Dashboards tagged to the workflow are in "
-                    + "`dashboardLinks`.\n"
-                    + "* **B** - identifier only: `aggregatedLink` is one search across the product's primary "
-                    + "tool. Fails with 400 when no tool is configured for the environment.\n"
+                    + "`missingLinks` with the reason. A system covered by several tools gets one link per tool. "
+                    + "Each link carries the attribute fields it was built from in `context` and the filter text in "
+                    + "`filters`. Static dashboards of the systems, platforms, workflow and product are in "
+                    + "`dashboards`.\n"
+                    + "* **B** - identifier only: `aggregatedLink` is one search across the product's default "
+                    + "tool using product-level fields. Fails with 400 when no tool is configured for the "
+                    + "environment.\n"
                     + "* **C** - workflow and/or system only: `healthRows` has one row per system with its "
                     + "registered dashboard (or `hasDashboard: false` when none exists).\n\n"
+                    + "For a multi-region environment pass `region` (a location of the system's platform); "
+                    + "without it the platform's default location is used. `excludeFields` leaves attribute "
+                    + "fields out of the query for this run.\n\n"
                     + "`timeFrom` / `timeTo` are optional and default to the last hour. When both a workflow and "
                     + "a system are given, the system must belong to the workflow and only it is investigated.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
@@ -56,5 +66,21 @@ public class InvestigationController {
     public InvestigationResult investigate(@PathVariable Long productId,
                                            @Valid @RequestBody InvestigationRequest request) {
         return service.investigate(productId, request);
+    }
+
+    @GetMapping("/context")
+    @Operation(operationId = "previewContext", summary = "Preview the search context of a system",
+            description = "Shows, without building a link, which tools cover a system in an environment and which "
+                    + "attribute fields each would be searched with. Every field names the layer it came from "
+                    + "(environment, platform, product, system or workflow) and the response lists warnings such "
+                    + "as conflicting values or a missing default region. Use it to check a configuration.\n\n"
+                    + "Example: `GET /api/v1/products/1/investigations/context?systemId=3&environmentId=3&region=eastus`")
+    @Errors({400, 404})
+    public List<ContextPreview> context(@PathVariable Long productId,
+                                        @RequestParam Long systemId,
+                                        @RequestParam Long environmentId,
+                                        @RequestParam(required = false) String region,
+                                        @RequestParam(required = false) Long workflowId) {
+        return service.preview(productId, systemId, environmentId, region, workflowId);
     }
 }

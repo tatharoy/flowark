@@ -1,7 +1,6 @@
 package com.flowark.model.topology;
 
 import com.flowark.model.enums.Boundary;
-import com.flowark.model.enums.SystemType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "A system node of the topology view.")
@@ -12,8 +11,9 @@ public record TopologyNode(
         @Schema(description = "System name.",
                 example = "Payment API")
         String name,
-        @Schema(description = "Kind of system.")
-        SystemType type,
+        @Schema(description = "Coarse system category.",
+                example = "application")
+        String type,
         @Schema(description = "internal or external.")
         Boundary boundary,
         @Schema(description = "True for the workflow's entry system.",

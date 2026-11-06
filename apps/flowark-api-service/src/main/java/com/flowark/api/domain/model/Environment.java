@@ -19,4 +19,11 @@ public class Environment extends BaseEntity {
     private String name;
 
     private String label;
+
+    @Column(name = "multi_region", nullable = false)
+    private boolean multiRegion;
+
+    private String attributes;
+
+    private String metadata;
 }

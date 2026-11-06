@@ -1,7 +1,6 @@
 package com.flowark.api.domain.model;
 
 import com.flowark.model.enums.ToolCategory;
-import com.flowark.model.enums.ToolVendor;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -31,9 +30,8 @@ public class Tool extends BaseEntity {
     @Column(nullable = false)
     private ToolCategory category;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private ToolVendor vendor;
+    private String vendor;
 
     private String icon;
 
@@ -41,6 +39,10 @@ public class Tool extends BaseEntity {
     private String searchUrlTemplate;
 
     private String variables;
+
+    private String attributes;
+
+    private String metadata;
 
     @OneToMany(mappedBy = "tool", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<ToolEnvironment> environments = new ArrayList<>();

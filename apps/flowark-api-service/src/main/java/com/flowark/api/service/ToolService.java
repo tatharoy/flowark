@@ -2,11 +2,12 @@ package com.flowark.api.service;
 
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.ToolEnvironment;
-import com.flowark.api.domain.repository.DashboardLinkRepository;
-import com.flowark.api.domain.repository.EnvironmentRepository;
+import com.flowark.api.catalog.EnvironmentCatalog;
+import com.flowark.api.catalog.PlatformCatalog;
 import com.flowark.api.domain.repository.ProductRepository;
 import com.flowark.api.domain.repository.SystemRepository;
 import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.support.JsonSupport;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
@@ -16,6 +17,7 @@ import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.tool.ToolDto;
 import com.flowark.model.tool.ToolEnvironmentDto;
 import com.flowark.model.tool.ToolRequest;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,21 +33,25 @@ public class ToolService {
     private final ProductService products;
     private final ProductRepository productRepository;
     private final ToolRepository tools;
-    private final EnvironmentRepository environments;
+    private final EnvironmentCatalog environments;
+    private final PlatformCatalog platforms;
     private final SystemRepository systems;
-    private final DashboardLinkRepository dashboardLinks;
+    private final WorkflowRepository workflows;
+    private final AttributeSupport attributes;
     private final JsonSupport json;
     private final DtoMapper mapper;
 
     public ToolService(ProductService products, ProductRepository productRepository, ToolRepository tools,
-                       EnvironmentRepository environments, SystemRepository systems,
-                       DashboardLinkRepository dashboardLinks, JsonSupport json, DtoMapper mapper) {
+                       EnvironmentCatalog environments, PlatformCatalog platforms, SystemRepository systems,
+                       WorkflowRepository workflows, AttributeSupport attributes, JsonSupport json, DtoMapper mapper) {
         this.products = products;
         this.productRepository = productRepository;
         this.tools = tools;
         this.environments = environments;
+        this.platforms = platforms;
         this.systems = systems;
-        this.dashboardLinks = dashboardLinks;
+        this.workflows = workflows;
+        this.attributes = attributes;
         this.json = json;
         this.mapper = mapper;
     }
@@ -78,8 +84,8 @@ public class ToolService {
         apply(tool, name, request);
         Tool saved = tools.save(tool);
         productRepository.findById(productId).ifPresent(p -> {
-            if (p.getPrimaryToolId() == null) {
-                p.setPrimaryToolId(saved.getId());
+            if (p.getDefaultToolId() == null) {
+                p.setDefaultToolId(saved.getId());
             }
         });
         return mapper.toDto(saved);
@@ -97,16 +103,34 @@ public class ToolService {
 
     public void delete(Long productId, Long id) {
         Tool tool = require(productId, id);
-        if (systems.existsByToolId(id) || dashboardLinks.existsByToolId(id)) {
-            throw new ConflictException("Tool '" + tool.getName()
-                    + "' is used by systems or dashboard links and cannot be deleted");
+        List<String> users = usedBy(productId, id);
+        if (!users.isEmpty()) {
+            throw new ConflictException("Tool '" + tool.getName() + "' is used by " + String.join(", ", users)
+                    + " and cannot be deleted", users);
         }
         productRepository.findById(productId).ifPresent(p -> {
-            if (id.equals(p.getPrimaryToolId())) {
-                p.setPrimaryToolId(null);
+            if (id.equals(p.getDefaultToolId())) {
+                p.setDefaultToolId(null);
             }
         });
         tools.delete(tool);
+    }
+
+    /** Names of everything whose attributes or dashboards still point at the tool. */
+    private List<String> usedBy(Long productId, Long toolId) {
+        List<String> users = new ArrayList<>();
+        platforms.list(productId).stream()
+                .filter(p -> attributes.referencesTool(p.getAttributes(), p.getDashboards(), toolId))
+                .forEach(p -> users.add("platform " + p.getName()));
+        systems.findByProductId(productId).stream()
+                .filter(s -> attributes.referencesTool(s.getAttributes(), s.getDashboards(), toolId))
+                .forEach(s -> users.add("system " + s.getName()));
+        workflows.findByProductId(productId).stream()
+                .filter(w -> attributes.referencesTool(w.getAttributes(), w.getDashboards(), toolId))
+                .forEach(w -> users.add("workflow " + w.getName()));
+        productRepository.findById(productId).filter(p -> attributes.referencesTool(p.getAttributes(),
+                p.getDashboards(), toolId)).ifPresent(p -> users.add("the product"));
+        return users;
     }
 
     private static String requireName(ToolRequest request) {
@@ -120,11 +144,13 @@ public class ToolService {
     private void apply(Tool tool, String name, ToolRequest request) {
         tool.setName(name);
         tool.setCategory(request.category());
-        tool.setVendor(request.vendor());
+        tool.setVendor(request.vendor().trim());
         tool.setIcon(TextSanitizer.clean(request.icon()));
         tool.setSearchUrlTemplate(requireTemplate(request.searchUrlTemplate()));
         tool.setVariables(request.variables() == null || request.variables().isEmpty()
                 ? null : json.write(request.variables()));
+        tool.setAttributes(attributes.store(attributes.normalize(tool.getProductId(), request.attributes(), null)));
+        tool.setMetadata(mapper.writeMetadata(request.metadata()));
         replaceEnvironments(tool, request.environments());
     }
 
@@ -136,7 +162,7 @@ public class ToolService {
             if (!seen.add(dto.environmentId())) {
                 throw new BadRequestException("Environment " + dto.environmentId() + " is listed twice");
             }
-            if (environments.findByIdAndProductId(dto.environmentId(), tool.getProductId()).isEmpty()) {
+            if (environments.find(tool.getProductId(), dto.environmentId()).isEmpty()) {
                 throw new BadRequestException("Environment " + dto.environmentId() + " does not belong to this product");
             }
         }

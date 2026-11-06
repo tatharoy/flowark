@@ -55,7 +55,8 @@ public class EnvironmentController {
     @Operation(operationId = "createEnvironment", summary = "Create an environment",
             description = "Adds a deployment stage such as dev, staging or production. The name must be unique "
                     + "within the product (case-insensitive). Environments are required before you can register "
-                    + "systems, tool URLs or dashboard links, and every investigation targets one.",
+                    + "tool URLs, and every investigation targets one. Set `multiRegion` when the environment "
+                    + "runs in several regions.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     examples = @ExampleObject(name = "Production", value = ApiExamples.ENVIRONMENT))))
@@ -76,7 +77,7 @@ public class EnvironmentController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteEnvironment", summary = "Delete an environment",
-            description = "Deletes an environment. Refused with 409 while systems or dashboard links use it. If "
+            description = "Deletes an environment. Refused with 409 while a platform lists it. If "
                     + "it was the product's default environment, the default is cleared.")
     @Errors({404, 409})
     public void delete(@PathVariable Long productId, @PathVariable Long id) {

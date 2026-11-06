@@ -105,7 +105,7 @@ public class SetupService {
             List<ToolEnvironmentDto> toolEnvs = envIds.stream()
                     .map(id -> new ToolEnvironmentDto(id, selection.baseUrl().trim())).toList();
             ToolRequest request = new ToolRequest(toolName, ToolCategory.LOGGING, selection.vendor(), null, null, null,
-                    toolEnvs);
+                    null, null, toolEnvs);
             Optional<Tool> existing = tools.findByProductIdAndNameIgnoreCase(productId, toolName);
             Long toolId = existing.isPresent()
                     ? toolService.update(productId, existing.get().getId(), request).id()
@@ -114,8 +114,8 @@ public class SetupService {
                 firstToolId = toolId;
             }
         }
-        if (product.getPrimaryToolId() == null || tools.findByIdAndProductId(product.getPrimaryToolId(), productId).isEmpty()) {
-            product.setPrimaryToolId(firstToolId);
+        if (product.getDefaultToolId() == null || tools.findByIdAndProductId(product.getDefaultToolId(), productId).isEmpty()) {
+            product.setDefaultToolId(firstToolId);
         }
         if (product.getDefaultEnvironmentId() == null) {
             product.setDefaultEnvironmentId(envIds.get(0));
@@ -175,7 +175,7 @@ public class SetupService {
             } else if (!names.add(name.toLowerCase(Locale.ROOT))) {
                 problems.add(new FieldErrorDetail("tools[" + i + "].name", "Tool names must be unique"));
             }
-            if (tool.vendor() == null) {
+            if (tool.vendor() == null || tool.vendor().isBlank()) {
                 problems.add(new FieldErrorDetail("tools[" + i + "].vendor", "Vendor is required"));
             }
             if (tool.baseUrl() == null || tool.baseUrl().isBlank() || !urlValidator.isValid(tool.baseUrl(), null)) {

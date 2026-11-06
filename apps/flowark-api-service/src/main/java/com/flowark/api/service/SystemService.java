@@ -1,17 +1,17 @@
 package com.flowark.api.service;
 
+import com.flowark.api.catalog.EnvironmentCatalog;
+import com.flowark.api.catalog.PlatformCatalog;
 import com.flowark.api.domain.model.Environment;
+import com.flowark.api.domain.model.Platform;
 import com.flowark.api.domain.model.SystemEntity;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.Workflow;
-import com.flowark.api.domain.repository.DashboardLinkRepository;
-import com.flowark.api.domain.repository.EnvironmentRepository;
 import com.flowark.api.domain.repository.SystemRepository;
 import com.flowark.api.domain.repository.ToolRepository;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.importing.ImportRow;
 import com.flowark.api.importing.TabularReader;
-import com.flowark.api.support.JsonSupport;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ConflictException;
@@ -21,23 +21,22 @@ import com.flowark.model.common.ImportResult;
 import com.flowark.model.common.ImportRowError;
 import com.flowark.model.common.ImportValidationSummary;
 import com.flowark.model.common.PageResponse;
-import com.flowark.model.enums.Boundary;
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.Dashboard;
 import com.flowark.model.enums.DuplicatePolicy;
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.system.SystemDto;
 import com.flowark.model.system.SystemRequest;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -48,45 +47,53 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class SystemService {
 
+    private static final Map<String, String> LEGACY_TYPES = Map.ofEntries(
+            Map.entry("microservice", "application"), Map.entry("api_gateway", "application"),
+            Map.entry("lambda", "application"), Map.entry("load_balancer", "application"),
+            Map.entry("integration_platform", "application"), Map.entry("service_mesh", "application"),
+            Map.entry("external_api", "application"), Map.entry("message_broker", "messaging"),
+            Map.entry("queue", "messaging"), Map.entry("broker", "messaging"), Map.entry("cache", "other"));
+    private static final Pattern TYPE = Pattern.compile("[a-z][a-z0-9_-]{0,49}");
+
     private final ProductService products;
     private final SystemRepository systems;
-    private final EnvironmentRepository environments;
+    private final PlatformCatalog platforms;
+    private final EnvironmentCatalog environments;
     private final ToolRepository tools;
     private final WorkflowRepository workflows;
-    private final DashboardLinkRepository dashboardLinks;
+    private final AttributeSupport attributes;
     private final TabularReader reader;
-    private final JsonSupport json;
     private final DtoMapper mapper;
     private final Validator validator;
 
-    public SystemService(ProductService products, SystemRepository systems, EnvironmentRepository environments,
-                         ToolRepository tools, WorkflowRepository workflows, DashboardLinkRepository dashboardLinks,
-                         TabularReader reader, JsonSupport json, DtoMapper mapper, Validator validator) {
+    public SystemService(ProductService products, SystemRepository systems, PlatformCatalog platforms,
+                         EnvironmentCatalog environments, ToolRepository tools, WorkflowRepository workflows,
+                         AttributeSupport attributes, TabularReader reader, DtoMapper mapper, Validator validator) {
         this.validator = validator;
         this.products = products;
         this.systems = systems;
+        this.platforms = platforms;
         this.environments = environments;
         this.tools = tools;
         this.workflows = workflows;
-        this.dashboardLinks = dashboardLinks;
+        this.attributes = attributes;
         this.reader = reader;
-        this.json = json;
         this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SystemDto> search(Long productId, String q, SystemType type, Long environmentId,
+    public PageResponse<SystemDto> search(Long productId, String q, String type, Long environmentId, Long platformId,
                                           Pageable pageable) {
         products.require(productId);
-        Page<SystemEntity> page = systems.findAll(spec(productId, q, type, environmentId), pageable);
-        Map<Long, String> toolNames = toolNames(productId);
-        return Pages.of(page, s -> mapper.toDto(s, toolNames.get(s.getToolId())));
+        Page<SystemEntity> page = systems.findAll(spec(productId, q, type,
+                platformIds(productId, environmentId, platformId)), pageable);
+        View view = view(productId);
+        return Pages.of(page, view::dto);
     }
 
     @Transactional(readOnly = true)
     public SystemDto get(Long productId, Long id) {
-        SystemEntity system = require(productId, id);
-        return mapper.toDto(system, toolName(productId, system.getToolId()));
+        return view(productId).dto(require(productId, id));
     }
 
     @Transactional(readOnly = true)
@@ -104,8 +111,7 @@ public class SystemService {
         SystemEntity system = new SystemEntity();
         system.setProductId(productId);
         apply(system, name, request);
-        SystemEntity saved = systems.save(system);
-        return mapper.toDto(saved, toolName(productId, saved.getToolId()));
+        return view(productId).dto(systems.save(system));
     }
 
     public SystemDto update(Long productId, Long id, SystemRequest request) {
@@ -115,8 +121,50 @@ public class SystemService {
             throw new ConflictException("A system named '" + name + "' already exists");
         }
         apply(system, name, request);
-        SystemEntity saved = systems.save(system);
-        return mapper.toDto(saved, toolName(productId, saved.getToolId()));
+        return view(productId).dto(systems.save(system));
+    }
+
+    /** Platform and environment lookups shared by every system of one response. */
+    private View view(Long productId) {
+        Map<Long, Platform> byId = new LinkedHashMap<>();
+        platforms.list(productId).forEach(p -> byId.put(p.getId(), p));
+        List<Long> allEnvironments = environments.list(productId).stream().map(Environment::getId).toList();
+        return new View(byId, allEnvironments);
+    }
+
+    private final class View {
+        private final Map<Long, Platform> platformsById;
+        private final List<Long> allEnvironments;
+
+        private View(Map<Long, Platform> platformsById, List<Long> allEnvironments) {
+            this.platformsById = platformsById;
+            this.allEnvironments = allEnvironments;
+        }
+
+        SystemDto dto(SystemEntity system) {
+            Platform platform = platformsById.get(system.getPlatformId());
+            Set<Long> own = platform == null ? Set.of() : mapper.environmentIds(platform);
+            List<Long> available = own.isEmpty() ? allEnvironments
+                    : allEnvironments.stream().filter(own::contains).toList();
+            return mapper.toDto(system, platform, available);
+        }
+    }
+
+    /** Platform ids a filter allows, or null when neither environment nor platform filters are set. */
+    private Set<Long> platformIds(Long productId, Long environmentId, Long platformId) {
+        if (environmentId == null && platformId == null) {
+            return null;
+        }
+        Set<Long> ids = new HashSet<>();
+        for (Platform platform : platforms.list(productId)) {
+            Set<Long> envs = mapper.environmentIds(platform);
+            boolean inEnvironment = environmentId == null || envs.isEmpty() || envs.contains(environmentId);
+            boolean samePlatform = platformId == null || platformId.equals(platform.getId());
+            if (inEnvironment && samePlatform) {
+                ids.add(platform.getId());
+            }
+        }
+        return ids;
     }
 
     public void delete(Long productId, Long id) {
@@ -126,7 +174,6 @@ public class SystemService {
             throw new ConflictException("System '" + system.getName() + "' is part of " + using.size()
                     + " workflow(s): " + String.join(", ", using) + ". Remove it from those workflows first.", using);
         }
-        dashboardLinks.deleteBySystemId(id);
         systems.deleteById(id);
     }
 
@@ -182,17 +229,15 @@ public class SystemService {
     }
 
     private ImportPlan plan(Long productId, List<ImportRow> rows) {
-        Map<String, Environment> envByName = environments.findByProductIdOrderByIdAsc(productId).stream()
-                .collect(Collectors.toMap(e -> e.getName().toLowerCase(Locale.ROOT), Function.identity()));
-        Map<String, Tool> toolByName = tools.findByProductIdOrderByNameAsc(productId).stream()
-                .collect(Collectors.toMap(t -> t.getName().toLowerCase(Locale.ROOT), Function.identity()));
+        Map<String, Tool> toolByName = new LinkedHashMap<>();
+        tools.findByProductIdOrderByNameAsc(productId).forEach(t -> toolByName.put(t.getName().toLowerCase(Locale.ROOT), t));
         Set<String> seen = new HashSet<>();
         List<PlannedRow> planned = new ArrayList<>();
         List<ImportRowError> errors = new ArrayList<>();
         List<String> duplicates = new ArrayList<>();
         for (ImportRow row : rows) {
             List<String> problems = new ArrayList<>();
-            SystemRequest request = toRequest(row, envByName, toolByName, problems);
+            SystemRequest request = toRequest(row, toolByName, productId, problems);
             if (!problems.isEmpty()) {
                 problems.forEach(p -> errors.add(new ImportRowError(row.number(), p)));
                 planned.add(new PlannedRow(row.number(), null, false));
@@ -209,98 +254,100 @@ public class SystemService {
         return new ImportPlan(planned, errors, duplicates, rows.size());
     }
 
-    private SystemRequest toRequest(ImportRow row, Map<String, Environment> envByName, Map<String, Tool> toolByName,
+    private SystemRequest toRequest(ImportRow row, Map<String, Tool> toolByName, Long productId,
                                     List<String> problems) {
         String name = TextSanitizer.clean(row.get("name"));
         if (name == null) {
             problems.add("Name is required");
         }
-        SystemType type = parseType(row.get("type"));
+        String rawType = row.get("type");
+        String type = parseType(rawType);
         if (type == null) {
-            problems.add("Unknown or missing system type '" + (row.get("type") == null ? "" : row.get("type")) + "'");
+            problems.add("Unknown or missing system type '" + (rawType == null ? "" : rawType) + "'");
         }
-        Set<Long> envIds = new LinkedHashSet<>();
-        String envText = row.get("environments") != null ? row.get("environments") : row.get("environment");
-        if (envText == null) {
-            problems.add("At least one environment is required");
-        } else {
-            for (String part : envText.split("[,;|]")) {
-                String trimmed = part.trim();
-                if (trimmed.isEmpty()) {
-                    continue;
-                }
-                Environment env = envByName.get(trimmed.toLowerCase(Locale.ROOT));
-                if (env == null) {
-                    problems.add("Unknown environment '" + trimmed + "'");
-                } else {
-                    envIds.add(env.getId());
-                }
-            }
+        String platformName = TextSanitizer.clean(row.get("platform"));
+        Platform platform = platformName == null ? null : platforms.findByName(productId, platformName).orElse(null);
+        if (platformName == null) {
+            problems.add("A platform is required");
+        } else if (platform == null) {
+            problems.add("Unknown platform '" + platformName + "'");
         }
-        Long toolId = null;
+        List<AttributeEntry> entries = new ArrayList<>();
         String toolText = row.get("tool");
         if (toolText != null) {
             Tool tool = toolByName.get(toolText.trim().toLowerCase(Locale.ROOT));
             if (tool == null) {
                 problems.add("Unknown tool '" + toolText + "'");
             } else {
-                toolId = tool.getId();
+                entries.add(new AttributeEntry(null, tool.getId(), null, List.of()));
             }
         }
-        Boundary boundary = "external".equalsIgnoreCase(row.get("boundary")) ? Boundary.EXTERNAL : Boundary.INTERNAL;
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        put(metadata, "owner", firstNonNull(row.get("owner"), row.get("team")));
+        put(metadata, "language", row.get("language"));
+        put(metadata, "framework", row.get("framework"));
+        put(metadata, "version", row.get("version"));
+        put(metadata, "repository", firstNonNull(row.get("repository"), row.get("repositoryurl")));
+        put(metadata, "icon", row.get("icon"));
+        put(metadata, "identifierField", row.get("identifierfield"));
+        put(metadata, "logIndex", row.get("logindex"));
+        if ("external".equalsIgnoreCase(row.get("boundary"))) {
+            metadata.put("boundary", "external");
+        }
+        if (rawType != null && type != null && !rawType.trim().equalsIgnoreCase(type)) {
+            metadata.put("kind", rawType.trim());
+        }
         if (!problems.isEmpty()) {
             return null;
         }
-        SystemRequest request = new SystemRequest(name, row.get("description"), type, row.get("framework"),
-                row.get("platform"), row.get("team"), toolId, row.get("logindex"), row.get("identifierfield"),
-                row.get("repositoryurl"), null, null, boundary, null, envIds);
+        SystemRequest request = new SystemRequest(name, row.get("description"), platform.getId(), type, entries,
+                List.of(), metadata);
         validator.validate(request).forEach(v -> problems.add(v.getPropertyPath() + " " + v.getMessage()));
         return problems.isEmpty() ? request : null;
     }
 
-    static SystemType parseType(String text) {
+    private static String firstNonNull(String first, String second) {
+        return first != null ? first : second;
+    }
+
+    private static void put(Map<String, Object> map, String key, String value) {
+        String cleaned = TextSanitizer.clean(value);
+        if (cleaned != null) {
+            map.put(key, cleaned);
+        }
+    }
+
+    /** Lowercases a type, mapping the older fine-grained names (microservice, message_broker...) to a category. */
+    static String parseType(String text) {
         if (text == null) {
             return null;
         }
-        String normalized = text.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
-        if ("QUEUE".equals(normalized) || "BROKER".equals(normalized)) {
-            normalized = "MESSAGE_BROKER";
-        }
-        for (SystemType candidate : SystemType.values()) {
-            if (candidate.name().equals(normalized)) {
-                return candidate;
-            }
-        }
-        return null;
+        String normalized = text.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_")
+                .replaceAll("^_+|_+$", "");
+        String mapped = LEGACY_TYPES.getOrDefault(normalized, normalized);
+        return TYPE.matcher(mapped).matches() ? mapped : null;
     }
 
     private void apply(SystemEntity system, String name, SystemRequest request) {
+        Long productId = system.getProductId();
+        Platform platform = platforms.find(productId, request.platformId()).orElseThrow(
+                () -> new BadRequestException("Platform " + request.platformId() + " does not belong to this product"));
+        String type = parseType(request.type());
+        if (type == null) {
+            throw new BadRequestException("The system type must be a lowercase word such as application, database "
+                    + "or messaging");
+        }
+        Set<String> locations = new HashSet<>();
+        mapper.toDto(platform).locations().forEach(l -> locations.add(l.name()));
+        List<AttributeEntry> entries = attributes.normalize(productId, request.attributes(), locations);
+        List<Dashboard> dashboards = attributes.normalizeDashboards(productId, request.dashboards(), locations);
         system.setName(name);
         system.setDescription(TextSanitizer.clean(request.description()));
-        system.setType(request.type());
-        system.setFramework(TextSanitizer.clean(request.framework()));
-        system.setPlatform(TextSanitizer.clean(request.platform()));
-        system.setTeam(TextSanitizer.clean(request.team()));
-        system.setLogIndex(TextSanitizer.clean(request.logIndex()));
-        system.setIdentifierField(TextSanitizer.clean(request.identifierField()));
-        system.setRepositoryUrl(TextSanitizer.clean(request.repositoryUrl()));
-        system.setIcon(TextSanitizer.clean(request.icon()));
-        system.setMetadata(request.metadata() == null || request.metadata().isEmpty() ? null : json.write(request.metadata()));
-        Boundary boundary = request.boundary() == null ? Boundary.INTERNAL : request.boundary();
-        system.setBoundary(boundary);
-        system.setExternalInfo(boundary == Boundary.EXTERNAL && request.externalInfo() != null
-                ? json.write(request.externalInfo()) : null);
-        if (request.toolId() != null && tools.findByIdAndProductId(request.toolId(), system.getProductId()).isEmpty()) {
-            throw new BadRequestException("Tool " + request.toolId() + " does not belong to this product");
-        }
-        system.setToolId(request.toolId());
-        Set<Environment> envs = new LinkedHashSet<>();
-        for (Long envId : request.environmentIds()) {
-            envs.add(environments.findByIdAndProductId(envId, system.getProductId()).orElseThrow(
-                    () -> new BadRequestException("Environment " + envId + " does not belong to this product")));
-        }
-        system.getEnvironments().clear();
-        system.getEnvironments().addAll(envs);
+        system.setPlatformId(platform.getId());
+        system.setType(type);
+        system.setAttributes(attributes.store(entries));
+        system.setDashboards(attributes.store(dashboards));
+        system.setMetadata(mapper.writeMetadata(request.metadata()));
     }
 
     private static String requireName(String raw) {
@@ -311,16 +358,7 @@ public class SystemService {
         return name;
     }
 
-    private String toolName(Long productId, Long toolId) {
-        return toolId == null ? null : tools.findByIdAndProductId(toolId, productId).map(Tool::getName).orElse(null);
-    }
-
-    private Map<Long, String> toolNames(Long productId) {
-        return tools.findByProductIdOrderByNameAsc(productId).stream()
-                .collect(Collectors.toMap(Tool::getId, Tool::getName));
-    }
-
-    private static Specification<SystemEntity> spec(Long productId, String q, SystemType type, Long environmentId) {
+    private static Specification<SystemEntity> spec(Long productId, String q, String type, Set<Long> platformIds) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("productId"), productId));
@@ -329,11 +367,11 @@ public class SystemService {
                         .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
                 predicates.add(cb.like(cb.lower(root.get("name")), "%" + escaped + "%", '\\'));
             }
-            if (type != null) {
-                predicates.add(cb.equal(root.get("type"), type));
+            if (type != null && !type.isBlank()) {
+                predicates.add(cb.equal(root.get("type"), type.trim().toLowerCase(Locale.ROOT)));
             }
-            if (environmentId != null) {
-                predicates.add(cb.equal(root.join("environments").get("id"), environmentId));
+            if (platformIds != null) {
+                predicates.add(platformIds.isEmpty() ? cb.disjunction() : root.get("platformId").in(platformIds));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

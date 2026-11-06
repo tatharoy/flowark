@@ -17,7 +17,7 @@ public final class LinkRenderer {
 
     public static final String BASE_URL = "base_url";
 
-    private static final Pattern VARIABLE = Pattern.compile("\\{\\{([a-zA-Z0-9_]+)}}");
+    private static final Pattern VARIABLE = Pattern.compile("\\{\\{([a-zA-Z0-9_.-]+)}}");
 
     private LinkRenderer() {
     }

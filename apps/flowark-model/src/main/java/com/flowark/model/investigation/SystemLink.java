@@ -1,10 +1,12 @@
 package com.flowark.model.investigation;
 
-import com.flowark.model.enums.SystemType;
+import com.flowark.model.context.ContextField;
+import com.flowark.model.enums.ToolCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-@Schema(description = "A deep link into a system's monitoring tool (modes A).")
+@Schema(description = "A deep link into a system's tool (mode A). A system with several tools gets one "
+        + "link per tool.")
 public record SystemLink(
         @Schema(description = "System identifier.",
                 example = "2")
@@ -12,20 +14,32 @@ public record SystemLink(
         @Schema(description = "System name.",
                 example = "Payment API")
         String systemName,
-        @Schema(description = "Kind of system.")
-        SystemType systemType,
+        @Schema(description = "Coarse system category.",
+                example = "application")
+        String systemType,
         @Schema(description = "Tool the link opens.",
                 example = "Splunk")
         String toolName,
-        @Schema(description = "Deep link with the identifier, time range and index pre-filled.",
-                example = "https://splunk.example.com/en-US/app/search/search?q=search%20index%3Dpayments%2"
-                + "0orderId%3D%22ord-1%22")
+        @Schema(description = "Category of that tool.")
+        ToolCategory toolCategory,
+        @Schema(description = "Region the link was built for (multi-region environments), if any.",
+                example = "eastus")
+        String region,
+        @Schema(description = "Deep link with the identifier, time range and filters pre-filled.",
+                example = "https://splunk.example.com/en-US/app/search/search?q=...")
         String url,
         @Schema(description = "The tool's base URL. Open it first to sign in, then use the deep link.",
                 example = "https://splunk.example.com")
         String loginUrl,
-        @Schema(description = "Template tokens that could not be filled; they stay literal in the URL. Empty "
-                + "when the link is complete.",
+        @Schema(description = "The filter text added to the search from the attributes.",
+                example = "kubernetes.cluster=\"aks-prod-cluster\" ")
+        String filters,
+        @Schema(description = "Every resolved field with its source layer, and whether it went into the query.")
+        List<ContextField> context,
+        @Schema(description = "Template tokens that could not be filled; they stay literal in the URL.",
                 example = "[]")
-        List<String> unresolvedVariables) {
+        List<String> unresolvedVariables,
+        @Schema(description = "Problems such as conflicting values or a missing default region.",
+                example = "[]")
+        List<String> warnings) {
 }

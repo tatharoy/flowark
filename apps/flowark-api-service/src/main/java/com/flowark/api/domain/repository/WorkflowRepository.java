@@ -18,6 +18,8 @@ public interface WorkflowRepository extends JpaRepository<Workflow, Long>, JpaSp
 
     boolean existsByProductId(Long productId);
 
+    List<Workflow> findByProductId(Long productId);
+
     @Query("select distinct w from Workflow w join w.systems ws where ws.system.id = :systemId order by w.name")
     List<Workflow> findBySystemId(@Param("systemId") Long systemId);
 }

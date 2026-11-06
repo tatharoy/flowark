@@ -14,13 +14,14 @@ public final class ApiExamples {
               "name": "Payments Platform",
               "description": "Card payments and refunds",
               "defaultEnvironmentId": 3,
-              "primaryToolId": 1
+              "defaultToolId": 1
             }""";
 
     public static final String ENVIRONMENT = """
             {
               "name": "production",
-              "label": "Production (EU)"
+              "label": "Production (EU)",
+              "multiRegion": true
             }""";
 
     public static final String TOOL_SPLUNK = """
@@ -43,33 +44,81 @@ public final class ApiExamples {
               "environments": [ { "environmentId": 3, "baseUrl": "https://logs.example.com" } ]
             }""";
 
+    public static final String PLATFORM_CLOUD = """
+            {
+              "name": "Azure AKS cluster",
+              "description": "Shared AKS cluster for payments",
+              "deploymentModel": "cloud",
+              "provider": "azure",
+              "type": "aks",
+              "locations": [
+                { "name": "eastus", "label": "East US", "default": true },
+                { "name": "northcentralus", "label": "North Central US" }
+              ],
+              "environmentIds": [2, 3],
+              "attributes": [
+                {
+                  "type": "logging",
+                  "fields": [
+                    { "environmentId": 3, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod-eastus" },
+                    { "environmentId": 3, "region": "northcentralus", "name": "kubernetes.cluster", "value": "aks-prod-ncus" },
+                    { "environmentId": 2, "name": "kubernetes.cluster", "value": "aks-staging" }
+                  ]
+                }
+              ],
+              "dashboards": [
+                { "name": "AKS cluster overview", "url": "https://dynatrace.example.com/d/aks", "toolId": 3 }
+              ]
+            }""";
+
+    public static final String PLATFORM_ON_PREM = """
+            {
+              "name": "Frankfurt data centre",
+              "deploymentModel": "on-prem",
+              "type": "linux",
+              "locations": [ { "name": "frankfurt-dc1", "default": true } ],
+              "metadata": { "owner": "infrastructure" }
+            }""";
+
     public static final String SYSTEM_INTERNAL = """
             {
               "name": "Payment API",
               "description": "Creates and settles card payments",
-              "type": "microservice",
-              "framework": "Spring Boot",
-              "platform": "EKS",
-              "team": "Payments",
-              "toolId": 1,
-              "logIndex": "payments",
-              "identifierField": "orderId",
-              "repositoryUrl": "https://git.example.com/payments/payment-api",
-              "environmentIds": [1, 2, 3]
+              "platformId": 1,
+              "type": "application",
+              "attributes": [
+                {
+                  "toolId": 1,
+                  "fields": [ { "name": "kubernetes.namespace", "value": "payments" } ]
+                }
+              ],
+              "dashboards": [
+                { "name": "Latency and errors", "url": "https://grafana.example.com/d/pay-latency", "environmentId": 3 }
+              ],
+              "metadata": {
+                "owner": "Payments",
+                "language": "Java",
+                "framework": "Spring Boot",
+                "repository": "https://git.example.com/payments/payment-api",
+                "identifierField": "orderId",
+                "logIndex": "payments"
+              }
             }""";
 
     public static final String SYSTEM_EXTERNAL = """
             {
               "name": "Stripe API",
-              "type": "external_api",
-              "boundary": "external",
-              "externalInfo": {
-                "ownerTeam": "Stripe Support",
-                "pointOfContact": "support@stripe.example.com",
-                "escalationChannel": "#vendor-stripe",
-                "vendorName": "Stripe"
-              },
-              "environmentIds": [2, 3]
+              "platformId": 2,
+              "type": "application",
+              "metadata": {
+                "boundary": "external",
+                "externalInfo": {
+                  "ownerTeam": "Stripe Support",
+                  "pointOfContact": "support@stripe.example.com",
+                  "escalationChannel": "#vendor-stripe",
+                  "vendorName": "Stripe"
+                }
+              }
             }""";
 
     public static final String WORKFLOW_CREATE = """
@@ -111,22 +160,12 @@ public final class ApiExamples {
               "selectedIndexes": [0]
             }""";
 
-    public static final String DASHBOARD_LINK = """
-            {
-              "systemId": 3,
-              "environmentId": 3,
-              "workflowId": 1,
-              "name": "Latency and errors",
-              "url": "https://grafana.example.com/d/pay-latency",
-              "description": "p50, p95 and p99 plus error rate",
-              "sortOrder": 1
-            }""";
-
     public static final String INVESTIGATION_A = """
             {
               "identifier": "ord-2026-7f3a",
               "workflowId": 1,
               "environmentId": 3,
+              "region": "eastus",
               "timeFrom": "2026-11-05T09:00:00Z",
               "timeTo": "2026-11-05T10:00:00Z"
             }""";

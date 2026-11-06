@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.flowark.model.enums.SystemType;
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.Dashboard;
 import com.flowark.model.enums.ToolCategory;
-import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.investigation.InvestigationRequest;
 import com.flowark.model.product.ProductRequest;
 import com.flowark.model.system.SystemRequest;
@@ -20,7 +20,6 @@ import com.flowark.model.tool.ToolRequest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +33,8 @@ class InvestigationIT extends AbstractApiIT {
     private long staging;
     private long splunk;
     private long datadog;
+    private long aks;
+    private long dataHost;
     private long api;
     private long db;
     private long lambda;
@@ -45,13 +46,15 @@ class InvestigationIT extends AbstractApiIT {
         productId = product("Flowark");
         prod = environment(productId, "production");
         staging = environment(productId, "staging");
-        splunk = tool(productId, "Splunk", ToolVendor.SPLUNK, prod, "https://splunk.example.com/");
-        datadog = tool(productId, "Datadog", ToolVendor.DATADOG, prod, "https://app.datadoghq.com");
-        api = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Payment API", null,
-                SystemType.MICROSERVICE, null, null, null, splunk, "payments", "orderId", null, null, null, null,
-                null, Set.of(prod, staging)));
-        db = system(productId, "Payments DB", SystemType.DATABASE, datadog, prod);
-        lambda = system(productId, "Fraud Lambda", SystemType.LAMBDA, null, prod);
+        splunk = tool(productId, "Splunk", "splunk", prod, "https://splunk.example.com/");
+        datadog = tool(productId, "Datadog", ToolCategory.APM, "datadog", prod, "https://app.datadoghq.com");
+        aks = platform(productId, "AKS", prod, staging);
+        dataHost = platform(productId, "Data host", prod);
+        api = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Payment API", null, aks,
+                "application", List.of(toolEntry(splunk)), null, Map.of("logIndex", "payments",
+                "identifierField", "orderId")));
+        db = system(productId, "Payments DB", "database", datadog, dataHost);
+        lambda = system(productId, "Fraud Lambda", "application", null, dataHost);
         workflowId = workflowId(productId, workflow("Create Payment", api, List.of(api, db, lambda),
                 List.of(connection(api, db, true), connection(db, lambda, true))));
         url = "/api/v1/products/" + productId + "/investigations";
@@ -61,14 +64,25 @@ class InvestigationIT extends AbstractApiIT {
         return json(postJson(url, request).andExpect(status().isOk()));
     }
 
+    private InvestigationRequest request(String identifier, Long workflow, Long system, Long environment) {
+        return new InvestigationRequest(identifier, workflow, system, environment, null, null, FROM, TO);
+    }
+
+    private void clearDefaultTool() throws Exception {
+        putJson("/api/v1/products/" + productId, new ProductRequest("Flowark", null, null, null, null, null, null,
+                null)).andExpect(status().isOk());
+    }
+
     @Test
     void shouldReturnLinkPerSystemInScopeWithIdentifierTimeRangeAndLoginUrl() throws Exception {
-        JsonNode result = call(new InvestigationRequest("ord-2026-7f3a", workflowId, null, prod, FROM, TO));
+        JsonNode result = call(request("ord-2026-7f3a", workflowId, null, prod));
         assertThat(result.get("mode").asText()).isEqualTo("A");
-        assertThat(result.get("links")).hasSize(2);
+        assertThat(result.get("links")).hasSize(3);
         JsonNode first = result.get("links").get(0);
         assertThat(first.get("systemName").asText()).isEqualTo("Payment API");
+        assertThat(first.get("systemType").asText()).isEqualTo("application");
         assertThat(first.get("toolName").asText()).isEqualTo("Splunk");
+        assertThat(first.get("toolCategory").asText()).isEqualTo("logging");
         assertThat(first.get("loginUrl").asText()).isEqualTo("https://splunk.example.com/");
         assertThat(first.get("url").asText())
                 .startsWith("https://splunk.example.com/en-US/app/search/search?q=search%20index%3Dpayments%20")
@@ -82,42 +96,67 @@ class InvestigationIT extends AbstractApiIT {
     }
 
     @Test
-    void shouldReportSystemsWithoutAToolInMissingLinks() throws Exception {
-        JsonNode result = call(new InvestigationRequest("x", workflowId, null, prod, FROM, TO));
+    void shouldFallBackToTheProductDefaultToolWhenASystemNamesNone() throws Exception {
+        JsonNode result = call(request("x", workflowId, null, prod));
+        JsonNode fraud = result.get("links").get(2);
+        assertThat(fraud.get("systemName").asText()).isEqualTo("Fraud Lambda");
+        assertThat(fraud.get("toolName").asText()).isEqualTo("Splunk");
+        assertThat(result.get("missingLinks")).isEmpty();
+    }
+
+    @Test
+    void shouldReportSystemsWithoutAnyToolInMissingLinks() throws Exception {
+        clearDefaultTool();
+        JsonNode result = call(request("x", workflowId, null, prod));
+        assertThat(result.get("links")).hasSize(2);
         assertThat(result.get("missingLinks")).hasSize(1);
         assertThat(result.get("missingLinks").get(0).get("systemName").asText()).isEqualTo("Fraud Lambda");
         assertThat(result.get("missingLinks").get(0).get("reason").asText()).contains("No tool configured");
     }
 
     @Test
+    void shouldCoverASystemWithEveryToolNamedByItsPlatform() throws Exception {
+        long both = platform(productId, "Both tools", prod);
+        putJson("/api/v1/products/" + productId + "/platforms/" + both, new com.flowark.model.platform.PlatformRequest(
+                "Both tools", null, com.flowark.model.enums.DeploymentModel.OTHER, null, null, null,
+                java.util.Set.of(prod), List.of(toolEntry(splunk), toolEntry(datadog)), null, null))
+                .andExpect(status().isOk());
+        long sys = system(productId, "Two Tools", "application", null, both);
+        JsonNode result = call(request("x", null, sys, prod));
+        assertThat(result.get("links")).hasSize(2);
+        assertThat(result.get("links").get(0).get("toolName").asText()).isEqualTo("Splunk");
+        assertThat(result.get("links").get(1).get("toolName").asText()).isEqualTo("Datadog");
+    }
+
+    @Test
     void shouldReportSystemsThatDoNotRunInTheEnvironmentOrToolsWithoutBaseUrl() throws Exception {
-        JsonNode result = call(new InvestigationRequest("x", workflowId, null, staging, FROM, TO));
+        JsonNode result = call(request("x", workflowId, null, staging));
         assertThat(result.get("links")).isEmpty();
         assertThat(result.get("missingLinks")).hasSize(3);
         assertThat(result.get("missingLinks").get(0).get("reason").asText()).contains("staging");
+        assertThat(result.get("missingLinks").get(1).get("reason").asText()).contains("does not run in environment");
 
         long stagingTool = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Kibana",
-                ToolCategory.LOGGING, ToolVendor.ELK, null, null, null, List.of()));
-        long noBase = system(productId, "No Base", SystemType.CACHE, stagingTool, prod);
-        JsonNode single = call(new InvestigationRequest("x", null, noBase, prod, FROM, TO));
+                ToolCategory.LOGGING, "elk", null, null, null, null, null, List.of()));
+        long noBase = system(productId, "No Base", "other", stagingTool, dataHost);
+        JsonNode single = call(request("x", null, noBase, prod));
         assertThat(single.get("missingLinks").get(0).get("reason").asText()).contains("no base URL");
     }
 
     @Test
     void shouldInvestigateASingleSystemAndRejectOneOutsideTheWorkflow() throws Exception {
-        JsonNode result = call(new InvestigationRequest("x", null, db, prod, FROM, TO));
+        JsonNode result = call(request("x", null, db, prod));
         assertThat(result.get("mode").asText()).isEqualTo("A");
         assertThat(result.get("links")).hasSize(1);
-        long other = system(productId, "Other", SystemType.CACHE, splunk, prod);
-        postJson(url, new InvestigationRequest("x", workflowId, other, prod, FROM, TO))
-                .andExpect(status().isBadRequest());
-        JsonNode inWorkflow = call(new InvestigationRequest("x", workflowId, db, prod, FROM, TO));
+        long other = system(productId, "Other", "other", splunk, dataHost);
+        postJson(url, request("x", workflowId, other, prod)).andExpect(status().isBadRequest());
+        JsonNode inWorkflow = call(request("x", workflowId, db, prod));
         assertThat(inWorkflow.get("links")).hasSize(1);
     }
 
     @Test
     void shouldReturnSingleAggregatedLinkForIdentifierOnly() throws Exception {
-        JsonNode result = call(new InvestigationRequest("ord 1", null, null, prod, FROM, TO));
+        JsonNode result = call(request("ord 1", null, null, prod));
         assertThat(result.get("mode").asText()).isEqualTo("B");
         assertThat(result.get("links")).isEmpty();
         assertThat(result.get("aggregatedLink").get("toolName").asText()).isEqualTo("Splunk");
@@ -125,76 +164,93 @@ class InvestigationIT extends AbstractApiIT {
     }
 
     @Test
-    void shouldPreferThePrimaryToolForTheAggregatedLink() throws Exception {
-        putJson("/api/v1/products/" + productId, new ProductRequest("Flowark", null, null, datadog))
-                .andExpect(status().isOk());
-        JsonNode result = call(new InvestigationRequest("abc", null, null, prod, FROM, TO));
+    void shouldPreferTheDefaultToolForTheAggregatedLink() throws Exception {
+        putJson("/api/v1/products/" + productId, new ProductRequest("Flowark", null, null, datadog, null, null, null,
+                null)).andExpect(status().isOk());
+        JsonNode result = call(request("abc", null, null, prod));
         assertThat(result.get("aggregatedLink").get("toolName").asText()).isEqualTo("Datadog");
         assertThat(result.get("aggregatedLink").get("loginUrl").asText()).isEqualTo("https://app.datadoghq.com");
     }
 
     @Test
     void shouldSearchAllIndexesInTheAggregatedSplunkLink() throws Exception {
-        JsonNode result = call(new InvestigationRequest("abc", null, null, prod, FROM, TO));
+        JsonNode result = call(request("abc", null, null, prod));
         assertThat(result.get("aggregatedLink").get("url").asText()).contains("index%3D*");
     }
 
     @Test
     void shouldFailModeBWhenNoToolIsConfiguredForTheEnvironment() throws Exception {
-        postJson(url, new InvestigationRequest("abc", null, null, staging, FROM, TO))
+        postJson(url, request("abc", null, null, staging))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("No tool is configured")));
     }
 
+    private void setDashboards(long systemId, long platformId, Dashboard... dashboards) throws Exception {
+        putJson("/api/v1/products/" + productId + "/systems/" + systemId, new SystemRequest(
+                api == systemId ? "Payment API" : "Payments DB", null, platformId, api == systemId
+                        ? "application" : "database", api == systemId ? List.of(toolEntry(splunk))
+                        : List.of(toolEntry(datadog)), List.of(dashboards), null)).andExpect(status().isOk());
+    }
+
+    private Dashboard dashboard(String name, String address, Long environmentId, String workflow) {
+        return new Dashboard(name, address, null, null, null, environmentId, null, null, workflow);
+    }
+
     @Test
     void shouldReturnWorkflowHealthTableForModeC() throws Exception {
-        dashboardLink(productId, api, prod, workflowId, "Latency", "https://grafana.example.com/d/lat");
-        dashboardLink(productId, api, prod, null, "Generic", "https://grafana.example.com/d/gen");
+        setDashboards(api, aks, dashboard("Latency", "https://grafana.example.com/d/lat", prod, "Create Payment"),
+                dashboard("Generic", "https://grafana.example.com/d/gen", prod, null));
         long wf2 = workflowId(productId, workflow("Other Flow", db, List.of(db), List.of()));
-        dashboardLink(productId, db, prod, wf2, "Other flow board", "https://grafana.example.com/d/other");
-        JsonNode result = call(new InvestigationRequest(null, workflowId, null, prod, null, null));
+        setDashboards(db, dataHost, dashboard("Other flow board", "https://grafana.example.com/d/other", prod,
+                "Other Flow"));
+        JsonNode result = call(new InvestigationRequest(null, workflowId, null, prod, null, null, null, null));
         assertThat(result.get("mode").asText()).isEqualTo("C");
         JsonNode rows = result.get("healthRows");
         assertThat(rows).hasSize(3);
         assertThat(rows.get(0).get("systemName").asText()).isEqualTo("Payment API");
+        assertThat(rows.get(0).get("platformName").asText()).isEqualTo("AKS");
         assertThat(rows.get(0).get("dashboardUrl").asText()).isEqualTo("https://grafana.example.com/d/lat");
         assertThat(rows.get(0).get("hasDashboard").asBoolean()).isTrue();
         assertThat(rows.get(0).get("loginUrl").asText()).isEqualTo("https://splunk.example.com/");
-        assertThat(rows.get(1).get("hasDashboard").asBoolean()).isTrue();
-        assertThat(rows.get(1).get("dashboardUrl").asText()).isEqualTo("https://grafana.example.com/d/other");
+        assertThat(rows.get(1).get("hasDashboard").asBoolean()).isFalse();
         assertThat(rows.get(2).get("hasDashboard").asBoolean()).isFalse();
         assertThat(rows.get(2).has("dashboardUrl")).isFalse();
-        assertThat(result.get("dashboardLinks")).hasSize(1);
-        assertThat(result.get("dashboardLinks").get(0).get("name").asText()).isEqualTo("Latency");
+        assertThat(result.get("dashboards")).hasSize(2);
+        assertThat(result.get("dashboards").get(0).get("name").asText()).isEqualTo("Latency");
+        assertThat(result.get("dashboards").get(0).get("ownerType").asText()).isEqualTo("system");
+        JsonNode other = call(new InvestigationRequest(null, wf2, null, prod, null, null, null, null));
+        assertThat(other.get("healthRows").get(0).get("dashboardUrl").asText())
+                .isEqualTo("https://grafana.example.com/d/other");
     }
 
     @Test
-    void shouldOnlyUseDashboardLinksOfTheSelectedEnvironmentInModeC() throws Exception {
-        dashboardLink(productId, api, staging, null, "Staging only", "https://grafana.example.com/d/stg");
-        JsonNode result = call(new InvestigationRequest(null, workflowId, null, prod, null, null));
+    void shouldOnlyUseDashboardsOfTheSelectedEnvironmentInModeC() throws Exception {
+        setDashboards(api, aks, dashboard("Staging only", "https://grafana.example.com/d/stg", staging, null));
+        JsonNode result = call(new InvestigationRequest(null, workflowId, null, prod, null, null, null, null));
         assertThat(result.get("healthRows").get(0).get("hasDashboard").asBoolean()).isFalse();
-        JsonNode staged = call(new InvestigationRequest(null, null, api, staging, null, null));
+        JsonNode staged = call(new InvestigationRequest(null, null, api, staging, null, null, null, null));
         assertThat(staged.get("healthRows")).hasSize(1);
         assertThat(staged.get("healthRows").get(0).get("hasDashboard").asBoolean()).isTrue();
     }
 
     @Test
-    void shouldIncludeTaggedDashboardsAlongsideModeAResults() throws Exception {
-        dashboardLink(productId, api, prod, workflowId, "Latency", "https://grafana.example.com/d/lat");
-        JsonNode result = call(new InvestigationRequest("abc", workflowId, null, prod, FROM, TO));
-        assertThat(result.get("dashboardLinks")).hasSize(1);
+    void shouldIncludeWorkflowTaggedDashboardsAlongsideModeAResults() throws Exception {
+        setDashboards(api, aks, dashboard("Latency", "https://grafana.example.com/d/lat", prod, "Create Payment"),
+                dashboard("Elsewhere", "https://grafana.example.com/d/else", prod, "Another Workflow"));
+        JsonNode result = call(request("abc", workflowId, null, prod));
+        assertThat(result.get("dashboards")).hasSize(1);
+        assertThat(result.get("dashboards").get(0).get("name").asText()).isEqualTo("Latency");
     }
 
     @Test
     void shouldUseAToolSpecificSearchTemplateAndCustomVariables() throws Exception {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Homegrown",
-                ToolCategory.LOGGING, ToolVendor.CUSTOM, null,
+                ToolCategory.LOGGING, "custom", null,
                 "{{base_url}}/find?{{identifier_field}}={{correlation_id}}&team={{team}}&e={{environment}}",
-                Map.of("team", "payments"), List.of(new ToolEnvironmentDto(prod, "https://logs.example.com"))));
+                Map.of("team", "payments"), null, null, List.of(new ToolEnvironmentDto(prod, "https://logs.example.com"))));
         long sys = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Custom Sys", null,
-                SystemType.CACHE, null, null, null, custom, null, "reqId", null, null, null, null, null,
-                Set.of(prod)));
-        JsonNode result = call(new InvestigationRequest("a/b", null, sys, prod, FROM, TO));
+                dataHost, "other", List.of(toolEntry(custom)), null, Map.of("identifierField", "reqId")));
+        JsonNode result = call(request("a/b", null, sys, prod));
         assertThat(result.get("links").get(0).get("url").asText())
                 .isEqualTo("https://logs.example.com/find?reqId=a%2Fb&team=payments&e=production");
     }
@@ -202,46 +258,46 @@ class InvestigationIT extends AbstractApiIT {
     @Test
     void shouldReportCustomToolWithoutTemplateAsMissing() throws Exception {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Bare",
-                ToolCategory.APM, ToolVendor.CUSTOM, null, null, null,
+                ToolCategory.APM, "custom", null, null, null, null, null,
                 List.of(new ToolEnvironmentDto(prod, "https://bare.example.com"))));
-        long sys = system(productId, "Bare Sys", SystemType.CACHE, custom, prod);
-        JsonNode result = call(new InvestigationRequest("x", null, sys, prod, FROM, TO));
+        long sys = system(productId, "Bare Sys", "other", custom, dataHost);
+        JsonNode result = call(request("x", null, sys, prod));
         assertThat(result.get("missingLinks").get(0).get("reason").asText()).contains("no search URL template");
     }
 
     @Test
     void shouldFlagUnresolvedVariablesInTheLink() throws Exception {
-        long grafana = tool(productId, "Grafana", ToolVendor.GRAFANA, prod, "https://grafana.example.com");
-        long sys = system(productId, "Graf Sys", SystemType.CACHE, grafana, prod);
-        JsonNode result = call(new InvestigationRequest("x", null, sys, prod, FROM, TO));
+        long grafana = tool(productId, "Grafana", "grafana", prod, "https://grafana.example.com");
+        long sys = system(productId, "Graf Sys", "other", grafana, dataHost);
+        JsonNode result = call(request("x", null, sys, prod));
         assertThat(result.get("links").get(0).get("unresolvedVariables").get(0).asText()).isEqualTo("datasource");
     }
 
     @Test
     void shouldSearchTheSystemIdentifierFieldAndFallBackToCorrelationId() throws Exception {
-        JsonNode custom = call(new InvestigationRequest("x", null, api, prod, FROM, TO));
+        JsonNode custom = call(request("x", null, api, prod));
         assertThat(custom.get("links").get(0).get("url").asText()).contains("orderId%3D%22x%22");
-        JsonNode fallback = call(new InvestigationRequest("x", null, db, prod, FROM, TO));
+        JsonNode fallback = call(request("x", null, db, prod));
         assertThat(fallback.get("links").get(0).get("url").asText()).contains("correlationId%3Ax");
     }
 
     @Test
     void shouldValidateTheRequest() throws Exception {
-        postJson(url, new InvestigationRequest(" ", null, null, prod, null, null)).andExpect(status().isBadRequest());
-        postJson(url, new InvestigationRequest("abc", null, null, null, null, null))
+        postJson(url, request(" ", null, null, prod)).andExpect(status().isBadRequest());
+        postJson(url, request("abc", null, null, null))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details[0].field", is("environmentId")));
-        postJson(url, new InvestigationRequest("abc", null, null, prod, TO, FROM)).andExpect(status().isBadRequest());
-        postJson(url, new InvestigationRequest("abc", 999L, null, prod, FROM, TO)).andExpect(status().isNotFound());
-        postJson(url, new InvestigationRequest("abc", null, 999L, prod, FROM, TO)).andExpect(status().isNotFound());
+        postJson(url, new InvestigationRequest("abc", null, null, prod, null, null, TO, FROM))
+                .andExpect(status().isBadRequest());
+        postJson(url, request("abc", 999L, null, prod)).andExpect(status().isNotFound());
+        postJson(url, request("abc", null, 999L, prod)).andExpect(status().isNotFound());
         long other = product("Other");
         long foreignEnv = environment(other, "production");
-        postJson(url, new InvestigationRequest("abc", null, null, foreignEnv, FROM, TO))
-                .andExpect(status().isNotFound());
+        postJson(url, request("abc", null, null, foreignEnv)).andExpect(status().isNotFound());
     }
 
     @Test
     void shouldDefaultTheTimeRangeToTheLastHour() throws Exception {
-        JsonNode result = call(new InvestigationRequest("abc", workflowId, null, prod, null, null));
+        JsonNode result = call(new InvestigationRequest("abc", workflowId, null, prod, null, null, null, null));
         Instant from = Instant.parse(result.get("timeFrom").asText());
         Instant to = Instant.parse(result.get("timeTo").asText());
         assertThat(java.time.Duration.between(from, to)).isEqualTo(java.time.Duration.ofHours(1));
@@ -251,16 +307,25 @@ class InvestigationIT extends AbstractApiIT {
     void shouldRespondWithinTwoSecondsForALargeWorkflow() throws Exception {
         java.util.List<Long> ids = new java.util.ArrayList<>(List.of(api));
         for (int i = 0; i < 30; i++) {
-            ids.add(system(productId, "Bulk " + i, SystemType.MICROSERVICE, splunk, prod));
+            ids.add(system(productId, "Bulk " + i, "application", splunk, aks));
         }
         long big = workflowId(productId, workflow("Big", api, ids, List.of()));
         long start = System.nanoTime();
-        JsonNode result = call(new InvestigationRequest("abc", big, null, prod, FROM, TO));
+        JsonNode result = call(request("abc", big, null, prod));
         long millis = (System.nanoTime() - start) / 1_000_000;
         assertThat(result.get("links")).hasSize(31);
         assertThat(millis).isLessThan(2000);
-        postJson(url, new InvestigationRequest("abc", big, null, prod, FROM, TO))
+        postJson(url, request("abc", big, null, prod))
                 .andExpect(jsonPath("$.links[0].url", startsWith("https://")))
                 .andExpect(jsonPath("$.links", hasSize(31)));
+    }
+
+    @Test
+    void shouldNameTheToolAnEntryWithoutFieldsBindsEvenWithAnExplicitType() throws Exception {
+        long sys = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Typed", null, dataHost,
+                "application", List.of(new AttributeEntry(ToolCategory.LOGGING, splunk, null, List.of())), null, null));
+        JsonNode result = call(request("x", null, sys, prod));
+        assertThat(result.get("links")).hasSize(1);
+        assertThat(result.get("links").get(0).get("toolName").asText()).isEqualTo("Splunk");
     }
 }

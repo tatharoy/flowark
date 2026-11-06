@@ -46,6 +46,12 @@ public class Workflow extends BaseEntity {
 
     private String topology;
 
+    private String attributes;
+
+    private String dashboards;
+
+    private String metadata;
+
     @Column(name = "is_favorite", nullable = false)
     private boolean favorite;
 

@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.flowark.model.enums.SystemType;
-import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.investigation.InvestigationRequest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,11 +45,10 @@ class SqliteIT extends AbstractApiIT {
     void shouldRunTheCoreFlowOnSqlite() throws Exception {
         long productId = product("SQLite Product");
         long env = environment(productId, "production");
-        long splunk = tool(productId, "Splunk", ToolVendor.SPLUNK, env, "https://splunk.example.com");
-        long api = system(productId, "Api", SystemType.MICROSERVICE, splunk, env);
-        long db = system(productId, "Db", SystemType.DATABASE, splunk, env);
+        long splunk = tool(productId, "Splunk", "splunk", env, "https://splunk.example.com");
+        long api = systemInEnv(productId, "Api", "application", splunk, env);
+        long db = systemInEnv(productId, "Db", "database", splunk, env);
         long wf = workflowId(productId, workflow("Flow", api, List.of(api, db), List.of(connection(api, db, true))));
-        dashboardLink(productId, api, env, wf, "Board", "https://grafana.example.com/d/1");
 
         mvc.perform(get("/api/v1/products/" + productId + "/workflows/" + wf))
                 .andExpect(status().isOk())
@@ -61,14 +58,13 @@ class SqliteIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.totalElements", is(1)));
 
         JsonNode result = json(postJson("/api/v1/products/" + productId + "/investigations",
-                new InvestigationRequest("abc", wf, null, env, Instant.parse("2026-10-28T10:00:00Z"),
+                new InvestigationRequest("abc", wf, null, env, null, null, Instant.parse("2026-10-28T10:00:00Z"),
                         Instant.parse("2026-10-28T11:00:00Z"))).andExpect(status().isOk()));
         assertThat(result.get("links")).hasSize(2);
-        assertThat(result.get("dashboardLinks")).hasSize(1);
+        assertThat(result.get("dashboards")).isEmpty();
 
         mvc.perform(delete("/api/v1/products/" + productId + "/systems/" + api)).andExpect(status().isConflict());
         mvc.perform(delete("/api/v1/products/" + productId + "/workflows/" + wf)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/v1/products/" + productId + "/systems/" + api)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/products/" + productId + "/dashboard-links")).andExpect(jsonPath("$", hasSize(0)));
     }
 }

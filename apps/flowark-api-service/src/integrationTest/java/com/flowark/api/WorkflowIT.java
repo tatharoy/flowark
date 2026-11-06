@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.topology.NodeLayout;
 import com.flowark.model.topology.TopologyLayout;
 import com.flowark.model.topology.Viewport;
@@ -40,9 +39,9 @@ class WorkflowIT extends AbstractApiIT {
     void setUp() throws Exception {
         productId = product("Flowark");
         long env = environment(productId, "production");
-        api = system(productId, "Payment API", SystemType.API_GATEWAY, null, env);
-        queue = system(productId, "Kafka", SystemType.MESSAGE_BROKER, null, env);
-        db = system(productId, "Payments DB", SystemType.DATABASE, null, env);
+        api = systemInEnv(productId, "Payment API", "application", null, env);
+        queue = systemInEnv(productId, "Kafka", "messaging", null, env);
+        db = systemInEnv(productId, "Payments DB", "database", null, env);
         base = "/api/v1/products/" + productId + "/workflows";
     }
 
@@ -54,7 +53,7 @@ class WorkflowIT extends AbstractApiIT {
                 new com.flowark.model.workflow.CorrelationMapping("orderId", "paymentRef"), null);
         WorkflowRequest request = new WorkflowRequest("Create Payment", "POST /payments",
                 new EntryPoint(api, HttpMethod.POST, "/payments"), true, Set.of("critical", "payments"),
-                List.of(api, queue), List.of(enriched), null);
+                List.of(api, queue), List.of(enriched), null, null, null, null);
         postJson(base, request).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name", is("Create Payment")))
                 .andExpect(jsonPath("$.entryPoint.method", is("POST")))
@@ -71,7 +70,7 @@ class WorkflowIT extends AbstractApiIT {
 
     @Test
     void shouldRejectWorkflowWithoutSystemsOrEntryPoint() throws Exception {
-        postJson(base, new WorkflowRequest("W", null, null, false, null, List.of(), null, null))
+        postJson(base, new WorkflowRequest("W", null, null, false, null, List.of(), null, null, null, null, null))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details", hasSize(2)));
     }
 
@@ -123,7 +122,7 @@ class WorkflowIT extends AbstractApiIT {
         long id = workflowId(productId, workflow("W", api, List.of(api, queue, db),
                 List.of(connection(api, queue, true), connection(queue, db, true))));
         putJson(base + "/" + id, new WorkflowRequest("W", null, new EntryPoint(api, HttpMethod.POST, "/payments"),
-                false, Set.of(), List.of(api, queue), null, null))
+                false, Set.of(), List.of(api, queue), null, null, null, null, null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.systems", hasSize(2)))
                 .andExpect(jsonPath("$.connections", hasSize(1)))
@@ -134,7 +133,8 @@ class WorkflowIT extends AbstractApiIT {
     void shouldFilterListByTagFavoriteMethodAndSearch() throws Exception {
         long first = workflowId(productId, workflow("Create Payment", api, List.of(api), List.of()));
         workflowId(productId, new WorkflowRequest("Payment History", null,
-                new EntryPoint(api, HttpMethod.GET, "/payments/{id}"), false, Set.of(), List.of(api), null, null));
+                new EntryPoint(api, HttpMethod.GET, "/payments/{id}"), false, Set.of(), List.of(api), null, null, null,
+                null, null));
         send(patch(base + "/" + first + "/favorite"), new FavoriteRequest(true)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.favorite", is(true)));
         send(patch(base + "/" + first + "/tags"), new TagsRequest(Set.of("Critical", "<b>pay</b>")))
@@ -181,7 +181,7 @@ class WorkflowIT extends AbstractApiIT {
     void shouldKeepSavedNodePositionsAndRejectLayoutForUnknownSystems() throws Exception {
         TopologyLayout layout = new TopologyLayout(List.of(new NodeLayout(api, 42, 24)), new Viewport(5, 6, 1.5));
         WorkflowRequest request = new WorkflowRequest("W", null, new EntryPoint(api, HttpMethod.POST, "/p"), false,
-                Set.of(), List.of(api, queue), null, layout);
+                Set.of(), List.of(api, queue), null, layout, null, null, null);
         long id = workflowId(productId, request);
         mvc.perform(get(base + "/" + id + "/topology"))
                 .andExpect(jsonPath("$.nodes[0].x", is(42.0)))
@@ -189,7 +189,7 @@ class WorkflowIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.viewport.zoom", is(1.5)));
         TopologyLayout bad = new TopologyLayout(List.of(new NodeLayout(db, 1, 1)), null);
         putJson(base + "/" + id, new WorkflowRequest("W", null, new EntryPoint(api, HttpMethod.POST, "/p"), false,
-                Set.of(), List.of(api, queue), null, bad)).andExpect(status().isBadRequest());
+                Set.of(), List.of(api, queue), null, bad, null, null, null)).andExpect(status().isBadRequest());
     }
 
     @Test

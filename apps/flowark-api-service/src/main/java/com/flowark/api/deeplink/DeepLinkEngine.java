@@ -1,9 +1,9 @@
 package com.flowark.api.deeplink;
 
 import com.flowark.api.deeplink.adapter.ToolAdapter;
-import com.flowark.model.enums.ToolVendor;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -12,21 +12,56 @@ import org.springframework.stereotype.Component;
 @Component
 public class DeepLinkEngine {
 
-    private final Map<ToolVendor, ToolAdapter> adapters = new EnumMap<>(ToolVendor.class);
+    private static final ToolAdapter GENERIC = new ToolAdapter() {
+        @Override
+        public String vendor() {
+            return "generic";
+        }
 
-    public DeepLinkEngine(List<ToolAdapter> adapterBeans) {
-        adapterBeans.forEach(a -> adapters.put(a.vendor(), a));
+        @Override
+        public String defaultSearchTemplate() {
+            return null;
+        }
+    };
+
+    /** The filter text for a link: {@code display} as shown to people, {@code token} as inserted into the query. */
+    public record Filters(String display, String token) {
     }
 
-    public Optional<String> templateFor(ToolVendor vendor, String customTemplate) {
+    private final Map<String, ToolAdapter> adapters = new HashMap<>();
+
+    public DeepLinkEngine(List<ToolAdapter> adapterBeans) {
+        adapterBeans.forEach(a -> adapters.put(a.vendor().toLowerCase(Locale.ROOT), a));
+    }
+
+    private ToolAdapter adapter(String vendor) {
+        return vendor == null ? GENERIC : adapters.getOrDefault(vendor.toLowerCase(Locale.ROOT), GENERIC);
+    }
+
+    public Optional<String> templateFor(String vendor, String customTemplate) {
         if (customTemplate != null && !customTemplate.isBlank()) {
             return Optional.of(customTemplate);
         }
-        ToolAdapter adapter = adapters.get(vendor);
-        return adapter == null ? Optional.empty() : Optional.ofNullable(adapter.defaultSearchTemplate());
+        return Optional.ofNullable(adapter(vendor).defaultSearchTemplate());
     }
 
-    public Optional<LinkRenderer.Rendered> render(ToolVendor vendor, String customTemplate,
+    /** True when the tool's search template has a {@code {{filters}}} token, so attribute fields reach the query. */
+    public boolean supportsFilters(String vendor, String customTemplate) {
+        return templateFor(vendor, customTemplate).map(t -> t.contains("{{filters}}")).orElse(false);
+    }
+
+    /** Builds the filter clauses in the vendor's syntax from (field name, value) pairs. */
+    public Filters filters(String vendor, List<Map.Entry<String, String>> fields) {
+        ToolAdapter adapter = adapter(vendor);
+        List<String> clauses = fields.stream().map(f -> adapter.clause(f.getKey(), f.getValue())).toList();
+        if (clauses.isEmpty()) {
+            return new Filters(null, "");
+        }
+        return new Filters(String.join(adapter.separator(), clauses),
+                adapter.separator() + String.join(adapter.separator(), clauses));
+    }
+
+    public Optional<LinkRenderer.Rendered> render(String vendor, String customTemplate,
                                                   Map<String, String> variables) {
         return templateFor(vendor, customTemplate).map(t -> LinkRenderer.render(t, variables));
     }

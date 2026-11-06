@@ -20,8 +20,8 @@ public class Product extends BaseEntity {
     @Column(name = "default_environment_id")
     private Long defaultEnvironmentId;
 
-    @Column(name = "primary_tool_id")
-    private Long primaryToolId;
+    @Column(name = "default_tool_id")
+    private Long defaultToolId;
 
     @Column(name = "investigation_mode_default", nullable = false)
     private String investigationModeDefault = "links_only";
@@ -31,4 +31,10 @@ public class Product extends BaseEntity {
 
     @Column(name = "setup_state")
     private String setupState;
+
+    private String attributes;
+
+    private String dashboards;
+
+    private String metadata;
 }

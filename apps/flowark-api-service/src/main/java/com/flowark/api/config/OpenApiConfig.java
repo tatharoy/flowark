@@ -41,10 +41,12 @@ public class OpenApiConfig {
             1. **Create a product** (`POST /api/v1/products`). Everything else lives under \
             `/api/v1/products/{productId}/...`.
             2. **Add environments** (dev, staging, production) and **tools** with a base URL per environment.
-            3. **Register systems** (applications, databases, brokers...) and the tool that covers each one.
+            3. **Describe where things run**: **platforms** (a cloud cluster, SaaS, on-premise) and the **systems** \
+            (applications, databases, brokers...) on them. Add **attributes** (fields per tool type, environment \
+            and region) so links are filtered, and static **dashboards** where you have them.
             4. **Define workflows**: an entry point plus the systems and connections a request passes through. \
             Import many at once with the AI prompt template (`GET .../workflows/ai-prompt-template`).
-            5. **Register dashboard links** for the boards you already use (optional).
+            5. **Preview** how a system would be searched (`GET .../investigations/context`).
             6. **Investigate** (`POST .../investigations`). The result mode depends on what you send:
                * identifier + workflow and/or system: **A** (one deep link per system)
                * identifier only: **B** (one aggregated search link)
@@ -56,7 +58,7 @@ public class OpenApiConfig {
             `flowark.seed.enabled=false`, so every endpoint here can be tried straight away.
 
             ## Conventions
-            * JSON field names are camelCase; enum values are lowercase (`message_broker`), HTTP methods uppercase.
+            * JSON field names are camelCase; enum values are lowercase (`ai_assisted`), HTTP methods uppercase.
             * Collections that can grow (systems, workflows) are paged with the optional \
             `page`, `size` (max 200) and `sort` query parameters. Others return a plain list.
             * Every error has the same shape, see the `ErrorResponse` schema. No stack traces are ever returned.
@@ -81,12 +83,12 @@ public class OpenApiConfig {
                         tag("Environments", "Deployment stages such as dev, staging and production."),
                         tag("Tools", "Monitoring and logging tools that investigation links open. Each tool has a "
                                 + "base URL per environment."),
-                        tag("Systems", "The inventory of applications, databases, brokers and other components. "
-                                + "Supports search, filtering and bulk import."),
+                        tag("Platforms", "Where systems run: cloud clusters, SaaS services and on-premise "
+                                + "installations, with their locations, environments, attributes and dashboards."),
+                        tag("Systems", "The inventory of applications, databases, brokers and other components, each "
+                                + "on one platform. Supports search, filtering and bulk import."),
                         tag("Workflows", "One API path through the systems: entry point, systems and enriched "
                                 + "connections. Supports JSON import and a topology view."),
-                        tag("Dashboard Links", "Bookmarks to existing dashboards and status pages, per system and "
-                                + "environment, optionally tagged to a workflow."),
                         tag("Setup Wizard", "Five-step first-run onboarding whose progress is saved on the server."),
                         tag("Settings", "Configuration in three tiers: essential, analysis and advanced."),
                         tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
@@ -178,6 +180,9 @@ public class OpenApiConfig {
             Map.entry("q", new String[] {"Optional case-insensitive text matched against the name (partial "
                     + "matches allowed).", "pay"}),
             Map.entry("type", new String[] {"Optional system type filter, for example `database`.", "database"}),
+            Map.entry("platformId", new String[] {"Optional platform filter.", "1"}),
+            Map.entry("region", new String[] {"Optional region (a platform location) for multi-region "
+                    + "environments; the platform's default location is used when left out.", "eastus"}),
             Map.entry("environmentId", new String[] {"Optional environment filter.", "3"}),
             Map.entry("workflowId", new String[] {"Optional workflow filter.", "1"}),
             Map.entry("systemId", new String[] {"Optional system filter.", "3"}),

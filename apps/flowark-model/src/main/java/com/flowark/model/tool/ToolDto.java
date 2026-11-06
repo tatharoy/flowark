@@ -1,7 +1,7 @@
 package com.flowark.model.tool;
 
+import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.enums.ToolCategory;
-import com.flowark.model.enums.ToolVendor;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +16,9 @@ public record ToolDto(
         String name,
         @Schema(description = "What the tool is mainly used for.")
         ToolCategory category,
-        @Schema(description = "Vendor adapter used to build search URLs.")
-        ToolVendor vendor,
+        @Schema(description = "Lowercase vendor key.",
+                example = "splunk")
+        String vendor,
         @Schema(description = "Icon identifier for the UI.",
                 example = "splunk")
         String icon,
@@ -27,6 +28,10 @@ public record ToolDto(
         @Schema(description = "Extra template tokens.",
                 example = "{\"datasource\": \"loki\"}")
         Map<String, String> variables,
+        @Schema(description = "Attribute entries.")
+        List<AttributeEntry> attributes,
+        @Schema(description = "Informational key/value pairs.")
+        Map<String, Object> metadata,
         @Schema(description = "Base URL per environment.")
         List<ToolEnvironmentDto> environments) {
 }

@@ -8,10 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowark.api.seed.DemoDataSeeder;
-import com.flowark.model.enums.SystemType;
-import com.flowark.model.enums.ToolVendor;
 import com.zaxxer.hikari.HikariDataSource;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -105,12 +102,11 @@ class SeedIT {
         counts.put("tools", jdbc.queryForObject("select count(*) from tools", Integer.class));
         counts.put("tool_environments", jdbc.queryForObject("select count(*) from tool_environments", Integer.class));
         counts.put("systems", jdbc.queryForObject("select count(*) from systems", Integer.class));
-        counts.put("system_environments", jdbc.queryForObject("select count(*) from system_environments", Integer.class));
+        counts.put("platforms", jdbc.queryForObject("select count(*) from platforms", Integer.class));
         counts.put("workflows", jdbc.queryForObject("select count(*) from workflows", Integer.class));
         counts.put("workflow_systems", jdbc.queryForObject("select count(*) from workflow_systems", Integer.class));
         counts.put("workflow_tags", jdbc.queryForObject("select count(*) from workflow_tags", Integer.class));
         counts.put("connections", jdbc.queryForObject("select count(*) from connections", Integer.class));
-        counts.put("dashboard_links", jdbc.queryForObject("select count(*) from dashboard_links", Integer.class));
         counts.put("product_settings", jdbc.queryForObject("select count(*) from product_settings", Integer.class));
         counts.forEach((table, rows) -> assertThat(rows).as(table).isNotNull().isPositive());
     }
@@ -123,30 +119,49 @@ class SeedIT {
         assertThat(fetch(base + "/tools")).hasSize(7);
         assertThat(fetch(base + "/systems?size=100").get("totalElements").asInt()).isEqualTo(14);
         assertThat(fetch(base + "/workflows").get("totalElements").asInt()).isEqualTo(4);
-        assertThat(fetch(base + "/dashboard-links")).hasSize(14);
+        assertThat(fetch(base + "/platforms")).hasSize(6);
     }
 
     @Test
-    void shouldCoverEverySystemTypeAndToolVendor() throws Exception {
-        Set<SystemType> types = EnumSet.noneOf(SystemType.class);
+    void shouldCoverEverySystemCategoryAndToolVendor() throws Exception {
+        Set<String> types = new HashSet<>();
         for (JsonNode s : fetch("/api/v1/products/" + demo + "/systems?size=100").get("content")) {
-            types.add(SystemType.valueOf(s.get("type").asText().toUpperCase()));
+            types.add(s.get("type").asText());
+            assertThat(s.get("platformName").asText()).isNotBlank();
         }
-        assertThat(types).containsExactlyInAnyOrder(SystemType.values());
-        Set<ToolVendor> vendors = EnumSet.noneOf(ToolVendor.class);
+        assertThat(types).containsExactlyInAnyOrder("application", "database", "messaging", "other");
+        Set<String> vendors = new HashSet<>();
         for (JsonNode t : fetch("/api/v1/products/" + demo + "/tools")) {
-            vendors.add(ToolVendor.valueOf(t.get("vendor").asText().toUpperCase()));
+            vendors.add(t.get("vendor").asText());
         }
-        assertThat(vendors).containsExactlyInAnyOrder(ToolVendor.values());
+        assertThat(vendors).containsExactlyInAnyOrder("splunk", "datadog", "elk", "dynatrace", "grafana", "cloudwatch",
+                "custom");
+    }
+
+    @Test
+    void shouldSeedPlatformsOfEveryDeploymentModelWithLocationsAndAttributes() throws Exception {
+        Set<String> models = new HashSet<>();
+        JsonNode eks = null;
+        for (JsonNode p : fetch("/api/v1/products/" + demo + "/platforms")) {
+            models.add(p.get("deploymentModel").asText());
+            if ("AWS EKS cluster".equals(p.get("name").asText())) {
+                eks = p;
+            }
+        }
+        assertThat(models).containsExactlyInAnyOrder("cloud", "saas");
+        assertThat(eks).isNotNull();
+        assertThat(eks.get("locations")).hasSize(2);
+        assertThat(eks.get("locations").get(0).get("default").asBoolean()).isTrue();
+        assertThat(eks.get("attributes").get(0).get("fields")).hasSize(4);
     }
 
     @Test
     void shouldIncludeAnExternalSystemWithOperationalInfo() throws Exception {
         JsonNode systems = fetch("/api/v1/products/" + demo + "/systems?q=stripe");
         JsonNode stripe = systems.get("content").get(0);
-        assertThat(stripe.get("boundary").asText()).isEqualTo("external");
-        assertThat(stripe.get("externalInfo").get("vendorName").asText()).isEqualTo("Stripe");
-        assertThat(stripe.has("toolName")).isFalse();
+        assertThat(stripe.get("metadata").get("boundary").asText()).isEqualTo("external");
+        assertThat(stripe.get("metadata").get("externalInfo").get("vendorName").asText()).isEqualTo("Stripe");
+        assertThat(stripe.get("attributes")).isEmpty();
     }
 
     @Test
@@ -183,7 +198,7 @@ class SeedIT {
         assertThat(result.get("links")).hasSize(6);
         assertThat(result.get("missingLinks")).hasSize(1);
         assertThat(result.get("missingLinks").get(0).get("systemName").asText()).isEqualTo("Stripe API");
-        assertThat(result.get("dashboardLinks").size()).isPositive();
+        assertThat(result.get("dashboards").size()).isPositive();
         for (JsonNode link : result.get("links")) {
             assertThat(link.get("url").asText()).startsWith("https://");
             assertThat(link.get("loginUrl").asText()).startsWith("https://");
@@ -206,7 +221,7 @@ class SeedIT {
     void shouldCompleteTheSetupWizardAndPopulateSettings() throws Exception {
         String base = "/api/v1/products/" + demo;
         assertThat(fetch(base).get("setupCompleted").asBoolean()).isTrue();
-        assertThat(fetch(base).get("primaryToolId").isNumber()).isTrue();
+        assertThat(fetch(base).get("defaultToolId").isNumber()).isTrue();
         assertThat(fetch(base).get("defaultEnvironmentId").asLong()).isEqualTo(production);
         assertThat(fetch(base + "/setup/state").get("completed").asBoolean()).isTrue();
         assertThat(fetch(base + "/settings/essential").get("teams")).hasSize(6);

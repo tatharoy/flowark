@@ -60,8 +60,8 @@ class OpenApiDocsIT extends AbstractApiIT {
             names.add(tag.get("name").asText());
             assertThat(tag.path("description").asText()).as("tag " + tag.get("name")).isNotBlank();
         }
-        assertThat(names).containsExactly("Investigations", "Products", "Environments", "Tools", "Systems",
-                "Workflows", "Dashboard Links", "Setup Wizard", "Settings", "Schemas");
+        assertThat(names).containsExactly("Investigations", "Products", "Environments", "Tools", "Platforms",
+                "Systems", "Workflows", "Setup Wizard", "Settings", "Schemas");
         Set<String> used = new HashSet<>();
         operations().forEach(op -> operation(op).get("tags").forEach(t -> used.add(t.asText())));
         assertThat(names).containsAll(used);
@@ -70,7 +70,7 @@ class OpenApiDocsIT extends AbstractApiIT {
     @Test
     void shouldDocumentEveryOperationWithSummaryDescriptionAndId() {
         List<String> operations = operations();
-        assertThat(operations).hasSizeGreaterThanOrEqualTo(51);
+        assertThat(operations).hasSizeGreaterThanOrEqualTo(45);
         Set<String> ids = new HashSet<>();
         for (String key : operations) {
             JsonNode op = operation(key);
@@ -162,7 +162,7 @@ class OpenApiDocsIT extends AbstractApiIT {
         assertThat(examples("POST /api/v1/products/{productId}/tools")).hasSize(2);
         assertThat(examples("POST /api/v1/products/{productId}/workflows")).hasSize(1);
         assertThat(examples("POST /api/v1/products")).hasSize(1);
-        assertThat(examples("POST /api/v1/products/{productId}/dashboard-links")).hasSize(1);
+        assertThat(examples("POST /api/v1/products/{productId}/platforms")).hasSize(2);
         assertThat(examples("PUT /api/v1/products/{productId}/setup/state")).hasSize(1);
         JsonNode value = operation("POST /api/v1/products/{productId}/investigations").get("requestBody")
                 .get("content").get("application/json").get("examples").get("Mode A - identifier in a workflow")
@@ -218,7 +218,8 @@ class OpenApiDocsIT extends AbstractApiIT {
         assertThat(product.get("properties").get("name").get("description").asText()).contains("unique");
         assertThat(product.get("properties").get("name").get("example").asText()).isEqualTo("Payments Platform");
         JsonNode system = docs.get("components").get("schemas").get("SystemRequest").get("properties");
-        assertThat(system.get("environmentIds").get("description").asText()).contains("at least one");
+        assertThat(system.get("platformId").get("description").asText()).contains("platform");
+        assertThat(system.get("type").get("description").asText()).contains("lowercase");
         assertThat(docs.get("components").get("schemas").get("InvestigationRequest").get("description").asText())
                 .contains("mode A").contains("mode B").contains("mode C");
     }

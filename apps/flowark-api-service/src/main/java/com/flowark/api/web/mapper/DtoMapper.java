@@ -2,18 +2,25 @@ package com.flowark.api.web.mapper;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.flowark.api.domain.model.Connection;
-import com.flowark.api.domain.model.DashboardLink;
 import com.flowark.api.domain.model.Environment;
+import com.flowark.api.domain.model.Platform;
 import com.flowark.api.domain.model.Product;
 import com.flowark.api.domain.model.SystemEntity;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.Workflow;
 import com.flowark.api.domain.model.WorkflowSystem;
 import com.flowark.api.support.JsonSupport;
-import com.flowark.model.dashboardlink.DashboardLinkDto;
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.Dashboard;
+import com.flowark.model.enums.Boundary;
+import com.flowark.model.enums.CloudProvider;
+import com.flowark.model.enums.DeploymentModel;
+import com.flowark.model.enums.InvestigationMode;
+import com.flowark.model.enums.PlatformType;
 import com.flowark.model.environment.EnvironmentDto;
+import com.flowark.model.platform.Location;
+import com.flowark.model.platform.PlatformDto;
 import com.flowark.model.product.ProductDto;
-import com.flowark.model.system.ExternalInfo;
 import com.flowark.model.system.SystemDto;
 import com.flowark.model.tool.ToolDto;
 import com.flowark.model.tool.ToolEnvironmentDto;
@@ -35,7 +42,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +54,10 @@ public class DtoMapper {
 
     private static final TypeReference<Map<String, String>> STRING_MAP = new TypeReference<>() { };
     private static final TypeReference<Map<String, Object>> OBJECT_MAP = new TypeReference<>() { };
+    private static final TypeReference<List<AttributeEntry>> ATTRIBUTES = new TypeReference<>() { };
+    private static final TypeReference<List<Dashboard>> DASHBOARDS = new TypeReference<>() { };
+    private static final TypeReference<List<Location>> LOCATIONS = new TypeReference<>() { };
+    private static final TypeReference<Set<Long>> ID_SET = new TypeReference<>() { };
 
     private final JsonSupport json;
 
@@ -58,12 +71,18 @@ public class DtoMapper {
 
     public ProductDto toDto(Product p) {
         return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getDefaultEnvironmentId(),
-                p.getPrimaryToolId(), p.getInvestigationModeDefault(), p.isSetupCompleted(),
+                p.getDefaultToolId(), mode(p.getInvestigationModeDefault()), p.isSetupCompleted(),
+                attributes(p.getAttributes()), dashboards(p.getDashboards()), metadata(p.getMetadata()),
                 instant(p.getCreatedAt()), instant(p.getUpdatedAt()));
     }
 
+    private static InvestigationMode mode(String value) {
+        return InvestigationMode.valueOf(value.toUpperCase(Locale.ROOT));
+    }
+
     public EnvironmentDto toDto(Environment e) {
-        return new EnvironmentDto(e.getId(), e.getName(), e.getLabel());
+        return new EnvironmentDto(e.getId(), e.getName(), e.getLabel(), e.isMultiRegion(), attributes(e.getAttributes()),
+                metadata(e.getMetadata()));
     }
 
     public ToolDto toDto(Tool t) {
@@ -72,18 +91,50 @@ public class DtoMapper {
                 .sorted(Comparator.comparing(ToolEnvironmentDto::environmentId))
                 .toList();
         return new ToolDto(t.getId(), t.getName(), t.getCategory(), t.getVendor(), t.getIcon(),
-                t.getSearchUrlTemplate(), json.read(t.getVariables(), STRING_MAP), environments);
+                t.getSearchUrlTemplate(), json.read(t.getVariables(), STRING_MAP), attributes(t.getAttributes()),
+                metadata(t.getMetadata()), environments);
     }
 
-    public SystemDto toDto(SystemEntity s, String toolName) {
-        List<EnvironmentDto> environments = s.getEnvironments().stream()
-                .sorted(Comparator.comparing(Environment::getId))
-                .map(this::toDto)
-                .toList();
-        return new SystemDto(s.getId(), s.getName(), s.getDescription(), s.getType(), s.getFramework(),
-                s.getPlatform(), s.getTeam(), s.getToolId(), toolName, s.getLogIndex(), s.getIdentifierField(),
-                s.getRepositoryUrl(), s.getIcon(), json.read(s.getMetadata(), OBJECT_MAP), s.getBoundary(),
-                json.read(s.getExternalInfo(), ExternalInfo.class), environments, instant(s.getCreatedAt()));
+    public PlatformDto toDto(Platform p) {
+        List<Location> locations = json.read(p.getLocations(), LOCATIONS);
+        return new PlatformDto(p.getId(), p.getName(), p.getDescription(),
+                DeploymentModel.valueOf(p.getDeploymentModel().toUpperCase(Locale.ROOT).replace('-', '_')),
+                p.getProvider() == null ? null : CloudProvider.valueOf(p.getProvider().toUpperCase(Locale.ROOT)),
+                locations == null ? List.of() : locations,
+                p.getType() == null ? null : PlatformType.valueOf(p.getType().toUpperCase(Locale.ROOT)),
+                environmentIds(p), attributes(p.getAttributes()), dashboards(p.getDashboards()),
+                metadata(p.getMetadata()), instant(p.getCreatedAt()));
+    }
+
+    /** Environments a platform exists in, as stored; empty means all of the product's environments. */
+    public Set<Long> environmentIds(Platform p) {
+        Set<Long> ids = json.read(p.getEnvironments(), ID_SET);
+        return ids == null ? Set.of() : ids;
+    }
+
+    public SystemDto toDto(SystemEntity s, Platform platform, List<Long> environmentIds) {
+        return new SystemDto(s.getId(), s.getName(), s.getDescription(), s.getPlatformId(),
+                platform == null ? null : platform.getName(), s.getType(), attributes(s.getAttributes()),
+                dashboards(s.getDashboards()), metadata(s.getMetadata()), environmentIds, instant(s.getCreatedAt()));
+    }
+
+    public List<AttributeEntry> attributes(String stored) {
+        List<AttributeEntry> entries = json.read(stored, ATTRIBUTES);
+        return entries == null ? List.of() : entries;
+    }
+
+    public List<Dashboard> dashboards(String stored) {
+        List<Dashboard> dashboards = json.read(stored, DASHBOARDS);
+        return dashboards == null ? List.of() : dashboards;
+    }
+
+    public Map<String, Object> metadata(String stored) {
+        Map<String, Object> metadata = json.read(stored, OBJECT_MAP);
+        return metadata == null ? Map.of() : metadata;
+    }
+
+    public String writeMetadata(Map<String, Object> metadata) {
+        return metadata == null || metadata.isEmpty() ? null : json.write(metadata);
     }
 
     public ConnectionDto toDto(Connection c) {
@@ -104,20 +155,20 @@ public class DtoMapper {
         List<WorkflowSystemRef> systems = w.getSystems().stream()
                 .sorted(Comparator.comparingInt(WorkflowSystem::getSortOrder))
                 .map(ws -> new WorkflowSystemRef(ws.getSystem().getId(), ws.getSystem().getName(),
-                        ws.getSystem().getType(), ws.getSystem().getBoundary(), ws.getSortOrder()))
+                        ws.getSystem().getType(), boundary(ws.getSystem()), ws.getSortOrder()))
                 .toList();
         List<ConnectionDto> connections = w.getConnections().stream().map(this::toDto).toList();
         return new WorkflowDetailDto(w.getId(), w.getName(), w.getDescription(), entryPoint(w), entrySystemName,
                 w.isFavorite(), new TreeSet<>(w.getTags()), systems, connections,
-                json.read(w.getTopology(), TopologyLayout.class), warnings(connections),
+                json.read(w.getTopology(), TopologyLayout.class), warnings(connections), attributes(w.getAttributes()),
+                dashboards(w.getDashboards()), metadata(w.getMetadata()),
                 instant(w.getCreatedAt()), instant(w.getUpdatedAt()));
     }
 
-    public DashboardLinkDto toDto(DashboardLink l, String systemName, String environmentName, String workflowName,
-                                  String toolName) {
-        return new DashboardLinkDto(l.getId(), l.getSystemId(), systemName, l.getEnvironmentId(), environmentName,
-                l.getWorkflowId(), workflowName, l.getToolId(), toolName, l.getName(), l.getUrl(),
-                l.getDescription(), l.getSortOrder());
+    /** A system is external when its metadata says so (boundary: external); internal otherwise. */
+    public Boundary boundary(SystemEntity s) {
+        Object value = metadata(s.getMetadata()).get("boundary");
+        return value != null && "external".equalsIgnoreCase(value.toString()) ? Boundary.EXTERNAL : Boundary.INTERNAL;
     }
 
     public static List<WorkflowWarning> warnings(List<ConnectionDto> connections) {

@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.flowark.model.enums.SystemType;
-import com.flowark.model.enums.ToolVendor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -27,11 +25,10 @@ class PaginationIT extends AbstractApiIT {
     void setUp() throws Exception {
         productId = product("Flowark");
         env = environment(productId, "production");
-        long tool = tool(productId, "Splunk", ToolVendor.SPLUNK, env, "https://splunk.example.com");
-        long a = system(productId, "Api", SystemType.MICROSERVICE, tool, env);
-        long b = system(productId, "Db", SystemType.DATABASE, tool, env);
+        long tool = tool(productId, "Splunk", "splunk", env, "https://splunk.example.com");
+        long a = systemInEnv(productId, "Api", "application", tool, env);
+        long b = systemInEnv(productId, "Db", "database", tool, env);
         workflowId(productId, workflow("Flow", a, List.of(a, b), List.of()));
-        dashboardLink(productId, a, env, null, "Board", "https://grafana.example.com/d/1");
         root = "/api/v1/products/" + productId;
     }
 
@@ -44,7 +41,7 @@ class PaginationIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.content", hasSize(1))).andExpect(jsonPath("$.totalPages", is(1)));
         mvc.perform(get(root + "/environments")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
         mvc.perform(get(root + "/tools")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
-        mvc.perform(get(root + "/dashboard-links")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get(root + "/platforms")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
     }
 
     @Test

@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.flowark.model.enums.ThemeMode;
-import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.settings.AdvancedSettings;
 import com.flowark.model.settings.AnalysisSettings;
 import com.flowark.model.settings.EssentialSettings;
@@ -42,7 +41,7 @@ class SetupSettingsIT extends AbstractApiIT {
 
     private SetupData full() {
         return data("Payments Platform", "links_only",
-                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk.example.com")));
+                List.of(new ToolSelection("Splunk", "splunk", "https://splunk.example.com")));
     }
 
     @Test
@@ -62,14 +61,14 @@ class SetupSettingsIT extends AbstractApiIT {
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only", List.of())))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only",
-                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "ftp://nope")))))
+                List.of(new ToolSelection("S", "splunk", "ftp://nope")))))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "links_only",
-                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "https://s.example.com"),
-                        new ToolSelection("s", ToolVendor.DATADOG, "https://d.example.com")))))
+                List.of(new ToolSelection("S", "splunk", "https://s.example.com"),
+                        new ToolSelection("s", "datadog", "https://d.example.com")))))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(4, data("X", "links_only",
-                List.of(new ToolSelection("S", ToolVendor.SPLUNK, "https://s.example.com")))))
+                List.of(new ToolSelection("S", "splunk", "https://s.example.com")))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.currentStep", is(4)));
         putJson(setup + "/state", new SetupStepRequest(6, full())).andExpect(status().isBadRequest());
     }
@@ -99,7 +98,7 @@ class SetupSettingsIT extends AbstractApiIT {
         mvc.perform(get("/api/v1/products/" + productId))
                 .andExpect(jsonPath("$.name", is("Payments Platform")))
                 .andExpect(jsonPath("$.setupCompleted", is(true)))
-                .andExpect(jsonPath("$.primaryToolId").exists())
+                .andExpect(jsonPath("$.defaultToolId").exists())
                 .andExpect(jsonPath("$.defaultEnvironmentId").exists());
         mvc.perform(get("/api/v1/products/" + productId + "/tools")).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].defaultIdentifierField").doesNotExist())
@@ -114,7 +113,7 @@ class SetupSettingsIT extends AbstractApiIT {
         putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         SetupData changed = data("Payments Platform", "links_only",
-                List.of(new ToolSelection("Splunk", ToolVendor.SPLUNK, "https://splunk2.example.com")));
+                List.of(new ToolSelection("Splunk", "splunk", "https://splunk2.example.com")));
         putJson(setup + "/state", new SetupStepRequest(5, changed)).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/products/" + productId + "/tools")).andExpect(jsonPath("$", hasSize(1)))
@@ -205,7 +204,7 @@ class SetupSettingsIT extends AbstractApiIT {
     @Test
     void shouldNotBreakExistingWorkflowsWhenSettingsChange() throws Exception {
         long env = environment(productId, "production");
-        long sys = system(productId, "Api", com.flowark.model.enums.SystemType.MICROSERVICE, null, env);
+        long sys = systemInEnv(productId, "Api", "application", null, env);
         long wf = workflowId(productId, workflow("W", sys, List.of(sys), List.of()));
         putJson(settings + "/essential", new EssentialSettings("Renamed Again", List.of(), ThemeMode.LIGHT))
                 .andExpect(status().isOk());

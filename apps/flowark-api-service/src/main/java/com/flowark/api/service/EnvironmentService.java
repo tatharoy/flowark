@@ -1,10 +1,11 @@
 package com.flowark.api.service;
 
+import com.flowark.api.catalog.EnvironmentCatalog;
+import com.flowark.api.catalog.PlatformCatalog;
 import com.flowark.api.domain.model.Environment;
-import com.flowark.api.domain.repository.DashboardLinkRepository;
+import com.flowark.api.domain.model.Platform;
 import com.flowark.api.domain.repository.EnvironmentRepository;
 import com.flowark.api.domain.repository.ProductRepository;
-import com.flowark.api.domain.repository.SystemRepository;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ConflictException;
@@ -16,6 +17,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Owns the environments of a product; every other service reads them through {@link EnvironmentCatalog}. */
 @Service
 @Transactional
 public class EnvironmentService {
@@ -23,25 +25,27 @@ public class EnvironmentService {
     private final ProductService products;
     private final ProductRepository productRepository;
     private final EnvironmentRepository environments;
-    private final SystemRepository systems;
-    private final DashboardLinkRepository dashboardLinks;
+    private final EnvironmentCatalog catalog;
+    private final PlatformCatalog platformCatalog;
+    private final AttributeSupport attributes;
     private final DtoMapper mapper;
 
     public EnvironmentService(ProductService products, ProductRepository productRepository,
-                              EnvironmentRepository environments, SystemRepository systems,
-                              DashboardLinkRepository dashboardLinks, DtoMapper mapper) {
+                              EnvironmentRepository environments, EnvironmentCatalog catalog,
+                              PlatformCatalog platformCatalog, AttributeSupport attributes, DtoMapper mapper) {
         this.products = products;
         this.productRepository = productRepository;
         this.environments = environments;
-        this.systems = systems;
-        this.dashboardLinks = dashboardLinks;
+        this.catalog = catalog;
+        this.platformCatalog = platformCatalog;
+        this.attributes = attributes;
         this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
     public List<EnvironmentDto> list(Long productId) {
         products.require(productId);
-        return environments.findByProductIdOrderByIdAsc(productId).stream().map(mapper::toDto).toList();
+        return catalog.list(productId).stream().map(mapper::toDto).toList();
     }
 
     @Transactional(readOnly = true)
@@ -52,8 +56,7 @@ public class EnvironmentService {
     @Transactional(readOnly = true)
     public Environment require(Long productId, Long id) {
         products.require(productId);
-        return environments.findByIdAndProductId(id, productId)
-                .orElseThrow(() -> ResourceNotFoundException.of("Environment", id));
+        return catalog.find(productId, id).orElseThrow(() -> ResourceNotFoundException.of("Environment", id));
     }
 
     public EnvironmentDto create(Long productId, EnvironmentRequest request) {
@@ -70,7 +73,7 @@ public class EnvironmentService {
 
     /** Creates the environment when it does not exist yet; used by the setup wizard. */
     public Environment findOrCreate(Long productId, String name) {
-        return environments.findByProductIdAndNameIgnoreCase(productId, name).orElseGet(() -> {
+        return catalog.findByName(productId, name).orElseGet(() -> {
             Environment env = new Environment();
             env.setProductId(productId);
             env.setName(name);
@@ -90,9 +93,11 @@ public class EnvironmentService {
 
     public void delete(Long productId, Long id) {
         Environment env = require(productId, id);
-        if (systems.usesEnvironment(id) || dashboardLinks.existsByEnvironmentId(id)) {
-            throw new ConflictException("Environment '" + env.getName()
-                    + "' is used by systems or dashboard links and cannot be deleted");
+        List<String> using = platformCatalog.list(productId).stream()
+                .filter(p -> mapper.environmentIds(p).contains(id)).map(Platform::getName).toList();
+        if (!using.isEmpty()) {
+            throw new ConflictException("Environment '" + env.getName() + "' is used by platform(s) "
+                    + String.join(", ", using) + " and cannot be deleted", using);
         }
         productRepository.findById(productId).ifPresent(p -> {
             if (id.equals(p.getDefaultEnvironmentId())) {
@@ -110,8 +115,11 @@ public class EnvironmentService {
         return name;
     }
 
-    private static void apply(Environment env, String name, EnvironmentRequest request) {
+    private void apply(Environment env, String name, EnvironmentRequest request) {
         env.setName(name);
         env.setLabel(TextSanitizer.clean(request.label()));
+        env.setMultiRegion(request.multiRegion());
+        env.setAttributes(attributes.store(attributes.normalize(env.getProductId(), request.attributes(), null)));
+        env.setMetadata(mapper.writeMetadata(request.metadata()));
     }
 }

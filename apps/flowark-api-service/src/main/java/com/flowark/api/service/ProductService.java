@@ -2,7 +2,7 @@ package com.flowark.api.service;
 
 import com.flowark.api.domain.model.Product;
 import com.flowark.api.domain.model.ProductSettings;
-import com.flowark.api.domain.repository.EnvironmentRepository;
+import com.flowark.api.catalog.EnvironmentCatalog;
 import com.flowark.api.domain.repository.ProductRepository;
 import com.flowark.api.domain.repository.ProductSettingsRepository;
 import com.flowark.api.domain.repository.SystemRepository;
@@ -25,22 +25,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     private final ProductRepository products;
-    private final EnvironmentRepository environments;
+    private final EnvironmentCatalog environments;
     private final ToolRepository tools;
     private final SystemRepository systems;
     private final WorkflowRepository workflows;
     private final ProductSettingsRepository settings;
+    private final AttributeSupport attributes;
     private final DtoMapper mapper;
 
-    public ProductService(ProductRepository products, EnvironmentRepository environments, ToolRepository tools,
+    public ProductService(ProductRepository products, EnvironmentCatalog environments, ToolRepository tools,
                           SystemRepository systems, WorkflowRepository workflows,
-                          ProductSettingsRepository settings, DtoMapper mapper) {
+                          ProductSettingsRepository settings, AttributeSupport attributes, DtoMapper mapper) {
         this.products = products;
         this.environments = environments;
         this.tools = tools;
         this.systems = systems;
         this.workflows = workflows;
         this.settings = settings;
+        this.attributes = attributes;
         this.mapper = mapper;
     }
 
@@ -71,6 +73,10 @@ public class ProductService {
         Product product = new Product();
         product.setName(name);
         product.setDescription(TextSanitizer.clean(request.description()));
+        if (request.investigationModeDefault() != null) {
+            product.setInvestigationModeDefault(request.investigationModeDefault().value());
+        }
+        product.setMetadata(mapper.writeMetadata(request.metadata()));
         Product saved = products.save(product);
         ProductSettings defaults = new ProductSettings();
         defaults.setProductId(saved.getId());
@@ -88,16 +94,22 @@ public class ProductService {
             throw new ConflictException("A product named '" + name + "' already exists");
         }
         if (request.defaultEnvironmentId() != null
-                && environments.findByIdAndProductId(request.defaultEnvironmentId(), id).isEmpty()) {
+                && environments.find(id, request.defaultEnvironmentId()).isEmpty()) {
             throw new BadRequestException("Default environment does not belong to this product");
         }
-        if (request.primaryToolId() != null && tools.findByIdAndProductId(request.primaryToolId(), id).isEmpty()) {
-            throw new BadRequestException("Primary tool does not belong to this product");
+        if (request.defaultToolId() != null && tools.findByIdAndProductId(request.defaultToolId(), id).isEmpty()) {
+            throw new BadRequestException("Default tool does not belong to this product");
         }
         product.setName(name);
         product.setDescription(TextSanitizer.clean(request.description()));
         product.setDefaultEnvironmentId(request.defaultEnvironmentId());
-        product.setPrimaryToolId(request.primaryToolId());
+        product.setDefaultToolId(request.defaultToolId());
+        if (request.investigationModeDefault() != null) {
+            product.setInvestigationModeDefault(request.investigationModeDefault().value());
+        }
+        product.setAttributes(attributes.store(attributes.normalize(id, request.attributes(), null)));
+        product.setDashboards(attributes.store(attributes.normalizeDashboards(id, request.dashboards(), null)));
+        product.setMetadata(mapper.writeMetadata(request.metadata()));
         return mapper.toDto(products.save(product));
     }
 

@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 public interface SystemRepository extends JpaRepository<SystemEntity, Long>, JpaSpecificationExecutor<SystemEntity> {
 
@@ -20,10 +18,9 @@ public interface SystemRepository extends JpaRepository<SystemEntity, Long>, Jpa
 
     boolean existsByProductIdAndNameIgnoreCaseAndIdNot(Long productId, String name, Long id);
 
-    boolean existsByToolId(Long toolId);
+    boolean existsByPlatformId(Long platformId);
 
-    @Query("select count(s) > 0 from SystemEntity s join s.environments e where e.id = :environmentId")
-    boolean usesEnvironment(@Param("environmentId") Long environmentId);
+    List<SystemEntity> findByPlatformId(Long platformId);
 
     boolean existsByProductId(Long productId);
 }

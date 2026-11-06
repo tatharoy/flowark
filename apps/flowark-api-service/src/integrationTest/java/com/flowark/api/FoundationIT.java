@@ -7,8 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.flowark.model.enums.SystemType;
-import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.product.ProductRequest;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +24,7 @@ class FoundationIT extends AbstractApiIT {
 
     @Test
     void shouldRejectBlankProductNameWithErrorEnvelope() throws Exception {
-        postJson("/api/v1/products", new ProductRequest(" ", null, null, null))
+        postJson("/api/v1/products", productRequest(" "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status", is(400)))
                 .andExpect(jsonPath("$.message", is("Validation failed")))
@@ -36,7 +34,7 @@ class FoundationIT extends AbstractApiIT {
     @Test
     void shouldRejectDuplicateProductNameCaseInsensitively() throws Exception {
         product("Payments");
-        postJson("/api/v1/products", new ProductRequest("payments", null, null, null))
+        postJson("/api/v1/products", productRequest("payments"))
                 .andExpect(status().isConflict());
     }
 
@@ -49,7 +47,8 @@ class FoundationIT extends AbstractApiIT {
 
     @Test
     void shouldStripHtmlFromProductNames() throws Exception {
-        long id = createdId("/api/v1/products", new ProductRequest("<b>Pay</b>ments", "<script>x</script>desc", null, null));
+        long id = createdId("/api/v1/products", new ProductRequest("<b>Pay</b>ments", "<script>x</script>desc",
+                null, null, null, null, null, null));
         mvc.perform(get("/api/v1/products/" + id))
                 .andExpect(jsonPath("$.name", is("Payments")))
                 .andExpect(jsonPath("$.description", is("xdesc")));
@@ -60,7 +59,7 @@ class FoundationIT extends AbstractApiIT {
         long productId = product("P");
         long envId = environment(productId, "production");
         postJson("/api/v1/products/" + productId + "/environments",
-                new com.flowark.model.environment.EnvironmentRequest("PRODUCTION", null))
+                new com.flowark.model.environment.EnvironmentRequest("PRODUCTION", null, false, null, null))
                 .andExpect(status().isConflict());
         mvc.perform(get("/api/v1/products/" + productId + "/environments"))
                 .andExpect(jsonPath("$", hasSize(1)));
@@ -85,7 +84,7 @@ class FoundationIT extends AbstractApiIT {
     void shouldNotExposeIdentifierFieldOrLogIndexDefaultsOnTools() throws Exception {
         long productId = product("P");
         long envId = environment(productId, "production");
-        long toolId = tool(productId, "Splunk", ToolVendor.SPLUNK, envId, "https://splunk.example.com");
+        long toolId = tool(productId, "Splunk", "splunk", envId, "https://splunk.example.com");
         mvc.perform(get("/api/v1/products/" + productId + "/tools/" + toolId))
                 .andExpect(jsonPath("$.defaultIdentifierField").doesNotExist())
                 .andExpect(jsonPath("$.defaultLogIndex").doesNotExist());
@@ -95,7 +94,7 @@ class FoundationIT extends AbstractApiIT {
     void shouldBlockDeletingEnvironmentUsedBySystem() throws Exception {
         long productId = product("P");
         long envId = environment(productId, "production");
-        system(productId, "Api", SystemType.MICROSERVICE, null, envId);
+        systemInEnv(productId, "Api", "application", null, envId);
         mvc.perform(delete("/api/v1/products/" + productId + "/environments/" + envId))
                 .andExpect(status().isConflict());
     }
@@ -104,12 +103,12 @@ class FoundationIT extends AbstractApiIT {
     void shouldCreateToolWithEnvironmentBaseUrlsAndRejectBadUrl() throws Exception {
         long productId = product("P");
         long envId = environment(productId, "production");
-        long toolId = tool(productId, "Splunk", ToolVendor.SPLUNK, envId, "https://splunk.example.com");
+        long toolId = tool(productId, "Splunk", "splunk", envId, "https://splunk.example.com");
         mvc.perform(get("/api/v1/products/" + productId + "/tools/" + toolId))
                 .andExpect(jsonPath("$.vendor", is("splunk")))
                 .andExpect(jsonPath("$.environments[0].baseUrl", is("https://splunk.example.com")));
         postJson("/api/v1/products/" + productId + "/tools", new com.flowark.model.tool.ToolRequest("Bad",
-                com.flowark.model.enums.ToolCategory.APM, ToolVendor.DATADOG, null, null, null,
+                com.flowark.model.enums.ToolCategory.APM, "datadog", null, null, null, null, null,
                 java.util.List.of(new com.flowark.model.tool.ToolEnvironmentDto(envId, "javascript:alert(1)"))))
                 .andExpect(status().isBadRequest());
     }
@@ -118,8 +117,8 @@ class FoundationIT extends AbstractApiIT {
     void shouldBlockDeletingToolUsedBySystem() throws Exception {
         long productId = product("P");
         long envId = environment(productId, "production");
-        long toolId = tool(productId, "Splunk", ToolVendor.SPLUNK, envId, "https://splunk.example.com");
-        system(productId, "Api", SystemType.MICROSERVICE, toolId, envId);
+        long toolId = tool(productId, "Splunk", "splunk", envId, "https://splunk.example.com");
+        systemInEnv(productId, "Api", "application", toolId, envId);
         mvc.perform(delete("/api/v1/products/" + productId + "/tools/" + toolId)).andExpect(status().isConflict());
     }
 

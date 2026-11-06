@@ -8,7 +8,6 @@ import com.flowark.model.common.ImportResult;
 import com.flowark.model.common.ImportValidationSummary;
 import com.flowark.model.common.PageResponse;
 import com.flowark.model.enums.DuplicatePolicy;
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.system.SystemDto;
 import com.flowark.model.system.SystemRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -50,25 +49,28 @@ public class SystemController {
     @GetMapping
     @Operation(operationId = "searchSystems", summary = "Search and list systems",
             description = "Returns a page of systems. All parameters are optional and can be combined: `q` matches "
-                    + "part of the name case-insensitively, `type` filters by system type, `environmentId` keeps "
-                    + "systems that run in that environment. Sortable properties: `name`, `type`, `team`, "
-                    + "`framework`, `platform`, `createdAt`.\n\n"
-                    + "Example: `GET /api/v1/products/1/systems?q=pay&type=microservice&environmentId=3`")
+                    + "part of the name case-insensitively, `type` filters by system type (for example "
+                    + "`application`), `platformId` keeps systems on that platform and `environmentId` keeps "
+                    + "systems whose platform exists in that environment. Sortable properties: `name`, `type`, "
+                    + "`createdAt`.\n\n"
+                    + "Example: `GET /api/v1/products/1/systems?q=pay&type=application&environmentId=3`")
     @Errors({400, 404})
     public PageResponse<SystemDto> search(@PathVariable Long productId,
                                           @RequestParam(required = false) String q,
                                           @RequestParam(required = false) String type,
                                           @RequestParam(required = false) Long environmentId,
+                                          @RequestParam(required = false) Long platformId,
                                           @ParameterObject
                                           @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
                                           Pageable pageable) {
-        return service.search(productId, q, parseType(type), environmentId,
-                Sorts.allow(pageable, Set.of("name", "type", "team", "framework", "platform", "createdAt")));
+        return service.search(productId, q, type, environmentId, platformId,
+                Sorts.allow(pageable, Set.of("name", "type", "createdAt")));
     }
 
     @GetMapping("/{id}")
     @Operation(operationId = "getSystem", summary = "Get a system",
-            description = "Returns one system with its tool and the environments it runs in.")
+            description = "Returns one system with its platform, attributes, dashboards, metadata and the "
+                    + "environments it is available in.")
     @Errors(404)
     public SystemDto get(@PathVariable Long productId, @PathVariable Long id) {
         return service.get(productId, id);
@@ -78,15 +80,17 @@ public class SystemController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createSystem", summary = "Register a system",
             description = "Adds an application, database, broker or other component to the inventory. Name is "
-                    + "unique within the product (case-insensitive). The system must run in at least one "
-                    + "environment. Link it to a `toolId` so investigations can build a deep link for it; "
-                    + "`identifierField` (the log field that holds the identifier, default `correlationId`) and "
-                    + "`logIndex` are optional. Mark third-party services "
-                    + "with `boundary: external` and fill `externalInfo` with who to contact; external systems "
-                    + "are terminal nodes in a workflow.",
+                    + "unique within the product (case-insensitive). The system runs on exactly one platform "
+                    + "(`platformId`) and is available in that platform's environments. `type` is a coarse "
+                    + "lowercase category (`application`, `database`, `messaging`...); technology details such as "
+                    + "owner, language, framework, version and repository go in `metadata`. To build search links "
+                    + "the system names its tool in `attributes` (an entry with a `toolId`) together with the "
+                    + "fields to search by; without it the product's default tool is used. "
+                    + "`metadata.identifierField` (default `correlationId`) and `metadata.logIndex` are read when "
+                    + "building links. Mark third-party services with `metadata.boundary: external`.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json", examples = {
-                            @ExampleObject(name = "Internal microservice", value = ApiExamples.SYSTEM_INTERNAL),
+                            @ExampleObject(name = "Application on a platform", value = ApiExamples.SYSTEM_INTERNAL),
                             @ExampleObject(name = "External vendor", value = ApiExamples.SYSTEM_EXTERNAL)})))
     @Errors({400, 404, 409})
     public SystemDto create(@PathVariable Long productId, @Valid @RequestBody SystemRequest request) {
@@ -106,7 +110,7 @@ public class SystemController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteSystem", summary = "Delete a system",
-            description = "Deletes a system and its dashboard links. Refused with 409 while the system is part of "
+            description = "Deletes a system with its attributes and dashboards. Refused with 409 while the system is part of "
                     + "any workflow; the error names those workflows in `details` so you know where to remove it "
                     + "first.")
     @Errors({404, 409})
@@ -118,12 +122,11 @@ public class SystemController {
     @Operation(operationId = "validateSystemImport", summary = "Check a systems import file (dry run)",
             description = "Reads a .csv, .xlsx, .json or .yaml file and reports what an import would do, without "
                     + "saving anything: valid rows, rows with errors (with the reason) and duplicates.\n\n"
-                    + "Columns (header names are case-insensitive): `name` and `type` (required), "
-                    + "`environments` (required; names separated by `;` or `,`), `tool`, `team`, `description`, "
-                    + "`framework`, `platform`, `logIndex`, `identifierField`, `repositoryUrl`, `boundary`. "
-                    + "Environment and tool names must already exist.\n\n"
-                    + "CSV example:\n```\nname,type,environments,tool,team\n"
-                    + "Payment API,microservice,dev;production,Splunk,Payments\n```")
+                    + "Columns (header names are case-insensitive): `name`, `type` and `platform` (required), "
+                    + "`tool`, `description`, `owner`, `language`, `framework`, `version`, `repository`, `icon`, "
+                    + "`logIndex`, `identifierField`, `boundary`. Platform and tool names must already exist.\n\n"
+                    + "CSV example:\n```\nname,type,platform,tool,owner\n"
+                    + "Payment API,application,Azure AKS cluster,Splunk,Payments\n```")
     @Errors({400, 404, 413})
     public ImportValidationSummary validateImport(@PathVariable Long productId,
                                                   @RequestParam("file") MultipartFile file) throws IOException {
@@ -149,17 +152,6 @@ public class SystemController {
             return DuplicatePolicy.valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("duplicatePolicy must be skip or update");
-        }
-    }
-
-    private static SystemType parseType(String type) {
-        if (type == null || type.isBlank()) {
-            return null;
-        }
-        try {
-            return SystemType.valueOf(type.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown system type " + type);
         }
     }
 }

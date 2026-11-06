@@ -1,5 +1,7 @@
 package com.flowark.model.workflow;
 
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.Dashboard;
 import com.flowark.model.topology.TopologyLayout;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -8,6 +10,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Schema(description = "Create or update a workflow: one API path through the distributed system, from "
@@ -35,5 +38,12 @@ public record WorkflowRequest(
                 + "connections (those touching removed systems are dropped).")
         @Valid List<ConnectionRequest> connections,
         @Schema(description = "Optional saved canvas layout (node positions and viewport).")
-        @Valid TopologyLayout topology) {
+        @Valid TopologyLayout topology,
+        @Schema(description = "Attribute entries that apply when this workflow is investigated (after the "
+                + "system's own).")
+        @Size(max = 50) @Valid List<AttributeEntry> attributes,
+        @Schema(description = "Static dashboards of the workflow; they are implicitly tagged to it.")
+        @Size(max = 200) @Valid List<Dashboard> dashboards,
+        @Schema(description = "Free-form informational key/value pairs.")
+        Map<String, Object> metadata) {
 }

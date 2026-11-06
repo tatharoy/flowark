@@ -6,13 +6,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.flowark.model.dashboardlink.DashboardLinkRequest;
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.AttributeField;
+import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
-import com.flowark.model.enums.SystemType;
 import com.flowark.model.enums.ToolCategory;
-import com.flowark.model.enums.ToolVendor;
 import com.flowark.model.environment.EnvironmentRequest;
+import com.flowark.model.platform.PlatformRequest;
 import com.flowark.model.product.ProductRequest;
 import com.flowark.model.system.SystemRequest;
 import com.flowark.model.tool.ToolEnvironmentDto;
@@ -67,31 +68,76 @@ public abstract class AbstractApiIT {
     }
 
     protected long product(String name) throws Exception {
-        return createdId("/api/v1/products", new ProductRequest(name, null, null, null));
+        return createdId("/api/v1/products", productRequest(name));
+    }
+
+    protected ProductRequest productRequest(String name) {
+        return new ProductRequest(name, null, null, null, null, null, null, null);
     }
 
     protected long environment(long productId, String name) throws Exception {
-        return createdId("/api/v1/products/" + productId + "/environments", new EnvironmentRequest(name, null));
+        return environment(productId, name, false);
     }
 
-    protected long tool(long productId, String name, ToolVendor vendor, long environmentId, String baseUrl)
+    protected long environment(long productId, String name, boolean multiRegion) throws Exception {
+        return createdId("/api/v1/products/" + productId + "/environments",
+                new EnvironmentRequest(name, null, multiRegion, null, null));
+    }
+
+    protected long tool(long productId, String name, String vendor, long environmentId, String baseUrl)
             throws Exception {
-        ToolRequest request = new ToolRequest(name, ToolCategory.LOGGING, vendor, null, null, null,
+        return tool(productId, name, ToolCategory.LOGGING, vendor, environmentId, baseUrl);
+    }
+
+    protected long tool(long productId, String name, ToolCategory category, String vendor, long environmentId,
+                        String baseUrl) throws Exception {
+        ToolRequest request = new ToolRequest(name, category, vendor, null, null, null, null, null,
                 List.of(new ToolEnvironmentDto(environmentId, baseUrl)));
         return createdId("/api/v1/products/" + productId + "/tools", request);
     }
 
-    protected long system(long productId, String name, SystemType type, Long toolId, Long... environmentIds)
+    /** A platform that exists in the given environments (all environments when none are given). */
+    protected long platform(long productId, String name, Long... environmentIds) throws Exception {
+        PlatformRequest request = new PlatformRequest(name, null, DeploymentModel.OTHER, null, null, null,
+                Set.of(environmentIds), null, null, null);
+        return createdId("/api/v1/products/" + productId + "/platforms", request);
+    }
+
+    private final java.util.Map<String, Long> platformsByEnvironment = new java.util.HashMap<>();
+
+    /** A system on a platform that exists only in the given environment; the platform is created on first use. */
+    protected long systemInEnv(long productId, String name, String type, Long toolId, long environmentId)
             throws Exception {
-        SystemRequest request = new SystemRequest(name, null, type, null, null, null, toolId, null, null, null, null,
-                null, null, null, Set.of(environmentIds));
-        return createdId("/api/v1/products/" + productId + "/systems", request);
+        String key = productId + ":" + environmentId;
+        Long platformId = platformsByEnvironment.get(key);
+        if (platformId == null) {
+            platformId = platform(productId, "Platform for " + environmentId, environmentId);
+            platformsByEnvironment.put(key, platformId);
+        }
+        return system(productId, name, type, toolId, platformId);
+    }
+
+    protected AttributeEntry toolEntry(long toolId) {
+        return new AttributeEntry(null, toolId, null, List.of());
+    }
+
+    protected AttributeField field(String name, String value) {
+        return new AttributeField(null, null, null, name, value);
+    }
+
+    protected SystemRequest systemRequest(String name, long platformId, String type, Long toolId) {
+        List<AttributeEntry> attributes = toolId == null ? null : List.of(toolEntry(toolId));
+        return new SystemRequest(name, null, platformId, type, attributes, null, null);
+    }
+
+    protected long system(long productId, String name, String type, Long toolId, long platformId) throws Exception {
+        return createdId("/api/v1/products/" + productId + "/systems", systemRequest(name, platformId, type, toolId));
     }
 
     protected WorkflowRequest workflow(String name, long entrySystemId, List<Long> systemIds,
                                        List<ConnectionRequest> connections) {
         return new WorkflowRequest(name, null, new EntryPoint(entrySystemId, HttpMethod.POST, "/payments"), false,
-                Set.of(), systemIds, connections, null);
+                Set.of(), systemIds, connections, null, null, null, null);
     }
 
     protected ConnectionRequest connection(long from, long to, boolean withCorrelation) {
@@ -101,11 +147,5 @@ public abstract class AbstractApiIT {
 
     protected long workflowId(long productId, WorkflowRequest request) throws Exception {
         return createdId("/api/v1/products/" + productId + "/workflows", request);
-    }
-
-    protected long dashboardLink(long productId, long systemId, long environmentId, Long workflowId, String name,
-                                 String url) throws Exception {
-        return createdId("/api/v1/products/" + productId + "/dashboard-links",
-                new DashboardLinkRequest(systemId, environmentId, workflowId, null, name, url, null, null));
     }
 }
