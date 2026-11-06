@@ -230,6 +230,24 @@ class SeedIT {
     }
 
     @Test
+    void shouldExportTheSeededProductAsAValidDocumentThatAppliesWithoutChanges() throws Exception {
+        String base = "/api/v1/products/" + demo + "/configuration";
+        JsonNode document = fetch(base);
+        assertThat(document.get("systems")).hasSize(14);
+        assertThat(document.get("platforms")).hasSize(6);
+        assertThat(document.get("workflows")).hasSize(4);
+        JsonNode plan = mapper.readTree(mvc.perform(org.springframework.test.web.servlet.request
+                .MockMvcRequestBuilders.post(base + "/validate").contentType(MediaType.APPLICATION_JSON)
+                .content(document.toString())).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString());
+        assertThat(plan.get("errors").toString()).isEqualTo("[]");
+        assertThat(plan.get("valid").asBoolean()).isTrue();
+        for (JsonNode change : plan.get("changes")) {
+            assertThat(change.get("action").asText()).as(change.toString()).isEqualTo("unchanged");
+        }
+    }
+
+    @Test
     void shouldNotDuplicateDataWhenTheSeederRunsAgain() throws Exception {
         seeder.run(new DefaultApplicationArguments());
         assertThat(fetch("/api/v1/products")).hasSize(2);
