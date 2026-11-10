@@ -14,10 +14,12 @@ import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.context.AttributeField;
 import com.flowark.model.context.Dashboard;
 import com.flowark.model.enums.CloudProvider;
+import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.InvestigationMode;
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.enums.PlatformType;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.enums.ThemeMode;
@@ -32,6 +34,7 @@ import com.flowark.model.settings.EssentialSettings;
 import com.flowark.model.setup.SetupData;
 import com.flowark.model.setup.SetupStateDto;
 import com.flowark.model.setup.ToolSelection;
+import com.flowark.model.system.SystemDto;
 import com.flowark.model.system.SystemRequest;
 import com.flowark.model.tool.ToolEnvironmentDto;
 import com.flowark.model.tool.ToolRequest;
@@ -124,6 +127,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (productRepository.existsByNameIgnoreCase(DEMO_PRODUCT)) {
             LOG.info("Demo data already present; skipping seed");
+            transaction.executeWithoutResult(status -> topUp());
             return;
         }
         transaction.executeWithoutResult(status -> {
@@ -147,9 +151,14 @@ public class DemoDataSeeder implements ApplicationRunner {
         long splunk = tool(product, "Splunk", ToolCategory.LOGGING, "splunk", null, null,
                 urls(dev, "https://splunk-dev.example.com", staging, "https://splunk-stg.example.com",
                         prod, "https://splunk.example.com"));
+        // Datadog is used for log search in this demo (an APM entry that says so in its links)
         long datadog = tool(product, "Datadog", ToolCategory.APM, "datadog", null, null,
                 urls(dev, "https://app.datadoghq.com", staging, "https://app.datadoghq.com",
-                        prod, "https://app.datadoghq.com"));
+                        prod, "https://app.datadoghq.com"), LinkKind.LOG_SEARCH);
+        // APM and traces: a service health page, a trace search and a problems page (the Datadog entry above is for logs)
+        long datadogApm = tool(product, "Datadog APM", ToolCategory.APM, "datadog", null, null,
+                urls(dev, "https://app.datadoghq.com", staging, "https://app.datadoghq.com",
+                        prod, "https://app.datadoghq.com"), LinkKind.SERVICE, LinkKind.TRACE, LinkKind.PROBLEMS);
         long kibana = tool(product, "Kibana", ToolCategory.LOGGING, "elk", null, null,
                 urls(dev, "https://kibana-dev.example.com", staging, "https://kibana-stg.example.com",
                         prod, "https://kibana.example.com"));
@@ -158,7 +167,8 @@ public class DemoDataSeeder implements ApplicationRunner {
                         prod, "https://dt.example.live.dynatrace.com"));
         long grafana = tool(product, "Grafana", ToolCategory.METRICS, "grafana", null,
                 Map.of("datasource", "loki"), urls(dev, "https://grafana-dev.example.com",
-                        staging, "https://grafana-stg.example.com", prod, "https://grafana.example.com"));
+                        staging, "https://grafana-stg.example.com", prod, "https://grafana.example.com"),
+                LinkKind.LOG_SEARCH);
         long cloudwatch = tool(product, "CloudWatch", ToolCategory.LOGGING, "cloudwatch", null,
                 Map.of("region", US_EAST), urls(staging, "https://console.aws.amazon.com",
                         prod, "https://console.aws.amazon.com"));
@@ -222,6 +232,9 @@ public class DemoDataSeeder implements ApplicationRunner {
                                 "escalationChannel", "#vendor-stripe", "docsUrl", "https://docs.stripe.example.com/api",
                                 "sla", "99.99% monthly", "vendorName", "Stripe",
                                 "notes", "Open a P1 ticket for charge failures lasting more than 5 minutes.")))).id();
+        apmService(product, gateway, datadogApm, "api-gateway");
+        apmService(product, paymentApi, datadogApm, "payment-api");
+        apmService(product, paymentsDb, datadogApm, "payments-db");
         long kafka = system(product, "Kafka Order Events", msk, "messaging", kibana, null,
                 meta("owner", PLATFORM_TEAM, "logIndex", "kafka-*", "topic", "orders.created"),
                 List.of(dashboard("Consumer lag", GRAFANA_HOST + "kafka-lag", grafana, prod, PLACE_ORDER,
@@ -290,10 +303,73 @@ public class DemoDataSeeder implements ApplicationRunner {
                         connection(paymentApi, notify, Protocol.HTTP, ConnectionMode.ASYNC, "POST /notify", null)),
                 null, null, null, null));
 
+        createSettlePayment(product, gateway, paymentApi, fraud, paymentsDb, kafka, notify);
+
         completeConfiguration(product, prod, splunk);
         if (createPayment <= 0) {
             throw new IllegalStateException("The Create Payment workflow was not created");
         }
+    }
+
+    /** A workflow with many calls between the same systems: several table writes in one transaction, then a second update. */
+    private void createSettlePayment(long product, long gateway, long paymentApi, long fraud, long paymentsDb, long kafka,
+                                     long notify) {
+        workflows.create(product, new WorkflowRequest("Settle Payment",
+                "A settlement that reads a payment, runs a fraud check, writes to several tables in one transaction, "
+                        + "publishes an event, and updates the payment again once the notification is confirmed.",
+                new EntryPoint(gateway, HttpMethod.POST, "/api/v1/settlements"), false, Set.of("payments", "multi-table"),
+                List.of(gateway, paymentApi, fraud, paymentsDb, kafka, notify),
+                List.of(connection(gateway, paymentApi, Protocol.HTTP, ConnectionMode.SYNC, "POST /settlements", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_READ, ConnectionMode.SYNC, "SELECT payments",
+                                null),
+                        connection(paymentApi, fraud, Protocol.HTTP, ConnectionMode.SYNC, "POST /fraud/check",
+                                new CorrelationMapping("paymentId", "requestId")),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "INSERT ledger_entries", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "INSERT audit_log", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "INSERT balances", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "INSERT outbox_events", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "INSERT settlements", null),
+                        kafkaConnection(paymentApi, kafka, "payments.settled", null,
+                                new CorrelationMapping("paymentId", "messageKey")),
+                        kafkaConnection(kafka, notify, "payments.settled", "notify-consumer-group",
+                                new CorrelationMapping("messageKey", "paymentId")),
+                        connection(notify, paymentApi, Protocol.HTTP, ConnectionMode.ASYNC,
+                                "PUT /payments/{id}/notified", null),
+                        connection(paymentApi, paymentsDb, Protocol.DATABASE_WRITE, ConnectionMode.SYNC,
+                                "UPDATE payments", null)), null, null, null, null));
+    }
+
+    /**
+     * Databases created before a demo workflow existed keep their data, so the missing workflow is added to them
+     * (when the systems it needs are still there). Nothing is changed when it already exists.
+     */
+    private void topUp() {
+        Product demo = productRepository.findAll().stream()
+                .filter(p -> DEMO_PRODUCT.equalsIgnoreCase(p.getName())).findFirst().orElse(null);
+        if (demo == null) {
+            return;
+        }
+        long product = demo.getId();
+        boolean present = workflows.listAll(product).stream().anyMatch(w -> "Settle Payment".equalsIgnoreCase(w.name()));
+        if (present) {
+            return;
+        }
+        Map<String, Long> byName = new java.util.HashMap<>();
+        systems.listAll(product).forEach(x -> byName.put(x.name(), x.id()));
+        List<String> needed = List.of("API Gateway", "Payment API", "Fraud Check Lambda", "Payments DB",
+                "Kafka Order Events", "Notification Service");
+        if (!byName.keySet().containsAll(needed)) {
+            LOG.info("Demo workflow 'Settle Payment' not added: some of its systems were renamed or removed");
+            return;
+        }
+        createSettlePayment(product, byName.get("API Gateway"), byName.get("Payment API"), byName.get("Fraud Check Lambda"),
+                byName.get("Payments DB"), byName.get("Kafka Order Events"), byName.get("Notification Service"));
+        LOG.info("Added demo workflow 'Settle Payment' to the existing demo data");
     }
 
     private long createPaymentWorkflow(long product, long gateway, long paymentApi, long fraud, long paymentsDb,
@@ -330,7 +406,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         products.update(product, new ProductRequest(DEMO_PRODUCT, DEMO_DESCRIPTION, defaultEnvironment, defaultTool,
                 InvestigationMode.LINKS_ONLY, List.of(), List.of(), Map.of("contact", "sre@example.com")));
         settings.updateEssential(product, new EssentialSettings(DEMO_PRODUCT,
-                List.of("Payments", "Orders", "Platform", "Risk", "Fulfilment", "SRE"), ThemeMode.SYSTEM));
+                List.of("Payments", "Orders", "Platform", "Risk", "Fulfilment", "SRE"), ThemeMode.SYSTEM,
+                Map.of("Payments", "payments-team@example.com", "SRE", "sre-oncall@example.com")));
         settings.updateAnalysis(product, new AnalysisSettings(true,
                 List.of("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "\\b\\d{13,16}\\b", "\\b\\d{3}-\\d{2}-\\d{4}\\b"),
                 Map.of("splunkUrl", "https://splunk.example.com", "requestTimeoutSeconds", "30")));
@@ -338,8 +415,8 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "horizontal"));
         Product entity = productRepository.findById(product).orElseThrow();
         SetupData data = new SetupData(DEMO_PRODUCT, "links_only",
-                List.of(new ToolSelection("Splunk", "splunk", "https://splunk.example.com")));
-        entity.setSetupState(json.write(new SetupStateDto(5, true, data)));
+                List.of(new ToolSelection("Splunk", "splunk", "https://splunk.example.com", null)));
+        entity.setSetupState(json.write(new SetupStateDto(6, true, data)));
         entity.setSetupCompleted(true);
         productRepository.save(entity);
     }
@@ -352,7 +429,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 null, null, null)).id();
         long prod = environment(product, "production", "Production", false);
         long datadog = tool(product, "Datadog", ToolCategory.APM, "datadog", null,
-                null, urls(prod, "https://app.datadoghq.com"));
+                null, urls(prod, "https://app.datadoghq.com"), LinkKind.LOG_SEARCH);
         long aks = platform(product, "Azure AKS cluster", DeploymentModel.CLOUD, CloudProvider.AZURE, PlatformType.AKS,
                 List.of(new Location("eastus", "East US", true)), Set.of(prod), List.of(), List.of());
         long sql = platform(product, "Azure SQL managed instance", DeploymentModel.CLOUD, CloudProvider.AZURE,
@@ -393,9 +470,9 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private long tool(long product, String name, ToolCategory category, String vendor, String template,
-                      Map<String, String> variables, List<ToolEnvironmentDto> environmentUrls) {
+                      Map<String, String> variables, List<ToolEnvironmentDto> environmentUrls, LinkKind... links) {
         return tools.create(product, new ToolRequest(name, category, vendor, null, template, variables, null, null,
-                environmentUrls)).id();
+                environmentUrls, null, links.length == 0 ? null : List.of(links))).id();
     }
 
     private long platform(long product, String name, DeploymentModel model, CloudProvider provider, PlatformType type,
@@ -415,6 +492,17 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private static AttributeField field(Long environmentId, String region, String name, String value) {
         return new AttributeField(null, environmentId, region, name, value);
+    }
+
+    /** Adds the APM entry to a system, with the service name APM tools know it by (role service). */
+    private void apmService(long product, long systemId, long apmTool, String service) {
+        SystemDto current = systems.get(product, systemId);
+        List<AttributeEntry> attributes = new java.util.ArrayList<>(current.attributes());
+        attributes.add(new AttributeEntry(null, apmTool, null, List.of(
+                new AttributeField(null, null, null, "service", service, AttributeRole.SERVICE))));
+        systems.update(product, systemId, new SystemRequest(current.name(), current.description(), current.platformId(),
+                current.type(), attributes, current.dashboards(), current.metadata(), current.ownEnvironmentIds(),
+                current.excludedToolIds()));
     }
 
     private static AttributeEntry entry(ToolCategory type, Long toolId, AttributeField... fields) {

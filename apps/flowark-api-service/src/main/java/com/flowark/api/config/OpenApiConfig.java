@@ -93,6 +93,10 @@ public class OpenApiConfig {
                         tag("Settings", "Configuration in three tiers: essential, analysis and advanced."),
                         tag("Configuration", "Export, check and apply everything configured for a product as one "
                                 + "JSON document (environments, tools, platforms, systems, workflows)."),
+                        tag("Attributes", "The fields tools search with: which values reach a system, which one wins, "
+                                + "the final query per tool, learning fields from a pasted sample and changing "
+                                + "fields on any object."),
+                        tag("Catalog", "What Flowark knows by itself, for example the vendors it builds links for."),
                         tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
                                 + "definition document.")));
     }
@@ -186,6 +190,12 @@ public class OpenApiConfig {
             Map.entry("region", new String[] {"Optional region (a platform location) for multi-region "
                     + "environments; the platform's default location is used when left out.", "eastus"}),
             Map.entry("environmentId", new String[] {"Optional environment filter.", "3"}),
+            Map.entry("toolId", new String[] {"Optional tool entry to look at; all tool entries that apply are used "
+                    + "when left out.", "1"}),
+            Map.entry("identifierRole", new String[] {"Which kind of identifier the value is: `correlation_id` "
+                    + "(default) or `object_id`.", "correlation_id"}),
+            Map.entry("identifier", new String[] {"Optional identifier value, to show the query as it would be "
+                    + "searched.", "corr-abc-123"}),
             Map.entry("workflowId", new String[] {"Optional workflow filter.", "1"}),
             Map.entry("systemId", new String[] {"Optional system filter.", "3"}),
             Map.entry("tag", new String[] {"Optional tag filter (case-insensitive exact match).", "critical"}),

@@ -16,5 +16,13 @@ public record WorkflowImportRequest(
         @Schema(description = "Zero-based positions of the workflows to import. Omit or leave empty to import "
                 + "all. Ignored by the preview.",
                 example = "[0, 2]")
-        List<Integer> selectedIndexes) {
+        List<Integer> selectedIndexes,
+        @Schema(description = "When true, systems named in the import that are not in the inventory are created "
+                + "(type application, flagged metadata.needsReview) on platformId, or on a platform named "
+                + "Unspecified. When false or omitted, workflows with unknown systems are rejected.",
+                example = "true")
+        Boolean createMissingSystems,
+        @Schema(description = "Platform for created systems. Used only with createMissingSystems.",
+                example = "1")
+        Long platformId) {
 }

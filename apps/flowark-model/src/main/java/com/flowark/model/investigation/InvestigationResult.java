@@ -41,5 +41,20 @@ public record InvestigationResult(
                 + "investigation.")
         List<DashboardHit> dashboards,
         @Schema(description = "Mode A: systems or tools that could not be linked, with reasons.")
-        List<MissingLink> missingLinks) {
+        List<MissingLink> missingLinks,
+        @Schema(description = "One row per system in flow order, with whether it is deployed in the environment. "
+                + "Filled for workflow and system requests.")
+        List<SystemRow> systems,
+        @Schema(description = "Links that cover the whole workflow: one log search over all its systems, the "
+                + "whole-transaction trace and a problems page.")
+        List<WorkflowLink> workflowLinks) {
+
+    public InvestigationResult(InvestigationResultMode mode, String identifier, Long environmentId,
+                               String environmentName, Long workflowId, String regionUsed, Instant timeFrom,
+                               Instant timeTo, List<SystemLink> links, AggregatedLink aggregatedLink,
+                               List<HealthRow> healthRows, List<DashboardHit> dashboards,
+                               List<MissingLink> missingLinks) {
+        this(mode, identifier, environmentId, environmentName, workflowId, regionUsed, timeFrom, timeTo, links,
+                aggregatedLink, healthRows, dashboards, missingLinks, List.of(), List.of());
+    }
 }

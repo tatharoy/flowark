@@ -16,12 +16,14 @@ import com.flowark.model.enums.Boundary;
 import com.flowark.model.enums.CloudProvider;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.InvestigationMode;
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.enums.PlatformType;
 import com.flowark.model.environment.EnvironmentDto;
 import com.flowark.model.platform.Location;
 import com.flowark.model.platform.PlatformDto;
 import com.flowark.model.product.ProductDto;
 import com.flowark.model.system.SystemDto;
+import com.flowark.model.system.WorkflowRef;
 import com.flowark.model.tool.ToolDto;
 import com.flowark.model.tool.ToolEnvironmentDto;
 import com.flowark.model.topology.TopologyLayout;
@@ -58,6 +60,8 @@ public class DtoMapper {
     private static final TypeReference<List<Dashboard>> DASHBOARDS = new TypeReference<>() { };
     private static final TypeReference<List<Location>> LOCATIONS = new TypeReference<>() { };
     private static final TypeReference<Set<Long>> ID_SET = new TypeReference<>() { };
+    private static final TypeReference<List<Long>> ID_LIST = new TypeReference<>() { };
+    private static final TypeReference<List<LinkKind>> LINKS = new TypeReference<>() { };
 
     private final JsonSupport json;
 
@@ -92,7 +96,7 @@ public class DtoMapper {
                 .toList();
         return new ToolDto(t.getId(), t.getName(), t.getCategory(), t.getVendor(), t.getIcon(),
                 t.getSearchUrlTemplate(), json.read(t.getVariables(), STRING_MAP), attributes(t.getAttributes()),
-                metadata(t.getMetadata()), environments);
+                metadata(t.getMetadata()), environments, t.getBaseUrl(), links(t.getLinks()));
     }
 
     public PlatformDto toDto(Platform p) {
@@ -112,10 +116,23 @@ public class DtoMapper {
         return ids == null ? Set.of() : ids;
     }
 
-    public SystemDto toDto(SystemEntity s, Platform platform, List<Long> environmentIds) {
+    public SystemDto toDto(SystemEntity s, Platform platform, List<Long> environmentIds,
+                           List<WorkflowRef> workflows) {
         return new SystemDto(s.getId(), s.getName(), s.getDescription(), s.getPlatformId(),
                 platform == null ? null : platform.getName(), s.getType(), attributes(s.getAttributes()),
-                dashboards(s.getDashboards()), metadata(s.getMetadata()), environmentIds, instant(s.getCreatedAt()));
+                dashboards(s.getDashboards()), metadata(s.getMetadata()), environmentIds, workflows, instant(s.getCreatedAt()),
+                ids(s.getEnvironments()), ids(s.getExcludedToolIds()));
+    }
+
+    /** A stored JSON list of ids; empty when nothing is stored. */
+    public List<Long> ids(String stored) {
+        List<Long> ids = json.read(stored, ID_LIST);
+        return ids == null ? List.of() : ids;
+    }
+
+    public List<LinkKind> links(String stored) {
+        List<LinkKind> links = json.read(stored, LINKS);
+        return links == null ? List.of() : links;
     }
 
     public List<AttributeEntry> attributes(String stored) {
@@ -142,7 +159,7 @@ public class DtoMapper {
                 c.getToSystem().getId(), c.getToSystem().getName(), c.getProtocol(), c.getMode(), c.getLabel(),
                 json.read(c.getRequest(), RequestSpec.class), json.read(c.getResponse(), ResponseSpec.class),
                 json.read(c.getCorrelationMapping(), CorrelationMapping.class),
-                json.read(c.getLogHints(), LogHints.class));
+                json.read(c.getLogHints(), LogHints.class), ids(c.getEnvironments()));
     }
 
     public WorkflowSummaryDto toSummary(Workflow w, String entrySystemName) {

@@ -20,6 +20,8 @@ repositories {
 
 dependencies {
     implementation project(':apps:flowark-model')
+    implementation project(':apps:flowark-linking')
+    runtimeOnly project(':apps:flowark-dialects')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -88,7 +90,6 @@ tasks.named('jacocoTestCoverageVerification') {
             element = 'BUNDLE'
             includes = [
                 'com.flowark.api.service.*',
-                'com.flowark.api.deeplink.*',
                 'com.flowark.api.importing.*'
             ]
             limit {

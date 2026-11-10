@@ -1,0 +1,15 @@
+formatVersion: 1
+vendor: grafana-loki
+version: 1.0.0
+label: Grafana (Explore, Loki)
+aliases: [grafana]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}={value}", quote: '"' }
+    join: " "
+    time: { style: iso8601 }
+    url:
+      # The datasource is a tool variable; the expression carries the identifier only (fields are not added).
+      pattern: "{{base_url}}/explore?left=%5B%5B%22{{time_from}}%22,%22{{time_to}}%22,%22{{datasource}}%22,%7B%22expr%22:%22{{identifier_field}}%3D{{correlation_id}}%22%7D%5D%5D"
+      encoding: query

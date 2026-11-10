@@ -11,8 +11,10 @@ import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.context.AttributeField;
 import com.flowark.model.context.ContextField;
+import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.platform.Location;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,7 +38,7 @@ public class ContextResolver {
 
     /** The layer a field value came from. */
     public enum Layer {
-        ENVIRONMENT, PLATFORM, PRODUCT, SYSTEM, WORKFLOW;
+        TOOL, ENVIRONMENT, PLATFORM, PRODUCT, SYSTEM, WORKFLOW;
 
         String label() {
             return name().toLowerCase(Locale.ROOT);
@@ -59,6 +61,8 @@ public class ContextResolver {
     private record Candidate(AttributeField field, int score) {
     }
 
+    private static final int BOUND_TO_TOOL = 3;
+
     private final AttributeSupport attributes;
     private final DtoMapper mapper;
 
@@ -71,6 +75,18 @@ public class ContextResolver {
     public boolean available(Platform platform, Environment environment) {
         Set<Long> ids = mapper.environmentIds(platform);
         return ids.isEmpty() || ids.contains(environment.getId());
+    }
+
+    /**
+     * A system is deployed in an environment when its platform exists there and, if the system limits itself to some
+     * environments, when it is one of them.
+     */
+    public boolean deployed(SystemEntity system, Platform platform, Environment environment) {
+        if (platform != null && !available(platform, environment)) {
+            return false;
+        }
+        List<Long> own = mapper.ids(system.getEnvironments());
+        return own.isEmpty() || own.contains(environment.getId());
     }
 
     /**
@@ -116,10 +132,12 @@ public class ContextResolver {
     }
 
     /**
-     * Tools named by the system's and its platform's attributes, else the product's default tool. External
-     * (third-party) systems are never searched unless a tool is named for them.
+     * Tools named by the system's and its platform's attributes, else the product's default tool (application
+     * systems only), minus the tools the system excludes. External (third-party) systems are never searched unless a
+     * tool is named for them.
      */
     public List<Long> coveringToolIds(Product product, SystemEntity system, Platform platform) {
+        List<Long> excluded = mapper.ids(system.getExcludedToolIds());
         Set<Long> ids = new LinkedHashSet<>();
         attributes.read(system.getAttributes()).stream().map(AttributeEntry::toolId).filter(Objects::nonNull)
                 .forEach(ids::add);
@@ -128,32 +146,74 @@ public class ContextResolver {
                     .forEach(ids::add);
         }
         boolean external = "external".equals(String.valueOf(mapper.metadata(system.getMetadata()).get("boundary")));
-        if (ids.isEmpty() && !external && product.getDefaultToolId() != null) {
+        boolean application = "application".equals(system.getType());
+        if (ids.isEmpty() && !external && application && product.getDefaultToolId() != null) {
             ids.add(product.getDefaultToolId());
         }
+        ids.removeAll(excluded);
         return new ArrayList<>(ids);
     }
 
     /** Merges the layers into the fields the tool is searched with. */
     public Resolved resolve(Tool tool, Scope scope, String region, List<String> inheritedWarnings) {
         Map<String, ContextField> merged = new LinkedHashMap<>();
+        Map<String, Integer> rank = new HashMap<>();
         List<String> warnings = new ArrayList<>(inheritedWarnings);
-        layer(Layer.ENVIRONMENT, scope.environment().getAttributes(), tool, scope, region, merged, warnings);
+        layer(Layer.TOOL, tool.getAttributes(), tool.getName(), tool, scope, region, merged, rank, warnings);
+        layer(Layer.ENVIRONMENT, scope.environment().getAttributes(), scope.environment().getName(), tool, scope, region,
+                merged, rank, warnings);
         if (scope.platform() != null) {
-            layer(Layer.PLATFORM, scope.platform().getAttributes(), tool, scope, region, merged, warnings);
+            layer(Layer.PLATFORM, scope.platform().getAttributes(), scope.platform().getName(), tool, scope, region,
+                    merged, rank, warnings);
         }
-        layer(Layer.PRODUCT, scope.product().getAttributes(), tool, scope, region, merged, warnings);
+        layer(Layer.PRODUCT, scope.product().getAttributes(), scope.product().getName(), tool, scope, region, merged,
+                rank, warnings);
         if (scope.system() != null) {
-            layer(Layer.SYSTEM, scope.system().getAttributes(), tool, scope, region, merged, warnings);
+            layer(Layer.SYSTEM, scope.system().getAttributes(), scope.system().getName(), tool, scope, region, merged,
+                    rank, warnings);
+            legacyMetadata(scope.system(), tool, merged, rank);
         }
         if (scope.workflow() != null) {
-            layer(Layer.WORKFLOW, scope.workflow().getAttributes(), tool, scope, region, merged, warnings);
+            layer(Layer.WORKFLOW, scope.workflow().getAttributes(), scope.workflow().getName(), tool, scope, region,
+                    merged, rank, warnings);
         }
+        replaceByRole(merged, rank);
         return new Resolved(tool, region, new ArrayList<>(merged.values()), warnings);
     }
 
-    private void layer(Layer layer, String stored, Tool tool, Scope scope, String region,
-                       Map<String, ContextField> merged, List<String> warnings) {
+    /** The old system metadata (identifierField, logIndex) still counts: it is shown and used as attributes. */
+    private void legacyMetadata(SystemEntity system, Tool tool, Map<String, ContextField> merged,
+                                Map<String, Integer> rank) {
+        Map<String, Object> metadata = mapper.metadata(system.getMetadata());
+        String owner = system.getName() + " (metadata)";
+        Object identifier = metadata.get("identifierField");
+        if (identifier != null && !identifier.toString().isBlank()
+                && merged.values().stream().noneMatch(f -> f.role() == AttributeRole.CORRELATION_ID)) {
+            merged.put(identifier.toString(), new ContextField(identifier.toString(), "{identifier}", tool.getCategory(),
+                    Layer.SYSTEM.label(), null, true, AttributeRole.CORRELATION_ID, owner));
+            rank.put(identifier.toString(), Layer.SYSTEM.ordinal());
+        }
+        Object index = metadata.get("logIndex");
+        if (index != null && !index.toString().isBlank() && !merged.containsKey("index")) {
+            merged.put("index", new ContextField("index", index.toString(), tool.getCategory(), Layer.SYSTEM.label(), null,
+                    true, AttributeRole.INDEX, owner));
+            rank.put("index", Layer.SYSTEM.ordinal());
+        }
+    }
+
+    /** A field bound to the tool replaces a generic field with the same identifier role; otherwise the later layer wins. */
+    private static void replaceByRole(Map<String, ContextField> merged, Map<String, Integer> rank) {
+        for (AttributeRole role : List.of(AttributeRole.CORRELATION_ID, AttributeRole.OBJECT_ID)) {
+            List<String> names = merged.values().stream().filter(f -> f.role() == role).map(ContextField::fieldName).toList();
+            if (names.size() > 1) {
+                String keep = names.stream().max(java.util.Comparator.comparingInt(n -> rank.getOrDefault(n, 0))).orElseThrow();
+                names.stream().filter(n -> !n.equals(keep)).forEach(merged::remove);
+            }
+        }
+    }
+
+    private void layer(Layer layer, String stored, String owner, Tool tool, Scope scope, String region,
+                       Map<String, ContextField> merged, Map<String, Integer> rank, List<String> warnings) {
         Map<String, List<Candidate>> byName = new LinkedHashMap<>();
         for (AttributeEntry entry : attributes.read(stored)) {
             int kind = kind(entry, tool);
@@ -179,7 +239,8 @@ public class ContextResolver {
             }
             AttributeField chosen = top.get(0).field();
             merged.put(name, new ContextField(name, chosen.value(), tool.getCategory(), layer.label(),
-                    chosen.region(), true));
+                    chosen.region(), true, chosen.role(), owner));
+            rank.put(name, (best / 10 == BOUND_TO_TOOL ? 100 : 0) + layer.ordinal());
         });
     }
 

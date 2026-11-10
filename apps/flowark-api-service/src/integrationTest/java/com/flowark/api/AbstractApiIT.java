@@ -90,9 +90,9 @@ public abstract class AbstractApiIT {
     }
 
     protected long tool(long productId, String name, ToolCategory category, String vendor, long environmentId,
-                        String baseUrl) throws Exception {
+                        String baseUrl, com.flowark.model.enums.LinkKind... links) throws Exception {
         ToolRequest request = new ToolRequest(name, category, vendor, null, null, null, null, null,
-                List.of(new ToolEnvironmentDto(environmentId, baseUrl)));
+                List.of(new ToolEnvironmentDto(environmentId, baseUrl)), null, links.length == 0 ? null : List.of(links));
         return createdId("/api/v1/products/" + productId + "/tools", request);
     }
 

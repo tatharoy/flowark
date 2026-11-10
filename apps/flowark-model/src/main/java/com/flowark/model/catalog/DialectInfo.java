@@ -1,0 +1,23 @@
+package com.flowark.model.catalog;
+
+import com.flowark.model.enums.LinkKind;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+
+@Schema(description = "A vendor the link engine knows: the link kinds it offers and its version. The Tools "
+        + "step offers only these link options for the vendor.")
+public record DialectInfo(
+        @Schema(description = "Lowercase vendor key.",
+                example = "splunk")
+        String vendor,
+        @Schema(description = "Display label.",
+                example = "Splunk Enterprise / Splunk Cloud")
+        String label,
+        @Schema(description = "Semantic version of the dialect.",
+                example = "1.0.0")
+        String version,
+        @Schema(description = "Other vendor keys that map to this dialect.")
+        List<String> aliases,
+        @Schema(description = "Link kinds the vendor offers.")
+        List<LinkKind> links) {
+}

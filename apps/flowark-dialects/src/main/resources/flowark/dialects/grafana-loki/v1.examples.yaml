@@ -1,0 +1,10 @@
+formatVersion: 1
+dialect: grafana-loki@1
+examples:
+  - name: Explore with the datasource from the tool variables
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://grafana.example.com/explore?left=%5B%5B%222026-11-09T10%3A00%3A00Z%22,%222026-11-09T11%3A00%3A00Z%22,%22loki%22,%7B%22expr%22:%22correlationId%3Dcorr-abc-123%22%7D%5D%5D"

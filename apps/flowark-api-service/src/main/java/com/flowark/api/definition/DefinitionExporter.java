@@ -100,6 +100,11 @@ public class DefinitionExporter {
         node.put("category", t.category().value());
         text(node, "icon", t.icon());
         text(node, "searchUrlTemplate", t.searchUrlTemplate());
+        text(node, "baseUrl", t.baseUrl());
+        if (t.links() != null && !t.links().isEmpty()) {
+            ArrayNode links = node.putArray("links");
+            t.links().forEach(l -> links.add(l.value()));
+        }
         if (t.variables() != null && !t.variables().isEmpty()) {
             node.set("variables", mapper.valueToTree(t.variables()));
         }
@@ -146,6 +151,8 @@ public class DefinitionExporter {
         text(node, "description", s.description());
         node.put("platformId", s.platformId());
         node.put("type", s.type());
+        ids(node, "environments", s.ownEnvironmentIds());
+        ids(node, "excludedTools", s.excludedToolIds());
         attributes(node, s.attributes());
         dashboards(node, s.dashboards());
         metadata(node, s.metadata());
@@ -196,7 +203,15 @@ public class DefinitionExporter {
         if (c.logHints() != null) {
             node.set("logHints", mapper.valueToTree(c.logHints()));
         }
+        ids(node, "environments", c.environmentIds());
         return node;
+    }
+
+    private void ids(ObjectNode node, String name, List<Long> ids) {
+        if (ids != null && !ids.isEmpty()) {
+            ArrayNode array = node.putArray(name);
+            ids.forEach(array::add);
+        }
     }
 
     private void array(ObjectNode node, String name, List<ObjectNode> items) {

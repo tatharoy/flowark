@@ -151,6 +151,9 @@ public class ToolService {
                 ? null : json.write(request.variables()));
         tool.setAttributes(attributes.store(attributes.normalize(tool.getProductId(), request.attributes(), null)));
         tool.setMetadata(mapper.writeMetadata(request.metadata()));
+        tool.setBaseUrl(TextSanitizer.clean(request.baseUrl()));
+        tool.setLinks(request.links() == null || request.links().isEmpty() ? null
+                : json.write(request.links().stream().distinct().toList()));
         replaceEnvironments(tool, request.environments());
     }
 

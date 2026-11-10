@@ -17,6 +17,7 @@ import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.common.PageResponse;
 import com.flowark.model.enums.ConnectionMode;
+import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.topology.NodeLayout;
 import com.flowark.model.topology.TopologyEdge;
@@ -25,6 +26,7 @@ import com.flowark.model.topology.TopologyNode;
 import com.flowark.model.topology.TopologyView;
 import com.flowark.model.topology.Viewport;
 import com.flowark.model.workflow.AiPromptTemplateDto;
+import com.flowark.model.workflow.ConnectionDto;
 import com.flowark.model.workflow.ConnectionRequest;
 import com.flowark.model.workflow.EntryPoint;
 import com.flowark.model.workflow.ImportConnection;
@@ -68,11 +70,21 @@ public class WorkflowService {
     private final ObjectMapper objectMapper;
     private final DtoMapper mapper;
     private final Validator validator;
+    private final PlatformService platformService;
+    private final com.flowark.api.catalog.PlatformCatalog platforms;
+    private final com.flowark.api.catalog.EnvironmentCatalog environments;
+    private final ContextResolver resolver;
 
     public WorkflowService(ProductService products, WorkflowRepository workflows, SystemRepository systems,
                            AttributeSupport attributes, JsonSupport json, ObjectMapper objectMapper,
-                           DtoMapper mapper, Validator validator) {
+                           DtoMapper mapper, Validator validator, PlatformService platformService,
+                           com.flowark.api.catalog.PlatformCatalog platforms,
+                           com.flowark.api.catalog.EnvironmentCatalog environments, ContextResolver resolver) {
+        this.platforms = platforms;
+        this.environments = environments;
+        this.resolver = resolver;
         this.validator = validator;
+        this.platformService = platformService;
         this.products = products;
         this.workflows = workflows;
         this.systems = systems;
@@ -155,7 +167,18 @@ public class WorkflowService {
 
     @Transactional(readOnly = true)
     public TopologyView topology(Long productId, Long id) {
+        return topology(productId, id, null);
+    }
+
+    /**
+     * The topology; with an environment, a system that is not deployed there is flagged and a call is left out when its own
+     * environment list excludes the environment or either of its systems is not deployed there.
+     */
+    @Transactional(readOnly = true)
+    public TopologyView topology(Long productId, Long id, Long environmentId) {
         Workflow workflow = require(productId, id);
+        com.flowark.api.domain.model.Environment env = environmentId == null ? null
+                : environments.require(productId, environmentId);
         WorkflowDetailDto detail = detail(workflow);
         List<Long> ids = workflow.getSystems().stream().map(ws -> ws.getSystem().getId()).toList();
         List<TopologyLayouter.Edge> edges = workflow.getConnections().stream()
@@ -174,15 +197,32 @@ public class WorkflowService {
             double x = layout != null ? layout.x() : position[0];
             double y = layout != null ? layout.y() : position[1];
             nodes.add(new TopologyNode(s.getId(), s.getName(), s.getType(), mapper.boundary(s), entry,
-                    entry ? workflow.getEntryMethod().name() : null, entry ? workflow.getEntryEndpoint() : null, x, y));
+                    entry ? workflow.getEntryMethod().name() : null, entry ? workflow.getEntryEndpoint() : null, x, y,
+                    env == null ? null : deployed(productId, s, env)));
         }
         List<TopologyEdge> topologyEdges = detail.connections().stream()
+                .filter(c -> env == null || active(productId, workflow, c, env))
                 .map(c -> new TopologyEdge(c.id(), c.fromSystemId(), c.toSystemId(), c.protocol(), c.mode(),
                         c.label(), c.correlationMapping() != null))
                 .toList();
         Viewport viewport = detail.topology() != null && detail.topology().viewport() != null
                 ? detail.topology().viewport() : new Viewport(0, 0, 1);
         return new TopologyView(workflow.getId(), workflow.getName(), nodes, topologyEdges, viewport);
+    }
+
+    private boolean deployed(Long productId, SystemEntity system, com.flowark.api.domain.model.Environment env) {
+        com.flowark.api.domain.model.Platform platform = platforms.find(productId, system.getPlatformId()).orElse(null);
+        return resolver.deployed(system, platform, env);
+    }
+
+    private boolean active(Long productId, Workflow workflow, ConnectionDto c,
+                           com.flowark.api.domain.model.Environment env) {
+        if (!c.environmentIds().isEmpty() && !c.environmentIds().contains(env.getId())) {
+            return false;
+        }
+        return workflow.getSystems().stream().map(WorkflowSystem::getSystem)
+                .filter(s -> s.getId().equals(c.fromSystemId()) || s.getId().equals(c.toSystemId()))
+                .allMatch(s -> deployed(productId, s, env));
     }
 
     public AiPromptTemplateDto promptTemplate() {
@@ -212,6 +252,8 @@ public class WorkflowService {
         }
         List<WorkflowSummaryDto> created = new ArrayList<>();
         List<WorkflowImportPreviewItem> rejected = new ArrayList<>();
+        List<String> createdSystems = new ArrayList<>();
+        Long fallbackPlatform = null;
         Set<String> namesInBatch = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
             if (selected != null && !selected.contains(i)) {
@@ -219,6 +261,18 @@ public class WorkflowService {
             }
             WorkflowImportItem item = items.get(i);
             WorkflowImportPreviewItem preview = previewItem(productId, i, item, inventory);
+            if (Boolean.TRUE.equals(request.createMissingSystems()) && preview.errors().isEmpty()
+                    && !preview.missingSystems().isEmpty()) {
+                if (fallbackPlatform == null) {
+                    fallbackPlatform = importPlatform(productId, request.platformId());
+                }
+                for (String missing : preview.missingSystems()) {
+                    SystemEntity system = newImportedSystem(productId, missing, fallbackPlatform);
+                    inventory.put(key(missing), system);
+                    createdSystems.add(system.getName());
+                }
+                preview = previewItem(productId, i, item, inventory);
+            }
             boolean duplicateInBatch = item.name() != null && !namesInBatch.add(item.name().trim().toLowerCase(Locale.ROOT));
             if (!preview.errors().isEmpty() || !preview.missingSystems().isEmpty() || duplicateInBatch) {
                 List<String> errors = new ArrayList<>(preview.errors());
@@ -232,7 +286,24 @@ public class WorkflowService {
             WorkflowDetailDto detail = create(productId, toRequest(item, inventory));
             created.add(summary(require(productId, detail.id())));
         }
-        return new WorkflowImportResult(created, rejected);
+        return new WorkflowImportResult(created, rejected, createdSystems);
+    }
+
+    private Long importPlatform(Long productId, Long platformId) {
+        if (platformId != null) {
+            return platformService.require(productId, platformId).getId();
+        }
+        return platformService.findOrCreate(productId, "Unspecified", DeploymentModel.OTHER).getId();
+    }
+
+    private SystemEntity newImportedSystem(Long productId, String name, Long platformId) {
+        SystemEntity system = new SystemEntity();
+        system.setProductId(productId);
+        system.setName(TextSanitizer.clean(name));
+        system.setPlatformId(platformId);
+        system.setType("application");
+        system.setMetadata(mapper.writeMetadata(Map.of("needsReview", true)));
+        return systems.save(system);
     }
 
     private List<WorkflowImportItem> parseImport(String content) {
@@ -437,18 +508,20 @@ public class WorkflowService {
             if (c.fromSystemId().equals(c.toSystemId())) {
                 throw new BadRequestException("A connection cannot start and end at the same system");
             }
-            String key = connectionKey(c.fromSystemId(), c.toSystemId(), c.protocol().name());
+            String key = connectionKey(c.fromSystemId(), c.toSystemId(), c.protocol().name(), c.label());
             if (wanted.put(key, c) != null) {
-                throw new BadRequestException("Duplicate connection between the same systems and protocol");
+                throw new BadRequestException("Duplicate connection: the same systems, protocol and label (table, topic or path) "
+                        + "appear twice");
             }
         }
         Map<String, Connection> existing = new HashMap<>();
         for (Connection c : workflow.getConnections()) {
-            existing.put(connectionKey(c.getFromSystem().getId(), c.getToSystem().getId(), c.getProtocol().name()), c);
+            existing.put(connectionKey(c.getFromSystem().getId(), c.getToSystem().getId(), c.getProtocol().name(),
+                    c.getLabel()), c);
         }
         workflow.getConnections().removeIf(c ->
                 !wanted.containsKey(connectionKey(c.getFromSystem().getId(), c.getToSystem().getId(),
-                        c.getProtocol().name())));
+                        c.getProtocol().name(), c.getLabel())));
         for (Map.Entry<String, ConnectionRequest> entry : wanted.entrySet()) {
             Connection connection = existing.get(entry.getKey());
             if (connection == null) {
@@ -466,11 +539,15 @@ public class WorkflowService {
             connection.setResponse(json.write(r.response()));
             connection.setCorrelationMapping(json.write(r.correlationMapping()));
             connection.setLogHints(json.write(r.logHints()));
+            connection.setEnvironments(r.environmentIds() == null || r.environmentIds().isEmpty() ? null
+                    : json.write(r.environmentIds().stream().distinct().toList()));
         }
     }
 
-    private static String connectionKey(Long from, Long to, String protocol) {
-        return from + ">" + to + ":" + protocol;
+    /** Calls between the same two systems are told apart by their label: the table, topic or path. */
+    private static String connectionKey(Long from, Long to, String protocol, String label) {
+        String detail = TextSanitizer.clean(label);
+        return from + ">" + to + ":" + protocol + ":" + (detail == null ? "" : detail.toLowerCase(Locale.ROOT));
     }
 
     private static String requireName(String raw) {

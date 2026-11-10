@@ -26,9 +26,11 @@ import com.flowark.model.context.Dashboard;
 import com.flowark.model.enums.DuplicatePolicy;
 import com.flowark.model.system.SystemDto;
 import com.flowark.model.system.SystemRequest;
+import com.flowark.model.system.WorkflowRef;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -139,16 +141,26 @@ public class SystemService {
         Map<Long, Platform> byId = new LinkedHashMap<>();
         platforms.list(productId).forEach(p -> byId.put(p.getId(), p));
         List<Long> allEnvironments = environments.list(productId).stream().map(Environment::getId).toList();
-        return new View(byId, allEnvironments);
+        Map<Long, List<WorkflowRef>> inWorkflows = new HashMap<>();
+        workflows.findByProductId(productId).stream()
+                .sorted(java.util.Comparator.comparing(w -> w.getName().toLowerCase(Locale.ROOT)))
+                .forEach(w -> w.getSystems().forEach(ws -> inWorkflows
+                        .computeIfAbsent(ws.getSystem().getId(), k -> new ArrayList<>())
+                        .add(new WorkflowRef(w.getId(), w.getName()))));
+        return new View(byId, allEnvironments, inWorkflows);
     }
 
     private final class View {
         private final Map<Long, Platform> platformsById;
         private final List<Long> allEnvironments;
 
-        private View(Map<Long, Platform> platformsById, List<Long> allEnvironments) {
+        private final Map<Long, List<WorkflowRef>> workflowsBySystem;
+
+        private View(Map<Long, Platform> platformsById, List<Long> allEnvironments,
+                     Map<Long, List<WorkflowRef>> workflowsBySystem) {
             this.platformsById = platformsById;
             this.allEnvironments = allEnvironments;
+            this.workflowsBySystem = workflowsBySystem;
         }
 
         SystemDto dto(SystemEntity system) {
@@ -156,7 +168,11 @@ public class SystemService {
             Set<Long> own = platform == null ? Set.of() : mapper.environmentIds(platform);
             List<Long> available = own.isEmpty() ? allEnvironments
                     : allEnvironments.stream().filter(own::contains).toList();
-            return mapper.toDto(system, platform, available);
+            List<Long> limited = mapper.ids(system.getEnvironments());
+            if (!limited.isEmpty()) {
+                available = available.stream().filter(limited::contains).toList();
+            }
+            return mapper.toDto(system, platform, available, workflowsBySystem.getOrDefault(system.getId(), List.of()));
         }
     }
 
@@ -358,6 +374,43 @@ public class SystemService {
         system.setAttributes(attributes.store(entries));
         system.setDashboards(attributes.store(dashboards));
         system.setMetadata(mapper.writeMetadata(request.metadata()));
+        system.setEnvironments(idsJson(checkEnvironments(productId, platform, request.environmentIds())));
+        system.setExcludedToolIds(idsJson(checkTools(productId, request.excludedToolIds())));
+    }
+
+    private List<Long> checkEnvironments(Long productId, Platform platform, List<Long> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> productEnvironments = new HashSet<>();
+        environments.list(productId).forEach(e -> productEnvironments.add(e.getId()));
+        Set<Long> allowed = mapper.environmentIds(platform);
+        for (Long id : requested) {
+            if (!productEnvironments.contains(id)) {
+                throw new BadRequestException("Environment " + id + " does not belong to this product");
+            }
+            if (!allowed.isEmpty() && !allowed.contains(id)) {
+                throw new BadRequestException("Environment " + id + " is not one of the environments of platform '"
+                        + platform.getName() + "'; a system can only narrow its platform's list");
+            }
+        }
+        return requested.stream().distinct().toList();
+    }
+
+    private List<Long> checkTools(Long productId, List<Long> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of();
+        }
+        for (Long id : requested) {
+            if (tools.findByIdAndProductId(id, productId).isEmpty()) {
+                throw new BadRequestException("Tool " + id + " does not belong to this product");
+            }
+        }
+        return requested.stream().distinct().toList();
+    }
+
+    private static String idsJson(List<Long> ids) {
+        return ids.isEmpty() ? null : ids.toString().replace(" ", "");
     }
 
     private static String requireName(String raw) {

@@ -1,5 +1,6 @@
 package com.flowark.model.context;
 
+import com.flowark.model.enums.AttributeRole;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,8 +25,17 @@ public record AttributeField(
         @Schema(description = "Field name as the tool knows it: a log field for a log aggregator, a tag for an "
                 + "APM.",
                 example = "kubernetes.cluster")
-        @NotBlank @Pattern(regexp = "[A-Za-z_][A-Za-z0-9_.-]{0,127}") String name,
+        @NotBlank @Pattern(regexp = "@?[A-Za-z_][A-Za-z0-9_.-]{0,127}") String name,
         @Schema(description = "The value to search for.",
                 example = "aks-prod-cluster")
-        @NotNull @Size(max = 500) String value) {
+        @NotNull @Size(max = 500) String value,
+        @Schema(description = "What the field means (correlation id, object id, service, index, level...). "
+                + "Optional; roles pick the field that carries the identifier and the vendor field "
+                + "names.",
+                example = "cluster")
+        AttributeRole role) {
+
+    public AttributeField(String environment, Long environmentId, String region, String name, String value) {
+        this(environment, environmentId, region, name, value, null);
+    }
 }

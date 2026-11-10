@@ -1,7 +1,9 @@
 package com.flowark.model.tool;
 
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.enums.ToolCategory;
+import com.flowark.model.validation.ValidHttpUrl;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -41,7 +43,23 @@ public record ToolRequest(
         @Size(max = 50) @Valid List<AttributeEntry> attributes,
         @Schema(description = "Free-form informational key/value pairs. Never used in queries.")
         Map<String, Object> metadata,
-        @Schema(description = "Base URL of the tool per environment. A tool only produces links for "
-                + "environments listed here.")
-        @Valid List<ToolEnvironmentDto> environments) {
+        @Schema(description = "Base URL of the tool per environment; overrides baseUrl. An environment with "
+                + "neither an entry here nor a default baseUrl gets no links.")
+        @Valid List<ToolEnvironmentDto> environments,
+        @Schema(description = "Optional default base URL, used by every environment that has no entry in "
+                + "environments. A new environment inherits it.",
+                example = "https://splunk.example.com")
+        @Size(max = 1000) @ValidHttpUrl String baseUrl,
+        @Schema(description = "Which links this tool entry produces: log_search, service, trace, problems. Empty "
+                + "means the category default (logging: log_search, apm: service and problems, tracing: "
+                + "trace, metrics and other: none). Only kinds the vendor offers are accepted.",
+                example = "[\"service\", \"trace\"]")
+        @Size(max = 4) List<LinkKind> links) {
+
+    public ToolRequest(String name, ToolCategory category, String vendor, String icon, String searchUrlTemplate,
+                       Map<String, String> variables, List<AttributeEntry> attributes,
+                       Map<String, Object> metadata, List<ToolEnvironmentDto> environments, String baseUrl) {
+        this(name, category, vendor, icon, searchUrlTemplate, variables, attributes, metadata, environments,
+                baseUrl, null);
+    }
 }

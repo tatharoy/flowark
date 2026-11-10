@@ -61,7 +61,7 @@ class OpenApiDocsIT extends AbstractApiIT {
             assertThat(tag.path("description").asText()).as("tag " + tag.get("name")).isNotBlank();
         }
         assertThat(names).containsExactly("Investigations", "Products", "Environments", "Tools", "Platforms",
-                "Systems", "Workflows", "Setup Wizard", "Settings", "Configuration", "Schemas");
+                "Systems", "Workflows", "Setup Wizard", "Settings", "Configuration", "Attributes", "Catalog", "Schemas");
         Set<String> used = new HashSet<>();
         operations().forEach(op -> operation(op).get("tags").forEach(t -> used.add(t.asText())));
         assertThat(names).containsAll(used);
@@ -149,7 +149,8 @@ class OpenApiDocsIT extends AbstractApiIT {
                 assertThat(responses.has("404")).as(key + " documents 404").isTrue();
             }
             if (key.startsWith("POST") && !key.contains("/investigations") && !key.contains("/validate")
-                    && !key.contains("/import") && !key.contains("/complete") && !key.contains("/setup")) {
+                    && !key.contains("/import") && !key.contains("/complete") && !key.contains("/setup")
+                    && !key.contains("/attributes/")) {
                 assertThat(responses.has("409")).as(key + " documents 409").isTrue();
             }
         }

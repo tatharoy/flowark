@@ -15,9 +15,9 @@
 | Topic | Decision |
 |---|---|
 | Deep links vs dashboard links | Investigation links are built from the tool's per-environment base URL by a vendor adapter (search URL template). `dashboard_links` are static, registered dashboards used for Mode C and the tagged-dashboards section. |
-| Tool fields | `vendor` selects the adapter; optional `searchUrlTemplate` (must start with `{{base_url}}` or http(s)) overrides it; `variables` supply extra tokens (e.g. `datasource`, `region`). Tools carry no identifier field or log index: those are optional per system (`identifierField` defaults to `correlationId`, `logIndex` to all indexes). The `log_schema_fields` table is not created. |
+| Tool fields | A tool has an optional default `baseUrl` used by every environment without its own address (per-environment URLs override it; migration V5). The address mode chosen in Setup (same / prod and non-prod / per environment) is kept in `metadata.addressMode` so the UI reopens it as saved. `vendor` selects the adapter; optional `searchUrlTemplate` (must start with `{{base_url}}` or http(s)) overrides it; `variables` supply extra tokens (e.g. `datasource`, `region`). Tools carry no identifier field or log index: those are optional per system (`identifierField` defaults to `correlationId`, `logIndex` to all indexes). The `log_schema_fields` table is not created. |
 | Product and environment lists | Products are not paged (a plain list ordered by name). Environments have no `sortOrder`; they are listed in creation order, so create dev, staging, production in that order. Both changes are in migration V2, which also drops the tool default columns. |
-| Wizard step 4 | Step 4 (log schema) collects nothing now that identifier fields live on systems. It stays in the sequence so the five-step flow and saved progress keep working; a UI can show it as an info step or drop it. |
+| Setup wizard | Six steps: 1 Load the product from JSON (optional, collects nothing), 2 Product (name; environments and teams as tags), 3 Mode, 4 Tools, 5 Attributes, 6 Summary. Steps 5 and 6 collect nothing for the wizard; moving into the summary saves step 6. Finishing sets each tool's default address and category and never rewrites per-environment addresses. "Where Flowark runs" is an installation choice documented in the README, not a wizard field. |
 | Template tokens | `{{base_url}}`, `{{index}}`, `{{identifier_field}}`, `{{correlation_id}}`, `{{time_from}}`, `{{time_to}}`, `{{time_from_epoch}}`, `{{time_to_epoch}}` (ms), `{{environment}}`, `{{system_name}}` plus tool variables. Values are percent-encoded; unknown tokens stay literal and are returned in `unresolvedVariables`. |
 | Primary tool | The first tool created becomes `primaryToolId`; Mode B prefers it, else the first tool with a base URL for the environment. Mode B with no tool for the environment returns 400. |
 | Default time range | Missing `timeFrom`/`timeTo` default to the last hour. |
@@ -44,20 +44,20 @@ CRUD APIs stay; the document is the canonical shape both are views of.
 
 | Topic | Decision |
 |---|---|
-| Relations | Product 1-* Environment, Tool, Platform, System, Workflow. A system runs on exactly one platform (`platformId`, required); a platform exists in a list of environments (empty = all). Systems are never linked to environments directly. |
+| Relations | Product 1-* Environment, Tool, Platform, System, Workflow. A system runs on exactly one platform (`platformId`, required); a platform exists in a list of environments (empty = all). Changed in v0.5: a system may narrow this with its own optional `environments` list (see below). |
 | Platform | `deploymentModel` cloud / saas / on-prem / other; `provider` (azure, aws, gcp, other) only for cloud; `type` (aks, eks, gke, lambda, function, ecs, linux, weblogic, tomcat, kafka, other); `locations[]` of `{name, label?, default}` with at most one default; own `attributes`, `dashboards`, `metadata`. |
 | System | `type` is a coarse lowercase category (`application`, `database`, `messaging`, ... open vocabulary, required). Owner, language, framework, version, repository, icon, `identifierField`, `logIndex`, `boundary`, `externalInfo` and the like are free-form `metadata`. Older fine-grained types (microservice, message_broker...) are mapped to a category on import and migration and kept in `metadata.kind`. |
 | Attributes | `attributes[]` entries `{type?, toolId\|tool?, fields[]}`; a field is `{environmentId\|environment?, region?, name, value}`. An entry needs a field or a tool; an entry with only a tool binds the tool. Stored by id (names are resolved on write). Allowed on product, environment, tool, platform, system and workflow. |
 | Dashboards | Static dashboards are embedded (`dashboards[]` on product, platform, system and workflow), optionally scoped by tool, environment, region and tagged to a workflow. The dashboard-links API and table are gone. |
 | Tool | `category` logging / apm / metrics / tracing / other; `vendor` is an open lowercase key (built-in link templates for splunk, datadog, elk, dynatrace, grafana, cloudwatch; anything else needs `searchUrlTemplate`). Product `defaultToolId` replaces `primaryToolId`. |
-| Resolution | Available when the platform exists in the environment. Covering tools = tools named in the system's and its platform's attributes, else the product default tool (never for `boundary: external` systems). Layers environment < platform < product < system < workflow; a later layer overrides by field name. Inside a layer: tool-bound > type-only > untyped, then environment+region > environment > unscoped. Equal-specificity conflicts are warnings. |
+| Resolution | Available when the platform (and, from v0.5, the system's own `environments` list) includes the environment. Covering tools = tools named in the system's and its platform's attributes, else the product default tool (never for `boundary: external` systems; from v0.5 only for `application` systems, minus `excludedToolIds`). Layers environment < platform < product < system < workflow; a later layer overrides by field name. Inside a layer: tool-bound > type-only > untyped, then environment+region > environment > unscoped. Equal-specificity conflicts are warnings. |
 | Regions | Only for `multiRegion` environments. The request's `region` (must be a platform location) or the platform's default location; none means only region-less fields plus a warning. A platform without locations is not regional. A region on a single-region environment is ignored with a warning. |
 | Links | `{{filters}}` and `{{attr.<field>}}` template tokens; each vendor adapter renders clauses in its syntax (Grafana and CloudWatch templates take no filters). Results carry `context` (every field with its layer and whether it entered the query) and `filters`. Fields can be left out per run with `excludeFields`. `GET .../investigations/context` previews this. |
 | Configuration API | `GET /configuration` exports, `POST /configuration/validate` and `PUT /configuration` (`mode=merge\|sync`, `prune`, `dryRun`) apply atomically through the normal services. Items match by `id`, else name; references use ids or names; errors have JSON pointers and "did you mean" hints. `sync` deletes what the document omits and needs `prune=true`; in-use items fail the whole request. JSON only, with comments and trailing commas tolerated. |
 | Storage | The document is storage neutral: `ProductDefinitionStore` is the port, `RelationalProductDefinitionStore` the only adapter. A document database would store one JSON per product. |
 | Enterprise scope | Environments and platforms will move to an enterprise shared by many products. Services read them through `EnvironmentCatalog` / `PlatformCatalog` (an architecture test enforces it), the product layer holds product-specific values, everything is referenced by id or name, and schema definitions are standalone. |
 | Migration | V3 adds the columns and `platforms`; the Java migration V4 builds platforms from the old platform text and environment sets, turns `tool_id` into a system attribute entry, moves the old fields into metadata and `dashboard_links` into system dashboards. Replaced columns stay unused because SQLite cannot drop foreign-key columns. |
-| Wizard | Completing the wizard exports the current definition, merges the wizard's name, mode and tools into it and applies it with mode merge. |
+| Wizard | Completing the wizard exports the current definition, merges the wizard's name, mode and tools (default address and category only) into it and applies it with mode merge. |
 
 ## Resolved conflicts
 
@@ -78,8 +78,168 @@ CRUD APIs stay; the document is the canonical shape both are views of.
 | JSON column storage varies per vendor | Portable `AttributeConverter` to `TEXT` on H2 and SQLite |
 | Flyway path under the Java package | `src/main/resources/db/migration/{h2,sqlite}/` |
 | Mode B needs a primary tool | `products.default_tool_id` (was `primary_tool_id`) |
-| PRD PR-15 step 4 and the architecture's `log_schema_fields` define identifiers per tool / product | The identifier field and log index are per system (optional, default `correlationId` and all indexes). Tools and the product carry no defaults and `log_schema_fields` is not created; wizard step 4 collects nothing. |
+| PRD PR-15 step 4 and the architecture's `log_schema_fields` define identifiers per tool / product | The identifier field and log index are per system today (metadata `identifierField`, `logIndex`). The Attributes & Tools design (below) moves them into attributes with roles; `log_schema_fields` is not created. |
 | Architecture §5.2 returns a page of products and §4.1 gives environments a `sort_order` | Products are a plain list ordered by name; environments have no sort order and are listed in creation order. |
 | Wizard must save intermediate progress | `products.setup_state` (JSON) and `setup_completed` |
 | PRD PR-13/PR-14 (dashboard links registry and import) and §5.6 | Replaced by embedded `dashboards[]` on systems, platforms, workflows and the product; bulk setup goes through the configuration API |
 | PRD PR-04/PR-05 environments per system | A system's environments come from its platform; the systems import takes a `platform` column instead of `environments` |
+
+## Web app and API additions (v0.3, built)
+
+| Topic | Decision |
+|---|---|
+| Web stack | React 18 + Vite 6 + TypeScript, TanStack Query, react-router 6, fetch client, Vitest + Testing Library. No Zustand, Axios, Tailwind or React Flow: the topology is plain SVG. Dev server on port 5173 (the API CORS allow-list default); `/api` is proxied to `FLOWARK_API_URL` (default `http://localhost:8080`). |
+| Navigation | Investigate; Monitor (Dashboard and Flow Pulse greyed, post-MVP); Configure: Setup, Platforms, Systems, Workflows, Settings (and Attributes & Tools once built). Wireframe icons in the sidebar. |
+| Buttons | Every step and editor uses Back, Save (stays, shows Saved) and Save and continue. Table rows use icon buttons (edit, remove) that never wrap. |
+| Settings | As the original wireframe: Essential (Product, Environments, Teams with a contact e-mail per team) is active; Analysis (Connectors, PII Masking) and Advanced (AI Model, API Keys, Deployment) are listed greyed as post-MVP. Tools live in Setup step 4 and the product JSON in Setup step 1. Team e-mails are stored on the product settings only (`teamEmails`, migration V6). |
+| Platforms table | Search, click-to-sort headers, drag-to-resize columns (widths kept in the browser). |
+| System icons | Brand icons from the `simple-icons` set (CC0 data), chosen by `metadata.icon` (key or URL), then framework, language, platform, type; generic glyphs otherwise. |
+| System workflows | `SystemDto.workflows` lists the workflows each system is in (shown comma separated in Systems). |
+| Workflow import | Unknown systems are rejected unless `createMissingSystems` is set; then they are created as `application` on `platformId` or a platform named Unspecified, flagged `metadata.needsReview`. |
+| Calls between the same systems | Several connections between the same two systems are allowed when their labels (table, topic, path) differ; only an exact repeat (case-insensitive label) is rejected (migration V6 rebuilds the unique key). |
+| Topology | Nodes show icon and name; arrows show protocol, mode and endpoint, table or topic. Everything else is in hover cards. Calls with the same direction, protocol and mode are folded into one arrow ("6 tables"); clicking a system expands them, one arrow per call. The connections table shows request (fields, parameters, headers) and response (codes, fields). |
+| App mock | `npm run build:mock` builds the web app itself into one HTML file (`docs/wireframes/flowark-app-mock.html`) that answers API calls in the browser from recorded demo data, so mocks never drift from the app. Designed screens appear only there, marked Design. |
+| Demo data | Adds the "Settle Payment" workflow (several table writes, a Kafka hop, a callback and a second update). Existing demo databases get it on startup when the systems it needs exist. |
+
+## Attributes & Tools and the linking engine (v0.4, designed, not built)
+
+Design documents: `docs/design/attributes-api.md`, `docs/design/linking-engine.md`; mocks:
+`docs/wireframes/flowark-attributes-v4.html` (UI) and `docs/wireframes/flowark-attributes-api.html` (API, Swagger
+style), built from the web app's styles by `docs/wireframes/src/build-mocks.py`.
+
+| Topic | Decision |
+|---|---|
+| Screens | A new Configure item "Attributes & Tools" with two tabs: **Learn from logs** (Pull from product, Paste tool samples, Template library; every filter optional; one editable table; Save, Save and view query) and **System attributes & query** (searchable list with inline edit, which value wins per layer, final link per tool). |
+| Layers | Tool (new, tool-wide defaults) < environment < platform < product < system < workflow. |
+| Roles | Optional `role` on attribute fields (correlation id, object id, service, environment tag, cluster, namespace, index, logger, stream, log group...). Identifiers are chosen by role; a tool-bound field with the same role replaces the generic one for that tool. |
+| Detection | `POST /attributes/detect` is deterministic and rule based (format parsers, a rule table kept as data, matching against stored values, environment names and the chosen filters). No AI in the MVP; an optional AI suggester may come later in AI-assisted mode, only for rows marked "confirm". |
+| Tools and link kinds | One tool entry per purpose: a vendor used for logs and APM is two entries (for example Dynatrace Logs and Dynatrace APM). A tool's optional `links` (log search, service health, trace) defaults from its category; the UI offers Log aggregator, APM only, APM and traces, Traces only. Attributes bind to an entry by `toolId`. |
+| Investigate | Links-Only. Per system, links grouped by kind (Logs, Health, Trace) from every covering tool entry with an address in the environment; a reason for every missing link; an optional workflow-level trace; static dashboards listed below. Additive API changes: `links` on tools, `kind` on links and missing links, `identifierRole` on the request. |
+| Engine | Separate modules `flowark-linking` (plain Java, no Spring) and `flowark-dialects` (one YAML dialect per vendor with golden examples). New tools need nothing (generic dialect), a URL pattern on the tool, or a dialect file. Simplified in v0.5 (below). |
+| Compatibility | Dialect `formatVersion` in every file, semantic dialect versions (looked up by vendor and major version), golden examples for every version run in the build, placeholders never renamed. A format upgrader and a binary compatibility check are added when a second file format or outside plug-ins exist, not before. |
+| Vendors | Day one: Splunk, Datadog (logs, APM), Dynatrace (logs, APM), Elastic (Kibana, APM), New Relic (logs, APM), Grafana Loki and Tempo, OpenSearch, Jaeger, AWS CloudWatch Logs and X-Ray, Azure Log Analytics and Application Insights, GCP Cloud Logging and Cloud Trace, plus the generic dialect. |
+| Schema | The JSON Schema and the product definition gain `role` and the tool `links` when this is implemented, not before. |
+
+## Linking engine review (v0.5, built)
+
+Built 2026-11-10 (status at the end of this section). Outcome of the class design review (2026-11-09). Class diagrams and sample dialect files:
+`docs/wireframes/flowark-linking-classes.html` (built by `docs/wireframes/src/build-linking-classes.py`). Where this section and
+v0.4 differ, this section applies.
+
+| Topic | Decision |
+|---|---|
+| Engine size | About 13 types, not a full pattern catalogue. `flowark-linking`: `LinkEngine` (entry point), `LinkRequest`, `ProductSnapshot` (lists of the existing `flowark-model` DTOs, no copies), `AttributeResolver` (today's `ContextResolver` moved: layers, merge, region, availability, coverage), `ResolvedField`, `LinkBuilder` (the nine steps as plain methods), `LinkResult`, `SystemLinks`, `LinkResponse`, `Dialect`, `YamlDialect`, `DialectRegistry`, `UrlTemplate` (today's `LinkRenderer`) and the `UrlEncoding` enum. `flowark-dialects` holds only YAML files and one test class. |
+| Patterns | Strategy (`Dialect`, one per vendor) and a registry with a generic fallback (`DialectRegistry`). Not used for now: chain of layer classes, specification objects, clause composite (MVP queries are AND only), template-method pipeline, builders, decorator, ServiceLoader plug-ins, format upgrader. Each can be added later without changing callers. |
+| Engine and APIs | The engine is a Java library called in-process by `flowark-api-service`. It calls no REST API, never calls the tools and never reads the database: the API reads the product (environments, tools, platforms, systems, workflow) through its repositories, builds a `ProductSnapshot` and passes it in. Callers: `POST /investigations`, `GET /investigations/context`, and the designed `GET /systems/{id}/attributes` and `GET /attributes` (resolver only). |
+| Request scope | Environment is required; at least one of identifier, workflow, system. Workflow: its systems in flow order with the workflow layer. System: that system, no workflow layer. System + workflow: that system with the workflow layer and workflow dashboards. Identifier only: no system rows (see below). |
+| Identifier per link kind | Log search: optional (without one, search by the fields and the time window). Health (service page) and Problems: never need one. Trace: needs one; without it the result is a missing link with reason `IDENTIFIER_REQUIRED`, and there is no workflow-level trace. |
+| Identifier-only search (mode B) | Kept in the MVP. Fields come from the tool, environment and product layers plus the identifier. One log search per logging tool entry and one trace search per trace tool entry with an address in the environment. No workflow view (finding the workflow would mean reading the tools); the screen offers workflow chips that keep the identifier and switch to per-system links. Post-MVP: suggest a workflow from the identifier's shape, and draw the path from a trace API (Deterministic mode). |
+| Index and other "where to search" fields | A field with role `index` (or `log_group`, `data_view`) can be set at any layer by company policy. Normal runs take it from whichever layer sets it. Identifier-only runs use it as is when set on the tool, environment or product; when it is only on platforms or systems, the distinct values in that environment are searched together (`(index=a OR index=b)`); when it is nowhere, no index clause is written (a tool-wide default such as `index=*` can be set). The dialect lists these roles in `sourceRoles`. Narrowing fields (cluster, namespace, VM) are left out of identifier-only runs. |
+| Where a system is deployed | Optional `environments` on a system (ids or names; editor, API and product JSON). Empty means the platform's list; a platform with an empty list means every environment. It may only narrow the platform's list (400 otherwise). MVP: maintained by hand (and through the product JSON, which carries the field). Post-MVP: a deployment push endpoint for pipelines (with a per-product API key), a separate collector that reads Kubernetes, Argo CD, Backstage or a CMDB and pushes, and staleness flags. |
+| Not deployed in the environment | The system is not dropped. Its row is returned with `deployed: false` and a warning ("not deployed in prod"); links are still built so the UI can show them on request ("Show anyway"). This lets teams investigate systems and workflows that exist only in lower environments, in those environments, with normal links. |
+| Workflow differs per environment | Optional `environments` on a workflow connection (empty = everywhere). A connection is hidden in an environment where either end is not deployed, so added calls need no list; only a call that a new version replaces gets one (for example old `A -> B` in `[prod]`). No workflow versions. Topology and Investigate follow the chosen environment. |
+| Tool coverage | Tools bound on the system + tools bound on its platform + the product default tool (only for `application` systems, never for external ones) minus the system's `excludedToolIds` (new, optional; must be tools of the product). An excluded tool gives no link and no missing-link reason. |
+| Systems without their own logs | A database, queue or similar with no covering logging tool gets no log link. In a workflow its row says where its logs are: reason `LOGS_FROM_CALLER` naming the calling system(s) from the workflow connections (for example payment-service, `database_write`). Investigated alone, it shows only its health link (if an APM entry covers it) and its dashboards. Later: add the connection's table or topic as a filter on the caller's search. |
+| Dashboards | Listed per system: the system's own dashboards always; inherited platform and workflow dashboards are dropped when their tool is in `excludedToolIds`; all are filtered by environment and region. Workflow dashboards only when a workflow is in the request. |
+| New tools | A YAML dialect file in `flowark-dialects` (rebuild) or in `FLOWARK_DIALECTS_DIR` (restart, no rebuild). A tool with its own URL pattern needs no file. Engine code changes only for a new URL encoding (today: percent, none, rison, AWS console) or a new link kind. The UI vendor list is hard-coded today (`StepTools.VENDORS`); see open items. |
+| Dialect files | One file per vendor and major version covering every link kind the vendor offers (a kind not in the file is not offered): `roleFields`, `sourceRoles`, `variables`, and per kind `identifierRoles`, `requiredRoles`, `fieldRoles`, `queryPrefix`, `clause` (format, quote, escape), `join`, `anyOf`, `time.style`, `url.pattern`, `url.encoding`. Unknown vendors use `generic` (the link opens the tool, the query is shown to copy). Old vendor keys stay as aliases (`elk`, `kibana` -> elastic; `cloudwatch` -> aws-cloudwatch; `grafana` -> grafana-loki; `custom` -> generic with the tool's pattern). |
+| Golden examples | `v1.examples.yaml` beside each dialect: input fields (as the resolver produces them), identifier, window, tool address, and the exact query and URL expected (or the missing reason). Used only by the build (`DialectExamplesTest`), never at run time. A changed output of a published version fails the build. |
+| Placeholders | Kept: `{{base_url}}`, `{{filters}}`, `{{index}}`, `{{identifier_field}}`, `{{correlation_id}}`, `{{time_from}}`, `{{time_to}}`, `{{time_from_epoch}}`, `{{time_to_epoch}}`, `{{environment}}`, `{{region}}`, `{{system_name}}`, `{{attr.<name>}}`, bare tool variables. New: `{{query}}`, `{{from}}`, `{{to}}` (dialect time style), `{{identifier}}`, `{{role.<role>}}`, `{{var.<name>}}`. Unknown placeholders are reported at save time and give `UNRESOLVED_PLACEHOLDER` at run time. |
+| Errors only (MVP) | A switch on Investigate (request `errorsOnly`) adds an error clause to every log search: system rows, the workflow-wide search and identifier-only searches. Health, Problems and Trace links are unchanged. The clause comes from attribute fields with role `level`, whose value is the error value (for example product `level=ERROR` or `severity=error`); fields with role `level` are used only when the switch is on. Without such a field the dialect's default is used (`roleFields.level` and `errorValues`, for example Splunk `level` / `ERROR`, Datadog `status` / `error`). Several error values are ORed. Links only: Flowark counts nothing. |
+| Workflow-wide log search (MVP) | For a request with a workflow and no system (modes a and b), one extra log search per logging tool entry that covers the workflow's systems. Fields that are the same for all those systems are written once; each system's own fields form a group, and the groups are ORed (`index="prod" ((app="a" cluster="x") OR (app="b"))`), then the identifier and the error clause. Systems not deployed in the environment, excluded for that tool, external or without their own logs are left out. A system covered by another logging tool goes into that tool's search. The dialect gives the group and OR formats (`group`, `anyOf`). |
+| Problems link (MVP) | New link kind `problems`: the APM tool's problems or alerts page filtered to services. Offered for APM entries whose dialect has a `problems` pattern ("APM only" = service, problems; "APM and traces" = service, trace, problems). Workflow requests get one Problems link per APM entry with the services (role `service`) of the workflow's deployed systems it covers (new placeholder `{{services}}`, joined per the dialect's `list` format). System requests show it in the system's Health panel. No service field at all gives `NEEDS_ATTRIBUTES`. |
+| Post-MVP (Flow Pulse) | Error counts, open problems and SLO burn read from the tools' APIs and shown as status per system and on the flow; scheduled checks and alerts. Uses the same fields, `level` role and dialects. |
+| API changes (additive) | System: `environments`, `excludedToolIds`. Connection: `environments`. Investigation result: per system `deployed`, `kind` on links and missing links, reasons `NO_ADDRESS_IN_ENVIRONMENT`, `NEEDS_ATTRIBUTES`, `IDENTIFIER_REQUIRED`, `KIND_NOT_SUPPORTED`, `NOT_DEPLOYED`, `EXTERNAL_SYSTEM`, `LOGS_FROM_CALLER`, `UNRESOLVED_PLACEHOLDER`; request `identifierRole` and `errorsOnly`; result `workflowLinks` (workflow-wide log searches, whole-transaction trace, problems links); link kind `problems`. Tool: `links`. JSON Schema and golden fixtures follow when built. |
+
+Open items (proposals, not decided): `GET /api/v1/catalog/dialects` so the Tools step lists vendors and their link options
+from the dialect files instead of a hard-coded list; an optional version pin on a tool (`dialect: "splunk@1"`); whether
+golden examples also ship in the jar for a before/after preview when a tool moves to a new major version.
+
+### Linking scenarios (for API and UI automation)
+
+`API` = integration test against the investigation endpoints; `UI` = component or end-to-end test of Investigate,
+Systems, Workflows or Setup; `Build` = dialect test in `flowark-dialects`. Data: product with environments dev, test,
+prod (prod multi-region with platform locations), tools Splunk (logging), Dynatrace Logs (logging, `links: [log_search]`),
+Dynatrace APM (apm, `links: [service, trace]`), Grafana (metrics); workflow Settle Payment.
+
+| ID | Scenario | Given | Expected | Test |
+|---|---|---|---|---|
+| LE-01 | Nothing but environment | environment only | 400, at least one of identifier, workflow, system | API |
+| LE-02 | Workflow + identifier | Settle Payment, `corr-abc-123`, prod | One row per system in flow order; Logs, Health and Trace links from each covering entry; one workflow-level trace from Dynatrace APM; dashboards below | API, UI |
+| LE-03 | Workflow, no identifier | Settle Payment, prod | Logs links with fields and time window but no identifier clause; Health links; Trace missing with `IDENTIFIER_REQUIRED`; no workflow trace | API, UI |
+| LE-04 | System + identifier | payment-service, `corr-abc-123`, prod | One row; no workflow-layer fields; no workflow dashboards | API |
+| LE-05 | System only | payment-service, prod | As LE-03 for one system | API, UI |
+| LE-06 | System + workflow | payment-service + Settle Payment, object id `PAY-42` | One row; the workflow's object-id field is used; workflow-tagged dashboards included | API |
+| LE-07 | Identifier only | `corr-abc-123`, prod | No system rows; one log search per logging entry and one trace search per trace entry; workflow chips that keep the identifier | API, UI |
+| LE-08 | Identifier only, index on the product | product field `index=payments` | Query contains `index="payments"` | API |
+| LE-09 | Identifier only, index on systems | systems carry `index=payments` and `index=orders`, no product index | Query contains `(index="payments" OR index="orders")`; cluster and namespace fields are not in the query | API, Build |
+| LE-10 | Identifier only, no index anywhere | no field with role index | No index clause; with a tool-wide `index=*` that value is used | API |
+| LE-11 | Identifier only, no usable tool | no logging or trace entry with an address in prod | 400 (as today) | API |
+| LE-12 | Object id instead of correlation id | `identifierRole: object_id`, `PAY-42`, Settle Payment | The workflow's object-id field is the identifier clause; the correlation field is not used | API |
+| LE-13 | Tool-bound identifier field | product `correlationId` (any tool) and Datadog-bound `@correlationId` | Datadog link uses `@correlationId`, other tools `correlationId` | API |
+| LE-14 | Index at any scope | `index` set only on the environment prod | Every prod log search uses it; dev does not | API |
+| LE-15 | Deployed everywhere by default | system and platform without environment lists | Available in every environment | API |
+| LE-16 | Platform not in prod | platform environments `[dev, test]`, investigate the workflow in prod | Row returned with `deployed: false`, warning "not deployed in prod"; links present; UI shows the row greyed with "Show anyway" | API, UI |
+| LE-17 | System not yet in prod on a shared platform | AKS in all environments, system `environments: [dev, test]` | Same as LE-16 | API, UI |
+| LE-18 | Lower environment | LE-17's system investigated in dev | Normal row, no warning | API |
+| LE-19 | System list wider than its platform | system `environments: [prod]`, platform `[dev, test]` | Save rejected with 400 and the field path | API, UI |
+| LE-20 | Workflow grows in lower environments | 5 systems in prod, a 6th with `environments: [dev, test]` | Prod: 5 rows + 1 not-deployed row; dev: 6 rows | API, UI |
+| LE-21 | Replaced call | old `A -> B` with `environments: [prod]`; new `A -> New -> B` | Prod topology A -> B; dev topology A -> New -> B; added calls hidden in prod without a list | API, UI |
+| LE-22 | Platform tool reaches its systems | Splunk bound on platform AKS prod | Every system on it gets Splunk links | API |
+| LE-23 | Excluded tool | payments-db `excludedToolIds: [Splunk]` | No Splunk link and no Splunk missing reason for payments-db | API, UI |
+| LE-24 | Database without a tool | payments-db (type database), nothing bound, product default Splunk | No default-tool link | API |
+| LE-25 | Application without a tool | application system, nothing bound | Product default tool links | API |
+| LE-26 | External system | `boundary: external` | No links, reason `EXTERNAL_SYSTEM` | API |
+| LE-27 | Excluding an unknown tool | `excludedToolIds` with an id of another product | 400 | API |
+| LE-28 | Logs from the caller | payment-service writes payments-db (`database_write`), Settle Payment in prod | payments-db row: `LOGS_FROM_CALLER` naming payment-service; UI links to that row | API, UI |
+| LE-29 | Database investigated alone | payments-db with Dynatrace APM and dashboards | Health link and its dashboards only; no caller pointer | API |
+| LE-30 | Dashboards and exclusions | platform dashboard bound to Splunk, payments-db excludes Splunk | That dashboard not listed for payments-db; the system's own dashboards listed | API |
+| LE-31 | Dashboards by environment and region | dashboards scoped to prod and to a region | Only matching ones listed | API |
+| LE-32 | Workflow dashboards | system-only request | No workflow dashboards | API |
+| LE-33 | APM entry without a service field | Dynatrace APM covers a system with no `service` role field | Health missing with `NEEDS_ATTRIBUTES` | API, UI |
+| LE-34 | Category default links | logging tool with empty `links` | Log search only | API |
+| LE-35 | Kind not offered by the vendor | Splunk entry with `links: [service]` | Missing with `KIND_NOT_SUPPORTED`; the Tools step does not offer it | API, UI |
+| LE-36 | No address in the environment | Dynatrace APM has no prod address | Missing with `NO_ADDRESS_IN_ENVIRONMENT` | API |
+| LE-37 | Region default | prod multi-region, no region requested | Platform default location used and returned | API |
+| LE-38 | Unknown region | region not among the platform's locations | 400 | API |
+| LE-39 | Equal-specificity conflict | two values for one field at the same layer and specificity | Warning naming both; result still built | API |
+| LE-40 | Unknown vendor | vendor `acme-logs`, no pattern | Generic dialect: link opens the base address, query shown with Copy | API, UI |
+| LE-41 | Tool with its own pattern | `custom` with `{{base_url}}/search?q={{identifier}}&from={{time_from}}` | Pattern filled; old placeholder names still work | API |
+| LE-42 | Unknown placeholder | pattern with `{{foo}}` | Rejected on save; at run time `UNRESOLVED_PLACEHOLDER` | API |
+| LE-43 | Old vendor keys | tool vendor `elk` | Uses the elastic dialect | API |
+| LE-44 | Extra dialect folder | valid YAML in `FLOWARK_DIALECTS_DIR`, restart | Vendor available without a rebuild; an invalid file is skipped with a logged warning | API |
+| LE-45 | Golden examples | a dialect change alters a published example's URL | Build fails naming the example | Build |
+| LE-46 | Quoting | value with a double quote | Escaped per the dialect (Splunk `\"`) | Build |
+| LE-47 | Errors only | Settle Payment, `errorsOnly: true` | Every log search (rows and workflow-wide) ends with the error clause; Health, Problems and Trace links unchanged | API, UI |
+| LE-48 | Error field from attributes | product field `severity=error` with role `level` | Error clause `severity="error"` instead of the dialect default | API |
+| LE-49 | Several error values | `level` fields `ERROR` and `FATAL` | `(level="ERROR" OR level="FATAL")` | API, Build |
+| LE-50 | Errors only off | same data, `errorsOnly: false` | No `level` field in any query | API |
+| LE-51 | Workflow-wide log search | Settle Payment in prod | One Splunk search: shared fields once, one group per covered system ORed; Fraud Check (not deployed), Payments DB (excluded), Order Events (no own logs) and Card Network (external) left out | API, UI |
+| LE-52 | Workflow-wide, with and without identifier | modes a and b | Mode a adds the identifier clause; mode b uses fields and time window only | API |
+| LE-53 | Two logging tools in one workflow | some systems on Splunk, others on Dynatrace Logs | One workflow-wide search per tool, each over its own systems | API |
+| LE-54 | Problems for a workflow | Dynatrace APM covers 5 deployed systems with service fields | One Problems link listing those 5 services | API, UI |
+| LE-55 | Problems without service fields | APM entry covers systems but none has a `service` field | Problems missing with `NEEDS_ATTRIBUTES` | API |
+| LE-56 | Problems for one system | system request, APM entry covers it | Problems link for that service in the Health panel | API, UI |
+| LE-57 | Vendor without a problems page | APM dialect has no `problems` pattern | Not offered in the Tools step; no Problems link | API, UI |
+| LE-58 | Identifier only with errors | `corr-abc-123`, `errorsOnly: true` | Each log search has the identifier and the error clause | API |
+
+### Linking engine: as built (2026-11-10)
+
+| Topic | What was built |
+|---|---|
+| Modules | `apps/flowark-linking` (plain Java: `Dialect`, `YamlDialect`, `DialectRegistry`, `UrlTemplate`, `UrlEncoding`, `LinkBuilder`, `BuildRequest`, `Built`, golden `GoldenRunner`) and `apps/flowark-dialects` (YAML only: generic, splunk, datadog, dynatrace, elastic, aws-cloudwatch, grafana-loki, each with `v1.examples.yaml`). The API depends on the engine and has the dialects at runtime only. |
+| Resolver | `ContextResolver` stayed in the API (it works on JPA entities). It gained the tool layer, roles, owners, deployment (`deployed`), exclusions, the application-only default tool and role-based replacement of identifier fields. The engine takes the resolved fields, so moving the resolver later changes no caller. |
+| Old code | `deeplink` (`DeepLinkEngine`, `LinkRenderer`, `VendorAdapters`) is gone. Old vendor keys are aliases (`elk`, `kibana`, `cloudwatch`, `grafana`, `custom`). |
+| Dialects shipped | Only vendors whose URLs were already in use plus their documented APM pages (Datadog, Dynatrace, Elastic). New Relic, OpenSearch, Jaeger, Tempo, Azure and GCP are not shipped: their URL formats must first be confirmed against each vendor's documentation and locked with golden examples. The mechanism is the same (a YAML file). |
+| Reasons | Wire values are lowercase (`identifier_required`, `not_deployed`...), like every enum. An unresolved placeholder keeps the link (literal placeholder, listed in `unresolvedVariables`) instead of dropping it, as before. |
+| Tool links | `links` on a tool (migration V7); empty means: a tool with a `searchUrlTemplate` searches logs, else the category default (logging log_search, apm service + problems, tracing trace, others none). An APM entry that is also used for logs says so (`links: [log_search]`); the demo does this for Datadog and Grafana. |
+| Errors only | Request `errorsOnly`; clause from fields with role `level`, else the dialect default (`roleFields.level` + `errorValues`). |
+| Not deployed | Request `showUndeployed` (the "Show anyway" button) builds links for undeployed systems; by default the row has `deployed: false` and a `not_deployed` missing link. |
+| Workflow-wide links | `workflowLinks` in the result: one log search per logging tool, one trace per trace tool (missing without identifier), one problems link per APM tool; for identifier-only requests it also carries the other logging tools and the trace links (`aggregatedLink` stays the preferred logging tool). |
+| Topology | `GET .../topology?environmentId=` flags `deployed: false` nodes and leaves out calls that do not happen in the environment. |
+| Attributes API | `GET /systems/{id}/attributes`, `GET /attributes`, `POST /attributes/detect` (rule table in `AttributeDetector`, no AI), `POST /attributes/changes?dryRun=`; `GET /catalog/dialects`. Product definition: `links` on tools, `environments` and `excludedTools` on systems, `environments` on calls, `role` on fields (schema updated); a field name may start with `@`. |
+| UI | Investigate shows the results of all six cases (topology, workflow cards, system table, receives and sends, Errors only, Show anyway); Attributes & Tools has both tabs; the Tools step offers the purposes a vendor supports; Systems has Deployed in and Tools that do not apply; Workflows has calls per environment and a topology environment choice. |
+| Tests | 227+ Gradle tests (engine, dialect golden examples, `LinkingIT`, `AttributesIT`); Vitest unit tests; Vitest integration tests through MSW against the recorded backend (`src/integration`); Playwright end-to-end tests against the real API (`e2e`, `npm run e2e`). |
+
+Not built from the design: deployment push and nightly collector (post-MVP as decided), a version pin on tools and the golden examples in the API (open items), the engine-side move of the resolver.
+

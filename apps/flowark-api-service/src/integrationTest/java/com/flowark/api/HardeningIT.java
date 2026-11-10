@@ -99,7 +99,7 @@ class HardeningIT extends AbstractApiIT {
         systemInEnv(productId, "Api", "application", null, env);
         String json = "[{\"name\":\"" + "w".repeat(300) + "\",\"entryPoint\":{\"system\":\"Api\",\"method\":\"GET\","
                 + "\"endpoint\":\"/x\"},\"systems\":[\"Api\"]}]";
-        postJson("/api/v1/products/" + productId + "/workflows/import", new WorkflowImportRequest(json, null))
+        postJson("/api/v1/products/" + productId + "/workflows/import", new WorkflowImportRequest(json, null, null, null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.created", hasSize(0)))
                 .andExpect(jsonPath("$.rejected", hasSize(1)));

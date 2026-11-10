@@ -37,5 +37,20 @@ public record SystemRequest(
         @Schema(description = "Free-form informational key/value pairs (owner, language, framework, version, "
                 + "repository, icon, host, port, identifierField, logIndex...). identifierField and "
                 + "logIndex are read when building links.")
-        Map<String, Object> metadata) {
+        Map<String, Object> metadata,
+        @Schema(description = "Optional. The environments the system is deployed in. Empty means the same as its "
+                + "platform. It may only narrow the platform's list; a system with a longer list is "
+                + "rejected.",
+                example = "[1, 2]")
+        List<Long> environmentIds,
+        @Schema(description = "Optional. Tools that never apply to this system, even when bound on its platform or "
+                + "as the product default (for example a logging tool for a database).",
+                example = "[3]")
+        List<Long> excludedToolIds) {
+
+    public SystemRequest(String name, String description, Long platformId, String type,
+                         List<AttributeEntry> attributes, List<Dashboard> dashboards,
+                         Map<String, Object> metadata) {
+        this(name, description, platformId, type, attributes, dashboards, metadata, null, null);
+    }
 }

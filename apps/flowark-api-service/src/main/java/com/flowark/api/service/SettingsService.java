@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class SettingsService {
 
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() { };
     private static final TypeReference<Map<String, String>> STRING_MAP = new TypeReference<>() { };
     private static final int MAX_PII_PATTERNS = 50;
@@ -56,7 +57,9 @@ public class SettingsService {
         Product product = products.require(productId);
         ProductSettings s = load(productId);
         List<String> teams = json.read(s.getTeams(), STRING_LIST);
-        return new EssentialSettings(product.getName(), teams == null ? List.of() : teams, s.getTheme());
+        Map<String, String> emails = json.read(s.getTeamEmails(), STRING_MAP);
+        return new EssentialSettings(product.getName(), teams == null ? List.of() : teams, s.getTheme(),
+                emails == null ? Map.of() : emails);
     }
 
     public EssentialSettings updateEssential(Long productId, EssentialSettings request) {
@@ -76,9 +79,35 @@ public class SettingsService {
             request.teams().stream().map(TextSanitizer::clean).filter(t -> t != null).forEach(teams::add);
         }
         s.setTeams(json.write(List.copyOf(teams)));
+        s.setTeamEmails(json.write(cleanEmails(request.teamEmails(), teams)));
         s.setTheme(request.theme() == null ? ThemeMode.SYSTEM : request.theme());
         settings.save(s);
         return essential(productId);
+    }
+
+    /** Keeps an e-mail only for teams that exist, and rejects values that are not e-mail addresses. */
+    private static Map<String, String> cleanEmails(Map<String, String> requested, java.util.Set<String> teams) {
+        Map<String, String> clean = new java.util.LinkedHashMap<>();
+        if (requested == null) {
+            return clean;
+        }
+        List<FieldErrorDetail> problems = new ArrayList<>();
+        requested.forEach((team, raw) -> {
+            String name = TextSanitizer.clean(team);
+            String email = TextSanitizer.clean(raw);
+            if (name == null || email == null || !teams.contains(name)) {
+                return;
+            }
+            if (!EMAIL.matcher(email).matches()) {
+                problems.add(new FieldErrorDetail("teamEmails." + name, "Enter a valid e-mail address"));
+            } else {
+                clean.put(name, email);
+            }
+        });
+        if (!problems.isEmpty()) {
+            throw new BadRequestException("A team e-mail is not valid", problems);
+        }
+        return clean;
     }
 
     public AnalysisSettings analysis(Long productId) {

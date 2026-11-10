@@ -1,0 +1,31 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'com.flowark'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Only data: one YAML dialect per vendor with golden examples. The engine is a test dependency (it runs the examples).
+dependencies {
+    testImplementation project(':apps:flowark-linking')
+    testImplementation libs.jackson.databind
+    testImplementation libs.jackson.yaml
+    testImplementation platform(libs.junit.bom)
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation libs.assertj
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

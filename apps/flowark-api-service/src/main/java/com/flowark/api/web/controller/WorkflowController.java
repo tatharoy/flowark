@@ -96,10 +96,15 @@ public class WorkflowController {
             description = "Returns nodes and directed edges ready to draw. The entry system is flagged with its "
                     + "method and endpoint, each edge says whether it has a correlation mapping, and node "
                     + "positions are the saved ones or, when none are saved, calculated automatically in columns "
-                    + "by distance from the entry point.")
+                    + "by distance from the entry point. With `environmentId`, systems that are not deployed in that "
+                    + "environment are flagged (`deployed: false`) and calls that do not happen there are left out.")
     @Errors(404)
-    public TopologyView topology(@PathVariable Long productId, @PathVariable Long id) {
-        return service.topology(productId, id);
+    public TopologyView topology(@PathVariable Long productId, @PathVariable Long id,
+                                 @io.swagger.v3.oas.annotations.Parameter(description = "Optional environment to draw "
+                                         + "the topology for.", example = "3")
+                                 @org.springframework.web.bind.annotation.RequestParam(required = false)
+                                 Long environmentId) {
+        return service.topology(productId, id, environmentId);
     }
 
     @PostMapping

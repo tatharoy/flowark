@@ -98,7 +98,7 @@ public class AttributeSupport {
         checkRegion(env, region, locations, path);
         String value = TextSanitizer.clean(field.value());
         return new AttributeField(null, env == null ? null : env.getId(), region, field.name().trim(),
-                value == null ? "" : value);
+                value == null ? "" : value, field.role());
     }
 
     public List<Dashboard> normalizeDashboards(Long productId, List<Dashboard> dashboards, Set<String> locations) {

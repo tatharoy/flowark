@@ -1,0 +1,32 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'com.flowark'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Plain Java: no Spring, no JPA. The engine turns resolved attribute fields into links using the vendor dialects.
+dependencies {
+    api project(':apps:flowark-model')
+    implementation libs.jackson.databind
+    implementation libs.jackson.yaml
+
+    testImplementation platform(libs.junit.bom)
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation libs.assertj
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

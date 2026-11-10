@@ -1,8 +1,11 @@
 package com.flowark.api.config;
 
+import com.flowark.model.enums.AttributeRole;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.format.FormatterRegistry;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -13,6 +16,13 @@ public class WebConfig implements WebMvcConfigurer {
 
     public WebConfig(@Value("${flowark.cors.allowed-origins}") List<String> allowedOrigins) {
         this.allowedOrigins = List.copyOf(allowedOrigins);
+    }
+
+    /** Query parameters use the lowercase wire values of the model enums, like JSON bodies do. */
+    @Override
+    public void addFormatters(FormatterRegistry registry) {
+        registry.addConverter(String.class, AttributeRole.class,
+                text -> AttributeRole.valueOf(text.trim().toUpperCase(Locale.ROOT)));
     }
 
     @Override

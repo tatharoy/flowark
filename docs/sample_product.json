@@ -176,9 +176,8 @@
       "id": 1, 
       "name": "Payment API",
       "description": "This is a sample Payment Service.",
-      "language": "Java", // can be java, python, nodejs, go, dotnet, php, ruby, other. any language where it can be deployed
       "platformId": 1, //FK to platforms.id, not null
-      "type": "Spring Boot", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
+      "type": "Application", 
       "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
         { 
             "type": "logging", // optional, can be logging, apm, metrics, tracing, other.
@@ -189,7 +188,7 @@
             ]
         }
       ],
-      "metadata": { "owner": "SRE" },
+      "metadata": { "owner": "Payment Team", "language": "Java", "framework": "Spring Boot", "version": "1.0.0", repository: "https://github.com/payment-team/payments-api" , icon: "https://example.com/payment-api-icon.png" },
       "dashboards": [ // optional dashboards if specific to a system, again these are static dashboards created by the SRE or app team, dynamic dashboards are created on the fly by the tools based on the attributes provided above, 
           { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
       ]
@@ -199,7 +198,7 @@
       "name": "Payment DB2 Database",
       "description": "This is a sample Payment Service.",
       "platformId": 4, //FK to platforms.id, not null
-      "type": "DB2", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
+      "type": "database", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
       "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
         { 
             "type": "logging", // optional, can be logging, apm, metrics, tracing, other.
@@ -210,7 +209,7 @@
             ]
         }
       ],
-      "metadata": { "owner": "SRE","host": "163.98.1.100" ,"port": 5000,"dbName": "payments","schema": "public" },
+      "metadata": { "owner": "SRE","databasetype": "DB2", "host": "163.98.1.100" ,"port": 5000,"dbName": "payments","schema": "public" },
       "dashboards": [ // optional dashboards if specific to a system, again these are static dashboards created by the SRE or app team, dynamic dashboards are created on the fly by the tools based on the attributes provided above, 
           { "name": "Payment DB2 Database", "url": "https://dynatrace.example.com/d/payment-db2-database", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
       ]
@@ -220,7 +219,7 @@
       "name": "Payment Kafka",
       "description": "This is a sample Payment Service.",
       "platformId": 2, //FK to platforms.id, not null
-      "type": "Kafka", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
+      "type": "messaging", 
       "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
         { 
             "toolId": 1, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base

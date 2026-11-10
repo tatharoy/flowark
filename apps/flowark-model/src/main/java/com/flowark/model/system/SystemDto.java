@@ -37,7 +37,15 @@ public record SystemDto(
                 + "list means all of the product's environments).",
                 example = "[1, 2]")
         List<Long> environmentIds,
+        @Schema(description = "Workflows the system is part of, by name. Read only.")
+        List<WorkflowRef> workflows,
         @Schema(description = "Creation time (UTC).",
                 example = "2026-11-05T10:15:30Z")
-        Instant createdAt) {
+        Instant createdAt,
+        @Schema(description = "The environments the system itself is limited to; empty means the same as its platform.",
+                example = "[1]")
+        List<Long> ownEnvironmentIds,
+        @Schema(description = "Tools that never apply to this system.",
+                example = "[3]")
+        List<Long> excludedToolIds) {
 }

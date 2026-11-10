@@ -1,5 +1,6 @@
 package com.flowark.model.investigation;
 
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.context.ContextField;
 import com.flowark.model.enums.ToolCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -41,5 +42,17 @@ public record SystemLink(
         List<String> unresolvedVariables,
         @Schema(description = "Problems such as conflicting values or a missing default region.",
                 example = "[]")
-        List<String> warnings) {
+        List<String> warnings,
+        @Schema(description = "log_search, service, trace or problems. Absent means a log search.")
+        LinkKind kind,
+        @Schema(description = "The query text in the tool's syntax, to show and copy.",
+                example = "index=\"payments\" correlationId=\"abc\"")
+        String query) {
+
+    public SystemLink(Long systemId, String systemName, String systemType, String toolName,
+                      ToolCategory toolCategory, String region, String url, String loginUrl, String filters,
+                      List<ContextField> context, List<String> unresolvedVariables, List<String> warnings) {
+        this(systemId, systemName, systemType, toolName, toolCategory, region, url, loginUrl, filters, context,
+                unresolvedVariables, warnings, null, null);
+    }
 }

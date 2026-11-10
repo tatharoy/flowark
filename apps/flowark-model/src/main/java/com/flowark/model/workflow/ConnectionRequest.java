@@ -1,5 +1,6 @@
 package com.flowark.model.workflow;
 
+import java.util.List;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.Protocol;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,5 +31,17 @@ public record ConnectionRequest(
         @Schema(description = "How the identifier changes across this call; leave out when unknown.")
         @Valid CorrelationMapping correlationMapping,
         @Schema(description = "Optional hints about what the call looks like in the logs.")
-        @Valid LogHints logHints) {
+        @Valid LogHints logHints,
+        @Schema(description = "Optional. The environments this call happens in; empty means everywhere. A call is "
+                + "hidden in an environment where either end is not deployed, so only a call that a new "
+                + "version replaces needs a list.",
+                example = "[3]")
+        List<Long> environmentIds) {
+
+    public ConnectionRequest(Long fromSystemId, Long toSystemId, Protocol protocol, ConnectionMode mode,
+                             String label, RequestSpec request, ResponseSpec response,
+                             CorrelationMapping correlationMapping, LogHints logHints) {
+        this(fromSystemId, toSystemId, protocol, mode, label, request, response, correlationMapping, logHints,
+                null);
+    }
 }

@@ -1,0 +1,10 @@
+formatVersion: 1
+# Every dialect file this jar ships (a test checks that none is missing and that each has golden examples).
+dialects:
+  - generic/v1.yaml
+  - splunk/v1.yaml
+  - datadog/v1.yaml
+  - dynatrace/v1.yaml
+  - elastic/v1.yaml
+  - aws-cloudwatch/v1.yaml
+  - grafana-loki/v1.yaml

@@ -95,6 +95,26 @@ class WorkflowIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.warnings[0].code", is("MISSING_CORRELATION_MAPPING")));
     }
 
+    private ConnectionRequest dbWrite(long from, long to, String table) {
+        return new ConnectionRequest(from, to, Protocol.DATABASE_WRITE, null, table, null, null, null, null);
+    }
+
+    @Test
+    void shouldAllowSeveralCallsToTheSameSystemWhenTheirLabelsDiffer() throws Exception {
+        WorkflowRequest request = workflow("Settle", api, List.of(api, db),
+                List.of(dbWrite(api, db, "INSERT ledger"), dbWrite(api, db, "INSERT audit"),
+                        dbWrite(api, db, "UPDATE payments")));
+        postJson(base, request).andExpect(status().isCreated()).andExpect(jsonPath("$.connections", hasSize(3)));
+    }
+
+    @Test
+    void shouldRejectTheSameCallTwiceEvenWithDifferentCase() throws Exception {
+        WorkflowRequest request = workflow("Twice", api, List.of(api, db),
+                List.of(dbWrite(api, db, "INSERT ledger"), dbWrite(api, db, "insert LEDGER")));
+        postJson(base, request).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Duplicate connection")));
+    }
+
     @Test
     void shouldRejectDuplicateWorkflowName() throws Exception {
         workflowId(productId, workflow("W", api, List.of(api), List.of()));
@@ -216,7 +236,7 @@ class WorkflowIT extends AbstractApiIT {
 
     @Test
     void shouldPreviewImportFlaggingMissingSystemsWithoutCreatingAnything() throws Exception {
-        postJson(base + "/import/validate", new WorkflowImportRequest(IMPORT_JSON, null))
+        postJson(base + "/import/validate", new WorkflowImportRequest(IMPORT_JSON, null, null, null))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total", is(3)))
                 .andExpect(jsonPath("$.workflows[0].method", is("POST")))
@@ -230,7 +250,7 @@ class WorkflowIT extends AbstractApiIT {
 
     @Test
     void shouldImportOnlySelectedWorkflowsAndRejectThoseWithMissingSystems() throws Exception {
-        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, List.of(0, 1)))
+        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, List.of(0, 1), null, null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.created", hasSize(1)))
                 .andExpect(jsonPath("$.created[0].name", is("Create Payment")))
@@ -244,21 +264,47 @@ class WorkflowIT extends AbstractApiIT {
 
     @Test
     void shouldImportAllWhenNothingIsSelectedAndMatchSystemNamesCaseInsensitively() throws Exception {
-        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, null))
+        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, null, null, null))
                 .andExpect(jsonPath("$.created", hasSize(2)))
                 .andExpect(jsonPath("$.rejected", hasSize(1)));
     }
 
     @Test
     void shouldRejectInvalidNonArrayAndOutOfRangeImports() throws Exception {
-        postJson(base + "/import/validate", new WorkflowImportRequest("{not json", null))
+        postJson(base + "/import/validate", new WorkflowImportRequest("{not json", null, null, null))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("not valid JSON")));
-        postJson(base + "/import/validate", new WorkflowImportRequest("{\"name\":\"x\"}", null))
+        postJson(base + "/import/validate", new WorkflowImportRequest("{\"name\":\"x\"}", null, null, null))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("array")));
-        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, List.of(7)))
+        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, List.of(7), null, null))
                 .andExpect(status().isBadRequest());
-        postJson(base + "/import/validate", new WorkflowImportRequest("[\"text\"]", null))
+        postJson(base + "/import/validate", new WorkflowImportRequest("[\"text\"]", null, null, null))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldCreateMissingSystemsOnAnUnspecifiedPlatformWhenAsked() throws Exception {
+        postJson(base + "/import", new WorkflowImportRequest(IMPORT_JSON, List.of(1), true, null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created", hasSize(1)))
+                .andExpect(jsonPath("$.rejected", hasSize(0)))
+                .andExpect(jsonPath("$.createdSystems[0]", is("Ghost Service")));
+        mvc.perform(get("/api/v1/products/" + productId + "/systems?q=Ghost"))
+                .andExpect(jsonPath("$.content[0].platformName", is("Unspecified")))
+                .andExpect(jsonPath("$.content[0].type", is("application")))
+                .andExpect(jsonPath("$.content[0].metadata.needsReview", is(true)))
+                .andExpect(jsonPath("$.content[0].workflows[0].name", is("Refund")));
+    }
+
+    @Test
+    void shouldListTheWorkflowsEachSystemTakesPartIn() throws Exception {
+        workflowId(productId, workflow("Alpha", api, List.of(api, db), List.of()));
+        workflowId(productId, workflow("Beta", api, List.of(api), List.of()));
+        mvc.perform(get("/api/v1/products/" + productId + "/systems?q=Payment API"))
+                .andExpect(jsonPath("$.content[0].workflows", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].workflows[0].name", is("Alpha")))
+                .andExpect(jsonPath("$.content[0].workflows[1].name", is("Beta")));
+        mvc.perform(get("/api/v1/products/" + productId + "/systems?q=Kafka"))
+                .andExpect(jsonPath("$.content[0].workflows", hasSize(0)));
     }
 
     @Test
@@ -266,7 +312,7 @@ class WorkflowIT extends AbstractApiIT {
         String twice = "[{\"name\":\"Same\",\"entryPoint\":{\"system\":\"Payment API\",\"method\":\"GET\","
                 + "\"endpoint\":\"/a\"},\"systems\":[\"Payment API\"]},{\"name\":\"same\",\"entryPoint\":"
                 + "{\"system\":\"Payment API\",\"method\":\"GET\",\"endpoint\":\"/b\"},\"systems\":[\"Payment API\"]}]";
-        postJson(base + "/import", new WorkflowImportRequest(twice, null))
+        postJson(base + "/import", new WorkflowImportRequest(twice, null, null, null))
                 .andExpect(jsonPath("$.created", hasSize(1))).andExpect(jsonPath("$.rejected", hasSize(1)))
                 .andExpect(jsonPath("$.rejected[0].errors[0]", containsString("same")));
     }

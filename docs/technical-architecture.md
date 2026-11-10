@@ -2,6 +2,8 @@
 
 Oct 28, 2026 · @tathagata roy
 
+> **Status (2026-11-09).** The web app is React 18 + Vite + TypeScript with TanStack Query and plain SVG (section 3.1 below is the original plan). Section 8 is replaced by the linking engine design in [design/linking-engine.md](design/linking-engine.md), and the Attributes & Tools API is in [design/attributes-api.md](design/attributes-api.md) (section 5.10). [decisions.md](decisions.md) lists every change.
+>
 > **Implementation note.** This document was written before the MVP was built. Where it differs from the running system, [decisions.md](decisions.md) takes precedence (product-scoped paths, camelCase JSON, H2/SQLite first, hand-written mappers, no Caffeine cache, Groovy Gradle scripts and more). Sections that changed with the latest simplification are updated below: unpaged products, environments without a sort order, and tools without an identifier field or log index.
 
 ## 1. Introduction
@@ -76,6 +78,8 @@ Flowark ships as a single distributable package: a Spring Boot JAR that embeds t
 | Tailwind CSS | 3.x | Utility-first styling |
 | Vitest | 1.x | Unit and component testing |
 | Playwright | 1.x | End-to-end browser testing |
+
+**As built:** React 18.3, Vite 6, TypeScript 5.7, react-router 6, TanStack Query 5, a small `fetch` client, Vitest 3 + Testing Library + jsdom, `simple-icons` for technology icons. No Zustand, Axios, Tailwind or React Flow (the topology is plain SVG with hover cards). The app is an independent npm project (`apps/flowark-web`, dev server on port 5173 with `/api` proxied to the API); building it into Spring Boot's static resources is not wired yet.
 
 The React app is built into static assets (`dist/`) during Gradle's `processResources` phase and served by Spring Boot's embedded Tomcat from `classpath:/static/`.
 
@@ -762,6 +766,13 @@ The wizard has five steps (product name, default mode, tools with base URLs, log
 | GET | `/actuator/info` | Build version and git commit | `{ "build": { "version": "...", "time": "..." } }` |
 | GET | `/swagger-ui.html` | Interactive API documentation | Swagger UI page |
 
+### 5.10 Attributes & Tools API (designed)
+
+See [design/attributes-api.md](design/attributes-api.md) and the Swagger-style mock
+`docs/wireframes/flowark-attributes-api.html`. New: `GET /systems/{systemId}/attributes`, `GET /attributes`,
+`POST /attributes/detect`, `POST /attributes/changes`. Changed (additive): `role` on attribute fields, `links` on
+tools, `kind` on investigation links and missing links, `identifierRole` on investigation requests.
+
 ## 6. Frontend Architecture
 
 ### 6.1 Project Structure
@@ -1026,100 +1037,24 @@ Activated via `SPRING_PROFILES_ACTIVE` or `--spring.profiles.active`.
 
 ## 8. Deep Link Generation Engine
 
-The deep-link engine is the core investigation feature for the MVP. It generates clickable URLs that open each tool at the exact search query for a given correlation ID, so support engineers can jump directly into the right logs without manually constructing queries.
+> **Superseded.** The original adapter design of this section is replaced by the linking engine design in
+> [design/linking-engine.md](design/linking-engine.md). Summary:
 
-### 8.1 Dashboard Link System
-
-Dashboard links use a Mustache-style variable syntax with double braces:
-
-```
-https://splunk.corp.com/en-US/app/search/search?q=search%20index%3D{{index}}%20{{identifier_field}}%3D%22{{correlation_id}}%22&earliest={{time_from}}&latest={{time_to}}
-```
-
-**Variable categories**:
-
-| Category | Variables | Source |
-| --- | --- | --- |
-| Investigation input | `correlation_id`, `time_from`, `time_to`, `time_from_epoch`, `time_to_epoch` (milliseconds) | Provided by the user at investigation time (time range defaults to the last hour) |
-| Tool context | `base_url`, plus any tokens in the tool's `variables` (for example `datasource`, `region`) | The tool's base URL for the selected environment, and its configured variables |
-| System context | `system_name`, `index`, `identifier_field`, `environment` | The system's `log_index` (default `*`) and `identifier_field` (default `correlationId`), and the selected environment |
-
-Variable resolution order: tool variables are applied first, then the built-in tokens above, so a tool variable can never override `base_url`, `correlation_id` or the time range. Values are percent-encoded. Unresolved variables are left as literal `{{var_name}}` in the URL and flagged in the response.
-
-### 8.2 Adapter Architecture
-
-each tool type has a dedicated adapter that knows the tool's URL conventions and can provide sensible default dashboard links during setup.
-
-```
-┌─────────────────────────────────────────────────────┐
-│            InvestigationService                   │
-│  generateDeepLinks(workflowId, correlationId)      │
-└──────────────────────────┬──────────────────────────┘
-                                 │
-                    ┌───────────┴───────────┐
-                    │  DeepLinkEngine       │
-                    │  resolve(link,         │
-                    │    variables)         │
-                    └───────────┬───────────┘
-                                │
-           ┌─────────────────┼─────────────────┐
-           ▼                 ▼                 ▼
-┌───────────────┐ ┌───────────────┐ ┌───────────────┐
-│ SplunkAdapter │ │ DatadogAdapter│ │ CustomAdapter │
-│ renderUrl()   │ │ renderUrl()   │ │ renderUrl()   │
-│ defaults()    │ │ defaults()    │ │ defaults()    │
-└───────────────┘ └───────────────┘ └───────────────┘
-```
-
-### 8.3 Default Dashboard Links per Tool
-
-**Splunk**:
-
-- Search by correlation ID: `{{base_url}}/en-US/app/search/search?q=search%20index%3D{{index}}%20{{identifier_field}}%3D%22{{correlation_id}}%22&earliest={{time_from}}&latest={{time_to}}`
-- Search by error: `{{base_url}}/en-US/app/search/search?q=search%20index%3D{{index}}%20level%3DERROR&earliest={{time_from}}&latest={{time_to}}`
-
-**Datadog**:
-
-- Log search: `{{base_url}}/logs?query={{identifier_field}}%3A{{correlation_id}}&from_ts={{time_from_epoch}}&to_ts={{time_to_epoch}}`
-- APM trace: `{{base_url}}/apm/traces?query={{identifier_field}}%3A{{correlation_id}}`
-
-**ELK / Kibana**:
-
-- Discover: `{{base_url}}/app/discover#/?_a=(query:(query_string:(query:'{{identifier_field}}:{{correlation_id}}')))`
-
-**Dynatrace**:
-
-- Log viewer: `{{base_url}}/#loganalysis;query={{identifier_field}}%20%3D%20%22{{correlation_id}}%22`
-
-**Grafana**:
-
-- Explore: `{{base_url}}/explore?left=[["{{time_from}}","{{time_to}}","{{datasource}}",{"expr":"{{identifier_field}}={{correlation_id}}"}]]`
-
-**CloudWatch**:
-
-- Log Insights: `{{base_url}}/cloudwatch/home?region={{region}}#logsV2:logs-insights$3FqueryDetail$3D~(query~'fields*20*40timestamp*2c*20*40message*0a*7c*20filter*20{{identifier_field}}*3d*22{{correlation_id}}*22)`
-
-### 8.4 Generation Flow
-
-1. User submits `workflow_id`, `correlation_id`, and optional `time_from`/`time_to`
-2. `InvestigationService` loads the workflow and parses `topology_json`
-3. For each node in the topology: a. Resolve the `SystemEntity` by `system_id` b. Look up the system's `Tool` c. If no tool assigned → add to `missing_links` with reason d. If tool found → load `DashboardLink`s for that tool e. For each template, build the variable map:
-   - Start with dashboard link defaults (`variables` column)
-   - Overlay system context (name, host, type)
-   - Overlay connection context (identifier\_field from inbound edge)
-   - Overlay user-supplied variables (correlation\_id, time range) f. Call the appropriate `ToolAdapter.renderUrl()` g. Flag any unresolved `{{variables}}` in the result
-4. Return `DeepLinkResultDTO` with `links[]` and `missing_links[]`
-
-### 8.5 Extensibility
-
-To add a new tool type, a developer:
-
-1. Adds a new enum value to `ToolType`
-2. Creates a class implementing `ToolAdapter`
-3. Annotates it with `@Component` — Spring auto-registers it
-4. Provides default dashboard links in the `defaultLinks()` method
-
-No changes to the engine, service, or controller are required.
+- **As built today:** `DeepLinkEngine` with one `ToolAdapter` bean per vendor (splunk, datadog, elk, dynatrace, grafana,
+  cloudwatch, custom) rendering clauses and a search URL template (`{{base_url}}`, `{{filters}}`, `{{attr.x}}`,
+  `{{identifier_field}}`, `{{correlation_id}}`, time tokens); `ContextResolver` merges attribute layers; one link per
+  covering tool.
+- **Designed next:** separate modules `flowark-linking` (plain Java: attribute sources per layer, a fixed link
+  sequence with replaceable steps, generic dialect, dialect loader and validator, golden-example harness) and
+  `flowark-dialects` (one YAML dialect per vendor and link kind, golden examples, a few plug-ins).
+- **Tool entries and link kinds:** one tool entry per purpose (for example Dynatrace Logs and Dynatrace APM); a tool's
+  `links` (log search, service health, trace) default from its category. Investigate returns, per system, links grouped
+  by kind plus reasons for missing ones; static dashboards are listed below. Links-Only in the MVP.
+- **Extension levels:** nothing (generic dialect), a URL pattern on the tool, a dialect file, or rarely a plug-in class.
+- **Compatibility:** dialect `formatVersion` with load-time upgrades, semantic dialect versions with pinning, golden
+  examples of every version run in the build, interfaces that only grow, placeholders never renamed.
+- **Vendors from the start:** Splunk, Datadog, Dynatrace, Elastic, New Relic, Grafana Loki and Tempo, OpenSearch, Jaeger,
+  AWS CloudWatch and X-Ray, Azure Log Analytics and Application Insights, GCP Cloud Logging and Cloud Trace, generic.
 
 ## 9. Caching Strategy
 

@@ -21,6 +21,7 @@ pnpm-debug.log*
 node_modules/
 coverage/
 .dist/
+dist/
 .env
 .env.*
 
@@ -49,3 +50,4 @@ venv/
 flowark-data/
 *.db
 *.mv.db
+dist-mock/

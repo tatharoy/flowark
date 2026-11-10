@@ -109,7 +109,7 @@ class FoundationIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.environments[0].baseUrl", is("https://splunk.example.com")));
         postJson("/api/v1/products/" + productId + "/tools", new com.flowark.model.tool.ToolRequest("Bad",
                 com.flowark.model.enums.ToolCategory.APM, "datadog", null, null, null, null, null,
-                java.util.List.of(new com.flowark.model.tool.ToolEnvironmentDto(envId, "javascript:alert(1)"))))
+                java.util.List.of(new com.flowark.model.tool.ToolEnvironmentDto(envId, "javascript:alert(1)")), null))
                 .andExpect(status().isBadRequest());
     }
 

@@ -1,5 +1,6 @@
 package com.flowark.model.tool;
 
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.enums.ToolCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,6 +33,12 @@ public record ToolDto(
         List<AttributeEntry> attributes,
         @Schema(description = "Informational key/value pairs.")
         Map<String, Object> metadata,
-        @Schema(description = "Base URL per environment.")
-        List<ToolEnvironmentDto> environments) {
+        @Schema(description = "Base URL per environment (overrides the default).")
+        List<ToolEnvironmentDto> environments,
+        @Schema(description = "Default base URL, used by every environment without its own entry.",
+                example = "https://splunk.example.com")
+        String baseUrl,
+        @Schema(description = "Which links the tool entry produces (log_search, service, trace, problems). Empty "
+                + "means the category default.")
+        List<LinkKind> links) {
 }

@@ -20,6 +20,9 @@ public class ProductSettings extends BaseEntity {
 
     private String teams;
 
+    @Column(name = "team_emails")
+    private String teamEmails;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ThemeMode theme = ThemeMode.SYSTEM;

@@ -47,7 +47,7 @@ class ContextIT extends AbstractApiIT {
         splunk = tool(productId, "Splunk", "splunk", dev, "https://splunk-dev.example.com");
         putJson("/api/v1/products/" + productId + "/tools/" + splunk, new ToolRequest("Splunk", ToolCategory.LOGGING,
                 "splunk", null, null, null, null, null, List.of(new ToolEnvironmentDto(dev, "https://splunk-dev.example.com"),
-                new ToolEnvironmentDto(prod, "https://splunk.example.com")))).andExpect(status().isOk());
+                new ToolEnvironmentDto(prod, "https://splunk.example.com")), null)).andExpect(status().isOk());
         aks = cloudPlatform("AKS", true, loggingEntry(
                 new AttributeField(null, prod, "eastus", CLUSTER, "aks-prod-eastus"),
                 new AttributeField(null, prod, "northcentralus", CLUSTER, "aks-prod-ncus"),
@@ -207,7 +207,7 @@ class ContextIT extends AbstractApiIT {
     void shouldExposeAttributeValuesToCustomTemplates() throws Exception {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Portal",
                 ToolCategory.LOGGING, "custom", null, "{{base_url}}/s?id={{correlation_id}}&ns={{attr.kubernetes.namespace}}",
-                Map.of(), null, null, List.of(new ToolEnvironmentDto(prod, "https://portal.example.com"))));
+                Map.of(), null, null, List.of(new ToolEnvironmentDto(prod, "https://portal.example.com")), null));
         long sys = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Portal Sys", null, aks,
                 "application", List.of(new AttributeEntry(null, custom, null, List.of(field("kubernetes.namespace",
                 "billing")))), null, null));

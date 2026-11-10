@@ -1,5 +1,6 @@
 package com.flowark.model.context;
 
+import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.enums.ToolCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -22,5 +23,15 @@ public record ContextField(
         String region,
         @Schema(description = "False when the field was excluded and therefore left out of the query.",
                 example = "true")
-        boolean usedInQuery) {
+        boolean usedInQuery,
+        @Schema(description = "What the field means (correlation id, service, index...), when the attribute names a role.")
+        AttributeRole role,
+        @Schema(description = "Name of the object that holds the winning value, for example the platform or system name.",
+                example = "Azure Greenfield AKS cluster")
+        String owner) {
+
+    public ContextField(String fieldName, String value, ToolCategory type, String source, String region,
+                        boolean usedInQuery) {
+        this(fieldName, value, type, source, region, usedInQuery, null, null);
+    }
 }

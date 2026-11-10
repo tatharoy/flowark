@@ -44,6 +44,12 @@ public class Tool extends BaseEntity {
 
     private String metadata;
 
+    @Column(name = "base_url")
+    private String baseUrl;
+
+    /** JSON list of link kinds; empty means the category default. */
+    private String links;
+
     @OneToMany(mappedBy = "tool", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<ToolEnvironment> environments = new ArrayList<>();
 }

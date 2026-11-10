@@ -32,4 +32,11 @@ public class SystemEntity extends BaseEntity {
     private String dashboards;
 
     private String metadata;
+
+    /** JSON list of environment ids the system is limited to; empty means the same as its platform. */
+    private String environments;
+
+    /** JSON list of tool ids that never apply to this system. */
+    @Column(name = "excluded_tool_ids")
+    private String excludedToolIds;
 }

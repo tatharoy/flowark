@@ -29,12 +29,12 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The five-step onboarding wizard: progress is saved server-side and applied on completion. */
+/** The six-step onboarding wizard: progress is saved server-side and applied on completion. */
 @Service
 @Transactional
 public class SetupService {
 
-    static final int LAST_STEP = 5;
+    static final int LAST_STEP = 6;
     private static final String LINKS_ONLY = "links_only";
     private static final String DEFAULT_ENVIRONMENT = "default";
 
@@ -80,7 +80,7 @@ public class SetupService {
         Product product = products.require(productId);
         SetupStateDto saved = json.read(product.getSetupState(), SetupStateDto.class);
         if (saved == null || saved.currentStep() < LAST_STEP || saved.data() == null) {
-            throw new BadRequestException("Complete all five wizard steps before finishing");
+            throw new BadRequestException("Complete all six wizard steps before finishing");
         }
         SetupData data = saved.data();
         for (int step = 1; step <= LAST_STEP; step++) {
@@ -126,17 +126,12 @@ public class SetupService {
                 tool.put("name", toolName);
                 tool.put("category", "logging");
             }
-            tool.put("vendor", selection.vendor().trim());
-            ArrayNode urls = tool.putArray("urls");
-            for (JsonNode env : envs) {
-                ObjectNode url = urls.addObject();
-                if (env.has("id")) {
-                    url.put("environmentId", env.get("id").asLong());
-                } else {
-                    url.put("environment", env.get("name").asText());
-                }
-                url.put("baseUrl", selection.baseUrl().trim());
+            if (selection.category() != null) {
+                tool.put("category", selection.category().value());
             }
+            tool.put("vendor", selection.vendor().trim());
+            // The default address covers every environment; addresses already set per environment are kept.
+            tool.put("baseUrl", selection.baseUrl().trim());
             if (firstTool == null) {
                 firstTool = toolName;
             }
@@ -176,18 +171,19 @@ public class SetupService {
     private void validateStep(int step, SetupData data) {
         List<FieldErrorDetail> problems = new ArrayList<>();
         switch (step) {
-            case 1 -> {
+            case 1 -> { } // loading a product definition collects nothing
+            case 2 -> {
                 if (TextSanitizer.clean(data.productName()) == null) {
                     problems.add(new FieldErrorDetail("productName", "Product name is required"));
                 }
             }
-            case 2 -> {
+            case 3 -> {
                 if (!LINKS_ONLY.equals(data.defaultMode())) {
                     problems.add(new FieldErrorDetail("defaultMode", "Only links_only is available in this release"));
                 }
             }
-            case 3 -> validateTools(data, problems);
-            default -> { } // steps 4 (identifier fields are set per system) and 5 (review) collect nothing
+            case 4 -> validateTools(data, problems);
+            default -> { } // steps 5 (attributes are saved on the objects) and 6 (review) collect nothing
         }
         if (!problems.isEmpty()) {
             throw new BadRequestException("Wizard step " + step + " is incomplete", problems);

@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull;
 public record SetupStepRequest(
         @Schema(description = "Step being saved, 1 to 5.",
                 example = "3")
-        @Min(1) @Max(5) int step,
+        @Min(1) @Max(6) int step,
         @Schema(description = "The complete wizard data so far.")
         @NotNull @Valid SetupData data) {
 }

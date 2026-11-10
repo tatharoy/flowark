@@ -1,5 +1,6 @@
 package com.flowark.model.workflow;
 
+import java.util.List;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.Protocol;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -35,5 +36,8 @@ public record ConnectionDto(
         @Schema(description = "How the identifier changes across this call; absent when unmapped.")
         CorrelationMapping correlationMapping,
         @Schema(description = "Log hints.")
-        LogHints logHints) {
+        LogHints logHints,
+        @Schema(description = "Environments the call is limited to; empty means everywhere.",
+                example = "[3]")
+        List<Long> environmentIds) {
 }

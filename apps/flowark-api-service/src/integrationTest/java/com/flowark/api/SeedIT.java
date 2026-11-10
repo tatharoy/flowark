@@ -116,9 +116,9 @@ class SeedIT {
         assertThat(fetch("/api/v1/products")).hasSize(2);
         String base = "/api/v1/products/" + demo;
         assertThat(fetch(base + "/environments")).hasSize(3);
-        assertThat(fetch(base + "/tools")).hasSize(7);
+        assertThat(fetch(base + "/tools")).hasSize(8);
         assertThat(fetch(base + "/systems?size=100").get("totalElements").asInt()).isEqualTo(14);
-        assertThat(fetch(base + "/workflows").get("totalElements").asInt()).isEqualTo(4);
+        assertThat(fetch(base + "/workflows").get("totalElements").asInt()).isEqualTo(5);
         assertThat(fetch(base + "/platforms")).hasSize(6);
     }
 
@@ -195,7 +195,7 @@ class SeedIT {
         JsonNode result = investigate("{\"identifier\":\"ord-1001\",\"workflowId\":" + workflow
                 + ",\"environmentId\":" + production + "}");
         assertThat(result.get("mode").asText()).isEqualTo("A");
-        assertThat(result.get("links")).hasSize(6);
+        assertThat(result.get("links")).hasSize(15);
         assertThat(result.get("missingLinks")).hasSize(1);
         assertThat(result.get("missingLinks").get(0).get("systemName").asText()).isEqualTo("Stripe API");
         assertThat(result.get("dashboards").size()).isPositive();
@@ -235,7 +235,7 @@ class SeedIT {
         JsonNode document = fetch(base);
         assertThat(document.get("systems")).hasSize(14);
         assertThat(document.get("platforms")).hasSize(6);
-        assertThat(document.get("workflows")).hasSize(4);
+        assertThat(document.get("workflows")).hasSize(5);
         JsonNode plan = mapper.readTree(mvc.perform(org.springframework.test.web.servlet.request
                 .MockMvcRequestBuilders.post(base + "/validate").contentType(MediaType.APPLICATION_JSON)
                 .content(document.toString())).andExpect(status().isOk()).andReturn().getResponse()
@@ -252,5 +252,17 @@ class SeedIT {
         seeder.run(new DefaultApplicationArguments());
         assertThat(fetch("/api/v1/products")).hasSize(2);
         assertThat(jdbc.queryForObject("select count(*) from systems", Integer.class)).isEqualTo(16);
+    }
+
+    @Test
+    void shouldAddTheSettlePaymentWorkflowToExistingDemoDataThatLacksIt() throws Exception {
+        long id = workflowId("Settle Payment");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .delete("/api/v1/products/" + demo + "/workflows/" + id)).andExpect(status().isNoContent());
+        seeder.run(new DefaultApplicationArguments());
+        JsonNode again = fetch("/api/v1/products/" + demo + "/workflows/" + workflowId("Settle Payment"));
+        assertThat(again.get("connections")).hasSize(12);
+        seeder.run(new DefaultApplicationArguments());
+        assertThat(fetch("/api/v1/products/" + demo + "/workflows").get("totalElements").asInt()).isEqualTo(5);
     }
 }

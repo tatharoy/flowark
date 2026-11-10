@@ -11,45 +11,57 @@
   "additionalProperties": false,
   "properties": {
     "version": {
-      "const": "flowark/v1"
+      "const": "flowark/v1",
+      "description": "Schema version marker. Must be flowark/v1."
     },
     "id": {
-      "$ref": "#/$defs/id"
+      "$ref": "#/$defs/id",
+      "description": "Product id. Assigned by the server; optional on input (the product is then matched by name)."
     },
     "product": {
-      "$ref": "#/$defs/name"
+      "$ref": "#/$defs/name",
+      "description": "Name of the product described by this document."
     },
     "description": {
-      "$ref": "#/$defs/description"
+      "$ref": "#/$defs/description",
+      "description": "What the product is."
     },
     "investigationModeDefault": {
       "enum": [
         "links_only",
         "ai_assisted"
       ],
+      "description": "Default investigation mode for the product: links_only builds deep links into the tools; ai_assisted is stored but behaves as links_only until the AI phase.",
       "default": "links_only"
     },
     "setupCompleted": {
       "type": "boolean",
+      "description": "True once the onboarding wizard has been completed.",
       "default": false
     },
     "defaultToolId": {
-      "$ref": "#/$defs/id"
+      "$ref": "#/$defs/id",
+      "description": "The tool (by id) used for systems that name no tool in their own or their platform's attributes, and for identifier-only (mode B) searches."
     },
     "defaultTool": {
-      "$ref": "#/$defs/name"
+      "$ref": "#/$defs/name",
+      "description": "The default tool by name; use instead of defaultToolId when ids are not known."
     },
     "attributes": {
-      "$ref": "#/$defs/attributes"
+      "$ref": "#/$defs/attributes",
+      "description": "Product layer: attribute entries that apply to all systems of this product. Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification."
     },
     "dashboards": {
-      "$ref": "#/$defs/dashboards"
+      "$ref": "#/$defs/dashboards",
+      "description": "Product layer: static dashboards that apply to the whole product. Static, pre-defined dashboards created by the SRE or application team, to help the team see the state of the thing at a glance. They are not dynamic: dynamic dashboards are created on the fly by the tools from the attributes."
     },
     "metadata": {
-      "$ref": "#/$defs/metadata"
+      "$ref": "#/$defs/metadata",
+      "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
     },
     "environments": {
       "type": "array",
+      "description": "All environments used by the product. They categorize and filter tools, platforms and systems, and can carry extra information such as the owner or contact details.",
       "maxItems": 50,
       "items": {
         "$ref": "#/$defs/environment"
@@ -57,6 +69,7 @@
     },
     "tools": {
       "type": "array",
+      "description": "All tools used by the product to view metrics, issues and logs. Every tool has a deep link renderer (and later MCP connectors) and uses the platform and system attributes to render the real-time view.",
       "maxItems": 100,
       "items": {
         "$ref": "#/$defs/tool"
@@ -64,6 +77,7 @@
     },
     "platforms": {
       "type": "array",
+      "description": "Where systems run (a cloud cluster, a SaaS product, an on-premises server). A platform exists in a list of environments and carries the attributes shared by the systems on it.",
       "maxItems": 500,
       "items": {
         "$ref": "#/$defs/platform"
@@ -71,6 +85,7 @@
     },
     "systems": {
       "type": "array",
+      "description": "The applications, databases, queues and other components that are investigated. Each runs on one platform.",
       "maxItems": 5000,
       "items": {
         "$ref": "#/$defs/system"
@@ -78,6 +93,7 @@
     },
     "workflows": {
       "type": "array",
+      "description": "Business flows across systems, with an entry point and the connections between systems.",
       "maxItems": 1000,
       "items": {
         "$ref": "#/$defs/workflow"
@@ -87,21 +103,24 @@
   "$defs": {
     "id": {
       "type": "integer",
+      "description": "Numeric identifier assigned by the server.",
       "minimum": 1
     },
     "name": {
       "type": "string",
+      "description": "A name, 1 to 255 characters.",
       "minLength": 1,
       "maxLength": 255
     },
     "description": {
       "type": "string",
+      "description": "Free text, up to 2000 characters. HTML tags are stripped.",
       "maxLength": 2000
     },
     "metadata": {
       "type": "object",
-      "maxProperties": 50,
-      "description": "Free-form informational key/value pairs (owner, contact, host, port...). Never used to build queries."
+      "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries.",
+      "maxProperties": 50
     },
     "toolCategory": {
       "enum": [
@@ -110,7 +129,8 @@
         "metrics",
         "tracing",
         "other"
-      ]
+      ],
+      "description": "Kind of tool: logging, apm, metrics, tracing or other."
     },
     "deploymentModel": {
       "enum": [
@@ -118,7 +138,8 @@
         "saas",
         "on-prem",
         "other"
-      ]
+      ],
+      "description": "How a platform is hosted: cloud, saas, on-prem or other."
     },
     "provider": {
       "enum": [
@@ -126,7 +147,8 @@
         "aws",
         "gcp",
         "other"
-      ]
+      ],
+      "description": "Cloud provider: azure, aws, gcp or other. Only for cloud platforms."
     },
     "platformType": {
       "enum": [
@@ -141,17 +163,20 @@
         "tomcat",
         "kafka",
         "other"
-      ]
+      ],
+      "description": "What the platform is: aks, eks, gke, lambda, function, ecs, linux, weblogic, tomcat, kafka or other. Any kind of system where something can be deployed."
     },
     "httpUrl": {
       "type": "string",
+      "description": "An absolute http or https URL.",
       "format": "uri",
       "pattern": "^https?://",
       "maxLength": 2000
     },
     "fieldName": {
       "type": "string",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,127}$"
+      "description": "Field name as the tool knows it, for example kubernetes.cluster or k8s.deployment.name. A leading @ is allowed for tools that mark their own attributes that way (Datadog).",
+      "pattern": "^@?[A-Za-z_][A-Za-z0-9_.-]{0,127}$"
     },
     "environmentRef": {
       "description": "An environment by numeric id or by name.",
@@ -185,22 +210,50 @@
       "description": "A field as the tool knows it. Without environmentId/environment it applies to every environment; region only for multi-region environments.",
       "properties": {
         "environmentId": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Environment (by id) this value applies to. If neither environmentId nor environment is given, the value applies to all environments."
         },
         "environment": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Environment (by name) this value applies to. If neither environmentId nor environment is given, the value applies to all environments."
         },
         "region": {
           "type": "string",
+          "description": "Region this value applies to; only for multi-region environments. It must be one of the platform's locations.",
           "minLength": 1,
           "maxLength": 100
         },
         "name": {
-          "$ref": "#/$defs/fieldName"
+          "$ref": "#/$defs/fieldName",
+          "description": "Field name as the tool knows it, for example kubernetes.cluster."
         },
         "value": {
           "type": "string",
+          "description": "Value of the field in that environment and region.",
           "maxLength": 500
+        },
+        "role": {
+          "enum": [
+            "correlation_id",
+            "object_id",
+            "environment_tag",
+            "cluster",
+            "namespace",
+            "region",
+            "account",
+            "application",
+            "index",
+            "data_view",
+            "logger",
+            "stream",
+            "log_group",
+            "level",
+            "message",
+            "timestamp",
+            "service",
+            "other"
+          ],
+          "description": "What the field means. Roles pick the field that carries the identifier, the vendor field names and the Errors only clause."
         }
       }
     },
@@ -232,20 +285,24 @@
       ],
       "properties": {
         "type": {
-          "$ref": "#/$defs/toolCategory"
+          "$ref": "#/$defs/toolCategory",
+          "description": "Optional tool category (logging, apm, metrics, tracing or other) this entry is meant for. If not provided, the fields can be used by any tool, whether logging, APM or metrics."
         },
         "toolId": {
           "type": [
             "integer",
             "null"
           ],
+          "description": "Reference to a tool by id (tools.id); null if not applicable. If provided, it links that tool to this platform, system or workflow; if null, any tool can use it as the base.",
           "minimum": 1
         },
         "tool": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "The tool by name; use instead of toolId when ids are not known."
         },
         "fields": {
           "type": "array",
+          "description": "The fields, each optionally scoped to an environment and a region.",
           "maxItems": 200,
           "items": {
             "$ref": "#/$defs/attributeField"
@@ -258,6 +315,7 @@
         "array",
         "null"
       ],
+      "description": "Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification. Null or omitted when there are none.",
       "maxItems": 50,
       "items": {
         "$ref": "#/$defs/attributeEntry"
@@ -273,42 +331,52 @@
       "description": "A static, pre-built dashboard (not generated from attributes). On a system or platform, workflow tags it to a workflow.",
       "properties": {
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Name shown for the dashboard."
         },
         "url": {
-          "$ref": "#/$defs/httpUrl"
+          "$ref": "#/$defs/httpUrl",
+          "description": "Address of the dashboard in the tool."
         },
         "description": {
-          "$ref": "#/$defs/description"
+          "$ref": "#/$defs/description",
+          "description": "What the dashboard shows."
         },
         "toolId": {
           "type": [
             "integer",
             "null"
           ],
+          "description": "Reference to a tool by id (tools.id); null if not applicable. If provided, it links the dashboard to that tool; if null, any tool can use it as the base.",
           "minimum": 1
         },
         "tool": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "The tool by name; use instead of toolId when ids are not known."
         },
         "environmentId": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Show the dashboard only in this environment (by id). If neither environmentId nor environment is given, the dashboard applies to all environments."
         },
         "environment": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Show the dashboard only in this environment (by name)."
         },
         "region": {
           "type": "string",
+          "description": "Show the dashboard only for this region (for example us-central).",
           "minLength": 1,
           "maxLength": 100
         },
         "workflow": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Name of the workflow this dashboard belongs to; it is then listed for that workflow only."
         }
       }
     },
     "dashboards": {
       "type": "array",
+      "description": "Static, pre-defined dashboards created by the SRE or application team, to help the team see the state of the thing at a glance. They are not dynamic: dynamic dashboards are created on the fly by the tools from the attributes.",
       "maxItems": 200,
       "items": {
         "$ref": "#/$defs/dashboard"
@@ -334,15 +402,19 @@
       ],
       "properties": {
         "environmentId": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Environment (by id) this base URL is for."
         },
         "environment": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Environment (by name) this base URL is for."
         },
         "baseUrl": {
-          "$ref": "#/$defs/httpUrl"
+          "$ref": "#/$defs/httpUrl",
+          "description": "Base address of the tool in that environment. Not all tools have separate URLs per environment; those that do are listed here."
         }
-      }
+      },
+      "description": "The base URL of a tool in one environment."
     },
     "environment": {
       "type": "object",
@@ -352,26 +424,33 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Environment id. Assigned by the server; optional on input."
         },
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Short unique name, for example dev or prod."
         },
         "label": {
           "type": "string",
+          "description": "Display name, for example Development.",
           "maxLength": 255
         },
         "multiRegion": {
           "type": "boolean",
+          "description": "True if the environment spans several regions. Only then attribute fields and dashboards can be scoped to a region.",
           "default": false
         },
         "attributes": {
-          "$ref": "#/$defs/attributes"
+          "$ref": "#/$defs/attributes",
+          "description": "Reserved for future use: if attributes are ever added to environments they are stored here."
         },
         "metadata": {
-          "$ref": "#/$defs/metadata"
+          "$ref": "#/$defs/metadata",
+          "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
         }
-      }
+      },
+      "description": "An environment of the product, for example dev or prod. Platforms exist in environments; tool URLs and attribute fields can be scoped to one."
     },
     "tool": {
       "type": "object",
@@ -383,24 +462,34 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Tool id. Assigned by the server; optional on input."
         },
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Unique name of the tool, for example Splunk."
         },
         "vendor": {
           "type": "string",
+          "description": "Lowercase key of the tool vendor. Built-in link templates exist for splunk, datadog, elk, dynatrace, grafana and cloudwatch; any other vendor needs searchUrlTemplate.",
           "pattern": "^[a-z][a-z0-9_-]{0,49}$"
         },
         "icon": {
           "type": "string",
+          "description": "Icon name or identifier shown in the UI.",
           "maxLength": 100
         },
         "category": {
-          "$ref": "#/$defs/toolCategory"
+          "$ref": "#/$defs/toolCategory",
+          "description": "Kind of tool: logging, apm, metrics, tracing or other."
+        },
+        "baseUrl": {
+          "$ref": "#/$defs/httpUrl",
+          "description": "Default address of the tool, used by every environment that has no entry in urls."
         },
         "urls": {
           "type": "array",
+          "description": "Base URL per environment. Not all tools have separate URLs per environment.",
           "maxItems": 50,
           "items": {
             "$ref": "#/$defs/toolUrl"
@@ -408,22 +497,41 @@
         },
         "searchUrlTemplate": {
           "type": "string",
+          "description": "Deep link template with {{variable}} placeholders (for example {{identifier}}, {{filters}}); overrides the built-in vendor template.",
           "maxLength": 2000
         },
         "variables": {
           "type": "object",
+          "description": "Extra template variables (name to value) available to the search URL template.",
           "additionalProperties": {
             "type": "string",
             "maxLength": 500
           }
         },
         "attributes": {
-          "$ref": "#/$defs/attributes"
+          "$ref": "#/$defs/attributes",
+          "description": "Attribute entries that belong to the tool itself. Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification."
         },
         "metadata": {
-          "$ref": "#/$defs/metadata"
+          "$ref": "#/$defs/metadata",
+          "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "log_search",
+              "service",
+              "trace",
+              "problems"
+            ]
+          },
+          "description": "Which links this tool entry produces. Empty means the category default (logging: log_search, apm: service and problems, tracing: trace, metrics and other: none). Only kinds the vendor offers work."
         }
-      }
+      },
+      "description": "A tool used to view logs, metrics, traces and issues. Flowark builds deep links into it and never calls it."
     },
     "platform": {
       "type": "object",
@@ -434,24 +542,29 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Platform id. Assigned by the server; optional on input."
         },
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Unique name of the platform, for example Azure Greenfield AKS cluster."
         },
         "description": {
-          "$ref": "#/$defs/description"
+          "$ref": "#/$defs/description",
+          "description": "What the platform is."
         },
         "deploymentModel": {
-          "$ref": "#/$defs/deploymentModel"
+          "$ref": "#/$defs/deploymentModel",
+          "description": "How the platform is hosted: cloud, saas, on-prem or other."
         },
         "provider": {
-          "$ref": "#/$defs/provider"
+          "$ref": "#/$defs/provider",
+          "description": "Cloud provider: azure, aws, gcp or other. Required when deploymentModel is cloud and not allowed otherwise."
         },
         "locations": {
           "type": "array",
+          "description": "Cloud regions (several are allowed for every provider) or, for on-premises, the data-centre locations. At most one entry has default true; it is used when an investigation passes no region.",
           "maxItems": 50,
-          "description": "Cloud regions or data-centre names. At most one entry has default true; it is used when an investigation passes no region.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -461,39 +574,46 @@
             "properties": {
               "name": {
                 "type": "string",
+                "description": "Region or data-centre name, for example eastus.",
                 "minLength": 1,
                 "maxLength": 100
               },
               "label": {
                 "type": "string",
+                "description": "Display name of the location.",
                 "maxLength": 255
               },
               "default": {
                 "type": "boolean",
+                "description": "True for the location used when an investigation passes no region. At most one per platform.",
                 "default": false
               }
             }
           }
         },
         "type": {
-          "$ref": "#/$defs/platformType"
+          "$ref": "#/$defs/platformType",
+          "description": "What the platform is: aks, eks, gke, lambda, function, ecs, linux, weblogic, tomcat, kafka or other. Any kind of system where something can be deployed."
         },
         "environments": {
           "type": "array",
+          "description": "Environments this platform exists in, by id or name; omitted or empty means all environments. Systems on the platform are available in the same environments.",
           "uniqueItems": true,
-          "description": "Environments this platform exists in; omitted or empty means all environments. Systems on the platform are available in the same environments.",
           "items": {
             "$ref": "#/$defs/environmentRef"
           }
         },
         "attributes": {
-          "$ref": "#/$defs/attributes"
+          "$ref": "#/$defs/attributes",
+          "description": "Attributes shared by every system on the platform, mostly the cluster, region or account fields. Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification."
         },
         "dashboards": {
-          "$ref": "#/$defs/dashboards"
+          "$ref": "#/$defs/dashboards",
+          "description": "Optional dashboards specific to the platform. Static, pre-defined dashboards created by the SRE or application team, to help the team see the state of the thing at a glance. They are not dynamic: dynamic dashboards are created on the fly by the tools from the attributes."
         },
         "metadata": {
-          "$ref": "#/$defs/metadata"
+          "$ref": "#/$defs/metadata",
+          "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
         }
       },
       "if": {
@@ -517,7 +637,8 @@
             "provider"
           ]
         }
-      }
+      },
+      "description": "Where systems run. Exists in a list of environments (none listed means all) and carries the attributes shared by every system on it."
     },
     "systemMetadata": {
       "type": "object",
@@ -526,43 +647,52 @@
       "properties": {
         "owner": {
           "type": "string",
+          "description": "Owning team or person.",
           "maxLength": 255
         },
         "language": {
           "type": "string",
+          "description": "Programming language, for example Java.",
           "maxLength": 100
         },
         "framework": {
           "type": "string",
+          "description": "Framework, for example Spring Boot.",
           "maxLength": 100
         },
         "version": {
           "type": "string",
+          "description": "Version of the system.",
           "maxLength": 100
         },
         "repository": {
-          "$ref": "#/$defs/httpUrl"
+          "$ref": "#/$defs/httpUrl",
+          "description": "Address of the source repository."
         },
         "icon": {
           "type": "string",
-          "maxLength": 2000,
-          "description": "An icon URL or identifier for the UI."
+          "description": "An icon URL or identifier for the UI.",
+          "maxLength": 2000
         },
         "identifierField": {
-          "$ref": "#/$defs/fieldName"
+          "$ref": "#/$defs/fieldName",
+          "description": "Name of the field that holds the correlation identifier in this system's logs."
         },
         "logIndex": {
           "type": "string",
+          "description": "Log index or source to search for this system.",
           "maxLength": 255
         },
         "boundary": {
           "enum": [
             "internal",
             "external"
-          ]
+          ],
+          "description": "internal for your own systems, external for third parties (external systems are only searched when a tool is named)."
         },
         "externalInfo": {
-          "type": "object"
+          "type": "object",
+          "description": "Details about an external system, such as a contact or a support link."
         },
         "kind": {
           "type": "string",
@@ -592,35 +722,67 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "System id. Assigned by the server; optional on input."
         },
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Unique name of the system."
         },
         "description": {
-          "$ref": "#/$defs/description"
+          "$ref": "#/$defs/description",
+          "description": "What the system does."
         },
         "platformId": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Platform the system runs on (platforms.id). Not null: give platformId or platform."
         },
         "platform": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Platform the system runs on, by name; use instead of platformId."
         },
         "type": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9_-]{0,49}$",
-          "description": "Coarse category: application, database, messaging, ... Technology details go in metadata."
+          "description": "Coarse category: application, database, messaging, ... Technology details go in metadata.",
+          "pattern": "^[a-z][a-z0-9_-]{0,49}$"
         },
         "attributes": {
-          "$ref": "#/$defs/attributes"
+          "$ref": "#/$defs/attributes",
+          "description": "App-specific attributes (for example the deployment name or topic name). Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification."
         },
         "dashboards": {
-          "$ref": "#/$defs/dashboards"
+          "$ref": "#/$defs/dashboards",
+          "description": "Optional dashboards specific to the system, created by the SRE or application team. Static, pre-defined dashboards created by the SRE or application team, to help the team see the state of the thing at a glance. They are not dynamic: dynamic dashboards are created on the fly by the tools from the attributes."
         },
         "metadata": {
-          "$ref": "#/$defs/systemMetadata"
+          "$ref": "#/$defs/systemMetadata",
+          "description": "Free-form details: owner, language, framework, version, repository, icon, identifierField, logIndex, boundary."
+        },
+        "environments": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/environmentRef"
+          },
+          "description": "Environments the system is deployed in; empty means the same as its platform. It may only narrow the platform's list."
+        },
+        "excludedTools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "$ref": "#/$defs/name"
+              }
+            ]
+          },
+          "description": "Tools (by id or name) that never apply to this system, even when bound on its platform or as the product default tool."
         }
-      }
+      },
+      "description": "A component that is investigated. Runs on exactly one platform and is available in the platform's environments; it is never linked to an environment directly."
     },
     "workflow": {
       "type": "object",
@@ -632,20 +794,25 @@
       ],
       "properties": {
         "id": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/id",
+          "description": "Workflow id. Assigned by the server; optional on input."
         },
         "name": {
-          "$ref": "#/$defs/name"
+          "$ref": "#/$defs/name",
+          "description": "Unique name of the workflow."
         },
         "description": {
-          "$ref": "#/$defs/description"
+          "$ref": "#/$defs/description",
+          "description": "What the business flow does."
         },
         "favorite": {
           "type": "boolean",
+          "description": "Pin the workflow to the top of lists.",
           "default": false
         },
         "tags": {
           "type": "array",
+          "description": "Labels for filtering workflows.",
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -655,6 +822,7 @@
         },
         "entryPoint": {
           "type": "object",
+          "description": "Where the flow starts: a system, an HTTP method and an endpoint.",
           "additionalProperties": false,
           "required": [
             "system",
@@ -663,7 +831,8 @@
           ],
           "properties": {
             "system": {
-              "$ref": "#/$defs/systemRef"
+              "$ref": "#/$defs/systemRef",
+              "description": "The entry system, by id or name. It must be in the workflow's systems."
             },
             "method": {
               "enum": [
@@ -672,10 +841,12 @@
                 "PUT",
                 "DELETE",
                 "PATCH"
-              ]
+              ],
+              "description": "HTTP method of the entry call."
             },
             "endpoint": {
               "type": "string",
+              "description": "Path or endpoint of the entry call, for example /payments.",
               "minLength": 1,
               "maxLength": 1000
             }
@@ -683,6 +854,7 @@
         },
         "systems": {
           "type": "array",
+          "description": "The systems that take part in the flow, by id or name.",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/systemRef"
@@ -690,6 +862,7 @@
         },
         "connections": {
           "type": "array",
+          "description": "How the systems call each other. Both ends must be in the workflow's systems.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -700,10 +873,12 @@
             ],
             "properties": {
               "from": {
-                "$ref": "#/$defs/systemRef"
+                "$ref": "#/$defs/systemRef",
+                "description": "Calling system, by id or name."
               },
               "to": {
-                "$ref": "#/$defs/systemRef"
+                "$ref": "#/$defs/systemRef",
+                "description": "Called system, by id or name."
               },
               "protocol": {
                 "enum": [
@@ -719,29 +894,35 @@
                   "database_write",
                   "database_read",
                   "service_mesh"
-                ]
+                ],
+                "description": "Protocol of the call."
               },
               "mode": {
                 "enum": [
                   "sync",
                   "async"
                 ],
+                "description": "sync or async.",
                 "default": "sync"
               },
               "label": {
                 "type": "string",
+                "description": "Short text shown on the connection.",
                 "maxLength": 255
               },
               "request": {
                 "type": "object",
+                "description": "What the caller sends.",
                 "additionalProperties": false,
                 "properties": {
                   "identifierField": {
                     "type": "string",
+                    "description": "Field in the request that carries the identifier.",
                     "maxLength": 255
                   },
                   "fields": {
                     "type": "array",
+                    "description": "Other request fields of interest.",
                     "items": {
                       "type": "string"
                     }
@@ -750,22 +931,26 @@
               },
               "response": {
                 "type": "object",
+                "description": "What the callee returns.",
                 "additionalProperties": false,
                 "properties": {
                   "successCodes": {
                     "type": "array",
+                    "description": "Status codes that mean success.",
                     "items": {
                       "type": "integer"
                     }
                   },
                   "errorCodes": {
                     "type": "array",
+                    "description": "Status codes that mean failure.",
                     "items": {
                       "type": "integer"
                     }
                   },
                   "responseFields": {
                     "type": "array",
+                    "description": "Response fields of interest.",
                     "items": {
                       "type": "string"
                     }
@@ -774,6 +959,7 @@
               },
               "correlationMapping": {
                 "type": "object",
+                "description": "How the identifier changes between caller and callee. Missing mappings produce a warning, not an error.",
                 "additionalProperties": false,
                 "required": [
                   "upstreamField",
@@ -782,33 +968,49 @@
                 "properties": {
                   "upstreamField": {
                     "type": "string",
+                    "description": "Identifier field name on the calling side.",
                     "maxLength": 255
                   },
                   "downstreamField": {
                     "type": "string",
+                    "description": "Identifier field name on the called side.",
                     "maxLength": 255
                   }
                 }
               },
               "logHints": {
-                "type": "object"
+                "type": "object",
+                "description": "Free-form hints for finding the call in logs."
               },
               "metadata": {
-                "$ref": "#/$defs/metadata"
+                "$ref": "#/$defs/metadata",
+                "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
+              },
+              "environments": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/environmentRef"
+                },
+                "description": "Environments this call happens in; empty means everywhere. A call is hidden where either end is not deployed."
               }
             }
           }
         },
         "attributes": {
-          "$ref": "#/$defs/attributes"
+          "$ref": "#/$defs/attributes",
+          "description": "Workflow layer: attributes that apply while investigating this workflow and override the system layer. Typed fields used mostly for logging, APM, metrics and tracing: they feed the deep link generator, the phase 2 MCP connector and AI-initiated issue identification."
         },
         "dashboards": {
-          "$ref": "#/$defs/dashboards"
+          "$ref": "#/$defs/dashboards",
+          "description": "Dashboards owned by the workflow; they are listed only for it. Static, pre-defined dashboards created by the SRE or application team, to help the team see the state of the thing at a glance. They are not dynamic: dynamic dashboards are created on the fly by the tools from the attributes."
         },
         "metadata": {
-          "$ref": "#/$defs/metadata"
+          "$ref": "#/$defs/metadata",
+          "description": "Free-form key/value pairs for any additional information, such as the owner or contact details. Informational only; never used to build queries."
         }
-      }
+      },
+      "description": "A business flow across systems: entry point, systems and connections."
     }
   }
 }

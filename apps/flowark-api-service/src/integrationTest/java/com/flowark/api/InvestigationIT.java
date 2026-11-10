@@ -47,7 +47,9 @@ class InvestigationIT extends AbstractApiIT {
         prod = environment(productId, "production");
         staging = environment(productId, "staging");
         splunk = tool(productId, "Splunk", "splunk", prod, "https://splunk.example.com/");
-        datadog = tool(productId, "Datadog", ToolCategory.APM, "datadog", prod, "https://app.datadoghq.com");
+        // an APM entry that is also used as a log search (its links say so explicitly)
+        datadog = tool(productId, "Datadog", ToolCategory.APM, "datadog", prod, "https://app.datadoghq.com",
+                com.flowark.model.enums.LinkKind.LOG_SEARCH);
         aks = platform(productId, "AKS", prod, staging);
         dataHost = platform(productId, "Data host", prod);
         api = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Payment API", null, aks,
@@ -85,14 +87,14 @@ class InvestigationIT extends AbstractApiIT {
         assertThat(first.get("toolCategory").asText()).isEqualTo("logging");
         assertThat(first.get("loginUrl").asText()).isEqualTo("https://splunk.example.com/");
         assertThat(first.get("url").asText())
-                .startsWith("https://splunk.example.com/en-US/app/search/search?q=search%20index%3Dpayments%20")
+                .startsWith("https://splunk.example.com/en-US/app/search/search?q=search%20index%3D%22payments%22%20")
                 .contains("orderId%3D%22ord-2026-7f3a%22")
                 .contains("earliest=2026-10-28T10%3A00%3A00Z")
                 .contains("latest=2026-10-28T11%3A00%3A00Z");
         assertThat(first.get("unresolvedVariables")).isEmpty();
         JsonNode second = result.get("links").get(1);
-        assertThat(second.get("url").asText()).startsWith("https://app.datadoghq.com/logs?query=correlationId%3A"
-                + "ord-2026-7f3a&from_ts=" + FROM.toEpochMilli());
+        assertThat(second.get("url").asText()).startsWith("https://app.datadoghq.com/logs?query=correlationId%3A%22"
+                + "ord-2026-7f3a%22&from_ts=" + FROM.toEpochMilli());
     }
 
     @Test
@@ -137,7 +139,7 @@ class InvestigationIT extends AbstractApiIT {
         assertThat(result.get("missingLinks").get(1).get("reason").asText()).contains("does not run in environment");
 
         long stagingTool = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Kibana",
-                ToolCategory.LOGGING, "elk", null, null, null, null, null, List.of()));
+                ToolCategory.LOGGING, "elk", null, null, null, null, null, List.of(), null));
         long noBase = system(productId, "No Base", "other", stagingTool, dataHost);
         JsonNode single = call(request("x", null, noBase, prod));
         assertThat(single.get("missingLinks").get(0).get("reason").asText()).contains("no base URL");
@@ -173,9 +175,10 @@ class InvestigationIT extends AbstractApiIT {
     }
 
     @Test
-    void shouldSearchAllIndexesInTheAggregatedSplunkLink() throws Exception {
+    void shouldSearchTheIndexesKeptOnSystemsTogetherInTheAggregatedLink() throws Exception {
         JsonNode result = call(request("abc", null, null, prod));
-        assertThat(result.get("aggregatedLink").get("url").asText()).contains("index%3D*");
+        assertThat(result.get("aggregatedLink").get("url").asText()).contains("index%3D%22payments%22")
+                .contains("correlationId%3D%22abc%22");
     }
 
     @Test
@@ -247,7 +250,7 @@ class InvestigationIT extends AbstractApiIT {
         long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Homegrown",
                 ToolCategory.LOGGING, "custom", null,
                 "{{base_url}}/find?{{identifier_field}}={{correlation_id}}&team={{team}}&e={{environment}}",
-                Map.of("team", "payments"), null, null, List.of(new ToolEnvironmentDto(prod, "https://logs.example.com"))));
+                Map.of("team", "payments"), null, null, List.of(new ToolEnvironmentDto(prod, "https://logs.example.com")), null));
         long sys = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Custom Sys", null,
                 dataHost, "other", List.of(toolEntry(custom)), null, Map.of("identifierField", "reqId")));
         JsonNode result = call(request("a/b", null, sys, prod));
@@ -256,13 +259,38 @@ class InvestigationIT extends AbstractApiIT {
     }
 
     @Test
-    void shouldReportCustomToolWithoutTemplateAsMissing() throws Exception {
-        long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Bare",
-                ToolCategory.APM, "custom", null, null, null, null, null,
-                List.of(new ToolEnvironmentDto(prod, "https://bare.example.com"))));
-        long sys = system(productId, "Bare Sys", "other", custom, dataHost);
+    void shouldUseTheToolDefaultBaseUrlForEnvironmentsWithoutTheirOwn() throws Exception {
+        long splunk = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Splunk Default",
+                ToolCategory.LOGGING, "splunk", null, null, null, null, null, List.of(), "https://default.example.com"));
+        long sys = system(productId, "Default Url Sys", "other", splunk, dataHost);
         JsonNode result = call(request("x", null, sys, prod));
-        assertThat(result.get("missingLinks").get(0).get("reason").asText()).contains("no search URL template");
+        assertThat(result.get("links")).hasSize(1);
+        assertThat(result.get("links").get(0).get("url").asText()).startsWith("https://default.example.com/");
+    }
+
+    @Test
+    void shouldOpenTheToolAddressWithTheQueryToCopyWhenTheVendorHasNoDialect() throws Exception {
+        long custom = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Bare",
+                ToolCategory.LOGGING, "custom", null, null, null, null, null,
+                List.of(new ToolEnvironmentDto(prod, "https://bare.example.com")), null));
+        long sys = system(productId, "Bare Sys", "other", custom, dataHost);
+        JsonNode link = call(request("x", null, sys, prod)).get("links").get(0);
+        assertThat(link.get("url").asText()).isEqualTo("https://bare.example.com");
+        assertThat(link.get("query").asText()).isEqualTo("correlationId=\"x\"");
+        assertThat(link.get("kind").asText()).isEqualTo("log_search");
+    }
+
+    @Test
+    void shouldReportAVendorThatDoesNotOfferTheRequestedKind() throws Exception {
+        long splunkHealth = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Splunk Health",
+                ToolCategory.APM, "splunk", null, null, null, null, null,
+                List.of(new ToolEnvironmentDto(prod, "https://splunk.example.com")), null,
+                List.of(com.flowark.model.enums.LinkKind.SERVICE)));
+        long sys = system(productId, "Health Sys", "other", splunkHealth, dataHost);
+        JsonNode missing = call(request("x", null, sys, prod)).get("missingLinks").get(0);
+        assertThat(missing.get("code").asText()).isEqualTo("kind_not_supported");
+        assertThat(missing.get("kind").asText()).isEqualTo("service");
+        assertThat(missing.get("toolName").asText()).isEqualTo("Splunk Health");
     }
 
     @Test
@@ -278,7 +306,7 @@ class InvestigationIT extends AbstractApiIT {
         JsonNode custom = call(request("x", null, api, prod));
         assertThat(custom.get("links").get(0).get("url").asText()).contains("orderId%3D%22x%22");
         JsonNode fallback = call(request("x", null, db, prod));
-        assertThat(fallback.get("links").get(0).get("url").asText()).contains("correlationId%3Ax");
+        assertThat(fallback.get("links").get(0).get("url").asText()).contains("correlationId%3A%22x%22");
     }
 
     @Test

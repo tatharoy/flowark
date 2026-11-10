@@ -40,17 +40,19 @@ Every feature, design decision, and roadmap priority in Flowark is governed by t
 
 The MVP operates in Links-Only mode: given any combination of an identifier (correlation ID, order number, transaction ID), a workflow, or a system — along with a mandatory environment — Flowark generates deep links directly into your existing tools. No data is queried, no AI is used, and no log access is required.
 
-**1. Investigation (Links-Only Mode)** The user provides at least one of: an identifier, a workflow, or a system — in any combination — along with a mandatory environment and a time range, then clicks Investigate. Flowark returns a table of deep links — one per system in the selected scope — that open directly in the team's tools (Splunk, Datadog, Dynatrace, etc.) at the right time range and with the right search terms pre-filled. Each tool link is accompanied by a Login action that opens the tool's base URL in a new tab, allowing the user to authenticate before clicking the deep link. Three result modes are supported: Mode A (identifier + workflow and/or system selected) returns a per-system links table; Mode B (identifier only, no workflow or system selected) returns a single aggregated search link across all configured tools; Mode C (workflow and/or system only, no identifier) returns a workflow health table showing the status of each system without a specific transaction. When a workflow is selected, any dashboard links tagged to that workflow also appear in the results.
+**1. Investigation (Links-Only Mode)** *(Updated: for every system the results group links by kind: log search links from log tools, service health and trace links from APM and tracing tools, all for the chosen time range, with static dashboards listed below; see PR-17.)* The user provides at least one of: an identifier, a workflow, or a system — in any combination — along with a mandatory environment and a time range, then clicks Investigate. Flowark returns a table of deep links — one per system in the selected scope — that open directly in the team's tools (Splunk, Datadog, Dynatrace, etc.) at the right time range and with the right search terms pre-filled. Each tool link is accompanied by a Login action that opens the tool's base URL in a new tab, allowing the user to authenticate before clicking the deep link. Three result modes are supported: Mode A (identifier + workflow and/or system selected) returns a per-system links table; Mode B (identifier only, no workflow or system selected) returns a single aggregated search link across all configured tools; Mode C (workflow and/or system only, no identifier) returns a workflow health table showing the status of each system without a specific transaction. When a workflow is selected, any dashboard links tagged to that workflow also appear in the results.
 
 **2. Systems Inventory** A registry of every application and system in the organization. Each system entry records its name, type (microservice, database, message broker, Lambda, API gateway, etc.), the environments it runs in, and which tool covers it. Systems can be added individually through a form, or bulk-imported from Excel, CSV, or JSON files. The inventory is the foundation that workflows are built on.
 
 **3. Workflow Definitions** A workflow represents one specific API path through a distributed system — for example, *POST /payments* (Create Payment) or *GET /payments/{id}* (Payment History). Each workflow has an entry point (system + HTTP method + endpoint) that starts the flow, a sequence of systems the request passes through, and enriched connections between them. Each connection captures request fields (identifier field, other fields), response expectations (success codes, error codes, response fields), and an optional correlation mapping that shows how identifiers translate between systems (e.g., orderId in the upstream system becomes payment\_ref in the downstream system). Workflows can be favorited for quick access and organized with tags for filtering. They can be created manually using a form-based editor, imported from a JSON array, or extracted using an enterprise AI tool with a provided prompt template that returns multiple workflow objects.
 
-**4. Dashboard Links** A registry of links to existing APM dashboards, Grafana boards, status pages, and vendor health URLs. Teams register the dashboards they already use, organized by system and environment, with an optional workflow tag so that tagged dashboards appear automatically in investigation results for that workflow. Anyone investigating an issue can jump to the relevant dashboard in one click. Links can be added individually or bulk-imported from YAML, JSON, Excel, Google Sheets, or CSV.
+**4. Dashboard Links** *(Updated: static dashboards are now embedded on systems, platforms, workflows and the product instead of a separate registry; vendor health pages are platform dashboards.)* A registry of links to existing APM dashboards, Grafana boards, status pages, and vendor health URLs. Teams register the dashboards they already use, organized by system and environment, with an optional workflow tag so that tagged dashboards appear automatically in investigation results for that workflow. Anyone investigating an issue can jump to the relevant dashboard in one click. Links can be added individually or bulk-imported from YAML, JSON, Excel, Google Sheets, or CSV.
 
-**5. Setup Wizard** A guided five-step onboarding flow for first-time users: name your product, choose your default investigation mode, register your tools, see how identifiers are configured (the identifier field is set on each system, so this step collects nothing), and review a summary. The wizard produces a working configuration that lets the user start investigating immediately.
+**5. Setup Wizard** A guided six-step onboarding flow: optionally load the whole product from a JSON definition (with a readable and a raw view of its schema), name the product (with environments and teams), choose the investigation mode, connect tools (what each is for, a default address and environment addresses), teach Flowark the log fields (attributes), and review a summary with readiness checks. The wizard produces a working configuration that lets the user start investigating immediately.
 
-**6. Settings** A three-tier settings interface organized by complexity: Essential (product name, environments, teams), Analysis (connector configuration, PII masking rules), and Advanced (AI model selection, API keys, deployment options). Settings unlock progressively — a new user sees only what they need to get started, with advanced options available as they grow into the tool.
+**6. Settings** A three-tier settings interface organized by complexity: Essential (product, environments, teams with a contact e-mail), Analysis (connector configuration, PII masking rules), and Advanced (AI model selection, API keys, deployment options). In the MVP only Essential is active; Analysis and Advanced are shown greyed as post-MVP. Tools are configured in Setup.
+
+**7. Attributes & Tools** *(designed, PR-17)* The fields each tool needs to find a system's logs, services and traces, stored on the tool, environment, platform, product, system or workflow they belong to; learned from pasted log samples; with the final link for every tool shown per system.
 
 ## Post-MVP Planned Features
 
@@ -102,7 +104,7 @@ The following features are planned for future releases. Nothing below is part of
 
 ## Wireframes
 
-The MVP wireframes are maintained as an interactive HTML prototype (v7). The prototype covers every screen in the MVP: Investigate, Results (all three modes), Dashboard Links, Systems Inventory, Import Systems, Workflows, Workflow Editor, Setup Wizard (all five steps), and Settings.
+The current reference is the running web app (`apps/flowark-web`) and its one-file mock `docs/wireframes/flowark-app-mock.html` (the app on recorded demo data, including the designed Attributes & Tools and Investigate screens marked Design), plus the Attributes & Tools API mock in `docs/wireframes/`. The original MVP wireframes were an interactive HTML prototype (v7). The prototype covers every screen in the MVP: Investigate, Results (all three modes), Dashboard Links, Systems Inventory, Import Systems, Workflows, Workflow Editor, Setup Wizard (all five steps), and Settings.
 
 Post-MVP screens (Dashboard and Flow Pulse) appear in the navigation as disabled placeholders, clearly labeled "Post-MVP."
 
@@ -111,8 +113,8 @@ The wireframes are the authoritative reference for the MVP user experience. Ever
 **Navigation structure (from wireframes):**
 
 - **Investigate section:** Investigate, Results
-- **Monitor section:** Dashboard Links, Dashboard (disabled — Post-MVP), Flow Pulse (disabled — Post-MVP)
-- **Configure section:** Setup, Systems, Workflows, Settings
+- **Monitor section:** Dashboard (disabled — Post-MVP), Flow Pulse (disabled — Post-MVP). Dashboard Links is no longer a screen (dashboards are embedded).
+- **Configure section:** Setup, Platforms, Systems, Workflows, Attributes & Tools (designed), Settings
 
 The wireframe file is attached to this project as `flowark-mvp-wireframes.html`.
 
@@ -123,6 +125,11 @@ The wireframe file is attached to this project as `flowark-mvp-wireframes.html`.
 > (per tool type or tool, environment and region); static dashboards are embedded on systems, platforms, workflows and
 > the product; and a whole product can be exported, checked and applied as one JSON document. This changes PR-04 to
 > PR-07, PR-13, PR-14 and PR-15. See `decisions.md` ("Product definition model") for the rules.
+>
+> **Update (v0.3 web app, v0.4 design).** Investigation results group links per system by kind (logs, service health,
+> traces) from every configured tool, with static dashboards below (PR-01 to PR-03). The Setup wizard has six steps
+> (PR-15). Settings keep only the Essential tier active (PR-16). Attributes & Tools is specified in PR-17. Details in
+> `decisions.md` and `docs/design/`.
 
 
 Each requirement is a business-level specification of a capability Flowark must deliver in the MVP. Requirements are numbered PR-01 through PR-16.
@@ -371,13 +378,13 @@ Each requirement is a business-level specification of a capability Flowark must 
 
 ### PR-15: Setup Wizard
 
-**Description:** A first-time user is guided through a five-step wizard that produces a working Flowark configuration.
+**Description:** A first-time user is guided through a six-step wizard that produces a working Flowark configuration.
 
-**Input:** Step 1: Product name. Step 2: Default investigation mode selection (Links-Only in MVP). Step 3: Tools the team uses (selected from a list). Step 4: Identifier configuration (informational: the identifier field and log index are set per system under PR-04, so this step collects nothing and is shown as an information step). Step 5: Review summary of all choices.
+**Input:** Step 1: Load the product from a JSON definition (optional; validate, dry run, apply; readable and raw schema view). Step 2: Product name, description, environments and teams. Step 3: Investigation mode (Links-Only in MVP). Step 4: Tools: what each is for (log aggregator, APM only, APM and traces, traces only, metrics), a default address, and the address mode (same everywhere, production and non-production, per environment). Step 5: Attributes (log fields from samples, saved on the objects they belong to). Step 6: Review summary with readiness checks. Every step offers Back, Save and Save and continue.
 
 **Output:** A saved configuration that includes the product name, selected tools with their base URLs, and default settings (identifier fields are stored on the systems). The user can start investigating immediately after completing the wizard.
 
-**Flow:** User opens Flowark for the first time → the Setup Wizard launches → user completes all five steps → clicks Finish → configuration is saved → user is taken to the Investigate screen.
+**Flow:** User opens Flowark for the first time → the Setup Wizard launches → user completes all six steps → clicks Finish → configuration is saved → user is taken to the Investigate screen.
 
 **Success Criteria:** Completing the wizard produces a valid, usable configuration. The user can modify any wizard choices later in Settings. The wizard can be re-run to reconfigure. Each step validates its inputs before allowing the user to proceed.
 
@@ -389,7 +396,7 @@ Each requirement is a business-level specification of a capability Flowark must 
 
 **Description:** A user can view and modify all Flowark configuration through a structured settings interface.
 
-**Input:** Setting changes across three tiers: Essential (product name, environments, teams), Analysis (connector configurations, PII masking rules), Advanced (AI model selection, API keys, deployment options).
+**Input:** Setting changes across three tiers: Essential (product name, default environment, default tool, investigation mode; environments with label and multi-region; teams with a contact e-mail), Analysis (connector configurations, PII masking rules), Advanced (AI model selection, API keys, deployment options). In the MVP Analysis and Advanced are visible but greyed out.
 
 **Output:** Updated configuration that takes effect immediately or after a restart, as indicated.
 
@@ -398,6 +405,22 @@ Each requirement is a business-level specification of a capability Flowark must 
 **Success Criteria:** All settings are organized into the three tiers. Changes are validated before saving (e.g., API keys are checked for format, URLs are validated). Essential settings are sufficient for a basic setup; Analysis and Advanced settings are available but not required.
 
 **Failure Criteria:** Invalid settings are saved without validation. Changing a setting breaks existing workflows or investigations. Settings are not organized into tiers, overwhelming new users.
+
+### PR-17: Attributes & Tools *(designed, not yet built)*
+
+**Description:** A user sees, edits and learns the attributes each tool needs to find a system's logs, service and traces, and sees the final link per tool for a system or for every system of a workflow.
+
+**Input:** Optional filters (system, workflow, tool, environment, region). Either the attributes already stored (Pull from product), a pasted sample (application log, JSON log, access log, or a search query), or a template. Edits to field name, value, meaning (role), owning object, tools it applies to, and scope.
+
+**Output:** Attribute fields saved on the right objects (tool, environment, platform, product, system, workflow) in one transaction; per system and tool entry, the effective fields (which layer wins) and the final links by kind: log search, service health, trace.
+
+**Flow:** User opens Attributes & Tools → Learn from logs: pulls the product's attributes or pastes a sample → reviews the suggested meaning and owner of each field → saves → System attributes & query: picks a system, tool and environment → reviews or edits each attribute inline → copies or opens the final link.
+
+**Success Criteria:** Suggestions are deterministic and explained (no AI in the MVP, nothing sent to a tool). Without a system only what is common to every system is shown. Only the product's tools with an address in the environment are shown. A tool used for logs and APM is configured as two tool entries; attributes bind to an entry. The same links appear in Investigate.
+
+**Failure Criteria:** A field is saved on the wrong object without the user seeing it. A link is built for a tool without an address in that environment. Changing a vendor's link format changes existing links without the user choosing a new dialect version.
+
+---
 
 ## Success Metrics
 

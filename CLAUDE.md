@@ -8,13 +8,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/technical-architecture.md` — stack, schema, API, deployment. Authority for structure.
 - `docs/decisions.md` — resolutions where the two conflict, plus implementation decisions and the **product definition model** (platforms, attributes, regions, the `/configuration` API). Read before implementing; it overrides both docs.
 - `docs/schema/product-definition-v1.schema.json` (+ `examples/`) — JSON Schema of the product definition document; packaged in the model jar.
+- `docs/design/` — designs agreed but not yet built: `attributes-api.md` (Attributes & Tools API) and `linking-engine.md` (tool entries, link kinds, dialects, vendors, compatibility). Mocks in `docs/wireframes/`: `flowark-app-mock.html` is the app itself on recorded demo data (`npm run build:mock` in `apps/flowark-web`), the design pages are rebuilt with `python docs/wireframes/src/build-mocks.py`.
 
 Each app folder has its own `CLAUDE.md` with module-specific rules and test scenarios.
 
 ## Current state
 
 - `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
-- `apps/flowark-web` is empty. No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
+- `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`). No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
 - The API models a product as environments, tools, platforms, systems (each on one platform) and workflows with typed `attributes`, embedded `dashboards` and `metadata`; the whole product can be exported/validated/applied as one JSON document (`/configuration`).
 - Not implemented on purpose (out of MVP): AI calls, auth, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
 

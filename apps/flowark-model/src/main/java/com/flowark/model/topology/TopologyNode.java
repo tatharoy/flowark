@@ -31,5 +31,14 @@ public record TopologyNode(
         double x,
         @Schema(description = "Vertical position, as for x.",
                 example = "160")
-        double y) {
+        double y,
+        @Schema(description = "Only when a topology is asked for one environment: false when the system is not "
+                + "deployed there (it is still listed so the diagram can show it dimmed).",
+                example = "true")
+        Boolean deployed) {
+
+    public TopologyNode(Long systemId, String name, String type, Boundary boundary, boolean entryPoint,
+                        String entryMethod, String entryEndpoint, double x, double y) {
+        this(systemId, name, type, boundary, entryPoint, entryMethod, entryEndpoint, x, y, null);
+    }
 }

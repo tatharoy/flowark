@@ -61,6 +61,9 @@ public class Connection {
     @Column(name = "log_hints")
     private String logHints;
 
+    /** JSON list of environment ids the call is limited to; empty means everywhere. */
+    private String environments;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

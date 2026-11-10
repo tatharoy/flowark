@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark linking engine: classes and dialect files</title>
+<style>
+/*APP_STYLES*/
+/* page-specific */
+.main { max-width: 1500px; }
+.sidebar .nav-link { font-size: 13px; }
+.sec { scroll-margin-top: 16px; }
+.sec > h2 { font-size: 18px; margin: 28px 0 6px; }
+.diagram { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow-x: auto; margin-bottom: 12px; }
+.diagram svg { max-width: none !important; height: auto; }
+.diagram .dtitle { font-size: 12px; font-weight: 600; color: var(--fg-secondary); margin-bottom: 6px; }
+.yaml { background: var(--nav-bg); color: #e5e7eb; border-radius: var(--radius-sm); padding: 14px 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; overflow: auto; white-space: pre; margin: 0 0 12px; max-height: 640px; }
+.yaml .c { color: #8b919d; } .yaml .k { color: #93c5fd; } .yaml .s { color: #a3e635; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 12px; background: var(--surface); }
+table.t th, table.t td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+table.t th { background: var(--surface-alt); font-weight: 600; }
+table.t td code, p code, li code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-alt); padding: 0 4px; border-radius: 3px; }
+.filetabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.filetabs button { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-secondary); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.filetabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+.review { background: #f5f3ff; border: 1px solid #c4b5fd; color: #5b21b6; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; margin: 0 0 16px; }
+@media (prefers-color-scheme: dark) { .review { background: #2e1065; border-color: #6d28d9; color: #ddd6fe; } }
+.err-render { color: var(--error); font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="sidebar">
+  <div class="brand">Flowark <small>Design</small></div>
+  <div class="nav-section">Linking engine</div>
+  <a class="nav-link" href="#overview">1. Modules</a>
+  <a class="nav-link" href="#classes">2. Engine classes</a>
+  <a class="nav-link" href="#scopes">3. What a request covers</a>
+  <a class="nav-link" href="#rules">4. Rules per system</a>
+  <a class="nav-link" href="#sequence">5. One investigation</a>
+  <a class="nav-link" href="#api">6. API wiring</a>
+  <div class="nav-section">flowark-dialects</div>
+  <a class="nav-link" href="#tree">7. Folder layout</a>
+  <a class="nav-link" href="#files">8. Dialect files</a>
+  <a class="nav-link" href="#walk">9. From attributes to a link</a>
+  <a class="nav-link" href="#placeholders">10. Placeholders</a>
+  <a class="nav-link" href="#newtool">11. Adding a tool</a>
+  <a class="nav-link" href="#product">12. Product JSON</a>
+  <div class="nav-section">Review</div>
+  <a class="nav-link" href="#patterns">13. Patterns</a>
+  <a class="nav-link" href="#open">14. Open items</a>
+</nav>
+<main class="main">
+<div class="page-head"><h1>Linking engine: classes and dialect files</h1><span class="badge info">v0.5 for review</span></div>
+<p class="lead">The simplified design agreed in review (decisions.md, "Linking engine review (v0.5)"). <code>apps/flowark-linking</code> is a small
+plain-Java library; <code>apps/flowark-dialects</code> is only YAML files and one test. The engine reuses the <code>flowark-model</code> DTOs as input
+and moves today's <code>ContextResolver</code> and <code>LinkRenderer</code> into it. Test scenarios LE-01 to LE-46 are in decisions.md.</p>
+<div class="review">Design for review. Vendor URL formats in the YAML samples show the shape of the file; each is checked against the vendor's
+documentation and locked by golden examples when that dialect is written.</div>
+
+<!-- 1 -->
+<section class="sec" id="overview"><h2>1. Modules</h2>
+<script type="text/plain" class="mmd" data-title="Gradle modules">
+flowchart LR
+  model["<b>flowark-model</b><br/>DTOs (input) and wire enums<br/>LinkKind (log_search, service, trace, problems) · AttributeRole · MissingReason"]
+  linking["<b>flowark-linking</b><br/>about 13 types<br/>resolver · link builder · dialects · URL template"]
+  dialects["<b>flowark-dialects</b><br/>one YAML per vendor<br/>+ golden examples + 1 test"]
+  api["<b>flowark-api-service</b><br/>reads the database, builds the snapshot,<br/>calls the engine, maps to DTOs"]
+  dir[("FLOWARK_DIALECTS_DIR<br/>extra YAML, no rebuild")]
+  linking --> model
+  dialects -->|test only| linking
+  api --> linking
+  api -.->|runtime only| dialects
+  dir -.->|read at start| linking
+</script>
+<p class="muted small">The engine is called in-process (a Java method call). It calls no REST API, never calls Splunk, Datadog or any tool, and never
+reads the database.</p>
+</section>
+
+<!-- 2 -->
+<section class="sec" id="classes"><h2>2. Engine classes (com.flowark.linking)</h2>
+<script type="text/plain" class="mmd" data-title="flowark-linking: all types">
+classDiagram
+direction LR
+class LinkEngine {
+  -AttributeResolver resolver
+  -LinkBuilder builder
+  +links(ProductSnapshot, LinkRequest) LinkResponse
+  +context(ProductSnapshot, LinkRequest) List~ResolvedField~
+  -systemsFor(LinkRequest) List~SystemDto~
+  -callers(WorkflowDto, SystemDto) List~Long~
+  -dashboards(SystemDto, LinkRequest) List~Dashboard~
+  -workflowLinks(List~SystemDto~, LinkRequest) List~LinkResult~
+}
+class LinkRequest {
+  <<record>>
+  +long environmentId
+  +String identifier
+  +AttributeRole identifierRole
+  +Long workflowId
+  +Long systemId
+  +String region
+  +Instant from
+  +Instant to
+  +Set~String~ excludeFields
+  +boolean errorsOnly
+}
+class ProductSnapshot {
+  <<record>>
+  +ProductDto product
+  +List~EnvironmentDto~ environments
+  +List~ToolDto~ tools
+  +List~PlatformDto~ platforms
+  +List~SystemDto~ systems
+  +WorkflowDto workflow
+}
+class AttributeResolver {
+  +deployed(SystemDto, EnvironmentDto) boolean
+  +region(EnvironmentDto, PlatformDto, String) String
+  +coveringTools(SystemDto) List~ToolDto~
+  +resolve(Scope, ToolDto) List~ResolvedField~
+  +sourceValues(EnvironmentDto, AttributeRole) List~String~
+}
+class ResolvedField {
+  <<record>>
+  +String name
+  +String value
+  +AttributeRole role
+  +String layer
+  +String owner
+  +List~String~ overridden
+}
+class LinkBuilder {
+  -DialectRegistry dialects
+  +build(ToolDto, LinkKind, List~ResolvedField~, LinkRequest, String address) LinkResult
+  +buildAcross(ToolDto, LinkKind, Map~SystemDto,List~ResolvedField~~, LinkRequest, String address) LinkResult
+  -chooseIdentifier()
+  -clauses()
+  -query()
+  -time()
+  -url()
+}
+class LinkResult {
+  <<record>>
+  +LinkKind kind
+  +long toolId
+  +String url
+  +String query
+  +List~ResolvedField~ fields
+  +MissingReason reason
+  +String detail
+}
+class SystemLinks {
+  <<record>>
+  +long systemId
+  +boolean deployed
+  +List~LinkResult~ links
+  +List~Dashboard~ dashboards
+  +List~Long~ logsFromCaller
+  +List~String~ warnings
+}
+class LinkResponse {
+  <<record>>
+  +String region
+  +List~SystemLinks~ systems
+  +List~LinkResult~ links
+  +List~LinkResult~ workflowLinks
+  +List~String~ warnings
+}
+class Dialect {
+  <<interface>>
+  +vendor() String
+  +supports(LinkKind) boolean
+  +roleField(AttributeRole) String
+  +sourceRoles() Set~AttributeRole~
+  +clause(LinkKind, String field, String value) String
+  +join(LinkKind) String
+  +anyOf(LinkKind, List~String~) String
+  +group(LinkKind, String) String
+  +list(LinkKind, List~String~) String
+  +errorValues() List~String~
+  +queryPrefix(LinkKind) String
+  +time(LinkKind, Instant) String
+  +urlPattern(LinkKind) String
+  +encoding(LinkKind) UrlEncoding
+  +identifierRoles(LinkKind) Set~AttributeRole~
+  +requiredRoles(LinkKind) Set~AttributeRole~
+}
+class YamlDialect {
+  -Spec spec
+  +parse(Map, String origin)$ YamlDialect
+}
+class DialectRegistry {
+  -Map~String,Dialect~ byVendorAndMajor
+  -Map~String,String~ aliases
+  +load(Path extraDir)$ DialectRegistry
+  +find(String vendor) Dialect
+  +vendors() List~Dialect~
+}
+class UrlTemplate {
+  +fill(String pattern, Map~String,String~ values, UrlEncoding)$ Filled
+}
+class UrlEncoding {
+  <<enumeration>>
+  QUERY
+  NONE
+  RISON
+  AWS_CONSOLE
+  +encode(String) String
+}
+LinkEngine --> AttributeResolver
+LinkEngine --> LinkBuilder
+LinkEngine ..> LinkRequest
+LinkEngine ..> ProductSnapshot
+LinkEngine ..> LinkResponse
+LinkResponse *-- SystemLinks
+SystemLinks *-- LinkResult
+AttributeResolver ..> ResolvedField
+LinkBuilder --> DialectRegistry
+LinkBuilder --> UrlTemplate
+LinkBuilder ..> LinkResult
+DialectRegistry o-- Dialect
+Dialect <|.. YamlDialect
+UrlTemplate --> UrlEncoding
+</script>
+<table class="t">
+<tr><th>Type</th><th>Why it exists</th><th>Comes from</th></tr>
+<tr><td><code>LinkEngine</code></td><td>The one entry point. Picks the systems, asks the resolver, asks the builder for each tool and link kind, adds caller pointers, dashboards and the workflow trace.</td><td>Parts of <code>InvestigationService</code></td></tr>
+<tr><td><code>LinkRequest</code></td><td>What the user asked: environment, and any of identifier (with role), workflow, system, region, time window.</td><td>Investigation request</td></tr>
+<tr><td><code>ProductSnapshot</code></td><td>Everything the engine needs, read once by the API. Uses the existing model DTOs, so no copies.</td><td>new (a holder)</td></tr>
+<tr><td><code>AttributeResolver</code></td><td>Deployed or not, region, which tools cover a system (minus exclusions), field merge across layers with where each value came from.</td><td><code>ContextResolver</code>, moved</td></tr>
+<tr><td><code>ResolvedField</code></td><td>One final field with its layer and owner; Investigate and Attributes &amp; Tools show it.</td><td><code>ContextField</code></td></tr>
+<tr><td><code>LinkBuilder</code></td><td>The nine steps for one tool and one link kind, as plain methods. <code>buildAcross</code> does the workflow-wide search (shared fields once, one group per system, ORed) and the Problems link over several services.</td><td><code>DeepLinkEngine</code></td></tr>
+<tr><td><code>LinkResult</code>, <code>SystemLinks</code>, <code>LinkResponse</code></td><td>A link or a reason, grouped per system; the API maps them to the existing DTOs.</td><td>new</td></tr>
+<tr><td><code>Dialect</code>, <code>YamlDialect</code></td><td>How one vendor writes a query and a URL, read from a YAML file. The only vendor-specific part.</td><td><code>ToolAdapter</code>, <code>VendorAdapters</code></td></tr>
+<tr><td><code>DialectRegistry</code></td><td>Loads the files (jar and <code>FLOWARK_DIALECTS_DIR</code>), finds a vendor's dialect, falls back to <code>generic</code>, keeps old vendor keys as aliases.</td><td>new</td></tr>
+<tr><td><code>UrlTemplate</code>, <code>UrlEncoding</code></td><td>Fills <code>{{placeholders}}</code> and encodes them. Four encodings; a new one is the only engine change a vendor can need.</td><td><code>LinkRenderer</code></td></tr>
+</table>
+</section>
+
+<!-- 3 -->
+<section class="sec" id="scopes"><h2>3. What a request covers</h2>
+<p class="lead">Environment is required; at least one of identifier, workflow, system (LE-01). <b>Errors only</b> (<code>errorsOnly</code>) adds the error clause to every log search in every mode (LE-47 to LE-50, LE-58).</p>
+<table class="t">
+<tr><th>Request</th><th>Systems</th><th>Layers</th><th>Logs</th><th>Health</th><th>Trace</th><th>Workflow-wide</th><th>Scenarios</th></tr>
+<tr><td>Workflow + identifier</td><td>Workflow's, flow order</td><td>tool … system, workflow</td><td>fields + identifier</td><td>yes</td><td>per system</td><td>all-systems log search, whole-transaction trace, Problems</td><td>LE-02, LE-51, LE-54</td></tr>
+<tr><td>Workflow</td><td>Workflow's, flow order</td><td>tool … system, workflow</td><td>fields + time window</td><td>yes</td><td><code>IDENTIFIER_REQUIRED</code></td><td>all-systems log search, Problems</td><td>LE-03, LE-52</td></tr>
+<tr><td>System + identifier</td><td>That one</td><td>tool … system</td><td>fields + identifier</td><td>yes + Problems</td><td>yes</td><td>—</td><td>LE-04, LE-56</td></tr>
+<tr><td>System</td><td>That one</td><td>tool … system</td><td>fields + time window</td><td>yes + Problems</td><td><code>IDENTIFIER_REQUIRED</code></td><td>—</td><td>LE-05</td></tr>
+<tr><td>System + workflow</td><td>That one</td><td>tool … system, workflow</td><td>as above</td><td>yes + Problems</td><td>as above</td><td>workflow dashboards, neighbours</td><td>LE-06</td></tr>
+<tr><td>Identifier only</td><td>none (no rows)</td><td>tool, environment, product</td><td>one per logging entry; "where to search" values ORed</td><td>no</td><td>one per trace entry</td><td>—</td><td>LE-07 to LE-11</td></tr>
+</table>
+</section>
+
+<!-- 4 -->
+<section class="sec" id="rules"><h2>4. Rules applied to each system</h2>
+<table class="t">
+<tr><th>Rule</th><th>Detail</th><th>Scenarios</th></tr>
+<tr><td>Deployed?</td><td>System's <code>environments</code> (manual in MVP), else its platform's, else all. Not deployed: the row stays with <code>deployed: false</code> and a warning; links still built for "Show anyway".</td><td>LE-15 to LE-19</td></tr>
+<tr><td>Workflow per environment</td><td>A call is hidden where either end is not deployed; a replaced call carries its own <code>environments</code>.</td><td>LE-20, LE-21</td></tr>
+<tr><td>Which tools</td><td>Bound on system + bound on platform + product default (application systems only, never external) − <code>excludedToolIds</code>. Excluded: no link and no reason.</td><td>LE-22 to LE-27</td></tr>
+<tr><td>No own logs</td><td>In a workflow, a system without a covering logging tool points at its callers (<code>LOGS_FROM_CALLER</code>).</td><td>LE-28, LE-29</td></tr>
+<tr><td>Fields</td><td>Layers tool &lt; environment &lt; platform &lt; product &lt; system &lt; workflow; later wins; inside a layer tool-bound &gt; type &gt; any, env+region &gt; env &gt; all; ties are warnings. Index and similar can sit on any layer.</td><td>LE-13, LE-14, LE-39</td></tr>
+<tr><td>Region</td><td>Requested (must be a platform location) or the platform's default.</td><td>LE-37, LE-38</td></tr>
+<tr><td>Link kinds</td><td>Tool <code>links</code>, else the category default; only kinds the dialect offers; Health needs a <code>service</code> field.</td><td>LE-33 to LE-36</td></tr>
+<tr><td>Errors only</td><td>Error clause from fields with role <code>level</code> (any layer; used only when the switch is on), else the dialect's <code>roleFields.level</code> + <code>errorValues</code>. Logs only.</td><td>LE-47 to LE-50</td></tr>
+<tr><td>Workflow-wide</td><td>Per logging entry: shared fields once, one group per covered, deployed system, ORed. Per APM entry: one Problems link over the services.</td><td>LE-51 to LE-55</td></tr>
+<tr><td>Dashboards</td><td>System's own always; inherited ones dropped for excluded tools; filtered by environment and region; workflow ones only with a workflow.</td><td>LE-30 to LE-32</td></tr>
+</table>
+</section>
+
+<!-- 5 -->
+<section class="sec" id="sequence"><h2>5. One investigation, step by step</h2>
+<script type="text/plain" class="mmd" data-title="POST /investigations (any scope)">
+sequenceDiagram
+  autonumber
+  participant UI as Web: Investigate
+  participant API as InvestigationService
+  participant DB as Repositories
+  participant E as LinkEngine
+  participant R as AttributeResolver
+  participant B as LinkBuilder
+  participant G as DialectRegistry
+  participant U as UrlTemplate
+  UI->>API: POST /investigations {environmentId, identifier?, workflowId?, systemId?}
+  API->>DB: read product, environments, tools, platforms, systems, workflow
+  DB-->>API: rows
+  API->>API: build ProductSnapshot
+  API->>E: links(snapshot, request)
+  E->>E: pick systems (workflow's, one, or none)
+  loop each system (none for identifier only)
+    E->>R: deployed? region? which tools (minus excluded)?
+    R-->>E: deployed flag, region, tool entries
+    loop each tool entry
+      E->>R: resolve(system, tool)
+      R-->>E: fields with layer and owner
+      loop each link kind of the entry
+        E->>B: build(tool, kind, fields, request, address)
+        B->>G: find(vendor)
+        G-->>B: dialect (e.g. splunk v1)
+        B->>U: fill(url pattern, values, encoding)
+        U-->>B: URL, unresolved placeholders
+        B-->>E: LinkResult: link or reason
+      end
+    end
+  end
+  E->>B: buildAcross: workflow-wide logs, problems, trace
+  B-->>E: workflow links
+  E-->>API: LinkResponse
+  API-->>UI: result: rows with Logs, Health, Trace, reasons, dashboards
+</script>
+<table class="t">
+<tr><th>#</th><th>Who</th><th>What and why</th></tr>
+<tr><td>1</td><td>Browser</td><td>The only call the screen makes. Environment is required; identifier, workflow and system are each optional, at least one given.</td></tr>
+<tr><td>2–3</td><td>InvestigationService → repositories</td><td>Read the product data once, so the engine never touches the database (pure and easy to test).</td></tr>
+<tr><td>4</td><td>InvestigationService</td><td>Put the DTOs into a read-only <code>ProductSnapshot</code>.</td></tr>
+<tr><td>5</td><td>InvestigationService → LinkEngine</td><td>Single entry point; the API does not know the steps inside.</td></tr>
+<tr><td>6</td><td>LinkEngine</td><td>Workflow: its systems in flow order (calls hidden where an end is not deployed). System: that one. Identifier only: none, go to the per-tool searches.</td></tr>
+<tr><td>7–8</td><td>LinkEngine → AttributeResolver</td><td>Is the system deployed here (else keep the row with a warning)? Which region? Which tool entries cover it, after <code>excludedToolIds</code> and the application-only default?</td></tr>
+<tr><td>9–10</td><td>LinkEngine → AttributeResolver</td><td>Merge the fields for this system and tool across the layers. Once per tool because fields can be bound to one tool.</td></tr>
+<tr><td>11</td><td>LinkEngine → LinkBuilder</td><td>Once per link kind of the entry (Logs, Health, Trace): each has its own URL and identifier need.</td></tr>
+<tr><td>12–13</td><td>LinkBuilder → DialectRegistry</td><td>Get the vendor's rules (unknown vendor: generic). This is where vendor differences live.</td></tr>
+<tr><td>14–15</td><td>LinkBuilder → UrlTemplate</td><td>Fill the pattern with address, query, time, roles and variables, and encode it.</td></tr>
+<tr><td>16</td><td>LinkBuilder → LinkEngine</td><td>A link, or a reason (no address, needs attributes, identifier required, kind not offered, unresolved placeholder).</td></tr>
+<tr><td>17–18</td><td>LinkEngine → LinkBuilder</td><td>For a workflow: one log search per logging tool over all its systems, one Problems link per APM entry, and the whole-transaction trace when there is an identifier. The engine also points systems without own logs at their callers and picks the dashboards.</td></tr>
+<tr><td>19–20</td><td>LinkEngine → API → browser</td><td>The API maps the result to the existing DTOs; the screen groups links as Logs, Health, Trace.</td></tr>
+</table>
+</section>
+
+<!-- 6 -->
+<section class="sec" id="api"><h2>6. API wiring (flowark-api-service)</h2>
+<table class="t">
+<tr><th>Class</th><th>Role</th></tr>
+<tr><td><code>LinkingConfig</code> (new)</td><td>Spring beans: <code>DialectRegistry.load(FLOWARK_DIALECTS_DIR)</code> and <code>LinkEngine</code>.</td></tr>
+<tr><td><code>SnapshotAssembler</code> (new)</td><td>Reads the product through the repositories (one query per table, no N+1) and builds the <code>ProductSnapshot</code>.</td></tr>
+<tr><td><code>InvestigationService</code></td><td><code>POST /investigations</code> and <code>GET /investigations/context</code>: snapshot, engine, map to DTOs.</td></tr>
+<tr><td><code>AttributesService</code> (designed)</td><td><code>GET /systems/{id}/attributes</code> (fields and final link per tool) and <code>GET /attributes</code> (resolver only).</td></tr>
+<tr><td>Removed</td><td><code>deeplink.*</code> (<code>DeepLinkEngine</code>, <code>LinkRenderer</code>, <code>ToolAdapter</code>, <code>VendorAdapters</code>) and <code>ContextResolver</code>: moved into the engine or replaced by YAML.</td></tr>
+</table>
+</section>
+
+<!-- 7 -->
+<section class="sec" id="tree"><h2>7. flowark-dialects: folder layout</h2>
+<pre class="yaml" data-src="treetext"></pre>
+<script type="text/plain" id="treetext">apps/flowark-dialects/
+├── build.gradle                          # resources only; testImplementation project(':apps:flowark-linking')
+├── src/main/resources/flowark/dialects/
+│   ├── index.yaml                        # every file the jar ships
+│   ├── generic/v1.yaml                   # fallback for unknown vendors
+│   ├── splunk/      v1.yaml  v1.examples.yaml
+│   ├── datadog/     v1.yaml  v1.examples.yaml   # logs, service health, traces
+│   ├── dynatrace/   v1.yaml  v1.examples.yaml   # used by both "Dynatrace Logs" and "Dynatrace APM"
+│   ├── elastic/     v1.yaml  v1.examples.yaml   # aliases elk, kibana
+│   ├── aws-cloudwatch/ v1.yaml v1.examples.yaml # alias cloudwatch
+│   └── …  newrelic, grafana-loki, grafana-tempo, opensearch, jaeger, azure-monitor, gcp
+└── src/test/java/com/flowark/dialects/
+    └── DialectExamplesTest.java          # runs every example of every version through the real engine
+
+A breaking change adds splunk/v2.yaml + v2.examples.yaml beside v1; v1 stays.</script>
+</section>
+
+<!-- 8 -->
+<section class="sec" id="files"><h2>8. Dialect files</h2>
+<p class="lead">One file per vendor and major version, covering every link kind the vendor offers. Pick a file:</p>
+<div class="filetabs" id="filetabs"></div>
+<pre class="yaml" id="fileview"></pre>
+
+<script type="text/plain" class="dfile" data-name="index.yaml">formatVersion: 1
+dialects:
+  - generic/v1.yaml
+  - splunk/v1.yaml
+  - datadog/v1.yaml
+  - dynatrace/v1.yaml
+  - elastic/v1.yaml
+  - aws-cloudwatch/v1.yaml
+  # ... one line per file (a test checks none is missing)</script>
+
+<script type="text/plain" class="dfile" data-name="splunk/v1.yaml">formatVersion: 1
+vendor: splunk
+version: 1.0.0
+label: Splunk Enterprise / Splunk Cloud
+
+roleFields:                    # vendor field name for a role, used when no attribute names it
+  index: index
+  level: level                 # Errors only: used when no attribute has role level
+errorValues: [ERROR]           # several values are ORed
+sourceRoles: [index]           # "where to search" fields; ORed in identifier-only search (LE-09)
+variables:                     # defaults, overridable per tool entry
+  app: search
+
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    queryPrefix: "search "
+    clause:
+      format: "{field}={value}"
+      quote: '"'
+      escape: { '"': '\"', '\': '\\' }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }   # one system's fields in the workflow-wide search
+    time: { style: epoch_seconds }
+    url:
+      pattern: "{{base_url}}/en-US/app/{{var.app}}/search?q={{query}}&earliest={{from}}&latest={{to}}"
+      encoding: query</script>
+
+<script type="text/plain" class="dfile" data-name="splunk/v1.examples.yaml">formatVersion: 1
+dialect: splunk@1
+examples:
+  - name: log search by correlation id (fields from environment, platform, system)
+    kind: log_search
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    fields:
+      - { name: index, value: payments, role: index }
+      - { name: env, value: prod, role: environment_tag }
+      - { name: kubernetes.cluster, value: aks-prod-weu, role: cluster }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments" env="prod" kubernetes.cluster="aks-prod-weu" correlationId="corr-abc-123"'
+      url: "https://splunk.example.com/en-US/app/search/search?q=search%20index%3D%22payments%22%20env%3D%22prod%22%20kubernetes.cluster%3D%22aks-prod-weu%22%20correlationId%3D%22corr-abc-123%22&earliest=1794218400&latest=1794222000"
+
+  - name: no identifier, fields and time window only (LE-03)
+    kind: log_search
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    fields: [ { name: index, value: payments, role: index } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments"'
+
+  - name: identifier only, index set on two systems (LE-09)
+    kind: log_search
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    sources: { index: [payments, orders] }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search (index="payments" OR index="orders") correlationId="corr-abc-123"'
+
+  - name: errors only (LE-47)
+    kind: log_search
+    errorsOnly: true
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    fields: [ { name: index, value: payments, role: index } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments" level="ERROR" correlationId="corr-abc-123"'
+
+  - name: workflow-wide search over three systems (LE-51)
+    kind: log_search
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    shared: [ { name: index, value: prod_payments, role: index } ]
+    systems:
+      - [ { name: app, value: api-gateway }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+      - [ { name: app, value: payment-api }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+      - [ { name: app, value: notification-service }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      # kubernetes.cluster is the same for all three, so it is written once with the shared fields
+      query: 'search index="prod_payments" kubernetes.cluster="aks-prod-weu" (app="api-gateway" OR app="payment-api" OR app="notification-service")'
+
+  - name: quotes are escaped (LE-46)
+    kind: log_search
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    fields: [ { name: message, value: 'say "hi"' } ]
+    identifier: { role: correlation_id, field: correlationId, value: c-1 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search message="say \"hi\"" correlationId="c-1"'
+
+  - name: health is not offered (LE-35)
+    kind: service
+    tool: { vendor: splunk, address: "https://splunk.example.com" }
+    expect: { missing: KIND_NOT_SUPPORTED }</script>
+
+<script type="text/plain" class="dfile" data-name="datadog/v1.yaml">formatVersion: 1
+vendor: datadog
+version: 1.0.0
+label: Datadog (Logs, APM)
+
+roleFields:                    # Datadog reserved attributes
+  service: service
+  environment_tag: env
+  level: status
+errorValues: [error]
+
+links:
+  log_search:                  # entry "Datadog Logs"
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/logs?query={{query}}&from_ts={{from}}&to_ts={{to}}&live=false"
+      encoding: query
+
+  service:                     # entry "Datadog APM": service health page
+    requiredRoles: [service]   # no service field -> NEEDS_ATTRIBUTES (LE-33)
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/services/{{role.service}}?env={{role.environment_tag}}&start={{from}}&end={{to}}"
+      encoding: query
+
+  trace:                       # "APM and traces"; needs an identifier
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service, environment_tag]
+    clause: { format: "{field}:{value}", quote: '"' }
+    join: " "
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/traces?query={{query}}&start={{from}}&end={{to}}"
+      encoding: query
+
+  problems:                    # monitors in alert for the services (workflow or one system)
+    requiredRoles: [service]
+    list: { format: "service:({items})", join: " OR " }
+    url:
+      pattern: "{{base_url}}/monitors/manage?q=status%3Aalert%20{{services}}"
+      encoding: query</script>
+
+<script type="text/plain" class="dfile" data-name="dynatrace/v1.yaml">formatVersion: 1
+vendor: dynatrace
+version: 1.0.0
+label: Dynatrace (Logs, Services, Distributed traces)
+# Two tool entries use this file: "Dynatrace Logs" (links: [log_search]) and "Dynatrace APM" (links: [service, trace, problems]).
+
+roleFields:
+  service: dt.entity.service
+  level: loglevel
+errorValues: [ERROR]
+
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: '{field} = {value}', quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.logs/?query={{query}}&gtf={{from}}to{{to}}"
+      encoding: query
+  service:
+    requiredRoles: [service]
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.services/explorer?filter={{role.service}}&gtf={{from}}to{{to}}"
+      encoding: query
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service]
+    clause: { format: '{field} = {value}', quote: '"' }
+    join: " AND "
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.distributedtracing/explorer?filter={{query}}&gtf={{from}}to{{to}}"
+      encoding: query
+  problems:                    # open problems affecting the services
+    requiredRoles: [service]
+    list: { format: "{items}", join: "," }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.davis.problems/?entities={{services}}&gtf={{from}}to{{to}}"
+      encoding: query</script>
+
+<script type="text/plain" class="dfile" data-name="elastic/v1.yaml">formatVersion: 1
+vendor: elastic
+version: 1.0.0
+label: Elastic (Kibana Discover, Elastic APM)
+aliases: [elk, kibana]         # today's key "elk" keeps working (LE-43)
+
+roleFields:
+  service: service.name
+  environment_tag: service.environment
+sourceRoles: [data_view]
+
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/discover#/?_g=(time:(from:{{from}},to:{{to}}))&_a=(query:(language:kuery,query:{{query}}))"
+      encoding: rison          # built-in encoding in the engine
+  service:
+    requiredRoles: [service]
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/apm/services/{{role.service}}/overview?environment={{role.environment_tag}}&rangeFrom={{from}}&rangeTo={{to}}"
+      encoding: query
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"' }
+    join: " AND "
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/apm/traces?kuery={{query}}&rangeFrom={{from}}&rangeTo={{to}}"
+      encoding: query</script>
+
+<script type="text/plain" class="dfile" data-name="aws-cloudwatch/v1.yaml">formatVersion: 1
+vendor: aws-cloudwatch
+version: 1.0.0
+label: AWS CloudWatch Logs Insights and X-Ray
+aliases: [cloudwatch]
+
+sourceRoles: [log_group]       # log groups are where to search, not a filter
+
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    queryPrefix: "fields @timestamp, @message | filter "
+    clause: { format: "{field} = {value}", quote: '"' }
+    join: " and "
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/cloudwatch/home?region={{region}}#logsV2:logs-insights$3FqueryDetail$3D~(end~{{to}}~start~{{from}}~timeType~'ABSOLUTE~editorString~{{query}}~source~({{role.log_group}}))"
+      encoding: aws_console    # built-in encoding in the engine
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: 'annotation.{field} = {value}', quote: '"' }
+    join: " AND "
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/cloudwatch/home?region={{region}}#xray:traces/query?filter={{query}}&timeRange={{from}}~{{to}}"
+      encoding: query</script>
+
+<script type="text/plain" class="dfile" data-name="generic/v1.yaml">formatVersion: 1
+vendor: generic
+version: 1.0.0
+label: Any tool (query to copy)
+# Unknown vendors (LE-40): the link opens the tool's address and the UI shows the query with a Copy button.
+# A tool entry with its own URL pattern uses that pattern instead (LE-41).
+
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}={value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}"
+      encoding: none</script>
+</section>
+
+<!-- 9 -->
+<section class="sec" id="walk"><h2>9. From stored attributes to a link</h2>
+<table class="t">
+<tr><th>Step</th><th>Example (payment-service, Splunk, prod, <code>corr-abc-123</code>)</th></tr>
+<tr><td>1. Stored attributes (existing APIs, product JSON, later Attributes &amp; Tools)</td><td>environment prod: <code>env=prod</code>, <code>index=payments</code> (role index; company keeps the index per environment) · platform AKS prod: <code>kubernetes.cluster=aks-prod-weu</code> · product: <code>correlationId</code> (role correlation_id)</td></tr>
+<tr><td>2. Resolver merges them</td><td>Four fields, each with its layer; identifier field <code>correlationId</code></td></tr>
+<tr><td>3. Registry picks the dialect</td><td>Tool vendor <code>splunk</code> → <code>splunk/v1.yaml</code></td></tr>
+<tr><td>4. Clauses</td><td><code>clause.format</code> + <code>quote</code> → <code>index="payments"</code>, <code>env="prod"</code>, <code>kubernetes.cluster="aks-prod-weu"</code></td></tr>
+<tr><td>5. Query</td><td><code>queryPrefix</code> + <code>join</code> + identifier clause → <code>search index="payments" env="prod" kubernetes.cluster="aks-prod-weu" correlationId="corr-abc-123"</code></td></tr>
+<tr><td>6. Time</td><td><code>time.style: epoch_seconds</code> → <code>1794218400</code>, <code>1794222000</code></td></tr>
+<tr><td>7. URL</td><td><code>url.pattern</code> with the tool's prod address, <code>encoding: query</code> → the URL in the first golden example</td></tr>
+<tr><td>Examples file</td><td>Not used at run time. The build feeds each example's fields through the real engine and compares the query and URL exactly (LE-45).</td></tr>
+</table>
+</section>
+
+<!-- 10 -->
+<section class="sec" id="placeholders"><h2>10. URL placeholders</h2>
+<table class="t">
+<tr><th>Placeholder</th><th>Value</th><th>Status</th></tr>
+<tr><td><code>{{base_url}}</code></td><td>Tool address for the environment</td><td>kept</td></tr>
+<tr><td><code>{{query}}</code></td><td>Prefix, field clauses and identifier clause in the dialect</td><td>new</td></tr>
+<tr><td><code>{{from}}</code>, <code>{{to}}</code></td><td>Time window in the dialect's style</td><td>new</td></tr>
+<tr><td><code>{{time_from}}</code>, <code>{{time_to}}</code> / <code>{{time_from_epoch}}</code>, <code>{{time_to_epoch}}</code></td><td>ISO-8601 / epoch ms</td><td>kept</td></tr>
+<tr><td><code>{{filters}}</code></td><td>Field clauses only, with a leading join</td><td>kept</td></tr>
+<tr><td><code>{{identifier}}</code> / <code>{{correlation_id}}</code>, <code>{{identifier_field}}</code></td><td>Identifier value and field name</td><td>new / kept</td></tr>
+<tr><td><code>{{role.&lt;role&gt;}}</code>, <code>{{attr.&lt;name&gt;}}</code>, <code>{{index}}</code></td><td>Field value by role / by name / role index</td><td>new / kept / kept</td></tr>
+<tr><td><code>{{services}}</code></td><td>Service names (role <code>service</code>) of the systems a Problems link covers, in the dialect's <code>list</code> format</td><td>new</td></tr>
+<tr><td><code>{{environment}}</code>, <code>{{region}}</code>, <code>{{system_name}}</code></td><td>Environment, region, system name</td><td>kept</td></tr>
+<tr><td><code>{{var.&lt;name&gt;}}</code> / bare names</td><td>Tool entry variables (dialect defaults first)</td><td>new / kept</td></tr>
+</table>
+</section>
+
+<!-- 11 -->
+<section class="sec" id="newtool"><h2>11. Adding a tool</h2>
+<table class="t">
+<tr><th>The new tool needs</th><th>Change</th></tr>
+<tr><td>A normal URL with a query (most tools)</td><td>Add <code>vendor/v1.yaml</code> + examples to <code>flowark-dialects</code> (rebuild), or drop the YAML into <code>FLOWARK_DIALECTS_DIR</code> (restart, no rebuild)</td></tr>
+<tr><td>Its own fixed URL (in-house portal)</td><td>Nothing: URL pattern on the tool entry</td></tr>
+<tr><td>A URL encoding not in <code>UrlEncoding</code></td><td>One enum value in the engine, once; reused by later vendors</td></tr>
+<tr><td>A new link kind (beyond Logs, Health, Trace)</td><td>Engine and API change (rare)</td></tr>
+<tr><td>Shown in the Tools step</td><td>Today the UI list is hard-coded (<code>StepTools.VENDORS</code>); open item 1 reads it from the dialects</td></tr>
+</table>
+</section>
+
+<!-- 12 -->
+<section class="sec" id="product">
+<h2>12. Product JSON with the new fields</h2>
+<pre class="yaml" data-src="productjson"></pre>
+<script type="text/plain" id="productjson">"tools": [
+  { "name": "Splunk",         "vendor": "splunk",    "category": "logging", "baseUrl": "https://splunk.example.com" },
+  { "name": "Dynatrace Logs", "vendor": "dynatrace", "category": "logging", "links": ["log_search"], "baseUrl": "https://abc123.apps.dynatrace.com" },
+  { "name": "Dynatrace APM",  "vendor": "dynatrace", "category": "apm",     "links": ["service", "trace", "problems"], "baseUrl": "https://abc123.apps.dynatrace.com" }
+],
+"environments": [
+  { "name": "prod", "multiRegion": true,
+    "attributes": [ { "type": "logging", "fields": [ { "name": "index", "value": "payments", "role": "index" } ] } ] }
+],
+"systems": [
+  { "name": "fraud-check", "type": "application", "platform": "AKS",
+    "environments": ["dev", "test"] },                          // not in prod yet (LE-17)
+  { "name": "payments-db", "type": "database", "platform": "Azure SQL",
+    "excludedToolIds": ["Splunk", "Dynatrace Logs"],          // APM and dashboards only (LE-23)
+    "attributes": [ { "tool": "Dynatrace APM", "fields": [ { "name": "service", "value": "payments-db", "role": "service" } ] } ],
+    "dashboards": [ { "name": "DB CPU", "url": "https://grafana.example.com/d/db-cpu", "environment": "prod" } ] }
+],
+"workflows": [
+  { "name": "Settle Payment",
+    "connections": [
+      { "from": "payment-api", "to": "payment-service", "protocol": "http", "environments": ["prod"] },   // replaced call (LE-21)
+      { "from": "payment-api", "to": "fraud-check",     "protocol": "http" },
+      { "from": "fraud-check", "to": "payment-service", "protocol": "http" },
+      { "from": "payment-service", "to": "payments-db", "protocol": "database_write", "label": "payments" }  // logs from caller (LE-28)
+    ] }
+]</script>
+<p class="muted small">Comments are for reading only; names may be used where ids are shown, as elsewhere in the product JSON.</p>
+</section>
+
+<!-- 13 -->
+<section class="sec" id="patterns"><h2>13. Patterns</h2>
+<table class="t">
+<tr><th>Pattern</th><th>Where</th><th>Status</th></tr>
+<tr><td>Strategy</td><td><code>Dialect</code> / <code>YamlDialect</code>: how each vendor writes a query and URL</td><td>Used</td></tr>
+<tr><td>Registry with fallback</td><td><code>DialectRegistry</code>: vendor key to dialect, <code>generic</code> when unknown</td><td>Used</td></tr>
+<tr><td>Chain of layer classes, Specification, Composite clauses, Template Method, Builder, Decorator, ServiceLoader plug-ins, format upgrader</td><td>—</td><td>Not needed now; can be added later without changing callers</td></tr>
+</table>
+</section>
+
+<!-- 14 -->
+<section class="sec" id="open"><h2>14. Open items</h2>
+<table class="t">
+<tr><th>#</th><th>Item</th><th>Proposal</th></tr>
+<tr><td>1</td><td>Tools step vendor list is hard-coded</td><td><code>GET /api/v1/catalog/dialects</code> (vendor, label, link kinds) read from the files</td></tr>
+<tr><td>2</td><td>Version pin on a tool</td><td>Optional <code>dialect: "splunk@1"</code>; empty follows the newest</td></tr>
+<tr><td>3</td><td>Golden examples in the jar</td><td>Ship them, for a before/after preview when a tool moves to a new major version</td></tr>
+<tr><td>4</td><td>Deployment push and nightly collector</td><td>Post-MVP; MVP is manual <code>environments</code> on systems</td></tr>
+</table>
+</section>
+</main>
+</div>
+
+<script>
+/*MERMAID*/
+</script>
+<script>
+(function () {
+  // dialect file tabs
+  var files = Array.prototype.slice.call(document.querySelectorAll('script.dfile'));
+  var tabs = document.getElementById('filetabs');
+  var view = document.getElementById('fileview');
+  function highlight(text) {
+    var esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return esc.split('\n').map(function (line) {
+      var m = line.match(/^(\s*-?\s*)([A-Za-z_][\w.-]*)(:)(.*)$/);
+      var hash = line.indexOf(' #');
+      if (/^\s*#/.test(line)) return '<span class="c">' + line + '</span>';
+      if (m && !/^\s*(package|public|import|@|\/\/|\*)/.test(line)) {
+        var rest = m[4], comment = '';
+        var h = rest.indexOf(' #');
+        if (h >= 0) { comment = '<span class="c">' + rest.slice(h) + '</span>'; rest = rest.slice(0, h); }
+        return m[1] + '<span class="k">' + m[2] + '</span>' + m[3] + '<span class="s">' + rest + '</span>' + comment;
+      }
+      return line;
+    }).join('\n');
+  }
+  function show(i) {
+    Array.prototype.forEach.call(tabs.children, function (b, j) { b.classList.toggle('active', i === j); });
+    view.innerHTML = highlight(files[i].textContent.replace(/^\n/, ''));
+  }
+  files.forEach(function (f, i) {
+    var b = document.createElement('button');
+    b.textContent = f.dataset.name;
+    b.onclick = function () { show(i); };
+    tabs.appendChild(b);
+  });
+  show(1);
+  document.querySelectorAll('pre[data-src]').forEach(function (pre) {
+    pre.textContent = document.getElementById(pre.dataset.src).textContent.replace(/^\n/, '');
+  });
+
+  // diagrams
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if (!window.mermaid) {
+    document.querySelectorAll('script.mmd').forEach(function (s) {
+      var pre = document.createElement('pre'); pre.className = 'yaml'; pre.textContent = s.textContent;
+      s.parentNode.insertBefore(pre, s);
+    });
+    return;
+  }
+  mermaid.initialize({
+    startOnLoad: false, securityLevel: 'loose', theme: dark ? 'dark' : 'base',
+    themeVariables: dark ? {} : { primaryColor: '#eef4ff', primaryBorderColor: '#2563eb', primaryTextColor: '#1a1d23',
+      lineColor: '#5f6775', fontFamily: 'DM Sans, Segoe UI, sans-serif', fontSize: '13px' },
+    classDiagram: { useMaxWidth: false }, flowchart: { useMaxWidth: false, htmlLabels: true }, sequence: { useMaxWidth: false }
+  });
+  var blocks = Array.prototype.slice.call(document.querySelectorAll('script.mmd'));
+  blocks.reduce(function (p, s, i) {
+    return p.then(function () {
+      var box = document.createElement('div'); box.className = 'diagram';
+      var t = document.createElement('div'); t.className = 'dtitle'; t.textContent = s.dataset.title || '';
+      var out = document.createElement('div');
+      box.appendChild(t); box.appendChild(out); s.parentNode.insertBefore(box, s);
+      return mermaid.render('mmd' + i, s.textContent.trim()).then(function (r) { out.innerHTML = r.svg; })
+        .catch(function (e) { out.className = 'err-render'; out.textContent = 'Diagram error: ' + e.message + '\n\n' + s.textContent; });
+    });
+  }, Promise.resolve());
+})();
+</script>
+</body>
+</html>

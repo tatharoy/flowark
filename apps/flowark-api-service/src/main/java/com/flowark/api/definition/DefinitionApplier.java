@@ -27,6 +27,7 @@ import com.flowark.model.enums.DefinitionKind;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.InvestigationMode;
+import com.flowark.model.enums.LinkKind;
 import com.flowark.model.enums.PlatformType;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.enums.ToolCategory;
@@ -330,7 +331,16 @@ public class DefinitionApplier {
         }
         Map<String, String> variables = convert(node.get("variables"), STRING_MAP);
         return new ToolRequest(text(node, NAME), convert(node.get("category"), ToolCategory.class), text(node, "vendor"),
-                text(node, "icon"), text(node, "searchUrlTemplate"), variables, attributes, metadata(node), urls);
+                text(node, "icon"), text(node, "searchUrlTemplate"), variables, attributes, metadata(node), urls,
+                text(node, "baseUrl"), linkKinds(node.get("links")));
+    }
+
+    private List<LinkKind> linkKinds(JsonNode node) {
+        List<LinkKind> out = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            node.forEach(n -> out.add(convert(n, LinkKind.class)));
+        }
+        return out;
     }
 
     /** Attributes name tools and environments, so they are set once everything they can point at exists. */
@@ -391,7 +401,9 @@ public class DefinitionApplier {
                 Long id = run.systems.match(node, pointer);
                 Long platformId = run.platforms.ref(node.get("platformId"), node.get("platform"), pointer + "/platform");
                 SystemRequest request = new SystemRequest(text(node, NAME), text(node, DESCRIPTION), platformId,
-                        text(node, "type"), attributes(node), dashboards(node), metadata(node));
+                        text(node, "type"), attributes(node), dashboards(node), metadata(node),
+                        refs(run.environments, node.get("environments"), pointer + "/environments"),
+                        refs(run.tools, node.get("excludedTools"), pointer + "/excludedTools"));
                 SystemDto dto = id == null ? systems.create(run.productId, request)
                         : systems.update(run.productId, id, request);
                 run.systems.register(dto.id(), dto.name());
@@ -444,7 +456,19 @@ public class DefinitionApplier {
                 run.systems.ref(c.get("to"), pointer + "/to"), convert(c.get("protocol"), Protocol.class), mode,
                 text(c, "label"), convert(c.get("request"), RequestSpec.class),
                 convert(c.get("response"), ResponseSpec.class),
-                convert(c.get("correlationMapping"), CorrelationMapping.class), convert(c.get("logHints"), LogHints.class));
+                convert(c.get("correlationMapping"), CorrelationMapping.class), convert(c.get("logHints"), LogHints.class),
+                refs(run.environments, c.get("environments"), pointer + "/environments"));
+    }
+
+    /** A list of references (ids or names) to ids; empty when the node is absent. */
+    private List<Long> refs(Registry refs, JsonNode node, String pointer) {
+        List<Long> out = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                out.add(refs.ref(node.get(i), pointer + "/" + i));
+            }
+        }
+        return out;
     }
 
     // ---- product ------------------------------------------------------------------------------------------------

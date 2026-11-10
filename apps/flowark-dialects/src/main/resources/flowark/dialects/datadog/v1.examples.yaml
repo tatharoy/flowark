@@ -1,0 +1,74 @@
+formatVersion: 1
+dialect: datadog@1
+examples:
+  - name: logs by correlation id, the identifier field is the tool-bound one (LE-13)
+    kind: log_search
+    tool: { address: "https://app.datadoghq.eu" }
+    fields:
+      - { name: service, value: payment-service, role: service }
+      - { name: env, value: prod, role: environment_tag }
+    identifier: { role: correlation_id, field: "@correlationId", value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service:"payment-service" env:"prod" @correlationId:"corr-abc-123"'
+      url: "https://app.datadoghq.eu/logs?query=service%3A%22payment-service%22%20env%3A%22prod%22%20%40correlationId%3A%22corr-abc-123%22&from_ts=1794218400000&to_ts=1794222000000"
+
+  - name: errors only uses the Datadog status field
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://app.datadoghq.eu" }
+    fields: [ { name: service, value: payment-service, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service:"payment-service" status:"error"'
+
+  - name: service health page
+    kind: service
+    environment: prod
+    tool: { address: "https://app.datadoghq.eu" }
+    fields: [ { name: service, value: payment-service, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service payment-service'
+      url: "https://app.datadoghq.eu/apm/services/payment-service?env=prod&start=1794218400000&end=1794222000000"
+
+  - name: service health needs a field with the role service (LE-33)
+    kind: service
+    tool: { address: "https://app.datadoghq.eu" }
+    fields: [ { name: env, value: prod, role: environment_tag } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect: { missing: NEEDS_ATTRIBUTES }
+
+  - name: a trace needs an identifier
+    kind: trace
+    tool: { address: "https://app.datadoghq.eu" }
+    fields: [ { name: service, value: payment-service, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect: { missing: IDENTIFIER_REQUIRED }
+
+  - name: trace search keeps only service and environment fields
+    kind: trace
+    tool: { address: "https://app.datadoghq.eu" }
+    fields:
+      - { name: service, value: payment-service, role: service }
+      - { name: kubernetes.cluster, value: aks-prod-weu, role: cluster }
+    identifier: { role: correlation_id, field: "@correlationId", value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service:"payment-service" @correlationId:"corr-abc-123"'
+      url: "https://app.datadoghq.eu/apm/traces?query=service%3A%22payment-service%22%20%40correlationId%3A%22corr-abc-123%22&start=1794218400000&end=1794222000000"
+
+  - name: problems page for two services (LE-54)
+    kind: problems
+    tool: { address: "https://app.datadoghq.eu" }
+    services: [payment-service, payment-api]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'problems for payment-service, payment-api'
+      url: "https://app.datadoghq.eu/monitors/manage?q=status%3Aalert%20service%3A%28payment-service%20OR%20payment-api%29"
+
+  - name: problems page needs services (LE-55)
+    kind: problems
+    tool: { address: "https://app.datadoghq.eu" }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect: { missing: NEEDS_ATTRIBUTES }

@@ -1,0 +1,111 @@
+formatVersion: 1
+dialect: splunk@1
+examples:
+  - name: log search by correlation id with environment, platform and system fields
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields:
+      - { name: index, value: payments, role: index }
+      - { name: env, value: prod, role: environment_tag }
+      - { name: kubernetes.cluster, value: aks-prod-weu, role: cluster }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments" env="prod" kubernetes.cluster="aks-prod-weu" correlationId="corr-abc-123"'
+      url: "https://splunk.example.com/en-US/app/search/search?q=search%20index%3D%22payments%22%20env%3D%22prod%22%20kubernetes.cluster%3D%22aks-prod-weu%22%20correlationId%3D%22corr-abc-123%22&earliest=2026-11-09T10%3A00%3A00Z&latest=2026-11-09T11%3A00%3A00Z"
+
+  - name: no identifier, the fields and the time window only (LE-03)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: index, value: payments, role: index } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments"'
+
+  - name: identifier only, the index is kept per system (LE-09)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    sources: { index: [payments, orders] }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search (index="payments" OR index="orders") correlationId="corr-abc-123"'
+
+  - name: errors only adds the level clause before the identifier (LE-47)
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: index, value: payments, role: index } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments" level="ERROR" correlationId="corr-abc-123"'
+
+  - name: the error field comes from attributes when one has the role level (LE-48)
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: severity, value: error, role: level } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search severity="error"'
+
+  - name: several error values are searched together (LE-49)
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: level, value: ERROR, role: level }, { name: level, value: FATAL, role: level } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search (level="ERROR" OR level="FATAL")'
+
+  - name: the level field is left out when errors only is off (LE-50)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: level, value: ERROR, role: level }, { name: index, value: payments, role: index } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="payments"'
+
+  - name: one search over three systems, shared fields once (LE-51)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    shared: [ { name: index, value: prod_payments, role: index } ]
+    systems:
+      - [ { name: app, value: api-gateway }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+      - [ { name: app, value: payment-api }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+      - [ { name: app, value: notification-service }, { name: kubernetes.cluster, value: aks-prod-weu } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="prod_payments" kubernetes.cluster="aks-prod-weu" (app="api-gateway" OR app="payment-api" OR app="notification-service")'
+
+  - name: a system group with several own fields is wrapped (LE-51)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    shared: [ { name: index, value: prod_payments, role: index } ]
+    systems:
+      - [ { name: app, value: api-gateway }, { name: kubernetes.namespace, value: gateway } ]
+      - [ { name: app, value: payment-api } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search index="prod_payments" ((app="api-gateway" kubernetes.namespace="gateway") OR app="payment-api")'
+
+  - name: quotes inside a value are escaped (LE-46)
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields: [ { name: text, value: 'say "hi"' } ]
+    identifier: { role: correlation_id, field: correlationId, value: c-1 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'search text="say \"hi\"" correlationId="c-1"'
+
+  - name: a tool with no address in the environment has no link (LE-36)
+    kind: log_search
+    tool: { }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect: { missing: NO_ADDRESS_IN_ENVIRONMENT }
+
+  - name: health is not offered by this dialect (LE-35)
+    kind: service
+    tool: { address: "https://splunk.example.com" }
+    expect: { missing: KIND_NOT_SUPPORTED }
