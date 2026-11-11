@@ -41,5 +41,19 @@ public record PlatformDto(
         Map<String, Object> metadata,
         @Schema(description = "Creation time (UTC).",
                 example = "2026-11-05T10:15:30Z")
-        Instant createdAt) {
+        Instant createdAt,
+        @Schema(description = "Organization that owns the platform.",
+                example = "1")
+        Long organizationId,
+        @Schema(description = "Set when the platform is private to one product (only that product sees it); "
+                + "empty for a platform shared by the organization.",
+                example = "1")
+        Long ownerProductId,
+        @Schema(description = "Products that use the platform: the owner for a private platform, the products that "
+                + "chose it for a shared one.",
+                example = "[1, 2]")
+        List<Long> productIds,
+        @Schema(description = "The calling product's own attribute entries for a shared platform; empty otherwise. "
+                + "They win over the platform's entries by field name.")
+        List<AttributeEntry> productAttributes) {
 }

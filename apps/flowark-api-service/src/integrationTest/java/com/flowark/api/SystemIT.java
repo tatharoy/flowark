@@ -148,6 +148,25 @@ class SystemIT extends AbstractApiIT {
     }
 
     @Test
+    void shouldFilterSystemsByTeamExactlyAndCaseInsensitively() throws Exception {
+        postJson(base, request("Payment Service", "application")).andExpect(status().isCreated());
+        postJson(base, new SystemRequest("Ledger", null, aks, "application", null, null,
+                Map.of("owner", "Finance Core"))).andExpect(status().isCreated());
+        system(productId, "No Team", "database", null, aks);
+        mvc.perform(get(base).param("team", "payments"))
+                .andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].name", is("Payment Service")));
+        mvc.perform(get(base).param("team", "finance CORE"))
+                .andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].name", is("Ledger")));
+        mvc.perform(get(base).param("team", "pay")).andExpect(jsonPath("$.totalElements", is(0)));
+        mvc.perform(get(base).param("team", "payments").param("type", "database"))
+                .andExpect(jsonPath("$.totalElements", is(0)));
+        mvc.perform(get(base).param("team", "%")).andExpect(jsonPath("$.totalElements", is(0)));
+        mvc.perform(get(base)).andExpect(jsonPath("$.totalElements", is(3)));
+    }
+
+    @Test
     void shouldTreatAPlatformWithoutEnvironmentsAsAvailableEverywhere() throws Exception {
         long everywhere = platform(productId, "Everywhere");
         long sys = system(productId, "Anywhere", "application", null, everywhere);

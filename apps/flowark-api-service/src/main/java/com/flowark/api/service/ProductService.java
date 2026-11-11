@@ -6,7 +6,11 @@ import com.flowark.api.catalog.EnvironmentCatalog;
 import com.flowark.api.domain.repository.ProductRepository;
 import com.flowark.api.domain.repository.ProductSettingsRepository;
 import com.flowark.api.domain.repository.SystemRepository;
-import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.catalog.ToolCatalog;
+import com.flowark.api.domain.model.Environment;
+import com.flowark.api.domain.model.Tool;
+import com.flowark.api.domain.repository.ProductEnvironmentLinkRepository;
+import com.flowark.api.domain.repository.ProductToolLinkRepository;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
@@ -26,19 +30,26 @@ public class ProductService {
 
     private final ProductRepository products;
     private final EnvironmentCatalog environments;
-    private final ToolRepository tools;
+    private final ToolCatalog tools;
+    private final OrganizationService organizations;
+    private final ProductEnvironmentLinkRepository environmentLinks;
+    private final ProductToolLinkRepository toolLinks;
     private final SystemRepository systems;
     private final WorkflowRepository workflows;
     private final ProductSettingsRepository settings;
     private final AttributeSupport attributes;
     private final DtoMapper mapper;
 
-    public ProductService(ProductRepository products, EnvironmentCatalog environments, ToolRepository tools,
-                          SystemRepository systems, WorkflowRepository workflows,
+    public ProductService(ProductRepository products, EnvironmentCatalog environments, ToolCatalog tools,
+                          OrganizationService organizations, ProductEnvironmentLinkRepository environmentLinks,
+                          ProductToolLinkRepository toolLinks, SystemRepository systems, WorkflowRepository workflows,
                           ProductSettingsRepository settings, AttributeSupport attributes, DtoMapper mapper) {
         this.products = products;
         this.environments = environments;
         this.tools = tools;
+        this.organizations = organizations;
+        this.environmentLinks = environmentLinks;
+        this.toolLinks = toolLinks;
         this.systems = systems;
         this.workflows = workflows;
         this.settings = settings;
@@ -54,12 +65,33 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductDto> list() {
-        return products.findAll(Sort.by("name")).stream().map(mapper::toDto).toList();
+        return list(null);
+    }
+
+    /** All products, or those of one organization, by name. */
+    @Transactional(readOnly = true)
+    public List<ProductDto> list(Long organizationId) {
+        if (organizationId != null) {
+            organizations.require(organizationId);
+            return products.findByOrganizationIdOrderByNameAsc(organizationId).stream().map(this::toDto).toList();
+        }
+        return products.findAll(Sort.by("name")).stream().map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
     public ProductDto get(Long id) {
-        return mapper.toDto(require(id));
+        return toDto(require(id));
+    }
+
+    /** The organization of a product (every product has one). */
+    @Transactional(readOnly = true)
+    public Long organizationOf(Long productId) {
+        return require(productId).getOrganizationId();
+    }
+
+    private ProductDto toDto(Product p) {
+        return mapper.toDto(p, environments.list(p.getId()).stream().map(Environment::getId).toList(),
+                tools.list(p.getId()).stream().map(Tool::getId).toList());
     }
 
     public ProductDto create(ProductRequest request) {
@@ -71,6 +103,7 @@ public class ProductService {
             throw new ConflictException("A product named '" + name + "' already exists");
         }
         Product product = new Product();
+        product.setOrganizationId(organizations.forNewProduct(request.organizationId()).getId());
         product.setName(name);
         product.setDescription(TextSanitizer.clean(request.description()));
         if (request.investigationModeDefault() != null) {
@@ -81,7 +114,7 @@ public class ProductService {
         ProductSettings defaults = new ProductSettings();
         defaults.setProductId(saved.getId());
         settings.save(defaults);
-        return mapper.toDto(saved);
+        return toDto(saved);
     }
 
     public ProductDto update(Long id, ProductRequest request) {
@@ -95,10 +128,10 @@ public class ProductService {
         }
         if (request.defaultEnvironmentId() != null
                 && environments.find(id, request.defaultEnvironmentId()).isEmpty()) {
-            throw new BadRequestException("Default environment does not belong to this product");
+            throw new BadRequestException("Default environment is not used by this product");
         }
-        if (request.defaultToolId() != null && tools.findByIdAndProductId(request.defaultToolId(), id).isEmpty()) {
-            throw new BadRequestException("Default tool does not belong to this product");
+        if (request.defaultToolId() != null && tools.find(id, request.defaultToolId()).isEmpty()) {
+            throw new BadRequestException("Default tool is not used by this product");
         }
         product.setName(name);
         product.setDescription(TextSanitizer.clean(request.description()));
@@ -110,7 +143,7 @@ public class ProductService {
         product.setAttributes(attributes.store(attributes.normalize(id, request.attributes(), null)));
         product.setDashboards(attributes.store(attributes.normalizeDashboards(id, request.dashboards(), null)));
         product.setMetadata(mapper.writeMetadata(request.metadata()));
-        return mapper.toDto(products.save(product));
+        return toDto(products.save(product));
     }
 
     public void delete(Long id) {
@@ -118,6 +151,8 @@ public class ProductService {
         if (systems.existsByProductId(id) || workflows.existsByProductId(id)) {
             throw new ConflictException("Product still has systems or workflows; remove them first");
         }
+        environmentLinks.deleteAll(environmentLinks.findByProductId(id));
+        toolLinks.deleteAll(toolLinks.findByProductId(id));
         products.delete(product);
         products.flush();
     }

@@ -434,7 +434,7 @@ class LinkingIT extends AbstractApiIT {
         long foreign = tool(other, "Foreign", ToolCategory.LOGGING, "splunk", otherEnv, "https://f.example.com");
         postJson("/api/v1/products/" + productId + "/systems", new SystemRequest("Bad Exclusion", null, aks,
                 "application", List.of(), null, null, null, List.of(foreign))).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString("does not belong to this product")));
+                .andExpect(jsonPath("$.message", containsString("is not used by this product")));
     }
 
     // ---------------------------------------------------------------------------------------------- callers (LE-28..29)

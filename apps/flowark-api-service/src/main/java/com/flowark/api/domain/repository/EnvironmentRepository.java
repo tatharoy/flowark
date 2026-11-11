@@ -4,17 +4,24 @@ import com.flowark.api.domain.model.Environment;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface EnvironmentRepository extends JpaRepository<Environment, Long> {
 
     /** Environments in the order they were created (typically dev, staging, production). */
-    List<Environment> findByProductIdOrderByIdAsc(Long productId);
+    List<Environment> findByOrganizationIdOrderByIdAsc(Long organizationId);
 
-    Optional<Environment> findByIdAndProductId(Long id, Long productId);
+    Optional<Environment> findByIdAndOrganizationId(Long id, Long organizationId);
 
-    Optional<Environment> findByProductIdAndNameIgnoreCase(Long productId, String name);
+    Optional<Environment> findByOrganizationIdAndNameIgnoreCase(Long organizationId, String name);
 
-    boolean existsByProductIdAndNameIgnoreCase(Long productId, String name);
+    boolean existsByOrganizationIdAndNameIgnoreCaseAndIdNot(Long organizationId, String name, Long id);
 
-    boolean existsByProductIdAndNameIgnoreCaseAndIdNot(Long productId, String name, Long id);
+    long countByOrganizationId(Long organizationId);
+
+    /** The environments a product uses, in creation order. */
+    @Query("select e from Environment e where e.id in "
+            + "(select pe.environmentId from ProductEnvironment pe where pe.productId = :productId) order by e.id")
+    List<Environment> usedBy(@Param("productId") Long productId);
 }

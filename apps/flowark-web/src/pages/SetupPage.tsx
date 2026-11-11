@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useCompleteSetup, useEnvironments, useEssentialSettings, usePlatforms, useSaveSetupStep, useSetupState, useSystems, useTools,
+  useWorkflows,
 } from '../api/hooks';
 import type { SetupData } from '../api/types';
 import { ErrorAlert, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useProduct } from '../product';
-import { rowsFromAttributes, StepAttributes } from './setup/StepAttributes';
+import { rowsFromAttributes } from './setup/StepAttributes';
 import { StepLoad } from './setup/StepLoad';
 import { StepProduct } from './setup/StepProduct';
 import { StepTools } from './setup/StepTools';
 
 export { VENDORS } from './setup/StepTools';
 
-const STEPS = ['Load', 'Product', 'Mode', 'Tools', 'Attributes', 'Summary'];
+// Attribute entries are set from the separate Attributes & Tools page, not in the wizard.
+const STEPS = ['Load', 'Product', 'Mode', 'Tools', 'Summary'];
 const LAST_STEP = STEPS.length;
 
 function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => void; onSave: () => void; onNext: () => void; saved: boolean; saving: boolean }) {
@@ -68,6 +70,7 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
   const tools = useTools(productId).data ?? [];
   const platforms = usePlatforms(productId).data ?? [];
   const systems = useSystems(productId, { size: 1 }).data;
+  const workflows = useWorkflows(productId).data?.totalElements ?? 0;
   const teams = useEssentialSettings(productId).data?.teams ?? [];
   const fieldCount = rowsFromAttributes(product.attributes).length;
 
@@ -78,9 +81,10 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
       const missing = envs.filter((e) => !t.baseUrl && !(t.environments ?? []).some((u) => u.environmentId === e.id));
       return missing.length ? [{ ok: false, text: `${t.name} has no address for ${missing.map((e) => e.name).join(', ')}`, step: 4 }] : [];
     }),
-    { ok: fieldCount > 0, text: fieldCount > 0 ? `${fieldCount} log field(s) confirmed` : 'No log fields yet. Links will search free text instead of the identifier field.', step: 5 },
-    { ok: platforms.length > 0, text: `${platforms.length} platform(s) defined`, to: '/platforms' },
+    { ok: fieldCount > 0, text: fieldCount > 0 ? `${fieldCount} log field(s) confirmed` : 'No log fields yet. Links will search free text instead of the identifier field.', to: '/attributes' },
+    { ok: platforms.length > 0, text: `${platforms.length} platform(s) in use`, to: '/platforms' },
     { ok: (systems?.totalElements ?? 0) > 0, text: `${systems?.totalElements ?? 0} system(s) in the inventory`, to: '/systems' },
+    { ok: true, text: workflows > 0 ? `${workflows} workflow(s) defined` : 'No workflows yet (optional). Investigations by identifier or system still work.', to: '/workflows' },
   ];
 
   return (
@@ -88,9 +92,9 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
       <div className="card">
         <h2 className="big">Review your setup</h2>
         <p className="lead" style={{ margin: 0 }}>
-          Setup covers the whole product. Once it is done, add your <Link to="/platforms">platforms</Link> and{' '}
-          <Link to="/systems">systems</Link>, then define the <Link to="/workflows">workflows</Link> that connect them. Use Edit on
-          any card to go back to that step.
+          Setup covers the product, its environments and its tools. Next, add your <Link to="/platforms">platforms</Link>,
+          then <Link to="/systems">systems</Link>, then (optional) <Link to="/workflows">workflows</Link>: each page takes a
+          form or JSON. A whole product, all of these included, can also be loaded as one JSON in step 1.
         </p>
       </div>
       <div className="grid-2">
@@ -99,7 +103,6 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
           <Row label="Name">{data.productName}</Row>
                     <Row label="Environments">{envs.map((e) => e.label || e.name).join(', ') || 'None'}</Row>
           <Row label="Teams">{teams.join(', ') || 'None'}</Row>
-          <Row label="Platforms">{platforms.length}</Row>
         </div>
         <div className="card">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Mode</h2><button className="link-btn" onClick={() => onEdit(3)}>Edit</button></div>
@@ -113,9 +116,17 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
           {tools.map((t) => <Row key={t.id} label={t.name}><span className="mono">{t.baseUrl ?? (t.environments ?? [])[0]?.baseUrl ?? ''}</span></Row>)}
         </div>
         <div className="card">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Attributes</h2><button className="link-btn" onClick={() => onEdit(5)}>Edit</button></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Attributes</h2><Link className="link-btn" to="/attributes">Open</Link></div>
           <Row label="Product fields">{fieldCount}</Row>
+        </div>
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Next: platforms and systems</h2><Link className="link-btn" to="/platforms">Open</Link></div>
+          <Row label="Platforms">{platforms.length} ({platforms.filter((x) => x.ownerProductId != null).length} private)</Row>
           <Row label="Systems">{systems?.totalElements ?? 0}</Row>
+        </div>
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Next: workflows <span className="badge">optional</span></h2><Link className="link-btn" to="/workflows">Open</Link></div>
+          <Row label="Workflows">{workflows}</Row>
         </div>
       </div>
       <div className="card">
@@ -155,7 +166,7 @@ export function SetupPage() {
     if (state.data && !data) {
       setData({ ...state.data.data, tools: state.data.data.tools ?? [] });
       // a wizard that was never started opens on the Load step; otherwise on the step reached
-      setStep(Math.min(Math.max(state.data.currentStep, 1), LAST_STEP));
+      setStep(state.data.completed ? LAST_STEP : Math.min(Math.max(state.data.currentStep, 1), LAST_STEP));
     }
   }, [state.data, data]);
 
@@ -221,15 +232,10 @@ export function SetupPage() {
         <StepTools
           onBack={() => go(3)}
           saving={save.isPending}
-          onSaved={(selections, advance) => {
-            const d = { ...data, tools: selections };
-            setData(d);
-            persist(advance ? 5 : null, d);
-          }}
+          onSaved={(advance) => persist(advance ? 5 : null)}
         />
       )}
-      {step === 5 && <StepAttributes onBack={() => go(4)} onNext={() => persist(6)} />}
-      {step === 6 && <StepSummary data={data} onEdit={go} onBack={() => go(5)} />}
+      {step === 5 && <StepSummary data={data} onEdit={go} onBack={() => go(4)} />}
     </div>
   );
 }

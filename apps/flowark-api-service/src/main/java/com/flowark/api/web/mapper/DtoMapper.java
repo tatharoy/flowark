@@ -73,33 +73,38 @@ public class DtoMapper {
         return value == null ? null : value.toInstant(ZoneOffset.UTC);
     }
 
-    public ProductDto toDto(Product p) {
+    public ProductDto toDto(Product p, List<Long> environmentIds, List<Long> toolIds) {
         return new ProductDto(p.getId(), p.getName(), p.getDescription(), p.getDefaultEnvironmentId(),
                 p.getDefaultToolId(), mode(p.getInvestigationModeDefault()), p.isSetupCompleted(),
                 attributes(p.getAttributes()), dashboards(p.getDashboards()), metadata(p.getMetadata()),
-                instant(p.getCreatedAt()), instant(p.getUpdatedAt()));
+                instant(p.getCreatedAt()), instant(p.getUpdatedAt()), p.getOrganizationId(), environmentIds, toolIds);
     }
 
     private static InvestigationMode mode(String value) {
         return InvestigationMode.valueOf(value.toUpperCase(Locale.ROOT));
     }
 
-    public EnvironmentDto toDto(Environment e) {
+    public EnvironmentDto toDto(Environment e, List<Long> productIds) {
         return new EnvironmentDto(e.getId(), e.getName(), e.getLabel(), e.isMultiRegion(), attributes(e.getAttributes()),
-                metadata(e.getMetadata()));
+                metadata(e.getMetadata()), e.getOrganizationId(), productIds);
     }
 
-    public ToolDto toDto(Tool t) {
+    public ToolDto toDto(Tool t, List<Long> productIds) {
         List<ToolEnvironmentDto> environments = t.getEnvironments().stream()
                 .map(te -> new ToolEnvironmentDto(te.getEnvironmentId(), te.getBaseUrl()))
                 .sorted(Comparator.comparing(ToolEnvironmentDto::environmentId))
                 .toList();
         return new ToolDto(t.getId(), t.getName(), t.getCategory(), t.getVendor(), t.getIcon(),
                 t.getSearchUrlTemplate(), json.read(t.getVariables(), STRING_MAP), attributes(t.getAttributes()),
-                metadata(t.getMetadata()), environments, t.getBaseUrl(), links(t.getLinks()));
+                metadata(t.getMetadata()), environments, t.getBaseUrl(), links(t.getLinks()), t.getOrganizationId(),
+                productIds);
     }
 
     public PlatformDto toDto(Platform p) {
+        return toDto(p, p.getOwnerProductId() == null ? List.of() : List.of(p.getOwnerProductId()), List.of());
+    }
+
+    public PlatformDto toDto(Platform p, List<Long> productIds, List<AttributeEntry> productAttributes) {
         List<Location> locations = json.read(p.getLocations(), LOCATIONS);
         return new PlatformDto(p.getId(), p.getName(), p.getDescription(),
                 DeploymentModel.valueOf(p.getDeploymentModel().toUpperCase(Locale.ROOT).replace('-', '_')),
@@ -107,7 +112,8 @@ public class DtoMapper {
                 locations == null ? List.of() : locations,
                 p.getType() == null ? null : PlatformType.valueOf(p.getType().toUpperCase(Locale.ROOT)),
                 environmentIds(p), attributes(p.getAttributes()), dashboards(p.getDashboards()),
-                metadata(p.getMetadata()), instant(p.getCreatedAt()));
+                metadata(p.getMetadata()), instant(p.getCreatedAt()), p.getOrganizationId(), p.getOwnerProductId(),
+                productIds, productAttributes);
     }
 
     /** Environments a platform exists in, as stored; empty means all of the product's environments. */

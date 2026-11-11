@@ -62,7 +62,8 @@ public class OpenApiConfig {
             * Collections that can grow (systems, workflows) are paged with the optional \
             `page`, `size` (max 200) and `sort` query parameters. Others return a plain list.
             * Every error has the same shape, see the `ErrorResponse` schema. No stack traces are ever returned.
-            * Names are unique within their product and compared case-insensitively. HTML tags in text are removed.
+            * Environments and tools belong to an organization and are shared by its products; other names are \
+            unique within their product. Names are compared case-insensitively. HTML tags in text are removed.
             * The API has no authentication in this release; run it on a trusted network.
             """;
 
@@ -79,10 +80,15 @@ public class OpenApiConfig {
                 .tags(List.of(
                         tag("Investigations", "The core feature: turn an identifier, workflow or system into deep "
                                 + "links or a health table."),
-                        tag("Products", "A product is the top-level container for everything else."),
-                        tag("Environments", "Deployment stages such as dev, staging and production."),
-                        tag("Tools", "Monitoring and logging tools that investigation links open. Each tool has a "
-                                + "base URL per environment."),
+                        tag("Organizations", "The company or unit that runs Flowark. It owns the environments and "
+                                + "tools; each of its products chooses the ones it uses."),
+                        tag("Products", "A product belongs to one organization and holds its platforms, systems, "
+                                + "workflows and settings, plus the organization environments and tools it uses."),
+                        tag("Environments", "Deployment stages such as dev, staging and production, defined once per "
+                                + "organization. The product paths list and change the ones a product uses."),
+                        tag("Tools", "Monitoring and logging tools that investigation links open, defined once per "
+                                + "organization with a base URL per environment. The product paths list and change "
+                                + "the ones a product uses."),
                         tag("Platforms", "Where systems run: cloud clusters, SaaS services and on-premise "
                                 + "installations, with their locations, environments, attributes and dashboards."),
                         tag("Systems", "The inventory of applications, databases, brokers and other components, each "
@@ -179,6 +185,7 @@ public class OpenApiConfig {
 
     private static final Map<String, String[]> PARAMETERS = Map.ofEntries(
             Map.entry("productId", new String[] {"Product the request applies to.", "1"}),
+            Map.entry("organizationId", new String[] {"Organization the request applies to.", "1"}),
             Map.entry("page", new String[] {"Zero-based page index. Optional, default 0.", "0"}),
             Map.entry("size", new String[] {"Page size. Optional, default 20, maximum 200.", "20"}),
             Map.entry("sort", new String[] {"Optional sort as `property,direction`, for example `name,desc`. "

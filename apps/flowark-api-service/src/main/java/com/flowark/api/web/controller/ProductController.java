@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -35,10 +36,11 @@ public class ProductController {
 
     @GetMapping
     @Operation(operationId = "listProducts", summary = "List products",
-            description = "Returns all products ordered by name. There are few products, so the list is not "
-                    + "paged and takes no parameters.\n\nExample: `GET /api/v1/products`")
-    public List<ProductDto> list() {
-        return service.list();
+            description = "Returns all products ordered by name, or only those of one organization with "
+                    + "`organizationId`. Not paged.\n\nExample: `GET /api/v1/products?organizationId=1`")
+    @Errors(404)
+    public List<ProductDto> list(@RequestParam(required = false) Long organizationId) {
+        return service.list(organizationId);
     }
 
     @GetMapping("/{id}")
@@ -53,9 +55,10 @@ public class ProductController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createProduct", summary = "Create a product",
-            description = "Creates a product, the container for environments, tools, systems, workflows and "
-                    + "settings. The name must be unique (case-insensitive). Default settings are created "
-                    + "automatically. Start here when setting up Flowark.",
+            description = "Creates a product in an organization (`organizationId`; optional while the deployment "
+                    + "has at most one organization). The product holds platforms, systems, workflows and settings "
+                    + "and uses some of the organization's environments and tools. The name must be unique "
+                    + "(case-insensitive). Default settings are created automatically.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     examples = @ExampleObject(name = "New product", value = ApiExamples.PRODUCT_CREATE))))

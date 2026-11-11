@@ -50,7 +50,8 @@ public class SystemController {
     @Operation(operationId = "searchSystems", summary = "Search and list systems",
             description = "Returns a page of systems. All parameters are optional and can be combined: `q` matches "
                     + "part of the name case-insensitively, `type` filters by system type (for example "
-                    + "`application`), `platformId` keeps systems on that platform and `environmentId` keeps "
+                    + "`application`), `platformId` keeps systems on that platform, `team` keeps the systems owned by that team "
+                    + "(the `owner` metadata, exact name, case-insensitive) and `environmentId` keeps "
                     + "systems whose platform exists in that environment. Sortable properties: `name`, `type`, "
                     + "`createdAt`.\n\n"
                     + "Example: `GET /api/v1/products/1/systems?q=pay&type=application&environmentId=3`")
@@ -60,10 +61,11 @@ public class SystemController {
                                           @RequestParam(required = false) String type,
                                           @RequestParam(required = false) Long environmentId,
                                           @RequestParam(required = false) Long platformId,
+                                          @RequestParam(required = false) String team,
                                           @ParameterObject
                                           @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
                                           Pageable pageable) {
-        return service.search(productId, q, type, environmentId, platformId,
+        return service.search(productId, q, type, environmentId, platformId, team,
                 Sorts.allow(pageable, Set.of("name", "type", "createdAt")));
     }
 

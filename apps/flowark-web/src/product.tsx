@@ -61,5 +61,8 @@ export function useProduct(): ProductContextValue {
   return value;
 }
 
+/** Like useProduct, but null before any product exists (the bootstrap screen). */
+export const useOptionalProduct = (): ProductContextValue | null => useContext(ProductContext);
+
 export const ProductTestProvider = ProductContext.Provider;
 export type { ProductContextValue };

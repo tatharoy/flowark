@@ -8,7 +8,9 @@ import { DashboardsEditor, cleanDashboards } from '../components/DashboardsEdito
 import { MetadataEditor, SYSTEM_METADATA_KEYS } from '../components/MetadataEditor';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
-import { RowActions } from '../components/ui';
+import { useConfirm } from '../components/ConfirmDialog';
+import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { useProduct } from '../product';
 
 export const SYSTEM_TYPES = ['application', 'database', 'messaging', 'integration', 'cache', 'gateway', 'external', 'other'];
@@ -86,7 +88,16 @@ function SystemForm({ initial, onDone }: { initial?: SystemDto; onDone: () => vo
         <Field label="Platform">
           <select value={d.platformId} onChange={(e) => set({ platformId: e.target.value ? Number(e.target.value) : '' })}>
             <option value="">— select —</option>
-            {platforms.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {platforms.some((p) => p.ownerProductId != null) ? (
+              <>
+                <optgroup label="Organization">
+                  {platforms.filter((p) => p.ownerProductId == null).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </optgroup>
+                <optgroup label="This product only">
+                  {platforms.filter((p) => p.ownerProductId != null).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </optgroup>
+              </>
+            ) : platforms.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
         <Field label="Type">
@@ -99,10 +110,15 @@ function SystemForm({ initial, onDone }: { initial?: SystemDto; onDone: () => vo
         <fieldset className="card soft" style={{ margin: 0 }}>
           <legend className="small"><strong>Deployed in</strong></legend>
           <p className="muted small" style={{ margin: '0 0 6px' }}>
-            Leave all unticked when the system is deployed wherever its platform is. Tick environments only to narrow it, for
+            All means wherever its platform is. Untick it and tick environments only to narrow it, for
             example a new service that is not in production yet.
           </p>
           <div className="row">
+            <label className="inline-check">
+              <input type="checkbox" checked={d.environmentIds.length === 0} aria-label="Deployed in all"
+                onChange={(ev) => { if (ev.target.checked) set({ environmentIds: [] }); }} />
+              <strong>All</strong>
+            </label>
             {(platform?.environmentIds?.length ? environments.filter((e) => platform.environmentIds!.includes(e.id)) : environments).map((e) => (
               <label key={e.id} className="inline-check">
                 <input type="checkbox" checked={d.environmentIds.includes(e.id)} aria-label={`Deployed in ${e.label || e.name}`}
@@ -165,18 +181,22 @@ export function SystemsPage() {
   const [q, setQ] = useState('');
   const [platformId, setPlatformId] = useState('');
   const [type, setType] = useState('');
+  const [team, setTeam] = useState('');
   const filter = useMemo(
-    () => ({ q: q || undefined, platformId: platformId ? Number(platformId) : undefined, type: type || undefined }),
-    [q, platformId, type],
+    () => ({ q: q || undefined, platformId: platformId ? Number(platformId) : undefined, type: type || undefined, team: team || undefined }),
+    [q, platformId, type, team],
   );
   const systems = useSystems(productId, filter);
   const platforms = usePlatforms(productId);
   const environments = useEnvironments(productId);
   const remove = useDeleteSystem(productId);
+  const confirm = useConfirm();
   const [editing, setEditing] = useState<SystemDto | 'new' | null>(null);
+  const [jsonOf, setJsonOf] = useState<{ id: number; name: string } | 'upload' | null>(null);
   const tools = useTools(productId).data ?? [];
   const known = useSystems(productId, {}).data?.content ?? [];
   const typeOptions = [...new Set([...SYSTEM_TYPES, ...known.map((k) => k.type)])];
+  const teamOptions = [...new Set(known.map((k) => String(k.metadata?.owner ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const [openMeta, setOpenMeta] = useState<number | null>(null);
   const toolNames = (s: SystemDto) => {
     const ids = [...new Set((s.attributes ?? []).map((a) => a.toolId).filter((x): x is number => !!x))];
@@ -187,9 +207,16 @@ export function SystemsPage() {
   return (
     <div>
       <PageHead title="Systems">
-        <button className="primary" onClick={() => setEditing('new')}>+ Add system</button>
+        <AddChoice onManual={() => { setJsonOf(null); setEditing('new'); }} onJson={() => { setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
       {editing && <SystemForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
+      {jsonOf === 'upload' && (
+        <JsonUploadCard kind="system" schemaDef="system" scopeNote="All of this product's systems" base={`/products/${productId}/systems`} scope={['product', productId]}
+          onDone={() => setJsonOf(null)} />
+      )}
+      {jsonOf && jsonOf !== 'upload' && (
+        <JsonItemEditor key={jsonOf.id} kind="system" schemaDef="system" name={jsonOf.name} id={jsonOf.id} base={`/products/${productId}/systems`} scope={['product', productId]} onDone={() => setJsonOf(null)} />
+      )}
       <div className="card">
         <div className="row" style={{ marginBottom: 12 }}>
           <input aria-label="Search systems" placeholder="Search systems…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} />
@@ -200,6 +227,10 @@ export function SystemsPage() {
           <select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)} style={{ maxWidth: 180 }}>
             <option value="">All types</option>
             {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select aria-label="Filter by team" value={team} onChange={(e) => setTeam(e.target.value)} style={{ maxWidth: 180 }}>
+            <option value="">All teams</option>
+            {[...new Set([...teamOptions, ...(team ? [team] : [])])].map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           <span className="muted small">{systems.data?.totalElements ?? 0} systems</span>
         </div>
@@ -238,7 +269,8 @@ export function SystemsPage() {
                         )}
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <RowActions name={s.name} onEdit={() => setEditing(s)} onRemove={() => { if (window.confirm(`Remove ${s.name}?`)) remove.mutate(s.id); }} />
+                        <IconButton icon="code" label="Edit as JSON" title={`Edit ${s.name} as JSON`} onClick={() => { setEditing(null); setJsonOf({ id: s.id, name: s.name }); }} />
+                        <RowActions name={s.name} onEdit={() => { setJsonOf(null); setEditing(s); }} onRemove={async () => { if (await confirm({ title: `Delete ${s.name}?`, body: 'The system is removed from the inventory. A system that is in a workflow cannot be deleted.', confirmLabel: 'Delete system', danger: true })) remove.mutate(s.id); }} />
                       </td>
                     </tr>
                     {openMeta === s.id && (

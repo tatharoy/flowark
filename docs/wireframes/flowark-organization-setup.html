@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: Organization setup (design review)</title>
+<style>
+:root {
+  --bg: #f7f8fa; --surface: #fff; --surface-alt: #f0f2f5; --border: #e2e5ea;
+  --fg: #1a1d23; --fg-secondary: #5f6775; --fg-tertiary: #8b919d;
+  --accent: #2563eb; --accent-light: #dbeafe; --accent-hover: #1d4ed8;
+  --success: #16a34a; --success-light: #dcfce7; --warning: #d97706; --warning-light: #fef3c7;
+  --error: #dc2626; --error-light: #fee2e2; --nav-bg: #111827; --nav-fg: #e5e7eb;
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --radius: 10px; --radius-sm: 6px; --shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface-alt: #22252f; --border: #2d3140;
+    --fg: #e8eaf0; --fg-secondary: #9ca3b0; --fg-tertiary: #6b7280;
+    --accent: #60a5fa; --accent-light: #1e3a5f; --accent-hover: #93bbfd;
+    --success: #4ade80; --success-light: #14532d; --warning: #fbbf24; --warning-light: #422006;
+    --error: #f87171; --error-light: #450a0a; --nav-bg: #0a0c12; --nav-fg: #9ca3af;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); line-height: 1.5; font-size: 14px; }
+a { color: var(--accent); }
+
+.shell { display: flex; height: 100%; }
+.sidebar { width: 232px; min-width: 232px; background: var(--nav-bg); color: var(--nav-fg); display: flex; flex-direction: column; overflow-y: auto; }
+.brand { padding: 18px 20px; font-size: 18px; font-weight: 700; color: #fff; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 8px; }
+.brand small { margin-left: auto; font-size: 10px; background: var(--accent); padding: 2px 6px; border-radius: 4px; }
+.nav-section { padding: 16px 20px 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-tertiary); }
+.nav-link { display: block; margin: 1px 10px; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--nav-fg); text-decoration: none; }
+.nav-link:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav-link.active { background: var(--accent); color: #fff; }
+.nav-link.disabled { opacity: .4; pointer-events: none; }
+.nav-link.disabled::after { content: 'Post-MVP'; font-size: 9px; margin-left: 8px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.product-picker { padding: 12px 20px; }
+.product-picker select { width: 100%; }
+
+.main { flex: 1; overflow-y: auto; padding: 24px 32px 48px; min-width: 0; }
+.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.page-head h1 { font-size: 20px; margin: 0; }
+.page-head .spacer { flex: 1; }
+.muted { color: var(--fg-secondary); }
+.small { font-size: 12px; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stack > * + * { margin-top: 12px; }
+
+label.field { display: block; font-size: 12px; font-weight: 600; color: var(--fg-secondary); }
+label.field > :is(input, select, textarea) { display: block; margin-top: 4px; font-weight: 400; }
+input, select, textarea { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; width: 100%; }
+input[type=checkbox], input[type=radio] { width: auto; }
+textarea { font-family: var(--font-mono); font-size: 12px; min-height: 120px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-light); border-color: var(--accent); }
+.inline-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 400; }
+
+button, .btn { font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--fg); border-radius: var(--radius-sm); padding: 7px 14px; }
+button:hover { background: var(--surface-alt); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent-hover); }
+button.danger { color: var(--error); }
+button.link { border: none; background: none; color: var(--accent); padding: 0; }
+button.small { padding: 3px 9px; font-size: 12px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-tertiary); }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.tab { border: none; background: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--fg-secondary); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+.badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--surface-alt); color: var(--fg-secondary); }
+.badge.ok { background: var(--success-light); color: var(--success); }
+.badge.warn { background: var(--warning-light); color: var(--warning); }
+.badge.err { background: var(--error-light); color: var(--error); }
+.badge.info { background: var(--accent-light); color: var(--accent); }
+.alert { padding: 10px 12px; border-radius: var(--radius-sm); margin: 8px 0; font-size: 13px; }
+.alert.err { background: var(--error-light); color: var(--error); }
+.alert.warn { background: var(--warning-light); color: var(--warning); }
+.alert.ok { background: var(--success-light); color: var(--success); }
+.alert ul { margin: 4px 0 0; padding-left: 18px; }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--surface-alt); margin: 2px 4px 2px 0; }
+.chip.used { background: var(--accent-light); color: var(--accent); }
+
+.editor { border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 10px; }
+.editor .entry { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; margin-bottom: 8px; background: var(--surface-alt); }
+.editor-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.stepper { display: flex; gap: 8px; margin-bottom: 16px; }
+.step { flex: 1; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-alt); color: var(--fg-secondary); font-size: 12px; }
+.step.active { background: var(--accent); color: #fff; }
+.step.done { background: var(--success-light); color: var(--success); }
+.topology { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.empty { padding: 24px; text-align: center; color: var(--fg-tertiary); }
+
+/* ---- wireframe (v1) components ---- */
+.card.accent { background: var(--accent-light); border-color: var(--accent); }
+.card.soft { background: var(--surface-alt); }
+.card h2.big { font-size: 18px; margin: 0 0 4px; }
+.lead { font-size: 13px; color: var(--fg-secondary); margin: 0 0 16px; line-height: 1.6; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; }
+.grid-2 { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.grid-3 { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 800px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+.wiz-label { display: block; font-size: 12px; font-weight: 600; color: var(--fg-secondary); margin-bottom: 4px; }
+.mode-card { position: relative; border: 2px solid var(--border); border-radius: var(--radius); padding: 18px; background: var(--surface); }
+.mode-card.selected { border-color: var(--accent); background: var(--accent-light); }
+.mode-card.disabled { opacity: .55; pointer-events: none; }
+.mode-card h3 { margin: 6px 0 6px; font-size: 15px; }
+.mode-card p { margin: 0; font-size: 12px; color: var(--fg-secondary); line-height: 1.5; }
+.mode-tag { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--success-light); color: var(--success); }
+.mode-tag.post { background: var(--warning-light); color: var(--warning); }
+.note { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 12px; color: var(--fg-secondary); line-height: 1.6; }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 12px; margin: 2px 6px 2px 0; }
+.tag button { border: none; background: none; padding: 0; color: var(--fg-tertiary); cursor: pointer; line-height: 1; }
+.tag.add { border-style: dashed; color: var(--accent); background: none; }
+.tag-input { display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; }
+.tag-input input { width: 160px; padding: 3px 8px; }
+.link-btn { border: none; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 12px; }
+.link-btn:hover { background: none; text-decoration: underline; }
+.radio-cards { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 14px; }
+.radio-card { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; cursor: pointer; font-size: 13px; }
+.radio-card.selected { border-color: var(--accent); background: var(--accent-light); }
+.radio-card small { display: block; color: var(--fg-secondary); font-size: 12px; line-height: 1.5; }
+.mon-sec { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 16px; }
+.mon-sec-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.mon-sec-help { font-size: 12px; color: var(--fg-secondary); margin: 0 0 10px; line-height: 1.5; }
+.layer-title { font-size: 11px; font-weight: 600; color: var(--accent); margin: 16px 0 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.field-row { display: grid; grid-template-columns: 1.1fr 1.4fr 1fr auto; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.codebox { background: var(--nav-bg); border-radius: var(--radius-sm); padding: 16px; position: relative; }
+.codebox pre { font-family: var(--font-mono); font-size: 11px; color: #a3e635; line-height: 1.7; white-space: pre-wrap; margin: 0; padding-right: 96px; max-height: 320px; overflow: auto; }
+.codebox button { position: absolute; top: 10px; right: 10px; font-size: 11px; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); color: #e5e7eb; }
+.sample { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: var(--font-mono); font-size: 11px; line-height: 1.7; overflow-x: auto; white-space: pre; color: var(--fg-secondary); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.wf-card { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 12px; overflow: hidden; }
+.wf-card-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--surface-alt); flex-wrap: wrap; gap: 8px; }
+.wf-card-body { padding: 12px 16px; display: flex; gap: 6px; flex-wrap: wrap; }
+.drawer { position: fixed; inset: 0 0 0 auto; width: min(640px, 100%); background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow); padding: 20px; overflow-y: auto; z-index: 20; }
+.drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 19; }
+.topo-scroll { overflow-x: auto; }
+.topo-scroll svg { display: block; }
+.legend { display: flex; gap: 16px; margin-top: 14px; font-size: 11px; color: var(--fg-secondary); flex-wrap: wrap; align-items: center; }
+.sys-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: rgba(59,130,246,.12); color: #3b82f6; }
+.sys-badge.database { background: rgba(16,185,129,.14); color: #059669; }
+.sys-badge.messaging { background: rgba(245,158,11,.16); color: #b45309; }
+.sys-badge.other { background: var(--surface-alt); color: var(--fg-secondary); }
+
+/* hover cards */
+.hover-card { display: none; position: absolute; z-index: 30; min-width: 240px; max-width: 360px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 10px 12px; font-weight: 400; text-align: left; pointer-events: none; }
+.hover-link { position: relative; display: inline-block; }
+.hover-link:hover .hover-card, .hover-link:focus .hover-card, .hover-link:focus-within .hover-card { display: block; top: 100%; left: 0; }
+
+/* icon buttons, data tables */
+.icon-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; line-height: 1; white-space: nowrap; }
+.icon-btn.danger { color: var(--error); }
+.icon-btn.primary { color: #fff; }
+.row-actions { display: inline-flex; gap: 6px; white-space: nowrap; }
+.actions button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.table-scroll { overflow-x: auto; }
+.data-table th { position: relative; user-select: none; }
+.th-sort { border: none; background: none; padding: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.th-sort:hover { background: none; color: var(--fg); }
+.col-resize { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.col-resize:hover, .col-resize:active { background: var(--accent-light); }
+.search-box { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 8px; background: var(--surface); color: var(--fg-tertiary); }
+.search-box input { border: none; outline: none; width: 260px; padding: 6px 0; background: transparent; }
+.search-box input:focus { outline: none; }
+
+/* mock build only */
+.mock-ribbon { margin: -24px -32px 16px; padding: 6px 32px; background: #fef3c7; color: #92400e; font-size: 12px; border-bottom: 1px solid #fcd34d; }
+
+/* ---- Investigate results ---- */
+.dr-sum { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0; }
+.dr-sp { flex:1; }
+.dr-topo { overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:8px; margin:4px 0 6px; }
+.dr-legend { font-size:11px; color:var(--fg-tertiary); margin:0 0 14px; }
+.dr-lk { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--border); border-radius:6px; padding:3px 8px; font-size:12px; background:var(--surface); color:var(--fg); text-decoration:none; white-space:nowrap; cursor:pointer; margin:0 4px 4px 0; }
+.dr-lk:hover { border-color:var(--accent); color:var(--accent); }
+.dr-lk.err { border-color:#fca5a5; }
+.dr-miss { font-size:12px; color:var(--fg-tertiary); }
+.dr-miss b { font-weight:600; color:var(--warning); }
+.dr-ptr { font-size:12px; color:var(--fg-secondary); }
+.dr-ptr a { cursor:pointer; }
+.dr-res { width:100%; border-collapse:collapse; font-size:13px; }
+.dr-res th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--fg-tertiary); padding:8px 10px; border-bottom:1px solid var(--border); }
+.dr-res td { padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+.dr-res tr.off td { opacity:.5; }
+.dr-res tr.off td.keep { opacity:1; }
+.dr-res tr.detail td { background:var(--surface-alt); padding:10px 14px; }
+.dr-sysname { display:flex; align-items:center; gap:8px; font-weight:600; }
+.dr-sysmeta { font-size:11px; color:var(--fg-tertiary); font-weight:400; }
+.dr-num { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--surface-alt); font-size:11px; color:var(--fg-secondary); flex:none; }
+.dr-code { background:var(--nav-bg); color:#e5e7eb; border-radius:var(--radius-sm); padding:10px 12px; font-family:var(--font-mono); font-size:11.5px; line-height:1.7; white-space:pre-wrap; word-break:break-all; margin:6px 0; }
+.dr-code .u { color:#9ca3af; }
+.dr-fchip { display:inline-flex; align-items:center; gap:4px; font-family:var(--font-mono); font-size:11px; padding:1px 7px; border-radius:4px; background:var(--surface); border:1px solid var(--border); margin:2px 4px 2px 0; }
+.dr-ld { width:7px; height:7px; border-radius:2px; display:inline-block; }
+.dr-L-tool { background:#8b5cf6; } .dr-L-environment { background:#f59e0b; } .dr-L-platform { background:#14b8a6; } .dr-L-product { background:#3b82f6; } .dr-L-system { background:#22c55e; } .dr-L-workflow { background:#ec4899; }
+.dr-kind-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.dr-kind { border:1px solid var(--border); border-radius:var(--radius); padding:12px; background:var(--surface); }
+.dr-kind h3 { margin:0 0 6px; font-size:13px; display:flex; align-items:center; gap:6px; }
+.dr-post { opacity:.55; border-style:dashed !important; }
+.dr-wide { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-bottom:12px; }
+.dr-dash { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.dr-dash:last-child { border-bottom:none; }
+.dr-owner { font-size:11px; color:var(--fg-tertiary); }
+.dr-proto { font-family:var(--font-mono); font-size:11px; background:var(--accent-light); color:var(--accent); border-radius:4px; padding:0 5px; white-space:nowrap; }
+.dr-io { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.dr-io h4 { margin:0 0 4px; font-size:12px; }
+.dr-io table { width:100%; font-size:12px; border-collapse:collapse; background:var(--surface); }
+.dr-io th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:var(--fg-tertiary); padding:4px 6px; border-bottom:1px solid var(--border); }
+.dr-io td { padding:5px 6px; border-bottom:1px solid var(--border); vertical-align:top; }
+.dr-none { font-size:12px; color:var(--fg-tertiary); }
+.dr-hc { position:fixed; z-index:50; max-width:420px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); box-shadow:0 6px 20px rgba(0,0,0,.15); padding:10px 12px; font-size:12px; pointer-events:none; }
+.dr-hc h4 { margin:0 0 4px; font-size:12px; }
+.dr-hc .dr-sec + .dr-sec { border-top:1px solid var(--border); margin-top:8px; padding-top:8px; }
+.dr-toast { position:fixed; right:24px; bottom:24px; background:var(--fg); color:var(--bg); padding:10px 14px; border-radius:var(--radius-sm); font-size:13px; max-width:520px; z-index:60; }
+
+/* ---- Attributes & Tools ---- */
+.src-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+.src-cards .mode-card { cursor: pointer; text-align: left; }
+.layer-chips { display: flex; flex-wrap: wrap; margin: 4px 0 14px; }
+.layer-chips button { border: 1px solid var(--border); border-radius: 0; margin-right: -1px; background: var(--surface); padding: 7px 14px; text-align: left; font-size: 12px; font-weight: 600; min-width: 128px; }
+.layer-chips button small { display: block; font-weight: 400; color: var(--fg-tertiary); font-size: 11px; }
+.layer-chips button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.layer-chips button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.layer-chips button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.layer-chips button.on small { color: #dbeafe; }
+.code { background: var(--nav-bg); color: #e5e7eb; border-radius: var(--radius-sm); padding: 14px 16px; font-family: var(--font-mono); font-size: 12px; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
+
+/* ---- confirmation dialog ---- */
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 70; }
+.dialog { position: fixed; z-index: 71; top: 18vh; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px rgba(0,0,0,.22); padding: 18px 20px; }
+.dialog h3 { margin: 0 0 8px; font-size: 15px; }
+.dialog-body { font-size: 13px; color: var(--fg-secondary); line-height: 1.55; }
+.dialog-body p { margin: 0 0 10px; }
+.dialog .actions { margin-top: 14px; }
+button.danger-btn { background: var(--error); border-color: var(--error); color: #fff; }
+button.danger-btn:hover { background: var(--error); filter: brightness(.92); }
+
+/* ---- mock-only additions ---- */
+.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f5f3ff; border: 1px dashed #a78bfa; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: #5b21b6; }
+.review-banner button { font-size: 12px; padding: 4px 10px; border-color: #c4b5fd; background: none; }
+.review-banner button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+@media (prefers-color-scheme: dark) { .review-banner { background: #2e1065; color: #ddd6fe; border-color: #6d28d9; } }
+.panel { display: none; }
+.panel.on { display: block; }
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.before-after .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.before-after .lbl.was { color: var(--fg-tertiary); }
+.before-after .lbl.now { color: var(--success); }
+@media (max-width: 760px) { .before-after { grid-template-columns: 1fr; } }
+.purpose-select { min-width: 180px; }
+.addr-mode { color: var(--accent); background: none; border: none; padding: 0; font-size: 12px; }
+.addr-mode:hover { text-decoration: underline; background: none; }
+.tmpl-ref { font-family: var(--font-mono); font-size: 11px; background: var(--nav-bg); color: #a3e635; padding: 8px 10px; border-radius: var(--radius-sm); overflow-x: auto; white-space: nowrap; }
+.env-check-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.env-check-row:last-child { border-bottom: none; }
+.env-check-row .name { font-weight: 600; min-width: 110px; }
+.env-check-row .skip-reason { font-size: 11px; color: var(--fg-tertiary); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">Flowark <small>MVP</small></div>
+    <div class="product-picker"><select aria-label="Product"><option>Flowark Demo</option></select></div>
+    <div class="nav-section">Investigate</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="investigate"></svg>Investigate</a>
+    <div class="nav-section">Monitor</div>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="dashboard"></svg>Dashboard</span>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="pulse"></svg>Flow Pulse</span>
+    <div class="nav-section">Configure</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="setup"></svg>Setup</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="platforms"></svg>Platforms</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="systems"></svg>Systems</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="workflows"></svg>Workflows</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="attributes"></svg>Attributes &amp; Tools</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="settings"></svg>Settings</a>
+    <div class="nav-section">Account</div>
+    <a class="nav-link active"><svg class="nav-ico" data-n="organizations"></svg>Organizations</a>
+  </nav>
+  <main class="main">
+    <div class="review-banner" id="review">
+      <strong>Design review, pick a screen:</strong>
+      <button data-panel="org-tools" class="on">1 · Organization → Tools</button>
+      <button data-panel="setup-product">2 · Setup → Product step</button>
+      <button data-panel="settings">3 · Settings</button>
+    </div>
+
+    <!-- ============================================================ 1. ORGANIZATION TOOLS ============================================================ -->
+    <section class="panel on" id="org-tools">
+      <div class="page-head"><h1>Default organization</h1><span class="spacer"></span><button>&larr; All organizations</button></div>
+      <div class="tabs">
+        <button class="tab">Environments</button>
+        <button class="tab active">Tools</button>
+        <button class="tab">Products</button>
+      </div>
+
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between">
+          <strong>Connect your tools</strong>
+          <button class="primary">+ Add tool</button>
+        </div>
+        <p class="muted small" style="margin:0">Pick the tools your support teams already use and say what each one is for. Environments are optional: if a tool uses one address everywhere, there is nothing more to set. Every product in this organization shares this list.</p>
+
+        <table>
+          <thead><tr><th></th><th>Tool</th><th>What it is for</th><th>Default address</th><th></th><th>Environments</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Splunk</strong></td>
+              <td><select class="purpose-select"><option>Log aggregator</option></select></td>
+              <td><input value="https://splunk-dev.example.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Per environment &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn" title="Edit">&#9998;</button></td>
+            </tr>
+            <tr>
+              <td colspan="8" style="padding:0">
+                <div class="note" style="margin:0 10px 10px;border-radius:var(--radius-sm)">
+                  <div class="grid">
+                    <label class="field">dev<input value="https://splunk-dev.example.com"></label>
+                    <label class="field">staging<input value="https://splunk-stg.example.com"></label>
+                    <label class="field">production<input value="https://splunk.example.com"></label>
+                  </div>
+                  <p class="small muted" style="margin:10px 0 2px">Built-in link for <strong>splunk</strong> (from the dialect, read-only):</p>
+                  <div class="tmpl-ref">{{base_url}}/app/search/search?q=search {{index}} {{filters}} {{correlation_id}} {{time_from}}&#8211;{{time_to}}</div>
+                  <label class="field" style="margin-top:8px">Custom link template <span class="muted">(optional &mdash; overrides the built-in one above)</span>
+                    <input placeholder="leave empty to use the built-in template">
+                  </label>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Datadog</strong></td>
+              <td><select class="purpose-select"><option>Custom: logs</option></select></td>
+              <td><input value="https://app.datadoghq.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Same address &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn">&#9998;</button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Grafana</strong></td>
+              <td><select class="purpose-select"><option>Custom: logs</option></select></td>
+              <td><input value="https://grafana-dev.example.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Per environment &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn">&#9998;</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:4px 0 0">Used by 2 products &middot; 8 tools in this organization</p>
+      </div>
+
+      <div class="card stack">
+        <h2>Per-product override</h2>
+        <p class="small muted" style="margin:0">A product can still give one of these tools its own attribute entries (for example its own Splunk index) from <span class="mono">Products &rarr; Attributes &amp; Tools</span>. Addresses, link kinds and the template above stay the organization's for every product.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ 2. SETUP PRODUCT STEP ============================================================ -->
+    <section class="panel" id="setup-product">
+      <div class="page-head"><h1>Setup</h1></div>
+      <div class="stepper">
+        <div class="step done">1. Load</div>
+        <div class="step active">2. Product</div>
+        <div class="step">3. Mode</div>
+        <div class="step">4. Tools</div>
+        <div class="step">5. Summary</div>
+      </div>
+      <div class="before-after">
+        <div>
+          <div class="lbl was">Before</div>
+          <div class="card">
+            <strong class="small">Environments</strong>
+            <div class="row" style="margin-top:8px">
+              <span class="tag">Development &times;</span><span class="tag">Staging &times;</span><span class="tag">Production <small>multi-region</small> &times;</span>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <input style="max-width:160px" placeholder="New environment">
+              <label class="small"><input type="checkbox"> multi-region</label>
+              <button class="primary small">Add</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl now">Now</div>
+          <div class="card">
+            <strong class="small">Environments <span class="muted">(from Default organization)</span></strong>
+            <div class="stack" style="margin-top:8px">
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">dev</span><span class="muted small">Development</span></div>
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">staging</span><span class="muted small">Staging</span></div>
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">production</span><span class="muted small">Production &middot; multi-region</span></div>
+              <div class="env-check-row"><input type="checkbox"><span class="name">qa</span><span class="skip-reason">not used by this product</span></div>
+            </div>
+            <p class="small muted" style="margin:10px 0 0">All organization environments are used by default; untick the ones this product skips. <a href="#">Manage the organization's environments &rarr;</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="note">Nothing is created here any more &mdash; a genuinely new environment (for example a <span class="mono">qa</span> stage no product has yet) is added once, at the organization, and then every product that needs it ticks it on.</div>
+    </section>
+
+    <!-- ============================================================ 3. SETTINGS ============================================================ -->
+    <section class="panel" id="settings">
+      <div class="page-head"><h1>Settings</h1></div>
+      <div class="before-after">
+        <div>
+          <div class="lbl was">Before</div>
+          <div class="card">
+            <div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-tertiary);margin-bottom:6px">Essential</div>
+            <div class="stack"><div>Product</div><div style="color:var(--accent);font-weight:600">Environments</div><div>Teams</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl now">Now</div>
+          <div class="card">
+            <div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-tertiary);margin-bottom:6px">Essential</div>
+            <div class="stack"><div>Product</div><div>Teams</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">The Product tab's default-environment and default-tool pickers are unchanged &mdash; they still list whatever this product uses.</div>
+    </section>
+  </main>
+</div>
+<script>
+const P = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const NAV = {
+  investigate:`<circle cx="7" cy="7" r="4.5" ${P}/><path d="M10.5 10.5L14 14" ${P}/>`,
+  dashboard:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><rect x="9" y="1" width="6" height="6" rx="1" ${P}/><rect x="1" y="9" width="6" height="6" rx="1" ${P}/><rect x="9" y="9" width="6" height="6" rx="1" ${P}/>`,
+  pulse:`<path d="M1 8a7 7 0 1114 0" ${P}/><path d="M8 8l2-3" ${P}/><circle cx="8" cy="8" r="1" fill="currentColor"/>`,
+  setup:`<path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" ${P}/><circle cx="8" cy="8" r="2.5" ${P}/>`,
+  platforms:`<path d="M8 2l6 3-6 3-6-3z" ${P}/><path d="M2 8l6 3 6-3" ${P}/><path d="M2 11l6 3 6-3" ${P}/>`,
+  systems:`<rect x="2" y="2" width="12" height="5" rx="1.5" ${P}/><rect x="2" y="9" width="12" height="5" rx="1.5" ${P}/><circle cx="5" cy="4.5" r=".8" fill="currentColor"/><circle cx="5" cy="11.5" r=".8" fill="currentColor"/>`,
+  workflows:`<circle cx="3" cy="8" r="2" ${P}/><circle cx="13" cy="4" r="2" ${P}/><circle cx="13" cy="12" r="2" ${P}/><path d="M5 7.5l6-3M5 8.5l6 3" ${P}/>`,
+  attributes:`<path d="M2 3h6l6 6-5 5-6-6V3z" ${P}/><circle cx="5.2" cy="6.2" r="1" fill="currentColor"/>`,
+  settings:`<path d="M2 4h12M2 8h12M2 12h12" ${P}/><circle cx="5" cy="4" r="1.5" ${P} fill="#111827"/><circle cx="10" cy="8" r="1.5" ${P} fill="#111827"/><circle cx="7" cy="12" r="1.5" ${P} fill="#111827"/>`,
+  organizations:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><circle cx="12" cy="4" r="3" ${P}/><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" ${P}/>`,
+};
+document.querySelectorAll('.nav-ico').forEach(s => { s.setAttribute('width',16); s.setAttribute('height',16); s.setAttribute('viewBox','0 0 16 16'); s.style.marginRight='10px'; s.style.verticalAlign='-3px'; s.innerHTML = NAV[s.dataset.n]; });
+document.querySelectorAll('#review button[data-panel]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#review button[data-panel]').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  document.getElementById(b.dataset.panel).classList.add('on');
+}));
+</script>
+</body>
+</html>

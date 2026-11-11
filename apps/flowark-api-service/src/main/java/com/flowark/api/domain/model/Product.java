@@ -12,6 +12,9 @@ import lombok.Setter;
 @Table(name = "products")
 public class Product extends BaseEntity {
 
+    @Column(name = "organization_id")
+    private Long organizationId;
+
     @Column(nullable = false)
     private String name;
 

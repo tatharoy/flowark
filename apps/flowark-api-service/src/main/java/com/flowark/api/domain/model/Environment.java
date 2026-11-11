@@ -12,8 +12,8 @@ import lombok.Setter;
 @Table(name = "environments")
 public class Environment extends BaseEntity {
 
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
 
     @Column(nullable = false)
     private String name;

@@ -8,10 +8,10 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 
-@Schema(description = "Create or update an environment (for example dev, staging, production) within a "
-        + "product.")
+@Schema(description = "Create or update an environment (for example dev, staging, production). "
+        + "Environments belong to the organization and are shared by the products that use them.")
 public record EnvironmentRequest(
-        @Schema(description = "Short unique name within the product, case-insensitive.",
+        @Schema(description = "Short name, unique within the organization, case-insensitive.",
                 example = "production")
         @NotBlank @Size(max = 100) String name,
         @Schema(description = "Optional human-readable label.",
@@ -21,7 +21,7 @@ public record EnvironmentRequest(
                 + "dashboards may then carry a region.",
                 example = "true")
         boolean multiRegion,
-        @Schema(description = "Reserved for environment-wide attribute entries.")
+        @Schema(description = "Attribute entries for every product that uses the environment.")
         @Size(max = 50) @Valid List<AttributeEntry> attributes,
         @Schema(description = "Free-form informational key/value pairs (owner, contact). Never used in queries.")
         Map<String, Object> metadata) {

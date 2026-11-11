@@ -6,6 +6,7 @@ import type { ConfigurationPlan, TopologyView } from '../api/types';
 import { PlanViewer } from '../components/PlanViewer';
 import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage } from '../test/helpers';
 import { InvestigatePage } from './InvestigatePage';
+import { OrganizationsPage } from './OrganizationsPage';
 import { PlatformsPage } from './PlatformsPage';
 import { SettingsPage } from './SettingsPage';
 import { SetupPage } from './SetupPage';
@@ -197,7 +198,7 @@ describe('SystemsPage', () => {
     base();
     renderPage(<SystemsPage />);
     expect(await screen.findByText('payment-svc')).toBeInTheDocument();
-    expect(screen.getByText('Payments')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Payments' })).toBeInTheDocument();
     expect(screen.getAllByText('AKS').length).toBeGreaterThan(0);
     expect(screen.getByText('2 systems')).toBeInTheDocument();
   });
@@ -210,11 +211,21 @@ describe('SystemsPage', () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('platformId=10'))).toBe(true));
   });
 
+  it('shouldFilterByTeamThroughTheApiAndOfferTheTeamsOfTheSystems', async () => {
+    const { calls } = base();
+    renderPage(<SystemsPage />);
+    await screen.findByText('payment-svc');
+    const select = screen.getByLabelText('Filter by team');
+    expect(within(select).getByRole('option', { name: 'Payments' })).toBeInTheDocument();
+    await userEvent.selectOptions(select, 'Payments');
+    await waitFor(() => expect(calls.some((c) => c.url.includes('team=Payments'))).toBe(true));
+  });
+
   it('shouldCreateASystemOnAPlatformWithAttributesAndMetadata', async () => {
     const { calls } = base([['POST', /\/systems$/, { id: 5, name: 'refund-svc' }, 201]]);
     renderPage(<SystemsPage />);
     await screen.findByText('payment-svc');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add system' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('Add system');
     await userEvent.type(within(form).getByLabelText('Name'), 'refund-svc');
     await userEvent.selectOptions(within(form).getByLabelText('Platform'), '10');
@@ -240,7 +251,7 @@ describe('SystemsPage', () => {
     base();
     renderPage(<SystemsPage />);
     await screen.findByText('payment-svc');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add system' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('Add system');
     await userEvent.type(within(form).getByLabelText('Name'), 'x');
     expect(within(form).getByRole('button', { name: 'Save and continue' })).toBeDisabled();
@@ -250,7 +261,7 @@ describe('SystemsPage', () => {
     base([['POST', /\/systems$/, { status: 409, message: "A system named 'x' already exists" }, 409]]);
     renderPage(<SystemsPage />);
     await screen.findByText('payment-svc');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add system' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('Add system');
     await userEvent.type(within(form).getByLabelText('Name'), 'x');
     await userEvent.selectOptions(within(form).getByLabelText('Platform'), '10');
@@ -260,10 +271,11 @@ describe('SystemsPage', () => {
 
   it('shouldDeleteAfterConfirmation', async () => {
     const { calls } = base([['DELETE', /\/systems\/100$/, undefined]]);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage(<SystemsPage />);
     const row = (await screen.findByText('payment-svc')).closest('tr')!;
     await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Delete/ }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
   });
 });
@@ -282,7 +294,7 @@ describe('PlatformsPage', () => {
     const { calls } = base([['POST', /\/platforms$/, { id: 12 }, 201]]);
     renderPage(<PlatformsPage />);
     await screen.findByText('AKS');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add platform' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('Add platform');
     expect(within(form).getByLabelText('Provider')).toBeInTheDocument();
     await userEvent.selectOptions(within(form).getByLabelText('Deployment model'), 'saas');
@@ -322,7 +334,7 @@ describe('WorkflowsPage', () => {
     base();
     renderPage(<WorkflowsPage />);
     await screen.findByText('Payment Processing');
-    await userEvent.click(screen.getByRole('button', { name: '+ New workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('New workflow');
     await userEvent.type(within(form).getByLabelText('Name'), 'Refunds');
     await userEvent.click(within(form).getByLabelText(/payment-svc/));
@@ -336,7 +348,7 @@ describe('WorkflowsPage', () => {
     const { calls } = base([['POST', /\/workflows$/, { id: 9 }, 201]]);
     renderPage(<WorkflowsPage />);
     await screen.findByText('Payment Processing');
-    await userEvent.click(screen.getByRole('button', { name: '+ New workflow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('New workflow');
     await userEvent.type(within(form).getByLabelText('Name'), 'Refunds');
     await userEvent.click(within(form).getByLabelText(/payment-svc/));
@@ -408,12 +420,13 @@ describe('SettingsPage', () => {
     settingsBase();
     renderPage(<SettingsPage />);
     const nav = screen.getByLabelText('Settings sections');
-    for (const name of ['Product', 'Environments', 'Teams']) expect(within(nav).getByRole('button', { name })).toBeEnabled();
+    for (const name of ['Product', 'Teams']) expect(within(nav).getByRole('button', { name })).toBeEnabled();
     for (const name of ['Connectors', 'PII Masking', 'AI Model', 'API Keys', 'Deployment']) {
       expect(within(nav).getByRole('button', { name: new RegExp(name) })).toBeDisabled();
     }
-    // tools and the JSON configuration live in Setup now
+    // tools, environments and the JSON configuration live in Setup and Organizations now
     expect(within(nav).queryByText('Tools')).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Environments')).not.toBeInTheDocument();
     expect(within(nav).queryByText('Configuration')).not.toBeInTheDocument();
   });
 
@@ -426,26 +439,6 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     expect((calls.find((c) => c.method === 'PUT' && c.url.endsWith('/products/1'))!.body as { description: string }).description).toBe('New text');
     expect(screen.getByText('Product settings')).toBeInTheDocument();
-  });
-
-  it('shouldSaveEnvironmentWithMultiRegionFlagKeepingTheFormOnSave', async () => {
-    const { calls } = settingsBase([['POST', /\/environments$/, { id: 3 }, 201], ['PUT', /\/environments\/3$/, { id: 3 }]]);
-    renderPage(<SettingsPage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Environments' }));
-    await screen.findByText('Production');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add environment' }));
-    const form = await screen.findByLabelText('Environment form');
-    await userEvent.type(within(form).getByLabelText('Name'), 'dr');
-    await userEvent.click(within(form).getByLabelText(/Multi-region/));
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    expect(await within(form).findByText('Saved')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ name: 'dr', label: '', multiRegion: true });
-    // a second Save updates the object that was just created instead of creating another one
-    await userEvent.type(within(form).getByLabelText('Label'), 'DR');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/environments/3'))).toBe(true));
-    await userEvent.click(within(form).getByRole('button', { name: 'Save and close' }));
-    await waitFor(() => expect(screen.queryByLabelText('Environment form')).not.toBeInTheDocument());
   });
 
   it('shouldAddRemoveAndSaveTeamsWithTheirContactEmail', async () => {
@@ -472,6 +465,8 @@ describe('SetupPage', () => {
   const state = { currentStep: 1, completed: false, data: { productName: 'Demo', defaultMode: 'links_only', tools: [] } };
   const setupBase = (extra: Parameters<typeof mockApi>[0] = [], current: object = state) =>
     base([
+      // routes earlier in the list win, so a test's own overrides go first
+      ...extra,
       ['GET', /\/setup\/state$/, current],
       ['PUT', /\/setup\/state$/, (c: { body?: unknown }) => ({ ...current, currentStep: (c.body as { step: number }).step, data: (c.body as { data: unknown }).data })],
       ['GET', /\/settings\/essential$/, { productName: 'Demo', teams: ['Payments', 'Claims'] }],
@@ -483,7 +478,15 @@ describe('SetupPage', () => {
       ['DELETE', /\/environments\/\d+$/, undefined],
       ['POST', /\/setup\/validate-tool$/, { valid: true, message: 'ok' }],
       ['POST', /\/setup\/complete$/, { ...current, completed: true, currentStep: 6 }],
-      ...extra,
+      ['GET', /\/scope$/, {
+        productId: 1, organizationId: 1,
+        environments: [{ id: 1, name: 'dev', used: true, attributes: [], productCount: 1 }, { id: 2, name: 'prod', used: true, attributes: [], productCount: 1 }],
+        tools: [{ id: 1, name: 'Splunk', used: false, attributes: [], productCount: 0 }],
+      }],
+      ['PUT', /\/scope\/environments\/\d+$/, { productId: 1, organizationId: 1, environments: [], tools: [] }],
+      ['DELETE', /\/scope\/environments\/\d+$/, undefined],
+      ['PUT', /\/scope\/tools\/\d+$/, { productId: 1, organizationId: 1, environments: [], tools: [] }],
+      ['DELETE', /\/scope\/tools\/\d+$/, undefined],
     ]);
 
   it('shouldWalkThroughTheStepsAndApplyOnFinish', async () => {
@@ -496,34 +499,28 @@ describe('SetupPage', () => {
     await screen.findByText('Choose how Flowark works');
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await screen.findByText('Connect your tools');
-    await userEvent.type(screen.getByLabelText('Dynatrace default address'), 'https://dt.example');
-    await userEvent.click(screen.getAllByRole('button', { name: 'Check' })[0]);
-    expect(await screen.findByText('Format OK')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await screen.findByText('Teach Flowark how your enterprise logs');
+    await userEvent.click(await screen.findByLabelText('Splunk'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/scope/tools/1'))).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await screen.findByText('Review your setup');
     await userEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByText('Setup applied.')).toBeInTheDocument();
     const saves = calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/setup/state')).map((c) => (c.body as { step: number }).step);
-    // moving into the summary saves the last step, because the attributes and summary steps collect nothing for the wizard
-    expect(saves).toEqual([2, 3, 4, 6]);
+    // moving into the summary saves the last step, because the summary step collects nothing for the wizard
+    expect(saves).toEqual([2, 3, 5]);
     expect(calls.find((c) => c.url.endsWith('/setup/complete'))).toBeDefined();
   });
 
-  it('shouldShowEnvironmentsAndTeamsAsTagsAndAddOne', async () => {
+  it('shouldShowOrganizationEnvironmentsAsCheckboxesAndLetAProductSkipOneAndAddATeam', async () => {
     const { calls } = setupBase([], { ...state, currentStep: 2 });
     renderPage(<SetupPage />);
     await screen.findByText('Name your product');
-    expect(await screen.findByText('Development')).toBeInTheDocument();
-    expect(screen.getByText('Production')).toBeInTheDocument();
+    expect(await screen.findByLabelText('dev')).toBeChecked();
+    expect(screen.getByLabelText('prod')).toBeChecked();
     expect(await screen.findByText('Payments')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '+ Add environment' }));
-    await userEvent.type(screen.getByLabelText('New environments name'), 'uat');
-    await userEvent.click(screen.getByLabelText('multi-region'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/environments'))).toBe(true));
-    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/environments'))!.body).toEqual({ name: 'uat', label: 'UAT', multiRegion: true });
+    // untick one: the product stops using it, the organization keeps it
+    await userEvent.click(screen.getByLabelText('prod'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/scope/environments/2'))).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: '+ Add team' }));
     await userEvent.type(screen.getByLabelText('New teams name'), 'Integration');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -554,85 +551,44 @@ describe('SetupPage', () => {
     expect(calls.find((c) => c.method === 'PUT' && c.url.includes('/configuration'))!.url).toContain('mode=merge');
   });
 
-  it('shouldSaveToolAddressModesAsDefaultAndPerEnvironmentUrls', async () => {
+  it('shouldStartUsingAnOrganizationToolForThisProduct', async () => {
     const { calls } = setupBase([], { ...state, currentStep: 4 });
     renderPage(<SetupPage />);
     await screen.findByText('Connect your tools');
-    await userEvent.type(screen.getByLabelText('Dynatrace default address'), 'https://dt.example');
-    // Dynatrace: production and non-production
-    await userEvent.selectOptions(screen.getByLabelText('Tool to configure'), 'Dynatrace');
-    await userEvent.click(screen.getByLabelText(/Production and non-production/));
-    await userEvent.type(screen.getByLabelText('Production address'), 'https://dt-prod.example');
-    await userEvent.type(screen.getByLabelText('Non-production address'), 'https://dt-nonprod.example');
-    await userEvent.type(screen.getByLabelText('Link template'), '{{{{base_url}}/s?q={{{{correlation_id}}');
-    expect(screen.getByTestId('template-preview')).toHaveTextContent('https://dt.example/s?q=PAY-20261027-4829');
-    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await screen.findByText('Teach Flowark how your enterprise logs');
-    const dynatrace = calls.find((c) => c.method === 'PUT' && c.url.endsWith('/tools/2'))!.body as Record<string, unknown>;
-    expect(dynatrace.baseUrl).toBe('https://dt.example');
-    expect(dynatrace.environments).toEqual([
-      { environmentId: 1, baseUrl: 'https://dt-nonprod.example' },
-      { environmentId: 2, baseUrl: 'https://dt-prod.example' },
-    ]);
-    const splunk = calls.find((c) => c.method === 'PUT' && c.url.endsWith('/tools/1'))!.body as Record<string, unknown>;
-    // an existing tool without a default address is prefilled from its first environment address
-    expect(splunk.baseUrl).toBe('https://s.example');
-    const mirrored = (calls.find((c) => c.method === 'PUT' && c.url.endsWith('/setup/state'))!.body as { data: { tools: Array<{ name: string; category: string }> } }).data.tools;
-    expect(mirrored.map((t) => t.name)).toEqual(['Splunk', 'Dynatrace']);
-    expect(mirrored[1].category).toBe('apm');
+    expect(await screen.findByLabelText('Splunk')).not.toBeChecked();
+    await userEvent.click(screen.getByLabelText('Splunk'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/scope/tools/1'))).toBe(true));
   });
 
-  it('shouldRequireAnAddressBeforeSavingTools', async () => {
-    setupBase([], { ...state, currentStep: 4 });
+  it('shouldStopUsingAnOrganizationToolForThisProduct', async () => {
+    const { calls } = setupBase([['GET', /\/scope$/, {
+      productId: 1, organizationId: 1,
+      environments: [{ id: 1, name: 'dev', used: true, attributes: [], productCount: 1 }, { id: 2, name: 'prod', used: true, attributes: [], productCount: 1 }],
+      tools: [{ id: 1, name: 'Splunk', used: true, attributes: [], productCount: 1 }],
+    }]], { ...state, currentStep: 4 });
     renderPage(<SetupPage />);
     await screen.findByText('Connect your tools');
-    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('needs a name and a default address');
+    expect(await screen.findByLabelText('Splunk')).toBeChecked();
+    await userEvent.click(screen.getByLabelText('Splunk'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/scope/tools/1'))).toBe(true));
   });
 
-  it('shouldProposeAttributesFromALogSampleByLayer', async () => {
-    setupBase([], { ...state, currentStep: 5 });
+  it('shouldLinkToTheOrganizationWhenItHasNoTools', async () => {
+    setupBase([['GET', /\/scope$/, { productId: 1, organizationId: 1, environments: [], tools: [] }]], { ...state, currentStep: 4 });
     renderPage(<SetupPage />);
-    await screen.findByText('Teach Flowark how your enterprise logs');
-    await userEvent.type(screen.getByLabelText('Log sample'), 'index=abc kubernetes.cluster=abcvd env=prod correlationId=c1');
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest' }));
-    expect(await screen.findByLabelText('Layer for index')).toHaveValue('system');
-    expect(screen.getByLabelText('Layer for kubernetes.cluster')).toHaveValue('platform');
-    expect(screen.getByLabelText('Layer for env')).toHaveValue('environment');
-    expect(screen.getByLabelText('Layer for correlationId')).toHaveValue('product');
-  });
-
-  it('shouldFillTheEnvironmentTableFromTheTemplateLibraryAndSaveScopedFields', async () => {
-    const { calls } = setupBase([], { ...state, currentStep: 5 });
-    renderPage(<SetupPage />);
-    await screen.findByText('Teach Flowark how your enterprise logs');
-    await userEvent.click(screen.getByText('Template library'));
-    await userEvent.click(screen.getByRole('button', { name: 'Kubernetes on Splunk' }));
-    expect(await screen.findByLabelText('Layer for env')).toHaveValue('environment');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm schema' }));
-    // env=prod matches the "prod" environment, correlationId goes to the all-environments column
-    expect(await screen.findByLabelText('Field 1 name')).toBeInTheDocument();
-    const rows = screen.getAllByLabelText(/Field \d+ name/).map((i) => (i as HTMLInputElement).value);
-    expect(rows).toContain('env');
-    expect(rows).toContain('correlationId');
-    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await screen.findByText('Review your setup');
-    const body = calls.find((c) => c.method === 'PUT' && c.url.endsWith('/products/1'))!.body as { attributes: Array<{ fields: Array<{ name: string; value: string; environmentId?: number }> }> };
-    const fields = body.attributes.flatMap((a) => a.fields);
-    expect(fields).toContainEqual({ name: 'env', value: 'prod', environmentId: 2 });
-    expect(fields).toContainEqual({ name: 'correlationId', value: 'corr-1' });
+    expect(await screen.findByText(/The organization has no tools yet/)).toBeInTheDocument();
   });
 
   it('shouldKeepFurthestProgressWhenGoingBackAndForward', async () => {
-    const done = { ...state, currentStep: 6, data: { ...state.data, tools: [{ name: 'S', vendor: 'splunk', baseUrl: 'https://s.example' }] } };
+    const done = { ...state, currentStep: 5 };
     const { calls } = setupBase([], done);
     renderPage(<SetupPage />);
     await screen.findByText('Review your setup');
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByText('Teach Flowark how your enterprise logs');
+    await screen.findByText('Connect your tools');
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await screen.findByText('Review your setup');
-    expect((calls.find((c) => c.method === 'PUT' && c.url.endsWith('/setup/state'))!.body as { step: number }).step).toBe(6);
+    expect((calls.find((c) => c.method === 'PUT' && c.url.endsWith('/setup/state'))!.body as { step: number }).step).toBe(5);
   });
 
   it('shouldShowModeCardsWithOnlyLinksOnlyAvailable', async () => {
@@ -645,11 +601,21 @@ describe('SetupPage', () => {
   });
 
   it('shouldListReadinessChecksAndLinkBackToTheStep', async () => {
-    setupBase([], { ...state, currentStep: 6 });
+    setupBase([], { ...state, currentStep: 5 });
     renderPage(<SetupPage />);
     await screen.findByText('Review your setup');
     expect(await screen.findByText(/Dynatrace has no address for/)).toBeInTheDocument();
-    expect(screen.getByText('2 platform(s) defined')).toBeInTheDocument();
+    expect(screen.getByText('2 platform(s) in use')).toBeInTheDocument();
+    expect(screen.getByText('1 workflow(s) defined')).toBeInTheDocument();
+  });
+
+  it('shouldHaveFiveStepsAndPointToPlatformsSystemsAndWorkflowsNext', async () => {
+    setupBase([], { ...state, currentStep: 5 });
+    renderPage(<SetupPage />);
+    await screen.findByText('Review your setup');
+    expect(screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)).toEqual(['1. Load', '2. Product', '3. Mode', '4. Tools', '5. Summary']);
+    expect(screen.getByRole('heading', { name: 'Next: platforms and systems' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Open' }).map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['/platforms', '/workflows']));
   });
 
   it('shouldBlockContinueWithoutAProductName', async () => {
@@ -694,7 +660,7 @@ describe('Configure section additions', () => {
     expect(cell).toHaveTextContent('Payment Processing, Refunds');
     expect(screen.getByTestId('workflows-ledger-db')).toHaveTextContent('none');
     expect(screen.getByText('Spring Boot')).toBeInTheDocument();
-    expect(screen.getByText('Payments')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Payments' })).toBeInTheDocument();
   });
 
   it('shouldShowTheAiPromptAndCopyIt', async () => {
@@ -709,42 +675,52 @@ describe('Configure section additions', () => {
     expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
   });
 
-  it('shouldPreviewAnImportAndAddMissingSystemsOnConfirm', async () => {
+  it('shouldValidateWorkflowJsonThenApplyCreatingMissingSystemsOnAChosenPlatform', async () => {
+    const preview = { valid: true, errors: [], items: [{ name: 'Refund', action: 'create', changes: [] }], missingSystems: ['fraud-api'] };
     const { calls } = base([
       ['GET', /\/workflows\/ai-prompt-template$/, { prompt: 'p' }],
-      ['POST', /\/workflows\/import\/validate$/, {
-        total: 1,
-        workflows: [{ index: 0, name: 'Refund', method: 'POST', endpoint: '/r', systemCount: 2, connectionCount: 1, missingSystems: ['fraud-api'], errors: [] }],
-      }],
-      ['POST', /\/workflows\/import$/, { created: [{ id: 9, name: 'Refund' }], rejected: [], createdSystems: ['fraud-api'] }, 201],
+      ['POST', /\/workflows\/definitions\/validate$/, preview],
+      ['PUT', /\/workflows\/definitions$/, { ...preview, applied: true }],
     ]);
     renderPage(<WorkflowsPage />);
-    await screen.findByText('Import workflow JSON');
-    fireEvent.change(screen.getByLabelText('Workflow JSON'), { target: { value: '[{"name":"Refund"}]' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Preview import' }));
-    expect(await screen.findByText('1 system is not in your inventory yet')).toBeInTheDocument();
-    expect(screen.getByText('fraud-api')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm import and add systems' }));
-    expect(await screen.findByText(/added 1 system\(s\) for review: fraud-api/)).toBeInTheDocument();
-    const body = calls.find((c) => c.method === 'POST' && c.url.endsWith('/workflows/import'))!.body as Record<string, unknown>;
-    expect(body).toMatchObject({ createMissingSystems: true, selectedIndexes: [0] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Upload JSON' }));
+    const card = await screen.findByLabelText('Workflow definition');
+    fireEvent.change(within(card).getByLabelText('Workflow definition JSON'), { target: { value: '[{"name":"Refund"}]' } });
+    await userEvent.click(within(card).getByRole('button', { name: 'Validate' }));
+    expect(await screen.findByText('create')).toBeInTheDocument();
+    expect(within(card).getByText(/Not in the inventory yet/)).toHaveTextContent('fraud-api');
+    expect(within(card).getByRole('button', { name: 'Apply' })).toBeDisabled();
+    await userEvent.selectOptions(within(card).getByLabelText('Platform for new systems'), '10');
+    await userEvent.click(within(card).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/workflows/definitions'))).toBe(true));
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ content: '[{"name":"Refund"}]', mode: 'merge', dryRun: false, createMissingSystems: true, platformId: 10 });
+    expect(await screen.findByText('Applied.')).toBeInTheDocument();
   });
 
-  it('shouldImportWithoutConfirmationWhenNoSystemIsMissing', async () => {
-    const { calls } = base([
-      ['GET', /\/workflows\/ai-prompt-template$/, { prompt: 'p' }],
-      ['POST', /\/workflows\/import\/validate$/, {
-        total: 1, workflows: [{ index: 0, name: 'Lookup', systemCount: 1, connectionCount: 0, missingSystems: [], errors: [] }],
-      }],
-      ['POST', /\/workflows\/import$/, { created: [{ id: 9, name: 'Lookup' }], rejected: [], createdSystems: [] }, 201],
-    ]);
-    renderPage(<WorkflowsPage />);
-    await screen.findByText('Import workflow JSON');
-    fireEvent.change(screen.getByLabelText('Workflow JSON'), { target: { value: '[{}]' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Preview import' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 1 workflow(s)' }));
-    expect(await screen.findByText(/Imported 1 workflow/)).toBeInTheDocument();
-    expect((calls.find((c) => c.method === 'POST' && c.url.endsWith('/workflows/import'))!.body as { createMissingSystems: boolean }).createMissingSystems).toBe(false);
+  it('shouldShowSchemaErrorsFromValidate', async () => {
+    base([['POST', /\/systems\/definitions\/validate$/, { valid: false, errors: ["bad: 'type' is required"], items: [{ name: 'bad', action: 'create', changes: [] }], missingSystems: [] }]]);
+    renderPage(<SystemsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upload JSON' }));
+    const card = await screen.findByLabelText('System definition');
+    fireEvent.change(within(card).getByLabelText('System definition JSON'), { target: { value: '{"name":"bad"}' } });
+    await userEvent.click(within(card).getByRole('button', { name: 'Validate' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("'type' is required");
+  });
+
+  it('shouldNeedTheDeleteConfirmationForSyncAndSendDryRun', async () => {
+    const { calls } = base([['PUT', /\/systems\/definitions$/, { valid: true, errors: [], items: [{ name: 'ledger-db', action: 'delete', changes: ['not in the document'] }], missingSystems: [], mode: 'sync', dryRun: true }]]);
+    renderPage(<SystemsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upload JSON' }));
+    const card = await screen.findByLabelText('System definition');
+    fireEvent.change(within(card).getByLabelText('System definition JSON'), { target: { value: '[]' } });
+    await userEvent.selectOptions(within(card).getByLabelText('Mode'), 'sync');
+    expect(within(card).getByRole('button', { name: 'Apply' })).toBeDisabled();
+    await userEvent.click(within(card).getByRole('button', { name: 'Dry run' }));
+    expect(await screen.findByText(/Dry run: this is what Apply would do/)).toBeInTheDocument();
+    expect(screen.getByText('delete')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ mode: 'sync', dryRun: true });
+    await userEvent.click(within(card).getByLabelText('I understand items not in the document will be deleted'));
+    expect(within(card).getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
   it('shouldLayOutAWideTopologyLeftToRightInsideAHorizontalScrollContainer', () => {
@@ -826,7 +802,7 @@ describe('Save and continue on list pages', () => {
     ]);
     renderPage(<SystemsPage />);
     await screen.findByText('payment-svc');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add system' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
     const form = await screen.findByLabelText('Add system');
     await userEvent.type(within(form).getByLabelText('Name'), 'refund-svc');
     await userEvent.selectOptions(within(form).getByLabelText('Platform'), '10');
@@ -854,21 +830,27 @@ describe('Tool address modes', () => {
   });
 });
 
-describe('Tools step shows what was saved', () => {
+describe('Organization Tools tab shows what was saved', () => {
+  const org = { id: 1, name: 'Default organization', productCount: 0, environmentCount: 2, toolCount: 1 };
+
   it('shouldNotBuildRowsFromStaleCachedToolsAfterComingBack', async () => {
     const fresh = [
-      { id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://splunk.prod.example', environments: [{ environmentId: 1, baseUrl: 'https://splunk.nonprod.example' }] },
+      { id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://splunk.prod.example', environments: [{ environmentId: 1, baseUrl: 'https://splunk.nonprod.example' }], productIds: [] },
     ];
     mockApi([
-      ['GET', /\/environments$/, ENVS],
-      ['GET', /\/tools$/, fresh],
-      ['GET', /\/setup\/state$/, { currentStep: 4, completed: false, data: { productName: 'Demo', defaultMode: 'links_only', tools: [] } }],
+      ['GET', /\/organizations$/, [org]],
+      ['GET', /\/organizations\/1$/, org],
+      ['GET', /\/organizations\/1\/environments$/, ENVS.map((e) => ({ ...e, productIds: [] }))],
+      ['GET', /\/organizations\/1\/tools$/, fresh],
+      ['GET', /\/products$/, []],
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
     // the cache still holds the tools as they were before the save
-    client.setQueryData(['product', 1, 'tools'], [{ id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://old.example', environments: [] }]);
-    client.setQueryData(['product', 1, 'environments'], ENVS);
-    renderPage(<SetupPage />, '/', client);
+    client.setQueryData(['org', 1, 'tools'], [{ id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://old.example', environments: [], productIds: [] }]);
+    client.setQueryData(['org', 1, 'environments'], ENVS.map((e) => ({ ...e, productIds: [] })));
+    renderPage(<OrganizationsPage />, '/', client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
     expect(await screen.findByText('Prod and non-prod ▸')).toBeInTheDocument();
     expect(screen.getByLabelText('Splunk default address')).toHaveValue('https://splunk.prod.example');
     await userEvent.selectOptions(screen.getByLabelText('Tool to configure'), 'Splunk');
@@ -879,11 +861,12 @@ describe('Tools step shows what was saved', () => {
   it('shouldKeepAllThreeAddressModesAcrossSaveAndReopen', async () => {
     const saved: Record<string, unknown> = {};
     const { calls } = mockApi([
-      ['GET', /\/environments$/, ENVS],
-      ['GET', /\/tools$/, () => [{ id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', ...saved }]],
-      ['PUT', /\/tools\/1$/, (c: { body?: unknown }) => { Object.assign(saved, c.body); return { id: 1 }; }],
-      ['GET', /\/setup\/state$/, { currentStep: 4, completed: false, data: { productName: 'Demo', defaultMode: 'links_only', tools: [] } }],
-      ['PUT', /\/setup\/state$/, { currentStep: 4, completed: false, data: { productName: 'Demo', defaultMode: 'links_only', tools: [] } }],
+      ['GET', /\/organizations$/, [org]],
+      ['GET', /\/organizations\/1$/, org],
+      ['GET', /\/organizations\/1\/environments$/, ENVS.map((e) => ({ ...e, productIds: [] }))],
+      ['GET', /\/organizations\/1\/tools$/, () => [{ id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', productIds: [], ...saved }]],
+      ['PUT', /\/organizations\/1\/tools\/1$/, (c: { body?: unknown }) => { Object.assign(saved, c.body); return { id: 1 }; }],
+      ['GET', /\/products$/, []],
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
     const scenarios: Array<{ pick: RegExp; fill: Array<[string, string]>; shown: string }> = [
@@ -892,7 +875,9 @@ describe('Tools step shows what was saved', () => {
       { pick: /Same address everywhere/, fill: [], shown: 'Same address ▸' },
     ];
     for (const sc of scenarios) {
-      const view = renderPage(<SetupPage />, '/', client);
+      const view = renderPage(<OrganizationsPage />, '/', client);
+      await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
       await screen.findByLabelText('Splunk default address');
       if (!(screen.getByLabelText('Splunk default address') as HTMLInputElement).value) {
         await userEvent.type(screen.getByLabelText('Splunk default address'), 'https://default');
@@ -905,12 +890,14 @@ describe('Tools step shows what was saved', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await screen.findByRole('status');
       view.unmount();
-      const second = renderPage(<SetupPage />, '/', client);
+      const second = renderPage(<OrganizationsPage />, '/', client);
+      await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
       const field = await screen.findByLabelText('Splunk default address');
       expect(within(field.closest('tr')!).getByText(sc.shown)).toBeInTheDocument();
       second.unmount();
     }
-    expect(calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/tools/1'))).toHaveLength(3);
+    expect(calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/organizations/1/tools/1'))).toHaveLength(3);
   }, 30000);
 });
 
@@ -995,5 +982,48 @@ describe('Topology folds repeated calls', () => {
     fireEvent.click(document.querySelector('[data-node="2"]')!);
     const rect = document.querySelector('[data-node="2"] rect')!;
     expect(Number(rect.getAttribute('height'))).toBeGreaterThan(100);
+  });
+});
+
+describe('OrganizationsPage', () => {
+  const org = { id: 1, name: 'Default organization', productCount: 0, environmentCount: 1, toolCount: 0 };
+  const orgsBase = (extra: Parameters<typeof mockApi>[0] = []) =>
+    mockApi([
+      // routes earlier in the list win, so a test's own overrides go first
+      ...extra,
+      ['GET', /\/organizations$/, [org]],
+      ['GET', /\/organizations\/1$/, org],
+      ['GET', /\/organizations\/1\/environments$/, [{ id: 1, name: 'production', label: 'Production', multiRegion: false, productIds: [] }]],
+      ['GET', /\/organizations\/1\/tools$/, []],
+      ['GET', /\/products$/, []],
+    ]);
+
+  it('shouldOpenAnOrganizationAndAddAnEnvironmentKeepingTheFormOnSave', async () => {
+    const { calls } = orgsBase([['POST', /\/organizations\/1\/environments$/, { id: 3 }, 201], ['PUT', /\/organizations\/1\/environments\/3$/, { id: 3 }]]);
+    renderPage(<OrganizationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await screen.findByText('production');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add environment' }));
+    const form = await screen.findByLabelText('Environment form');
+    await userEvent.type(within(form).getByLabelText('Name'), 'dr');
+    await userEvent.click(within(form).getByLabelText(/Multi-region/));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(await within(form).findByText('Saved')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/environments'))!.body).toEqual({ name: 'dr', label: '', multiRegion: true });
+    await userEvent.type(within(form).getByLabelText('Label'), 'DR');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/environments/3'))).toBe(true));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save and close' }));
+    await waitFor(() => expect(screen.queryByLabelText('Environment form')).not.toBeInTheDocument());
+  });
+
+  it('shouldShowTheSetupStyleToolsEditorWithAddressModeAndTemplate', async () => {
+    orgsBase([['GET', /\/organizations\/1\/tools$/, [{ id: 5, name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://s.example', environments: [], productIds: [] }]]]);
+    renderPage(<OrganizationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
+    expect(await screen.findByText('Connect your tools')).toBeInTheDocument();
+    expect(screen.getByText('Configure a tool')).toBeInTheDocument();
+    expect(screen.getByLabelText('Splunk default address')).toHaveValue('https://s.example');
   });
 });

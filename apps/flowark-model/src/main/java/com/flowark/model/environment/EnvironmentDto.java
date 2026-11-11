@@ -10,7 +10,7 @@ public record EnvironmentDto(
         @Schema(description = "Environment identifier.",
                 example = "2")
         Long id,
-        @Schema(description = "Short unique name.",
+        @Schema(description = "Short name, unique within the organization.",
                 example = "production")
         String name,
         @Schema(description = "Human-readable label.",
@@ -22,5 +22,16 @@ public record EnvironmentDto(
         @Schema(description = "Attribute entries.")
         List<AttributeEntry> attributes,
         @Schema(description = "Informational key/value pairs.")
-        Map<String, Object> metadata) {
+        Map<String, Object> metadata,
+        @Schema(description = "Organization that defines the environment; every product of it can use it.",
+                example = "1")
+        Long organizationId,
+        @Schema(description = "Ids of the products that use the environment.",
+                example = "[1, 2]")
+        List<Long> productIds) {
+
+    public EnvironmentDto(Long id, String name, String label, boolean multiRegion, List<AttributeEntry> attributes,
+                          Map<String, Object> metadata) {
+        this(id, name, label, multiRegion, attributes, metadata, null, List.of());
+    }
 }

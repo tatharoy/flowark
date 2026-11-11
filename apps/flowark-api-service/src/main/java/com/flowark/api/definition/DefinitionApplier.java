@@ -3,6 +3,7 @@ package com.flowark.api.definition;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.flowark.api.service.EnvironmentService;
 import com.flowark.api.service.PlatformService;
@@ -19,6 +20,7 @@ import com.flowark.model.configuration.ConfigurationIssue;
 import com.flowark.model.configuration.ConfigurationPlan;
 import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.context.Dashboard;
+import com.flowark.model.definition.DefinitionItem;
 import com.flowark.model.enums.ChangeAction;
 import com.flowark.model.enums.CloudProvider;
 import com.flowark.model.enums.ConfigurationMode;
@@ -60,6 +62,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.LongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -228,6 +231,187 @@ public class DefinitionApplier {
         return new ConfigurationPlan(valid, mode, dryRun, valid && !dryRun, changes, run.errors, run.warnings);
     }
 
+    // ---- one kind of item (platforms, systems or workflows) ---------------------------------------------------------
+
+    /** What applying items of one kind did, or would do: problems, systems still missing, and one line per item. */
+    public record ItemOutcome(List<ConfigurationIssue> errors, List<String> missingSystems, List<DefinitionItem> items) {
+    }
+
+    /**
+     * Applies a list of platforms (private to the product), systems or workflows through the normal services. The
+     * caller owns the transaction and rolls back a dry run. In sync mode the items of this kind the list leaves out are
+     * deleted, subject to the services' own guards (a system in a workflow, a platform that runs systems...). A
+     * workflow naming systems that do not exist yet is not applied unless {@code createMissing}; the systems are then
+     * created on {@code missingPlatformId} and flagged for review.
+     */
+    public ItemOutcome applyItems(Long productId, DefinitionKind kind, JsonNode items, ConfigurationMode mode,
+                                  boolean createMissing, Long missingPlatformId) {
+        ObjectNode before = exporter.export(productId);
+        Run run = new Run(productId);
+        before.path("environments").forEach(e -> run.environments.register(e.get("id").asLong(), e.get(NAME).asText()));
+        before.path("tools").forEach(e -> run.tools.register(e.get("id").asLong(), e.get(NAME).asText()));
+        before.path("platforms").forEach(e -> run.platforms.register(e.get("id").asLong(), e.get(NAME).asText()));
+        before.path("systems").forEach(e -> run.systems.register(e.get("id").asLong(), e.get(NAME).asText()));
+        before.path("workflows").forEach(e -> run.workflows.register(e.get("id").asLong(), e.get(NAME).asText()));
+        Set<Long> scope = new HashSet<>();
+        String section = kind == DefinitionKind.PLATFORM ? "platforms"
+                : kind == DefinitionKind.SYSTEM ? "systems" : "workflows";
+        Set<String> sharedNames = new HashSet<>();
+        if (kind == DefinitionKind.PLATFORM) {
+            platforms.list(productId).stream().filter(p -> productId.equals(p.ownerProductId()))
+                    .forEach(p -> scope.add(p.id()));
+            platforms.listInOrganization(products.organizationOf(productId))
+                    .forEach(p -> sharedNames.add(p.name().toLowerCase(Locale.ROOT)));
+        } else {
+            before.path(section).forEach(n -> scope.add(n.get("id").asLong()));
+        }
+        List<String> missing = List.of();
+        if (kind == DefinitionKind.WORKFLOW) {
+            missing = missingSystems(run, items);
+            if (!missing.isEmpty() && !createMissing) {
+                return new ItemOutcome(List.of(), missing, List.of());
+            }
+            createMissingSystems(run, missing, missingPlatformId);
+        }
+        Registry registry = switch (kind) {
+            case PLATFORM -> {
+                platforms(run, items, sharedNames);
+                yield run.platforms;
+            }
+            case SYSTEM -> {
+                systems(run, items);
+                yield run.systems;
+            }
+            default -> {
+                workflows(run, items);
+                yield run.workflows;
+            }
+        };
+        if (mode == ConfigurationMode.SYNC) {
+            registry.nameOf.keySet().stream().filter(id -> !scope.contains(id)).forEach(registry.kept::add);
+            switch (kind) {
+                case PLATFORM -> pruneKind(run, registry, "/platforms", id -> platforms.delete(productId, id));
+                case SYSTEM -> pruneKind(run, registry, "/systems", id -> systems.delete(productId, id));
+                default -> pruneKind(run, registry, "/workflows", id -> workflows.delete(productId, id));
+            }
+        }
+        if (!run.errors.isEmpty()) {
+            return new ItemOutcome(run.errors, missing, List.of());
+        }
+        ObjectNode after = exporter.export(productId);
+        return new ItemOutcome(List.of(), missing, itemChanges(items, registry, before.path(section),
+                after.path(section), scope));
+    }
+
+    /**
+     * Applies a list of organization platforms (shared ones) by name, or by {@code id} for an edit. Environments in the
+     * list are organization environments. In sync mode the shared platforms the list leaves out are deleted unless a
+     * product or a system still uses them.
+     */
+    public ItemOutcome applyOrganizationPlatforms(Long organizationId, JsonNode items, ConfigurationMode mode) {
+        Run run = new Run(null);
+        environments.listInOrganization(organizationId).forEach(e -> run.environments.register(e.id(), e.name()));
+        platforms.listInOrganization(organizationId).forEach(p -> run.platforms.register(p.id(), p.name()));
+        Map<Long, JsonNode> before = new LinkedHashMap<>();
+        platforms.listInOrganization(organizationId).forEach(p -> before.put(p.id(), exporter.platform(p)));
+        for (int i = 0; i < items.size(); i++) {
+            JsonNode node = items.get(i);
+            String pointer = "/platforms/" + i;
+            guard(run, pointer, () -> {
+                Long id = run.platforms.match(node, pointer);
+                PlatformRequest request = platformRequest(node, pointer, (v, at) -> run.environments.ref(v, at));
+                PlatformDto dto = id == null ? platforms.createInOrganization(organizationId, request)
+                        : platforms.updateInOrganization(organizationId, id, request);
+                run.platforms.register(dto.id(), dto.name());
+                run.platforms.keep(dto.id(), pointer);
+            });
+        }
+        if (mode == ConfigurationMode.SYNC) {
+            pruneKind(run, run.platforms, "/platforms", id -> platforms.deleteInOrganization(organizationId, id));
+        }
+        if (!run.errors.isEmpty()) {
+            return new ItemOutcome(run.errors, List.of(), List.of());
+        }
+        ArrayNode after = mapper.createArrayNode();
+        platforms.listInOrganization(organizationId).forEach(p -> after.add(exporter.platform(p)));
+        ArrayNode was = mapper.createArrayNode();
+        before.values().forEach(was::add);
+        return new ItemOutcome(List.of(), List.of(), itemChanges(items, run.platforms, was, after, before.keySet()));
+    }
+
+    /** Names a workflow lists (systems, entry point, connection ends) that are not in the inventory, in order. */
+    private List<String> missingSystems(Run run, JsonNode workflowItems) {
+        Set<String> missing = new LinkedHashSet<>();
+        for (JsonNode workflow : workflowItems) {
+            List<JsonNode> refs = new ArrayList<>();
+            workflow.path("systems").forEach(refs::add);
+            refs.add(workflow.path("entryPoint").path("system"));
+            workflow.path("connections").forEach(c -> {
+                refs.add(c.path("from"));
+                refs.add(c.path("to"));
+            });
+            for (JsonNode ref : refs) {
+                if (ref.isTextual() && !run.systems.byName.containsKey(ref.asText().trim().toLowerCase(Locale.ROOT))) {
+                    missing.add(ref.asText().trim());
+                }
+            }
+        }
+        return new ArrayList<>(missing);
+    }
+
+    private void createMissingSystems(Run run, List<String> names, Long platformId) {
+        for (String name : names) {
+            guard(run, "/systems", () -> {
+                if (platformId == null) {
+                    throw new BadRequestException("Choose a platform (platformId) for the systems that do not exist yet");
+                }
+                SystemDto dto = systems.create(run.productId, new SystemRequest(name, null, platformId, "application",
+                        List.of(), List.of(), Map.of("needsReview", true), List.of(), List.of()));
+                run.systems.register(dto.id(), dto.name());
+            });
+        }
+    }
+
+    /** One line per listed item (create, update or unchanged, with the changed fields) and one per deleted item. */
+    private List<DefinitionItem> itemChanges(JsonNode listed, Registry registry, JsonNode before, JsonNode after,
+                                             Set<Long> scope) {
+        Map<Long, JsonNode> was = new LinkedHashMap<>();
+        before.forEach(n -> was.put(n.get("id").asLong(), n));
+        Map<Long, JsonNode> now = new LinkedHashMap<>();
+        after.forEach(n -> now.put(n.get("id").asLong(), n));
+        List<DefinitionItem> out = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (JsonNode item : listed) {
+            Long id = registry.byName.get(text(item, NAME).trim().toLowerCase(Locale.ROOT));
+            if (id == null || !now.containsKey(id) || !seen.add(id)) {
+                continue;
+            }
+            JsonNode previous = was.get(id);
+            JsonNode current = now.get(id);
+            if (previous == null) {
+                out.add(new DefinitionItem(text(current, NAME), ChangeAction.CREATE, List.of()));
+            } else if (previous.equals(current)) {
+                out.add(new DefinitionItem(text(current, NAME), ChangeAction.UNCHANGED, List.of()));
+            } else {
+                out.add(new DefinitionItem(text(current, NAME), ChangeAction.UPDATE, changedFields(previous, current)));
+            }
+        }
+        was.forEach((id, node) -> {
+            if (scope.contains(id) && !now.containsKey(id)) {
+                out.add(new DefinitionItem(text(node, NAME), ChangeAction.DELETE, List.of("not in the document")));
+            }
+        });
+        return out;
+    }
+
+    private static List<String> changedFields(JsonNode before, JsonNode after) {
+        Set<String> names = new LinkedHashSet<>();
+        before.fieldNames().forEachRemaining(names::add);
+        after.fieldNames().forEachRemaining(names::add);
+        names.remove("id");
+        return names.stream().filter(n -> !java.util.Objects.equals(before.get(n), after.get(n))).toList();
+    }
+
     // ---- guarded steps ------------------------------------------------------------------------------------------
 
     private static final Pattern LOCATED = Pattern.compile(
@@ -369,28 +553,43 @@ public class DefinitionApplier {
     // ---- platforms and systems ----------------------------------------------------------------------------------
 
     private void platforms(Run run, JsonNode items) {
+        platforms(run, items, Set.of());
+    }
+
+    /** @param sharedNames lower-case names of organization platforms; a product definition cannot change those here */
+    private void platforms(Run run, JsonNode items, Set<String> sharedNames) {
         for (int i = 0; i < items.size(); i++) {
             JsonNode node = items.get(i);
             String pointer = "/platforms/" + i;
             guard(run, pointer, () -> {
-                Long id = run.platforms.match(node, pointer);
-                Set<Long> envIds = new LinkedHashSet<>();
-                JsonNode envNodes = node.path("environments");
-                for (int e = 0; e < envNodes.size(); e++) {
-                    envIds.add(run.environments.ref(envNodes.get(e), pointer + "/environments/" + e));
+                if (sharedNames.contains(text(node, NAME).trim().toLowerCase(Locale.ROOT))) {
+                    throw new BadRequestException("'" + text(node, NAME).trim() + "' is an organization platform: it "
+                            + "can only be changed in Organizations, Platforms. Use another name for a private "
+                            + "platform.");
                 }
-                List<Location> locations = convert(node.get("locations"), LOCATIONS);
-                PlatformRequest request = new PlatformRequest(text(node, NAME), text(node, DESCRIPTION),
-                        convert(node.get("deploymentModel"), DeploymentModel.class),
-                        convert(node.get("provider"), CloudProvider.class), locations == null ? List.of() : locations,
-                        convert(node.get("type"), PlatformType.class), envIds, attributes(node), dashboards(node),
-                        metadata(node));
+                Long id = run.platforms.match(node, pointer);
+                PlatformRequest request = platformRequest(node, pointer,
+                        (v, at) -> run.environments.ref(v, at));
                 PlatformDto dto = id == null ? platforms.create(run.productId, request)
                         : platforms.update(run.productId, id, request);
                 run.platforms.register(dto.id(), dto.name());
                 run.platforms.keep(dto.id(), pointer);
             });
         }
+    }
+
+    private PlatformRequest platformRequest(JsonNode node, String pointer, BiFunction<JsonNode, String, Long> envRef) {
+        Set<Long> envIds = new LinkedHashSet<>();
+        JsonNode envNodes = node.path("environments");
+        for (int e = 0; e < envNodes.size(); e++) {
+            envIds.add(envRef.apply(envNodes.get(e), pointer + "/environments/" + e));
+        }
+        List<Location> locations = convert(node.get("locations"), LOCATIONS);
+        return new PlatformRequest(text(node, NAME), text(node, DESCRIPTION),
+                convert(node.get("deploymentModel"), DeploymentModel.class),
+                convert(node.get("provider"), CloudProvider.class), locations == null ? List.of() : locations,
+                convert(node.get("type"), PlatformType.class), envIds, attributes(node), dashboards(node),
+                metadata(node));
     }
 
     private void systems(Run run, JsonNode items) {

@@ -43,6 +43,26 @@ class MigrationIT {
         }
     }
 
+    private long one(Connection c, String sql, long param) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    private String text(Connection c, String sql, long param) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getString(1);
+            }
+        }
+    }
+
     private List<String> names(Connection c, String sql) throws SQLException {
         List<String> out = new ArrayList<>();
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
@@ -51,6 +71,13 @@ class MigrationIT {
             }
         }
         return out;
+    }
+
+    private String text(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
+            rs.next();
+            return rs.getString(1);
+        }
     }
 
     private String text(Connection c, String sql, String name) throws SQLException {
@@ -99,6 +126,10 @@ class MigrationIT {
                 "Api")).isEqualTo("EKS (dev, production)");
         assertThat(text(c, "select p.name from systems s join platforms p on p.id = s.platform_id where s.name = ?",
                 "Db")).isEqualTo("EKS (production)");
+        // V11: every platform stays private to the product it belonged to, inside that product's organization
+        assertThat(one(c, "select count(*) from platforms where owner_product_id is not null "
+                + "and organization_id is not null")).isEqualTo(3);
+        assertThat(one(c, "select count(*) from product_platforms")).isZero();
         assertThat(text(c, "select type from systems where name = ?", "Api")).isEqualTo("application");
         assertThat(text(c, "select type from systems where name = ?", "Db")).isEqualTo("database");
 
@@ -150,6 +181,84 @@ class MigrationIT {
             seedLegacyData(c);
             flyway(url, "classpath:db/migration/sqlite", "latest").migrate();
             assertMigrated(c);
+        }
+    }
+
+    /** Two products with their own environments and tools (version 7, just before organizations existed). */
+    private void seedTwoProductsForOrgMerge(Connection c) throws SQLException {
+        run(c, "insert into products (name, investigation_mode_default, setup_completed, created_at, updated_at) "
+                + "values ('Alpha', 'links_only', false, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into products (name, investigation_mode_default, setup_completed, created_at, updated_at) "
+                + "values ('Beta', 'links_only', false, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        // Alpha: dev (1), production (2); Beta: production (3, same name, merges with Alpha's), staging (4)
+        run(c, "insert into environments (product_id, name, created_at, updated_at) "
+                + "values (1, 'dev', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into environments (product_id, name, created_at, updated_at) "
+                + "values (1, 'production', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into environments (product_id, name, created_at, updated_at) "
+                + "values (2, 'PRODUCTION', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into environments (product_id, name, created_at, updated_at) "
+                + "values (2, 'staging', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        // Alpha's Splunk (tool 1) and Beta's Splunk (tool 2) are identical: they merge into one organization tool.
+        run(c, "insert into tools (product_id, name, category, vendor, base_url, created_at, updated_at) "
+                + "values (1, 'Splunk', 'logging', 'splunk', 'https://splunk.example.com', "
+                + "'2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into tools (product_id, name, category, vendor, base_url, attributes, created_at, updated_at) "
+                + "values (2, 'Splunk', 'logging', 'splunk', 'https://splunk.example.com', "
+                + "'[{\"fields\":[{\"name\":\"index\",\"value\":\"beta\"}]}]', "
+                + "'2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        // Alpha's Grafana (tool 3) and Beta's Grafana (tool 4) differ (base URL), so Beta's copy is renamed.
+        run(c, "insert into tools (product_id, name, category, vendor, base_url, created_at, updated_at) "
+                + "values (1, 'Grafana', 'metrics', 'grafana', 'https://grafana.example.com', "
+                + "'2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        run(c, "insert into tools (product_id, name, category, vendor, base_url, created_at, updated_at) "
+                + "values (2, 'Grafana', 'metrics', 'grafana', 'https://grafana-beta.example.com', "
+                + "'2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        // Beta's system points at its own Splunk (tool 2) and its own production environment (3).
+        run(c, "insert into systems (product_id, name, type, boundary, environments, excluded_tool_ids, attributes, "
+                + "created_at, updated_at) values (2, 'Api', 'application', 'internal', '[3]', '[4]', "
+                + "'[{\"toolId\":2,\"fields\":[]}]', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+    }
+
+    @Test
+    void shouldMergeEnvironmentsAndToolsOfSeveralProductsIntoOneOrganization() throws Exception {
+        String url = "jdbc:h2:mem:migration-org;DB_CLOSE_DELAY=-1;USER=sa";
+        flyway(url, "classpath:db/migration/h2", "7").migrate();
+        try (Connection c = DriverManager.getConnection(url)) {
+            seedTwoProductsForOrgMerge(c);
+            flyway(url, "classpath:db/migration/h2", "latest").migrate();
+
+            assertThat(one(c, "select count(*) from organizations")).isEqualTo(1);
+            assertThat(text(c, "select name from organizations where id = 1")).isEqualTo("Default organization");
+            assertThat(one(c, "select count(distinct organization_id) from products")).isEqualTo(1);
+
+            // dev, production and staging: 3 rows, not 4 (Beta's PRODUCTION merged into Alpha's production).
+            assertThat(one(c, "select count(*) from environments")).isEqualTo(3);
+            assertThat(names(c, "select name from environments order by name")).containsExactly("dev", "production",
+                    "staging");
+            long mergedProduction = one(c, "select id from environments where lower(name) = 'production'");
+            assertThat(one(c, "select count(*) from product_environments where environment_id = ?", mergedProduction))
+                    .isEqualTo(2);
+
+            // Splunk merged into one row; Grafana did not (different base URL), so Beta's copy was renamed.
+            assertThat(one(c, "select count(*) from tools")).isEqualTo(3);
+            long splunkId = one(c, "select id from tools where name = 'Splunk'");
+            assertThat(one(c, "select count(*) from product_tools where tool_id = ?", splunkId)).isEqualTo(2);
+            // Beta's own attributes on its (merged-away) Splunk copy became its product_tools override.
+            String betaOverride = text(c, "select attributes from product_tools where product_id = 2 and tool_id = ?",
+                    splunkId);
+            assertThat(betaOverride).contains("beta");
+            assertThat(names(c, "select name from tools where vendor = 'grafana' order by name"))
+                    .containsExactly("Grafana", "Grafana (Beta)");
+
+            // Beta's system kept its environment and tool references after remapping.
+            JsonNode systemEnvs = JSON.readTree(text(c, "select environments from systems where name = 'Api'"));
+            assertThat(systemEnvs.get(0).asLong()).isEqualTo(mergedProduction);
+            JsonNode systemAttrs = JSON.readTree(text(c, "select attributes from systems where name = 'Api'"));
+            assertThat(systemAttrs.get(0).get("toolId").asLong()).isEqualTo(splunkId);
+            long grafanaBetaId = one(c, "select id from tools where name = 'Grafana (Beta)'");
+            JsonNode excluded = JSON.readTree(text(c, "select excluded_tool_ids from systems where name = 'Api'"));
+            assertThat(excluded.get(0).asLong()).isEqualTo(grafanaBetaId);
         }
     }
 

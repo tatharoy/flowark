@@ -13,7 +13,7 @@ import com.flowark.api.domain.model.ToolEnvironment;
 import com.flowark.api.domain.model.Workflow;
 import com.flowark.api.domain.model.WorkflowSystem;
 import com.flowark.api.domain.repository.SystemRepository;
-import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.service.ContextResolver.RegionChoice;
 import com.flowark.api.service.ContextResolver.Resolved;
@@ -73,7 +73,7 @@ public class InvestigationService {
     private final PlatformCatalog platforms;
     private final WorkflowRepository workflows;
     private final SystemRepository systems;
-    private final ToolRepository tools;
+    private final ToolCatalog tools;
     private final ContextResolver resolver;
     private final AttributeSupport attributes;
     private final LinkBuilder builder;
@@ -82,7 +82,7 @@ public class InvestigationService {
     private final MeterRegistry meters;
 
     public InvestigationService(ProductService products, EnvironmentCatalog environments, PlatformCatalog platforms,
-                                WorkflowRepository workflows, SystemRepository systems, ToolRepository tools,
+                                WorkflowRepository workflows, SystemRepository systems, ToolCatalog tools,
                                 ContextResolver resolver, AttributeSupport attributes, LinkBuilder builder,
                                 DtoMapper mapper, JsonSupport json, MeterRegistry meters) {
         this.products = products;
@@ -205,7 +205,7 @@ public class InvestigationService {
 
     private Map<Long, Tool> toolsById(Long productId) {
         Map<Long, Tool> out = new LinkedHashMap<>();
-        tools.findByProductIdOrderByNameAsc(productId).forEach(t -> out.put(t.getId(), t));
+        tools.list(productId).forEach(t -> out.put(t.getId(), t));
         return out;
     }
 

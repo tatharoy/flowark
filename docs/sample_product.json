@@ -3,236 +3,253 @@
   "id": 1,
   "product": "FlowArk Demo",
   "description": "This is a sample product definition for FlowArk.",
-  "investigationModeDefault": "links_only", //enum ai_assisted, links_only
-  "metadata": { "owner": "Product Owner Name" },
+  "investigationModeDefault": "links_only",
   "setupCompleted": true,
-  "environments": [ // these are all environements that are used by the product, they can be used to categorize tools, platforms and systems. They can also be used to filter the tools, platforms and systems based on the environment. The environments can be used to store any additional information about the environment, such as the owner, contact information, or any other relevant details
-    { 
+  "metadata": { "owner": "Product Owner Name" },
+  "environments": [
+    {
       "id": 1,
       "name": "dev",
-      "attributes": null, //for future proofing ever attributes are added to environments, they will be stored here
       "label": "Development",
-      "metadata": { "owner": "sre" },
-      "multiRegion": false },  
-    { 
+      "multiRegion": false,
+      "attributes": null,
+      "metadata": { "owner": "sre" }
+    },
+    {
       "id": 2,
       "name": "prod",
-      "attributes": null, 
       "label": "Production",
-      "metadata": { "owner": "sre" }, // metadatas can be used to store any additional information about the environment, such as the owner, contact information, or any other relevant details
-      "multiRegion": true }
+      "multiRegion": true,
+      "attributes": null,
+      "metadata": { "owner": "sre" }
+    }
   ],
-  "tools": [ // these are all tools that are used by the product, these tools are used to view metrics, issues, logs . every tool will have deep link renderrer, mcps, will use the platform or system attributes to render the realtime dashboard
-    { 
-        "id":1,
-        "name": "Splunk",
-        "vendor": "splunk",
-        "category": "logging", //enum: logging, apm, metrics, tracing, other
-        "attributes": null,           
-        "urls": [ 
-            { "environmentId": 1, "environment": "dev", "baseUrl": "https://splunk-dev.example.com" },
-            { "environmentId": 2,"environment": "prod", "baseUrl": "https://splunk.example.com" } 
-        ],
-        "metadata": { "owner": "SRE" } // metadatas can be used to store any additional information about the tool, such as the owner, contact information, or any other relevant details
+  "tools": [
+    {
+      "id": 1,
+      "name": "Splunk",
+      "vendor": "splunk",
+      "category": "logging",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://splunk-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://splunk.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
     },
-    { 
-        "id":2,
-        "name": "Datadog",
-        "vendor": "datadog",
-        "category": "apm",
-        "attributes": null,
-        "urls": 
-        [ 
-            { "environmentId": 2, "environment": "prod", "baseUrl": "https://app.datadoghq.com" } // not all tools will have separate environment urls, but if they do, they will be listed here
-        ],
-        "metadata": { "owner": "Product Owner Name" }
+    {
+      "id": 2,
+      "name": "Datadog",
+      "vendor": "datadog",
+      "category": "apm",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://app.datadoghq.com" }
+      ],
+      "metadata": { "owner": "Product Owner Name" }
     },
-    { 
-        "id":3,
-        "name": "Dynatrace",
-        "vendor": "dynatrace",
-        "category": "apm", //enum: logging, apm, metrics, tracing, other
-        "attributes": null,           
-        "urls": [ 
-            { "environmentId": 1, "environment": "dev", "baseUrl": "https://dynatrace-dev.example.com" },
-            { "environmentId": 2,"environment": "prod", "baseUrl": "https://dynatrace.example.com" } 
-        ],
-        "metadata": { "owner": "SRE" } // metadatas can be used to store any additional information about the tool, such as the owner, contact information, or any other relevant details
+    {
+      "id": 3,
+      "name": "Dynatrace",
+      "vendor": "dynatrace",
+      "category": "apm",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://dynatrace-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://dynatrace.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
     },
-    { 
-        "id":4,
-        "name": "Kafka",
-        "vendor": "confluent",
-        "category": "Broker", //enum: logging, apm, metrics, tracing, other
-        "attributes": null,           
-        "urls": [ 
-            { "environmentId": 1, "environment": "dev", "baseUrl": "https://kafka-dev.example.com" },
-            { "environmentId": 2,"environment": "prod", "baseUrl": "https://kafka.example.com" } 
-        ],
-        "metadata": { "owner": "SRE" } // metadatas can be used to store any additional information about the tool, such as the owner, contact information, or any other relevant details
+    {
+      "id": 4,
+      "name": "Kafka",
+      "vendor": "confluent",
+      "category": "other",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://kafka-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://kafka.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
     }
   ],
   "platforms": [
-    { 
-      "id": 1, 
+    {
+      "id": 1,
       "name": "Azure Greenfield AKS cluster",
       "description": "This is a sample platform definition for FlowArk.",
-      "deployment_model": "cloud", //enum: cloud, saas, on-prem, other
-      "provider": "azure", //enum: azure, aws, gcp, other only if deployment_model is cloud
-      "locations": ["eastus"], //can be multiple value for all cloud providers, or for on-prem, it can be the datacenter location
-      "type": "aks", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
-      "attributes": [ //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
-        { 
-            "type": "logging", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 1, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster"},
-              { "env ": 2, "name": "kubernetes.cluster", "value": "aks-prod-cluster"},
-              { "env ": 2, "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" , region: "eastus" }, // region only multi region envs
-              { "env ": 1, "name": "env", "value": "dev"},
-              { "env ": 1, "name": "env", "value": "prod"},
-              { "name": "abc", "value": "aks"} // if env is not provided, it will be used for all environments
-            ]
+      "deploymentModel": "cloud",
+      "provider": "azure",
+      "locations": [
+        { "name": "eastus", "label": "East US", "default": true },
+        { "name": "northcentralus", "label": "North Central US" }
+      ],
+      "type": "aks",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster" },
+            { "environmentId": 2, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod-cluster" },
+            { "environmentId": 2, "region": "northcentralus", "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" },
+            { "environmentId": 1, "name": "env", "value": "dev" },
+            { "environmentId": 2, "name": "env", "value": "prod" },
+            { "name": "abc", "value": "aks" }
+          ]
         },
-        { 
-            "type": "apm", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 2, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster"},
-              { "env ": 2, "name": "kubernetes.cluster", "value": "aks-prod-cluster"},
-              { "env ": 2, "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" , region: "eastus" }, // region only multi region envs
-              { "env ": 1, "name": "env", "value": "dev"},
-              { "env ": 1, "name": "env", "value": "prod"},
-              { "name": "abc", "value": "aks"} // if env is not provided, it will be used for all environments
-            ]
-        }],
-        "metadata": { "owner": "SRE" },
-        "dashboards": [ // optional dashboards if specific to a platform
-          { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-        ]
-      },
-      { 
-      "id": 2, 
+        {
+          "type": "apm",
+          "toolId": 2,
+          "fields": [
+            { "environmentId": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster" },
+            { "environmentId": 2, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod-cluster" },
+            { "environmentId": 2, "region": "northcentralus", "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" },
+            { "environmentId": 1, "name": "env", "value": "dev" },
+            { "environmentId": 2, "name": "env", "value": "prod" }
+          ]
+        }
+      ],
+      "metadata": { "owner": "SRE" },
+      "dashboards": [
+        { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", "toolId": 3 }
+      ]
+    },
+    {
+      "id": 2,
       "name": "Azure cloud hosted Kafka",
       "description": "Self hosted Kafka on Azure.",
-      "deployment_model": "cloud", //enum: cloud, saas, on-prem, other
-      "provider": "azure", //enum: azure, aws, gcp, other only if deployment_model is cloud
-      "locations": ["us central"], //can be multiple value for all cloud providers, or for on-prem, it can be the datacenter location
-      "type": "kafka", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
-      "attributes": [ //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
-        { 
-            "type": "apm", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 2, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "cluster", "value": "kafka-dev-cluster"}
-            ]
+      "deploymentModel": "cloud",
+      "provider": "azure",
+      "locations": [
+        { "name": "centralus", "label": "Central US", "default": true }
+      ],
+      "type": "kafka",
+      "attributes": [
+        {
+          "type": "apm",
+          "toolId": 2,
+          "fields": [
+            { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" }
+          ]
         },
-        { 
-            "type": "apm", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 4, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "cluster", "value": "kafka-dev-cluster"}
-            ]
-        }],
-         "dashboards": [ // optional dashboards if specific to a platform
-          { "name": "Kafka replication Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 }, //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-          { "name": "Kafka lag Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 }, //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see 
-          { "name": "Kafka consumer Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 }, //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see
-          { "name": "Kafka Broker Health", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 4 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see
-        ],
-        "metadata": { "owner": "SRE" }
-      },
-      { 
-      "id": 3, 
+        {
+          "type": "other",
+          "toolId": 4,
+          "fields": [
+            { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" }
+          ]
+        }
+      ],
+      "dashboards": [
+        { "name": "Kafka replication Overview", "url": "https://dynatrace.example.com/d/kafka-replication", "toolId": 3 },
+        { "name": "Kafka lag Overview", "url": "https://dynatrace.example.com/d/kafka-lag", "toolId": 3 },
+        { "name": "Kafka consumer Overview", "url": "https://dynatrace.example.com/d/kafka-consumer", "toolId": 3 },
+        { "name": "Kafka Broker Health", "url": "https://kafka.example.com/d/broker-health", "toolId": 4 }
+      ],
+      "metadata": { "owner": "SRE" }
+    },
+    {
+      "id": 3,
       "name": "Salesforce SaaS",
       "description": "Salesforce SaaS platform.",
-      "deployment_model": "saas", //enum: cloud, saas, on-prem, other
-      "locations": ["us central"], //can be multiple value for all cloud providers, or for on-prem, it can be the datacenter location
-      "dashboards": [ // optional dashboards if specific to a platform
-          { "name": "SaaS Health", "url": "https://salesforce.example.com/d/health", "region": "us-central" }
-       ], //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see],
-      "metadata": { "owner": "SRE","host": "salesforce.example.com" }
-      },
-      { 
-      "id": 4, 
+      "deploymentModel": "saas",
+      "locations": [
+        { "name": "uscentral", "default": true }
+      ],
+      "dashboards": [
+        { "name": "SaaS Health", "url": "https://salesforce.example.com/d/health", "region": "uscentral" }
+      ],
+      "metadata": { "owner": "SRE", "host": "salesforce.example.com" }
+    },
+    {
+      "id": 4,
       "name": "On premise database",
       "description": "On premise database platform.",
-      "deployment_model": "on-prem", //enum: cloud, saas, on-prem, other
-      "locations": ["local region"], //can be multiple value for all cloud providers, or for on-prem, it can be the datacenter location
-      "dashboards": [ // optional dashboards if specific to a platform
-          { "name": "SaaS Health", "url": "https://salesforce.example.com/d/health", "region": "us-central" }
-       ], //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see],
+      "deploymentModel": "on-prem",
+      "locations": [
+        { "name": "local-region", "default": true }
+      ],
+      "environments": [1, 2],
+      "dashboards": [
+        { "name": "Database Host Health", "url": "https://dynatrace.example.com/d/onprem-db-hosts", "toolId": 3 }
+      ],
       "metadata": { "owner": "SRE" }
-      }
-        
-
+    }
   ],
   "systems": [
-    { 
-      "id": 1, 
+    {
+      "id": 1,
       "name": "Payment API",
       "description": "This is a sample Payment Service.",
-      "platformId": 1, //FK to platforms.id, not null
-      "type": "Application", 
-      "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
-        { 
-            "type": "logging", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 1, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "k8s.deployment.name", "value": "payments-api-deploy"} // if env is not provided, it will be used for all environments 
-            ]
+      "platformId": 1,
+      "type": "application",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "k8s.deployment.name", "value": "payments-api-deploy" }
+          ]
         }
       ],
-      "metadata": { "owner": "Payment Team", "language": "Java", "framework": "Spring Boot", "version": "1.0.0", repository: "https://github.com/payment-team/payments-api" , icon: "https://example.com/payment-api-icon.png" },
-      "dashboards": [ // optional dashboards if specific to a system, again these are static dashboards created by the SRE or app team, dynamic dashboards are created on the fly by the tools based on the attributes provided above, 
-          { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
+      "metadata": {
+        "owner": "Payment Team",
+        "language": "java",
+        "framework": "Spring Boot",
+        "version": "1.0.0",
+        "repository": "https://github.com/payment-team/payments-api",
+        "icon": "https://example.com/payment-api-icon.png"
+      },
+      "dashboards": [
+        { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", "toolId": 3 }
       ]
     },
-    { 
-      "id": 2, 
+    {
+      "id": 2,
       "name": "Payment DB2 Database",
-      "description": "This is a sample Payment Service.",
-      "platformId": 4, //FK to platforms.id, not null
-      "type": "database", // can be aks , eks, gke, lambda, function, ecs, linux, weblogic, tomcat, other. any system where it can be deployed 
-      "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
-        { 
-            "type": "logging", // optional, can be logging, apm, metrics, tracing, other.
-            // if not provided these can be used by any tool like logging or apm or metrics to categorize 
-            "toolId": 1, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "env ": 1, "name": "k8s.deployment.name", "value": "payments-api-deploy"} // if env is not provided, it will be used for all environments 
-            ]
+      "description": "The payments database.",
+      "platformId": 4,
+      "type": "database",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "db.instance", "value": "payments-db2-dev" }
+          ]
         }
       ],
-      "metadata": { "owner": "SRE","databasetype": "DB2", "host": "163.98.1.100" ,"port": 5000,"dbName": "payments","schema": "public" },
-      "dashboards": [ // optional dashboards if specific to a system, again these are static dashboards created by the SRE or app team, dynamic dashboards are created on the fly by the tools based on the attributes provided above, 
-          { "name": "Payment DB2 Database", "url": "https://dynatrace.example.com/d/payment-db2-database", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
+      "metadata": {
+        "owner": "SRE",
+        "databasetype": "DB2",
+        "host": "163.98.1.100",
+        "port": 5000,
+        "dbName": "payments",
+        "schema": "public"
+      },
+      "dashboards": [
+        { "name": "Payment DB2 Database", "url": "https://dynatrace.example.com/d/payment-db2-database", "toolId": 3 }
       ]
     },
-    { 
-      "id": 3, 
+    {
+      "id": 3,
       "name": "Payment Kafka",
-      "description": "This is a sample Payment Service.",
-      "platformId": 2, //FK to platforms.id, not null
-      "type": "messaging", 
-      "attributes": [ //these are app specific attributes //mostly used for logging, apm, metrics, tracing, deep link generator or phase 2 mcp connector, AI intitited issue identifier
-        { 
-            "toolId": 1, //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
-            "fields": [ 
-              { "name": "topic.name", "value": "payments"} // if env is not provided, it will be used for all environments 
-            ]
+      "description": "The payments topic.",
+      "platformId": 2,
+      "type": "messaging",
+      "attributes": [
+        {
+          "toolId": 1,
+          "fields": [
+            { "name": "topic.name", "value": "payments" }
+          ]
         }
       ],
-      "metadata": { "owner": "SRE","topic": "payments" },
-      "dashboards": [ // optional dashboards if specific to a system, again these are static dashboards created by the SRE or app team, dynamic dashboards are created on the fly by the tools based on the attributes provided above, 
-          { "name": "Payment Kafka", "url": "https://dynatrace.example.com/d/payment-kafka", toolId: 3 } //these are not dynamic dashboards they are static / pre defined dashboards created by the SRE team, will be helpful for the team to see //FK to tools.id, null if not applicable, but if provided, it will be used to link the tool to the platform, if null all tools can use it as the base
+      "metadata": { "owner": "SRE", "topic": "payments" },
+      "dashboards": [
+        { "name": "Payment Kafka", "url": "https://dynatrace.example.com/d/payment-kafka", "toolId": 3 }
       ]
     }
-
   ]
 }

@@ -6,7 +6,22 @@ public final class ApiExamples {
     public static final String PRODUCT_CREATE = """
             {
               "name": "Payments Platform",
-              "description": "Card payments and refunds"
+              "description": "Card payments and refunds",
+              "organizationId": 1
+            }""";
+
+    public static final String ORGANIZATION = """
+            {
+              "name": "Acme Corp",
+              "description": "All digital products of Acme",
+              "metadata": {"owner": "platform-team"}
+            }""";
+
+    public static final String SCOPE_ITEM = """
+            {
+              "attributes": [
+                {"type": "logging", "fields": [{"name": "index", "value": "payments"}]}
+              ]
             }""";
 
     public static final String PRODUCT_UPDATE = """
@@ -243,4 +258,18 @@ public final class ApiExamples {
 
     private ApiExamples() {
     }
+
+    public static final String DEFINITION_PLATFORMS = """
+            {"content": "[{\\"name\\": \\"Azure AKS\\", \\"deploymentModel\\": \\"cloud\\", \\"provider\\": \\"azure\\"}]",
+             "mode": "merge", "dryRun": false}""";
+
+    public static final String DEFINITION_SYSTEMS = """
+            {"content": "[{\\"name\\": \\"Payment API\\", \\"type\\": \\"application\\", \\"platform\\": \\"Azure AKS\\"}]",
+             "mode": "merge", "dryRun": false}""";
+
+    public static final String DEFINITION_WORKFLOWS = """
+            {"content": "[{\\"name\\": \\"Create Payment\\", \\"entryPoint\\": {\\"system\\": \\"API Gateway\\", \
+            \\"method\\": \\"POST\\", \\"endpoint\\": \\"/payments\\"}, \
+            \\"systems\\": [\\"API Gateway\\", \\"Payment API\\"]}]",
+             "mode": "merge", "createMissingSystems": false}""";
 }

@@ -60,8 +60,9 @@ class OpenApiDocsIT extends AbstractApiIT {
             names.add(tag.get("name").asText());
             assertThat(tag.path("description").asText()).as("tag " + tag.get("name")).isNotBlank();
         }
-        assertThat(names).containsExactly("Investigations", "Products", "Environments", "Tools", "Platforms",
-                "Systems", "Workflows", "Setup Wizard", "Settings", "Configuration", "Attributes", "Catalog", "Schemas");
+        assertThat(names).containsExactly("Investigations", "Organizations", "Products", "Environments", "Tools",
+                "Platforms", "Systems", "Workflows", "Setup Wizard", "Settings", "Configuration", "Attributes",
+                "Catalog", "Schemas");
         Set<String> used = new HashSet<>();
         operations().forEach(op -> operation(op).get("tags").forEach(t -> used.add(t.asText())));
         assertThat(names).containsAll(used);
@@ -215,7 +216,7 @@ class OpenApiDocsIT extends AbstractApiIT {
     @Test
     void shouldDescribeEnumsAndFieldsWithConcreteExamples() {
         JsonNode product = docs.get("components").get("schemas").get("ProductRequest");
-        assertThat(product.get("description").asText()).contains("top-level container");
+        assertThat(product.get("description").asText()).contains("belongs to one organization");
         assertThat(product.get("properties").get("name").get("description").asText()).contains("unique");
         assertThat(product.get("properties").get("name").get("example").asText()).isEqualTo("Payments Platform");
         JsonNode system = docs.get("components").get("schemas").get("SystemRequest").get("properties");

@@ -1,5 +1,9 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { useOrganizations, useProducts } from './api/hooks';
+import { NewProductPage } from './pages/NewProductPage';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import { InvestigatePage } from './pages/InvestigatePage';
+import { OrganizationsPage } from './pages/OrganizationsPage';
 import { PlatformsPage } from './pages/PlatformsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
@@ -21,6 +25,7 @@ const NAV_ICONS: Record<string, JSX.Element> = {
   workflows: <><circle cx="3" cy="8" r="2" {...P} /><circle cx="13" cy="4" r="2" {...P} /><circle cx="13" cy="12" r="2" {...P} /><path d="M5 7.5l6-3M5 8.5l6 3" {...P} strokeWidth={1.3} /></>,
   attributes: <><path d="M2 3h6l6 6-5 5-6-6V3z" {...P} /><circle cx="5.2" cy="6.2" r="1" fill="currentColor" /></>,
   settings: <><path d="M2 4h12M2 8h12M2 12h12" {...P} /><circle cx="5" cy="4" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="10" cy="8" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="7" cy="12" r="1.5" {...P} fill="var(--nav-bg)" /></>,
+  organizations: <><rect x="1" y="1" width="6" height="6" rx="1" {...P} /><circle cx="12" cy="4" r="3" {...P} /><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" {...P} /></>,
 };
 
 function NavIcon({ name }: { name: string }) {
@@ -29,6 +34,7 @@ function NavIcon({ name }: { name: string }) {
 
 function Sidebar() {
   const { product, products, select } = useProduct();
+  const orgs = useOrganizations().data ?? [];
   const link = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? ' active' : ''}`;
   return (
     <nav className="sidebar" aria-label="Main">
@@ -37,12 +43,19 @@ function Sidebar() {
       </div>
       <div className="product-picker">
         <select aria-label="Product" value={product.id} onChange={(e) => select(Number(e.target.value))}>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+          {orgs.length >= 2
+            ? orgs.map((o) => (
+                <optgroup key={o.id} label={o.name}>
+                  {products.filter((p) => p.organizationId === o.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </optgroup>
+              ))
+            : products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
         </select>
+        <NavLink to="/products/new" className="small" style={{ display: 'block', marginTop: 6 }}>+ New product</NavLink>
       </div>
       <div className="nav-section">Investigate</div>
       <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
@@ -56,11 +69,36 @@ function Sidebar() {
       <NavLink to="/workflows" className={link}><NavIcon name="workflows" />Workflows</NavLink>
       <NavLink to="/attributes" className={link}><NavIcon name="attributes" />Attributes &amp; Tools</NavLink>
       <NavLink to="/settings" className={link}><NavIcon name="settings" />Settings</NavLink>
+      <div className="nav-section">Account</div>
+      <NavLink to="/organizations" className={link}><NavIcon name="organizations" />Organizations</NavLink>
     </nav>
   );
 }
 
+/** Before any product exists (a fresh deployment), only Organizations is reachable: create an org, then a product. */
+function BootstrapShell() {
+  return (
+    <div className="shell">
+      <nav className="sidebar" aria-label="Main">
+        <div className="brand">Flowark <small>MVP</small></div>
+        <div className="nav-section">Account</div>
+        <span className="nav-link active"><NavIcon name="organizations" />Organizations</span>
+      </nav>
+      <main className="main">
+        <OrganizationsPage />
+        <NewProductPage />
+      </main>
+    </div>
+  );
+}
+
 export function App() {
+  return <ConfirmProvider><AppBody /></ConfirmProvider>;
+}
+
+function AppBody() {
+  const products = useProducts();
+  if (products.data && products.data.length === 0) return <BootstrapShell />;
   return (
     <ProductProvider>
       <div className="shell">
@@ -76,6 +114,8 @@ export function App() {
             <Route path="/workflows" element={<WorkflowsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/attributes" element={<AttributesPage />} />
+            <Route path="/organizations" element={<OrganizationsPage />} />
+            <Route path="/products/new" element={<NewProductPage />} />
             <Route path="*" element={<Navigate to="/investigate" replace />} />
           </Routes>
         </main>

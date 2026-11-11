@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  useDeleteEnvironment, useEnvironments, useEssentialSettings, usePlatforms, useSaveEnvironment,
-  useSaveEssentialSettings, useUpdateProduct,
+  useEssentialSettings, useOrganizations, usePlatforms, useProductScope, useSaveEssentialSettings, useStopUsingEnvironment,
+  useUpdateProduct, useUseEnvironment,
 } from '../../api/hooks';
 import type { SetupData } from '../../api/types';
 import { StepActions } from '../../components/StepActions';
@@ -20,15 +20,16 @@ export function StepProduct({ data, setData, onBack, onSaved, saving }: {
   saving: boolean;
 }) {
   const { product, productId } = useProduct();
-  const envs = useEnvironments(productId);
-  const saveEnv = useSaveEnvironment(productId);
-  const removeEnv = useDeleteEnvironment(productId);
+  const scope = useProductScope(productId);
+  const useEnv = useUseEnvironment(productId);
+  const stopUsingEnv = useStopUsingEnvironment(productId);
   const settings = useEssentialSettings(productId);
   const saveSettings = useSaveEssentialSettings(productId);
   const platforms = usePlatforms(productId);
   const update = useUpdateProduct(productId);
   const [description, setDescription] = useState(product.description ?? '');
   const teams = settings.data?.teams ?? [];
+  const orgName = (useOrganizations().data ?? []).find((o) => o.id === (product.organizationId ?? scope.data?.organizationId))?.name ?? '';
 
   const saveTeams = (next: string[]) =>
     saveSettings.mutate({
@@ -57,21 +58,33 @@ export function StepProduct({ data, setData, onBack, onSaved, saving }: {
           attributes all belong to it. Everything is stored in Flowark&apos;s own configuration database, on your infrastructure.
         </p>
         <div style={{ marginBottom: 16 }}>
+          <Field label="Organization"><input readOnly value={orgName} /></Field>
+        </div>
+        <div style={{ marginBottom: 16 }}>
           <Field label="Product name"><input value={data.productName} onChange={(e) => setData({ ...data, productName: e.target.value })} /></Field>
         </div>
         <div style={{ marginBottom: 16 }}>
           <Field label="What it covers"><input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Customer payments and claims intake, used by L1 to L3 production support" /></Field>
         </div>
         <div style={{ marginBottom: 16 }}>
-          <TagList
-            label="Environments"
-            addLabel="+ Add environment"
-            extra="multi-region"
-            items={(envs.data ?? []).map((e) => ({ key: e.id, text: e.label || e.name, hint: e.multiRegion ? 'multi-region' : undefined }))}
-            onAdd={(name, multi) => saveEnv.mutate({ body: { name, label: name.toUpperCase(), multiRegion: !!multi } })}
-            onRemove={(id) => { if (window.confirm('Remove this environment?')) removeEnv.mutate(Number(id)); }}
-          />
-          <ErrorAlert error={saveEnv.error ?? removeEnv.error} />
+          <strong className="small">Environments <span className="muted">(from the organization)</span></strong>
+          <div className="stack" style={{ marginTop: 8 }}>
+            {(scope.data?.environments ?? []).map((e) => (
+              <label className="inline-check" key={e.id} style={{ display: 'flex', gap: 10, padding: '6px 0' }}>
+                <input
+                  type="checkbox"
+                  checked={e.used}
+                  onChange={(ev) => (ev.target.checked ? useEnv.mutate({ id: e.id }) : stopUsingEnv.mutate(e.id))}
+                />
+                <span style={{ fontWeight: 600, minWidth: 110 }}>{e.name}</span>
+              </label>
+            ))}
+          </div>
+          <p className="muted small" style={{ margin: '8px 0 0' }}>
+            All organization environments are used by default; untick the ones this product skips.{' '}
+            <Link to="/organizations">Manage the organization&apos;s environments →</Link>
+          </p>
+          <ErrorAlert error={useEnv.error ?? stopUsingEnv.error} />
         </div>
         <div style={{ marginBottom: 16 }}>
           <TagList

@@ -16,8 +16,9 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 
 - `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
 - `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`). No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
-- The API models a product as environments, tools, platforms, systems (each on one platform) and workflows with typed `attributes`, embedded `dashboards` and `metadata`; the whole product can be exported/validated/applied as one JSON document (`/configuration`).
-- Not implemented on purpose (out of MVP): AI calls, auth, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
+- The API models an **organization** that owns environments, tools and (shared) platforms, shared by the organization's **products**; each product chooses the ones it uses (optionally overriding their attributes for itself) and owns its platforms, systems and workflows with typed `attributes`, embedded `dashboards` and `metadata`. A product can be exported/validated/applied as one JSON document (`/configuration`); the document still carries full environment and tool definitions, which now live in the organization (see "Organization scope" in `docs/decisions.md`).
+- `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
+- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
 
 ## Product principles that constrain code
 
@@ -36,7 +37,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 ## Conventions
 
 - JSON is **camelCase**, DB columns `snake_case`, Java fields `camelCase`. Enum wire values are lowercase (`message_broker`), HTTP methods uppercase.
-- Paths: `/api/v1/products/{productId}/...` (products at `/api/v1/products`).
+- Paths: `/api/v1/products/{productId}/...` (products at `/api/v1/products`), `/api/v1/organizations/{organizationId}/...` (organizations at `/api/v1/organizations`). `/api/v1/products/{productId}/environments` and `/tools` still read and write the organization's environments and tools, scoped to the ones this product uses; `/api/v1/products/{productId}/scope` lists all of the organization's and starts/stops using one.
 - Error envelope: `{timestamp, status, error, message, details:[{field,message}]}` (type in the model). Unexpected errors return a generic 500 with no internals.
 - Systems carry a coarse lowercase `type` (`application`, `database`, `messaging`...); owner, language, framework, `identifierField`, `logIndex`, `boundary` and the like are free-form `metadata`. Environments and platforms are read through `EnvironmentCatalog` / `PlatformCatalog` only (`ArchitectureTest`).
 - Pagination: only systems and workflows are paged, with optional `?page=0&size=20&sort=name,asc` (size capped at 200; sort fields are whitelisted per resource). Products, environments, tools and dashboard links return plain lists (products by name, environments in creation order).
@@ -48,7 +49,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 
 ## Quality gates (`./gradlew check`)
 
-Tests (unit + integration), JaCoCo 80% line coverage on `service`/`deeplink`/`importing`, Checkstyle (`config/checkstyle`), SpotBugs with Find Security Bugs (`config/spotbugs`). All must pass; no warnings are tolerated.
+Tests (unit + integration), JaCoCo 80% line coverage on `service`/`importing`, Checkstyle (`config/checkstyle`), SpotBugs with Find Security Bugs (`config/spotbugs`). All must pass; no warnings are tolerated.
 
 ## Gotchas (tooling)
 
@@ -68,7 +69,7 @@ Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOM
 ./gradlew :apps:flowark-model:test
 ./gradlew :apps:flowark-api-service:test                 # unit tests
 ./gradlew :apps:flowark-api-service:integrationTest      # integration tests
-./gradlew :apps:flowark-api-service:test --tests "com.flowark.api.deeplink.LinkRendererTest"
+./gradlew :apps:flowark-api-service:test --tests "com.flowark.api.service.TopologyLayouterTest"
 ./gradlew :apps:flowark-api-service:integrationTest --tests "com.flowark.api.WorkflowIT"
 ./gradlew :apps:flowark-api-service:bootRun
 ./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"

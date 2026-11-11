@@ -8,7 +8,7 @@ import com.flowark.api.domain.model.SystemEntity;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.Workflow;
 import com.flowark.api.domain.repository.SystemRepository;
-import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.importing.ImportRow;
 import com.flowark.api.importing.TabularReader;
@@ -61,7 +61,7 @@ public class SystemService {
     private final SystemRepository systems;
     private final PlatformCatalog platforms;
     private final EnvironmentCatalog environments;
-    private final ToolRepository tools;
+    private final ToolCatalog tools;
     private final WorkflowRepository workflows;
     private final AttributeSupport attributes;
     private final TabularReader reader;
@@ -69,7 +69,7 @@ public class SystemService {
     private final Validator validator;
 
     public SystemService(ProductService products, SystemRepository systems, PlatformCatalog platforms,
-                         EnvironmentCatalog environments, ToolRepository tools, WorkflowRepository workflows,
+                         EnvironmentCatalog environments, ToolCatalog tools, WorkflowRepository workflows,
                          AttributeSupport attributes, TabularReader reader, DtoMapper mapper, Validator validator) {
         this.validator = validator;
         this.products = products;
@@ -85,10 +85,10 @@ public class SystemService {
 
     @Transactional(readOnly = true)
     public PageResponse<SystemDto> search(Long productId, String q, String type, Long environmentId, Long platformId,
-                                          Pageable pageable) {
+                                          String team, Pageable pageable) {
         products.require(productId);
         Page<SystemEntity> page = systems.findAll(spec(productId, q, type,
-                platformIds(productId, environmentId, platformId)), pageable);
+                platformIds(productId, environmentId, platformId), team), pageable);
         View view = view(productId);
         return Pages.of(page, view::dto);
     }
@@ -256,7 +256,7 @@ public class SystemService {
 
     private ImportPlan plan(Long productId, List<ImportRow> rows) {
         Map<String, Tool> toolByName = new LinkedHashMap<>();
-        tools.findByProductIdOrderByNameAsc(productId).forEach(t -> toolByName.put(t.getName().toLowerCase(Locale.ROOT), t));
+        tools.list(productId).forEach(t -> toolByName.put(t.getName().toLowerCase(Locale.ROOT), t));
         Set<String> seen = new HashSet<>();
         List<PlannedRow> planned = new ArrayList<>();
         List<ImportRowError> errors = new ArrayList<>();
@@ -402,8 +402,8 @@ public class SystemService {
             return List.of();
         }
         for (Long id : requested) {
-            if (tools.findByIdAndProductId(id, productId).isEmpty()) {
-                throw new BadRequestException("Tool " + id + " does not belong to this product");
+            if (tools.find(productId, id).isEmpty()) {
+                throw new BadRequestException("Tool " + id + " is not used by this product");
             }
         }
         return requested.stream().distinct().toList();
@@ -421,7 +421,8 @@ public class SystemService {
         return name;
     }
 
-    private static Specification<SystemEntity> spec(Long productId, String q, String type, Set<Long> platformIds) {
+    private static Specification<SystemEntity> spec(Long productId, String q, String type, Set<Long> platformIds,
+                                                    String team) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("productId"), productId));
@@ -432,6 +433,12 @@ public class SystemService {
             }
             if (type != null && !type.isBlank()) {
                 predicates.add(cb.equal(root.get("type"), type.trim().toLowerCase(Locale.ROOT)));
+            }
+            if (team != null && !team.isBlank()) {
+                // the owner is a metadata key stored as compact JSON: "owner":"<team>"
+                String json = team.trim().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("\"", "\\\"");
+                String escaped = json.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+                predicates.add(cb.like(cb.lower(root.get("metadata")), "%\"owner\":\"" + escaped + "\"%", '\\'));
             }
             if (platformIds != null) {
                 predicates.add(platformIds.isEmpty() ? cb.disjunction() : root.get("platformId").in(platformIds));

@@ -35,8 +35,9 @@ public class EnvironmentController {
 
     @GetMapping
     @Operation(operationId = "listEnvironments", summary = "List environments",
-            description = "Returns all environments of the product in the order they were created, so create "
-                    + "dev, staging and production in that order. Not paged.")
+            description = "Returns the organization environments this product uses, in the order they were "
+                    + "created. Not paged. `GET /api/v1/products/{productId}/scope` also lists the ones it does not "
+                    + "use.")
     @Errors(404)
     public List<EnvironmentDto> list(@PathVariable Long productId) {
         return service.list(productId);
@@ -44,7 +45,7 @@ public class EnvironmentController {
 
     @GetMapping("/{id}")
     @Operation(operationId = "getEnvironment", summary = "Get an environment",
-            description = "Returns one environment of the product.")
+            description = "Returns one environment the product uses.")
     @Errors(404)
     public EnvironmentDto get(@PathVariable Long productId, @PathVariable Long id) {
         return service.get(productId, id);
@@ -53,10 +54,11 @@ public class EnvironmentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(operationId = "createEnvironment", summary = "Create an environment",
-            description = "Adds a deployment stage such as dev, staging or production. The name must be unique "
-                    + "within the product (case-insensitive). Environments are required before you can register "
-                    + "tool URLs, and every investigation targets one. Set `multiRegion` when the environment "
-                    + "runs in several regions.",
+            description = "Adds a deployment stage such as dev, staging or production to the product's "
+                    + "organization and starts using it in the product. When the organization already has one with "
+                    + "this name, the product starts using that one and the other fields are ignored; 409 when the "
+                    + "product already uses it. Every investigation targets one environment. Set `multiRegion` when "
+                    + "the environment runs in several regions.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     mediaType = "application/json",
                     examples = @ExampleObject(name = "Production", value = ApiExamples.ENVIRONMENT))))
@@ -67,7 +69,8 @@ public class EnvironmentController {
 
     @PutMapping("/{id}")
     @Operation(operationId = "updateEnvironment", summary = "Update an environment",
-            description = "Renames or relabels an environment. Send the complete object.")
+            description = "Renames or relabels an environment the product uses. The environment belongs to the "
+                    + "organization, so the change applies to every product that uses it. Send the complete object.")
     @Errors({400, 404, 409})
     public EnvironmentDto update(@PathVariable Long productId, @PathVariable Long id,
                                  @Valid @RequestBody EnvironmentRequest request) {
@@ -76,9 +79,11 @@ public class EnvironmentController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(operationId = "deleteEnvironment", summary = "Delete an environment",
-            description = "Deletes an environment. Refused with 409 while a platform lists it. If "
-                    + "it was the product's default environment, the default is cleared.")
+    @Operation(operationId = "deleteEnvironment", summary = "Stop using an environment",
+            description = "Removes the environment from the product; the organization keeps it (delete it there "
+                    + "with `DELETE /api/v1/organizations/{organizationId}/environments/{id}`). Refused with 409 "
+                    + "while a platform lists it. If it was the product's default environment, the default is "
+                    + "cleared.")
     @Errors({404, 409})
     public void delete(@PathVariable Long productId, @PathVariable Long id) {
         service.delete(productId, id);

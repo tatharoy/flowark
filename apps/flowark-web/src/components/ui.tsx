@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   up: 'M7 14l5-5 5 5',
   down: 'M7 10l5 5 5-5',
+  code: 'M8 6l-5 6 5 6M16 6l5 6-5 6',
 };
 
 /** Small outline icon that takes the colour of its button. */
@@ -53,6 +54,17 @@ export function RowActions({ name, onEdit, onRemove }: { name: string; onEdit?: 
     <span className="row-actions">
       {onEdit && <IconButton icon="edit" label="Edit" title={`Edit ${name}`} onClick={onEdit} />}
       {onRemove && <IconButton icon="trash" label="Remove" title={`Remove ${name}`} danger onClick={onRemove} />}
+    </span>
+  );
+}
+
+/** The two ways to add items on every configuration page: a form (Manual) or JSON (one object or a list). */
+export function AddChoice({ onManual, onJson }: { onManual: () => void; onJson: () => void }) {
+  return (
+    <span className="row" style={{ gap: 6 }} role="group" aria-label="Add">
+      <span className="muted small">Add</span>
+      <button className="primary" onClick={onManual}><Ico name="plus" /> Manual</button>
+      <button onClick={onJson}><Ico name="code" /> Upload JSON</button>
     </span>
   );
 }

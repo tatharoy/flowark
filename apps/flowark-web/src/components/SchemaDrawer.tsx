@@ -130,31 +130,89 @@ export function SchemaReadable({ root }: { root: SchemaNode & { $defs?: Defs } }
   );
 }
 
+/** Every $defs entry `name` refers to, directly or through others (for a self-contained sub-schema). */
+function closure(name: string, defs: Defs): string[] {
+  const seen = new Set<string>();
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== 'object') return;
+    Object.entries(n as Record<string, unknown>).forEach(([k, v]) => {
+      if (k === '$ref' && typeof v === 'string') {
+        const t = v.replace('#/$defs/', '');
+        if (!seen.has(t)) { seen.add(t); walk(defs[t]); }
+      } else walk(v);
+    });
+  };
+  seen.add(name);
+  walk(defs[name]);
+  return [...seen];
+}
+
+/** The format of one object (platform, system or workflow) as uploaded on its own page: one object or a list. */
+export function SchemaReadableOne({ root, def }: { root: SchemaNode & { $defs?: Defs }; def: string }) {
+  const defs = root.$defs ?? {};
+  const node = defs[def];
+  const parts = closure(def, defs).filter((n) => n !== def && defs[n]?.properties);
+  if (!node) return <div className="alert err">The schema has no {def} object.</div>;
+  return (
+    <div className="stack" data-testid="schema-readable">
+      <div className="card soft">
+        <strong>One {def}, or a list of them</strong>
+        {EXAMPLES[def] && <pre className="sample">{EXAMPLES[def]}</pre>}
+        <div className="muted small">
+          This is the same object as in the product definition&apos;s <span className="mono">{def}s</span> list, so it can be
+          copied between this page and the product JSON. Other objects are referred to by <b>name</b> (or numeric id). Leave out
+          <span className="mono"> id</span>: items are matched by name.
+        </div>
+      </div>
+      <details open>
+        <summary><strong>{humanize(def)}</strong></summary>
+        {node.description && <p className="muted small">{node.description}</p>}
+        <FieldTable node={resolveRef(node, defs)} defs={defs} />
+      </details>
+      {parts.map((name) => (
+        <details key={name}>
+          <summary><strong>{humanize(name)}</strong> <span className="muted small">{(defs[name].description ?? '').slice(0, 90)}</span></summary>
+          <FieldTable node={resolveRef(defs[name], defs)} defs={defs} />
+          {EXAMPLES[name] && (<><div className="wiz-label" style={{ marginTop: 8 }}>Example</div><pre className="sample">{EXAMPLES[name]}</pre></>)}
+        </details>
+      ))}
+    </div>
+  );
+}
+
 /** Side panel that explains how the product definition JSON is formatted, in plain language and as the raw schema. */
-export function SchemaDrawer({ onClose }: { onClose: () => void }) {
+export function SchemaDrawer({ onClose, def }: { onClose: () => void; def?: 'platform' | 'system' | 'workflow' }) {
   const schema = useProductSchema();
   const [tab, setTab] = useState<'readable' | 'raw'>('readable');
   const root = schema.data as (SchemaNode & { $defs?: Defs }) | undefined;
-  const raw = root ? JSON.stringify(root, null, 2) : '';
+  // for one object: a self-contained schema accepting one object or a list of them
+  const sub = root && def ? {
+    $schema: (root as Record<string, unknown>).$schema,
+    title: `Flowark ${def} definition`,
+    oneOf: [{ $ref: `#/$defs/${def}` }, { type: 'array', minItems: 1, items: { $ref: `#/$defs/${def}` } }],
+    $defs: Object.fromEntries(closure(def, root.$defs ?? {}).map((n) => [n, (root.$defs ?? {})[n]])),
+  } : root;
+  const raw = sub ? JSON.stringify(sub, null, 2) : '';
   const download = () => {
     const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'product-definition-v1.schema.json';
+    a.download = def ? `${def}-definition-v1.schema.json` : 'product-definition-v1.schema.json';
     a.click();
     URL.revokeObjectURL(url);
   };
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
-      <aside className="drawer" aria-label="Product definition format" style={{ width: 'min(820px, 100%)' }}>
+      <aside className="drawer" aria-label={def ? `${humanize(def)} definition format` : 'Product definition format'} style={{ width: 'min(820px, 100%)' }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2 style={{ margin: 0 }}>How the product JSON is formatted</h2>
+          <h2 style={{ margin: 0 }}>How the {def ?? 'product'} JSON is formatted</h2>
           <button onClick={onClose}>Close</button>
         </div>
         <p className="muted small">
-          One document describes the whole product (schema <span className="mono">flowark/v1</span>).
-          Read it as documentation, or copy the raw JSON Schema for your editor.
+          {def
+            ? <>The {def} part of the product definition (schema <span className="mono">flowark/v1</span>). Read it as documentation, or copy the raw JSON Schema for your editor.</>
+            : <>One document describes the whole product (schema <span className="mono">flowark/v1</span>). Read it as documentation, or copy the raw JSON Schema for your editor.</>}
         </p>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'readable'} className={`tab${tab === 'readable' ? ' active' : ''}`} onClick={() => setTab('readable')}>Readable</button>
@@ -162,7 +220,7 @@ export function SchemaDrawer({ onClose }: { onClose: () => void }) {
         </div>
         {schema.isLoading && <div className="empty">Loading schema…</div>}
         {schema.isError && <div className="alert err">The schema could not be loaded.</div>}
-        {root && tab === 'readable' && <SchemaReadable root={root} />}
+        {root && tab === 'readable' && (def ? <SchemaReadableOne root={root} def={def} /> : <SchemaReadable root={root} />)}
         {root && tab === 'raw' && (
           <div className="stack">
             <div className="row">

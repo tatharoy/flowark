@@ -1,5 +1,8 @@
 package com.flowark.api.service;
 
+import com.flowark.api.catalog.EnvironmentCatalog;
+import com.flowark.api.catalog.PlatformCatalog;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.model.Environment;
 import com.flowark.api.domain.model.Platform;
 import com.flowark.api.domain.model.Product;
@@ -28,10 +31,12 @@ import org.springframework.stereotype.Component;
 /**
  * Decides which tools cover a system and which attribute fields each tool is searched with.
  *
- * <p>Layers are applied in the order environment, platform, product, system, workflow; a later layer overrides an
+ * <p>Layers are applied in the order tool, environment, platform, product, system, workflow; a later layer overrides an
  * earlier one by field name. Inside a layer the most specific entry wins: an entry bound to the tool beats one for
  * the tool's type, which beats an untyped one, and a field scoped to environment and region beats one scoped to
  * the environment, which beats an unscoped one. Equally specific entries with different values raise a warning.
+ * Tools and environments belong to the organization; the product's own entries for them are applied right after the
+ * organization's, in the same layer, so they win by field name.
  */
 @Component
 public class ContextResolver {
@@ -65,10 +70,17 @@ public class ContextResolver {
 
     private final AttributeSupport attributes;
     private final DtoMapper mapper;
+    private final ToolCatalog tools;
+    private final EnvironmentCatalog environments;
+    private final PlatformCatalog platforms;
 
-    public ContextResolver(AttributeSupport attributes, DtoMapper mapper) {
+    public ContextResolver(AttributeSupport attributes, DtoMapper mapper, ToolCatalog tools,
+                           EnvironmentCatalog environments, PlatformCatalog platforms) {
+        this.platforms = platforms;
         this.attributes = attributes;
         this.mapper = mapper;
+        this.tools = tools;
+        this.environments = environments;
     }
 
     /** A system is available in an environment when its platform exists there (no list means everywhere). */
@@ -159,12 +171,20 @@ public class ContextResolver {
         Map<String, ContextField> merged = new LinkedHashMap<>();
         Map<String, Integer> rank = new HashMap<>();
         List<String> warnings = new ArrayList<>(inheritedWarnings);
+        Long productId = scope.product().getId();
+        String own = " (" + scope.product().getName() + ")";
         layer(Layer.TOOL, tool.getAttributes(), tool.getName(), tool, scope, region, merged, rank, warnings);
+        layer(Layer.TOOL, tools.overrides(productId, tool.getId()), tool.getName() + own, tool, scope, region, merged,
+                rank, warnings);
         layer(Layer.ENVIRONMENT, scope.environment().getAttributes(), scope.environment().getName(), tool, scope, region,
                 merged, rank, warnings);
+        layer(Layer.ENVIRONMENT, environments.overrides(productId, scope.environment().getId()),
+                scope.environment().getName() + own, tool, scope, region, merged, rank, warnings);
         if (scope.platform() != null) {
             layer(Layer.PLATFORM, scope.platform().getAttributes(), scope.platform().getName(), tool, scope, region,
                     merged, rank, warnings);
+            layer(Layer.PLATFORM, platforms.overrides(productId, scope.platform().getId()),
+                    scope.platform().getName() + own, tool, scope, region, merged, rank, warnings);
         }
         layer(Layer.PRODUCT, scope.product().getAttributes(), scope.product().getName(), tool, scope, region, merged,
                 rank, warnings);

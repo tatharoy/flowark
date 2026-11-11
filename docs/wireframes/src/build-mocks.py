@@ -41,3 +41,5 @@ if __name__ == '__main__':
     if os.path.exists(os.path.join(SRC, 'attributes-api.template.html')):
         build('attributes-api.template.html', 'flowark-attributes-api.html')
     build('investigate-results.template.html', 'flowark-investigate-results.html')
+    build('organization-setup.template.html', 'flowark-organization-setup.html')
+    build('organization-platforms.template.html', 'flowark-organization-platforms.html')

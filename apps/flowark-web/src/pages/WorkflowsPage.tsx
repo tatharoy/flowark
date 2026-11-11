@@ -1,75 +1,26 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDeleteWorkflow, useEnvironments, useSaveWorkflow, useSystems, useTopology, useWorkflow, useWorkflows } from '../api/hooks';
+import { useDeleteWorkflow, useEnvironments, usePlatforms, useSaveWorkflow, useSystems, useTopology, useWorkflow, useWorkflows } from '../api/hooks';
 import { api } from '../api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   HTTP_METHODS, PROTOCOLS,
-  type HttpMethod, type Protocol, type WorkflowDetailDto, type WorkflowRequest,
+  type HttpMethod, type Protocol, type WorkflowDetailDto,
 } from '../api/types';
-import { AiPromptCard, ImportWorkflowCard } from '../components/WorkflowImport';
+import { AiPromptCard } from '../components/WorkflowImport';
 import { ConnectionDetails, HoverLink, TopologyGraph, detailOf, protocolLabel, type SystemInfos } from '../components/TopologyGraph';
 import { Empty, ErrorAlert, Field, PageHead, Tabs } from '../components/common';
 import { StepActions } from '../components/StepActions';
-import { RowActions } from '../components/ui';
+import { useConfirm } from '../components/ConfirmDialog';
+import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { SystemIcon } from '../icons';
 import { useProduct } from '../product';
+import { draftFrom, workflowRequest, type ConnDraft, type Draft } from '../components/workflowDraft';
 
-interface ConnDraft {
-  fromSystemId: number | '';
-  toSystemId: number | '';
-  protocol: Protocol;
-  mode: 'sync' | 'async';
-  label: string;
-  /** Environments the call is limited to; empty means everywhere. */
-  environmentIds: number[];
-}
+export { draftFrom, workflowRequest };
 
-interface Draft {
-  name: string;
-  description: string;
-  entrySystemId: number | '';
-  method: HttpMethod;
-  endpoint: string;
-  systemIds: number[];
-  connections: ConnDraft[];
-}
-
-export function draftFrom(w?: WorkflowDetailDto): Draft {
-  if (!w) {
-    return { name: '', description: '', entrySystemId: '', method: 'POST', endpoint: '/', systemIds: [], connections: [] };
-  }
-  return {
-    name: w.name,
-    description: w.description ?? '',
-    entrySystemId: w.entryPoint.systemId,
-    method: w.entryPoint.method,
-    endpoint: w.entryPoint.endpoint,
-    systemIds: w.systems.map((s) => s.systemId),
-    connections: w.connections.map((c) => ({
-      fromSystemId: c.fromSystemId, toSystemId: c.toSystemId, protocol: c.protocol, mode: c.mode ?? 'sync', label: c.label ?? '',
-      environmentIds: c.environmentIds ?? [],
-    })),
-  };
-}
-
-export function workflowRequest(d: Draft): WorkflowRequest {
-  return {
-    name: d.name.trim(),
-    ...(d.description.trim() ? { description: d.description.trim() } : {}),
-    entryPoint: { systemId: Number(d.entrySystemId), method: d.method, endpoint: d.endpoint.trim() || '/' },
-    systemIds: d.systemIds,
-    connections: d.connections
-      .filter((c) => c.fromSystemId !== '' && c.toSystemId !== '')
-      .map((c) => ({
-        fromSystemId: Number(c.fromSystemId), toSystemId: Number(c.toSystemId), protocol: c.protocol, mode: c.mode,
-        ...(c.label.trim() ? { label: c.label.trim() } : {}),
-        ...(c.environmentIds && c.environmentIds.length ? { environmentIds: c.environmentIds } : {}),
-      })),
-  };
-}
-
-function WorkflowForm({ id, onDone }: { id?: number; onDone: () => void }) {
+export function WorkflowForm({ id, onDone }: { id?: number; onDone: () => void }) {
   const { productId } = useProduct();
   const detail = useWorkflow(productId, id);
   const systems = useSystems(productId).data?.content ?? [];
@@ -265,9 +216,12 @@ export function WorkflowsPage() {
   const { productId } = useProduct();
   const workflows = useWorkflows(productId);
   const remove = useDeleteWorkflow(productId);
+  const confirm = useConfirm();
   const client = useQueryClient();
   const [tab, setTab] = useState<'definitions' | 'topology'>('definitions');
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [jsonOf, setJsonOf] = useState<{ id: number; name: string } | 'upload' | null>(null);
+  const platforms = usePlatforms(productId).data ?? [];
   const [topologyId, setTopologyId] = useState<number | undefined>(undefined);
   const allSystems = useSystems(productId).data?.content ?? [];
   const systemsByWorkflow: Record<number, Array<{ id: number; name: string; type: string; platformName?: string; metadata?: Record<string, unknown> | null }>> = {};
@@ -281,7 +235,7 @@ export function WorkflowsPage() {
   return (
     <div>
       <PageHead title="Workflows">
-        <button className="primary" onClick={() => { setTab('definitions'); setEditing('new'); }}>+ New workflow</button>
+        <AddChoice onManual={() => { setTab('definitions'); setJsonOf(null); setEditing('new'); }} onJson={() => { setTab('definitions'); setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
       <Tabs tabs={[{ id: 'definitions', label: 'Definitions' }, { id: 'topology', label: 'Topology' }]} active={tab} onChange={setTab} />
       {tab === 'topology' ? (
@@ -289,6 +243,13 @@ export function WorkflowsPage() {
       ) : (
         <>
           {editing !== null && <WorkflowForm key={String(editing)} id={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
+          {jsonOf === 'upload' && (
+            <JsonUploadCard kind="workflow" schemaDef="workflow" scopeNote="All of this product's workflows" base={`/products/${productId}/workflows`} scope={['product', productId]} platforms={platforms}
+              onDone={() => setJsonOf(null)} />
+          )}
+          {jsonOf && jsonOf !== 'upload' && (
+            <JsonItemEditor key={jsonOf.id} kind="workflow" schemaDef="workflow" name={jsonOf.name} id={jsonOf.id} base={`/products/${productId}/workflows`} scope={['product', productId]} platforms={platforms} onDone={() => setJsonOf(null)} />
+          )}
           <ErrorAlert error={remove.error} />
           <div className="card accent">
             <strong>What is a workflow?</strong>
@@ -319,7 +280,8 @@ export function WorkflowsPage() {
                     </div>
                     <div className="row">
                       <button className="link-btn" onClick={() => { setTopologyId(w.id); setTab('topology'); }}>View topology</button>
-                      <RowActions name={w.name} onEdit={() => setEditing(w.id)} onRemove={() => { if (window.confirm(`Remove ${w.name}?`)) remove.mutate(w.id); }} />
+                      <IconButton icon="code" label="Edit as JSON" title={`Edit ${w.name} as JSON`} onClick={() => { setEditing(null); setJsonOf({ id: w.id, name: w.name }); }} />
+                      <RowActions name={w.name} onEdit={() => { setJsonOf(null); setEditing(w.id); }} onRemove={async () => { if (await confirm({ title: `Delete ${w.name}?`, body: 'The workflow and its calls are deleted. The systems stay in the inventory.', confirmLabel: 'Delete workflow', danger: true })) remove.mutate(w.id); }} />
                     </div>
                   </div>
                   <div className="wf-card-body">
@@ -335,7 +297,6 @@ export function WorkflowsPage() {
             )}
           </div>
           <AiPromptCard productId={productId} />
-          <ImportWorkflowCard productId={productId} />
         </>
       )}
     </div>

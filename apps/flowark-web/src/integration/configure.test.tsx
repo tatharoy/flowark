@@ -12,7 +12,7 @@ describe('Configure (integration)', () => {
 
   it('shouldSaveWhereASystemIsDeployedAndWhichToolsDoNotApplyToIt', async () => {
     await openApp('/systems');
-    await userEvent.click(await screen.findByRole('button', { name: '+ Add system' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Manual' }));
     await userEvent.type(await screen.findByPlaceholderText('e.g. refund-svc'), 'ledger-svc');
     await selectOption('Platform', 'AWS EKS cluster');
     expect(screen.getByLabelText('Deployed in Production')).not.toBeChecked();
@@ -27,7 +27,7 @@ describe('Configure (integration)', () => {
 
   it('shouldOnlyOfferTheEnvironmentsOfThePlatformForADeployedInChoice', async () => {
     await openApp('/systems');
-    await userEvent.click(await screen.findByRole('button', { name: '+ Add system' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Manual' }));
     // Lambda and MuleSoft run in staging and production only
     await selectOption('Platform', 'AWS Lambda');
     expect(screen.queryByLabelText('Deployed in Development')).not.toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('Configure (integration)', () => {
   it('shouldLimitACallToAnEnvironmentInTheWorkflowEditor', async () => {
     await openApp('/workflows');
     const card = (await screen.findByText('Create Payment')).closest('.wf-card') as HTMLElement;
-    await userEvent.click(within(card).getByRole('button', { name: /Edit/ }));
+    await userEvent.click(within(card).getByRole('button', { name: /^Edit$/ }));
     const only = await screen.findByLabelText('Connection 1 only in Production');
     await userEvent.click(only);
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
@@ -60,8 +60,9 @@ describe('Configure (integration)', () => {
   });
 
   it('shouldOfferOnlyTheLinkOptionsTheVendorSupportsAndSaveTheChosenOne', async () => {
-    await openApp('/setup');
-    await userEvent.click(await screen.findByRole('button', { name: /Tools/ }));
+    await openApp('/organizations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
     await screen.findByText('Connect your tools');
     const splunk = await screen.findByLabelText('Splunk is for');
     // Splunk only searches logs; Dynatrace can also show service health and traces
@@ -78,8 +79,9 @@ describe('Configure (integration)', () => {
   });
 
   it('shouldKeepALinkCombinationTheChoicesDoNotNameWhenSavingTheToolsStep', async () => {
-    await openApp('/setup');
-    await userEvent.click(await screen.findByRole('button', { name: /Tools/ }));
+    await openApp('/organizations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
     // Datadog is an APM entry that is also used for logs: its links must survive a save that did not touch it
     const datadog = await screen.findByLabelText('Datadog is for');
     expect(within(datadog).getByRole('option', { name: 'Custom: logs' })).toBeInTheDocument();
@@ -90,8 +92,9 @@ describe('Configure (integration)', () => {
   });
 
   it('shouldListTheVendorsFromTheDialectCatalogInTheToolsStep', async () => {
-    await openApp('/setup');
-    await userEvent.click(await screen.findByRole('button', { name: /Tools/ }));
+    await openApp('/organizations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
     await screen.findByText('Connect your tools');
     await waitFor(() => expect(sent.some((s) => s.method === 'GET' && s.path === '/catalog/dialects')).toBe(true));
   });

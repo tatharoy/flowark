@@ -4,6 +4,7 @@ import com.flowark.api.domain.model.Product;
 import com.flowark.api.domain.repository.ProductRepository;
 import com.flowark.api.service.EnvironmentService;
 import com.flowark.api.service.PlatformService;
+import com.flowark.api.service.OrganizationService;
 import com.flowark.api.service.ProductService;
 import com.flowark.api.service.SettingsService;
 import com.flowark.api.service.SystemService;
@@ -98,6 +99,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private final ProductService products;
     private final ProductRepository productRepository;
+    private final OrganizationService organizations;
     private final EnvironmentService environments;
     private final ToolService tools;
     private final PlatformService platforms;
@@ -107,12 +109,15 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final JsonSupport json;
     private final TransactionTemplate transaction;
 
+    private long organizationId;
+
     public DemoDataSeeder(ProductService products, ProductRepository productRepository,
-                          EnvironmentService environments, ToolService tools, PlatformService platforms,
-                          SystemService systems, WorkflowService workflows, SettingsService settings,
-                          JsonSupport json, TransactionTemplate transaction) {
+                          OrganizationService organizations, EnvironmentService environments, ToolService tools,
+                          PlatformService platforms, SystemService systems, WorkflowService workflows,
+                          SettingsService settings, JsonSupport json, TransactionTemplate transaction) {
         this.products = products;
         this.productRepository = productRepository;
+        this.organizations = organizations;
         this.environments = environments;
         this.tools = tools;
         this.platforms = platforms;
@@ -131,6 +136,8 @@ public class DemoDataSeeder implements ApplicationRunner {
             return;
         }
         transaction.executeWithoutResult(status -> {
+            organizationId = organizations.create(new com.flowark.model.organization.OrganizationRequest(
+                    "Demo Organization", "Owns the environments and tools shared by the demo products.", null)).id();
             seedDemoProduct();
             seedSecondProduct();
         });
@@ -141,7 +148,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void seedDemoProduct() {
         long product = products.create(new ProductRequest(DEMO_PRODUCT, DEMO_DESCRIPTION, null, null, null, null, null,
-                null)).id();
+                null, organizationId)).id();
         long dev = environment(product, "dev", "Development", false);
         long staging = environment(product, "staging", "Staging", false);
         long prod = environment(product, "production", "Production", true);
@@ -193,7 +200,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 List.of(new Location(US_EAST, "N. Virginia", true)), allEnvs, List.of(), List.of());
         long cloudhub = platform(product, "MuleSoft CloudHub", DeploymentModel.SAAS, null, PlatformType.OTHER, List.of(),
                 upperEnvs, List.of(), List.of());
-        long stripePlatform = platform(product, "Stripe", DeploymentModel.SAAS, null, PlatformType.OTHER, List.of(),
+        long stripePlatform = privatePlatform(product, "Stripe", DeploymentModel.SAAS, null, PlatformType.OTHER, List.of(),
                 upperEnvs, List.of(), List.of());
 
         system(product, "Edge Load Balancer", eks, "application", null, null,
@@ -425,8 +432,9 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void seedSecondProduct() {
         long product = products.create(new ProductRequest(SECOND_PRODUCT,
-                "Shipment tracking, a smaller product showing that data is isolated per product.", null, null, null,
-                null, null, null)).id();
+                "Shipment tracking, a smaller product in the same organization: it shares the production "
+                        + "environment and the Datadog tool with Flowark Demo.", null, null, null,
+                null, null, null, organizationId)).id();
         long prod = environment(product, "production", "Production", false);
         long datadog = tool(product, "Datadog", ToolCategory.APM, "datadog", null,
                 null, urls(prod, "https://app.datadoghq.com"), LinkKind.LOG_SEARCH);
@@ -475,9 +483,20 @@ public class DemoDataSeeder implements ApplicationRunner {
                 environmentUrls, null, links.length == 0 ? null : List.of(links))).id();
     }
 
+    /** A platform shared by the organization and used by the product. */
     private long platform(long product, String name, DeploymentModel model, CloudProvider provider, PlatformType type,
                           List<Location> locations, Set<Long> envs, List<AttributeEntry> attributes,
                           List<Dashboard> dashboards) {
+        long id = platforms.createInOrganization(organizationId, new PlatformRequest(name, null, model, provider,
+                locations, type, envs, attributes, dashboards, null)).id();
+        platforms.use(product, id, null);
+        return id;
+    }
+
+    /** A platform private to the product (a SaaS service only this product integrates with). */
+    private long privatePlatform(long product, String name, DeploymentModel model, CloudProvider provider,
+                                 PlatformType type, List<Location> locations, Set<Long> envs,
+                                 List<AttributeEntry> attributes, List<Dashboard> dashboards) {
         return platforms.create(product, new PlatformRequest(name, null, model, provider, locations, type, envs,
                 attributes, dashboards, null)).id();
     }

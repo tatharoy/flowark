@@ -32,6 +32,24 @@ class ValidationTest {
     }
 
     @Test
+    void shouldRejectBlankOrganizationName() {
+        assertThat(properties(new com.flowark.model.organization.OrganizationRequest(" ", null, null)))
+                .containsExactly("name");
+    }
+
+    @Test
+    void shouldAcceptOrganizationWithOnlyAName() {
+        assertThat(properties(new com.flowark.model.organization.OrganizationRequest("Acme", null, null))).isEmpty();
+    }
+
+    @Test
+    void shouldRejectTooManyOverrideEntries() {
+        java.util.List<com.flowark.model.context.AttributeEntry> many = java.util.Collections.nCopies(51,
+                new com.flowark.model.context.AttributeEntry(null, null, null, java.util.List.of()));
+        assertThat(properties(new com.flowark.model.organization.ScopeItemRequest(many))).containsExactly("attributes");
+    }
+
+    @Test
     void shouldRejectSystemWithoutNameTypeOrPlatform() {
         SystemRequest request = new SystemRequest("", null, null, "", null, null, null);
         assertThat(properties(request)).containsExactlyInAnyOrder("name", "type", "platformId");

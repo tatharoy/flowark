@@ -69,6 +69,12 @@ export interface ProductDto {
   attributes?: AttributeEntry[] | null;
   dashboards?: Dashboard[] | null;
   metadata?: Metadata | null;
+  /** Organization the product belongs to; its environments and tools come from there. */
+  organizationId?: number | null;
+  /** Ids of the organization environments this product uses. */
+  environmentIds?: number[];
+  /** Ids of the organization tools this product uses. */
+  toolIds?: number[];
 }
 
 export interface ProductRequest {
@@ -80,6 +86,8 @@ export interface ProductRequest {
   attributes?: AttributeEntry[];
   dashboards?: Dashboard[];
   metadata?: Metadata;
+  /** Organization the new product joins; optional while the deployment has only one organization. */
+  organizationId?: number | null;
 }
 
 export interface EnvironmentDto {
@@ -89,12 +97,57 @@ export interface EnvironmentDto {
   multiRegion?: boolean;
   attributes?: AttributeEntry[] | null;
   metadata?: Metadata | null;
+  /** Organization that defines the environment. */
+  organizationId?: number | null;
+  /** Ids of the products that use the environment. */
+  productIds?: number[];
 }
 
 export interface EnvironmentRequest {
   name: string;
   label?: string;
   multiRegion?: boolean;
+}
+
+/** An organization: owns the environments and tools its products share. */
+export interface OrganizationDto {
+  id: number;
+  name: string;
+  description?: string | null;
+  metadata?: Metadata | null;
+  productCount: number;
+  environmentCount: number;
+  toolCount: number;
+  platformCount?: number;
+}
+
+export interface OrganizationRequest {
+  name: string;
+  description?: string;
+  metadata?: Metadata;
+}
+
+/** One organization environment or tool, and whether a particular product uses it. */
+export interface ScopeItemDto {
+  id: number;
+  name: string;
+  used: boolean;
+  attributes?: AttributeEntry[];
+  productCount: number;
+  /** True for a product's own private platform: it cannot be un-used, only deleted. */
+  privateToProduct?: boolean;
+}
+
+export interface ScopeItemRequest {
+  attributes?: AttributeEntry[];
+}
+
+export interface ProductScopeDto {
+  productId: number;
+  organizationId: number;
+  environments: ScopeItemDto[];
+  tools: ScopeItemDto[];
+  platforms?: ScopeItemDto[];
 }
 
 export interface ToolEnvironmentDto {
@@ -114,6 +167,10 @@ export interface ToolDto {
   metadata?: Metadata | null;
   environments?: ToolEnvironmentDto[];
   baseUrl?: string | null;
+  /** Organization that defines the tool. */
+  organizationId?: number | null;
+  /** Ids of the products that use the tool. */
+  productIds?: number[];
 }
 
 export interface ToolRequest {
@@ -140,6 +197,14 @@ export interface PlatformDto {
   attributes?: AttributeEntry[] | null;
   dashboards?: Dashboard[] | null;
   metadata?: Metadata | null;
+  /** Organization that owns the platform. */
+  organizationId?: number | null;
+  /** Set for a platform that belongs to one product only; empty for an organization (shared) platform. */
+  ownerProductId?: number | null;
+  /** Ids of the products that use the platform. */
+  productIds?: number[];
+  /** The product's own attribute entries on an organization platform (the override); empty for a private one. */
+  productAttributes?: AttributeEntry[];
 }
 
 export interface PlatformRequest {
@@ -276,6 +341,11 @@ export interface WorkflowRequest {
     protocol: Protocol;
     mode?: 'sync' | 'async';
     label?: string;
+    request?: ConnectionDto['request'];
+    response?: ConnectionDto['response'];
+    correlationMapping?: ConnectionDto['correlationMapping'];
+    logHints?: ConnectionDto['logHints'];
+    environmentIds?: number[];
   }>;
 }
 
@@ -481,6 +551,31 @@ export interface WorkflowImportPreviewItem {
   connectionCount: number;
   missingSystems: string[];
   errors: string[];
+}
+
+/** Body of the JSON definition calls: one object or a list, as JSON text. */
+export interface DefinitionRequest {
+  content: string;
+  /** merge (default): keep items the document does not mention. sync: delete them (needs `prune`). */
+  mode?: 'merge' | 'sync';
+  /** Show what would happen without changing anything. */
+  dryRun?: boolean;
+  /** Confirms that sync may delete items not in the document. */
+  prune?: boolean;
+  /** Workflows only: create systems named in the JSON that are not in the inventory yet, on `platformId`. */
+  createMissingSystems?: boolean;
+  platformId?: number;
+}
+
+/** What applying JSON would do (validate) or did (apply). Nothing is changed while `errors` is not empty. */
+export interface DefinitionPreview {
+  valid: boolean;
+  errors: string[];
+  items: Array<{ name: string; action: 'create' | 'update' | 'unchanged' | 'delete'; changes: string[] }>;
+  missingSystems: string[];
+  mode?: 'merge' | 'sync';
+  dryRun?: boolean;
+  applied?: boolean;
 }
 
 export interface WorkflowImportPreview {

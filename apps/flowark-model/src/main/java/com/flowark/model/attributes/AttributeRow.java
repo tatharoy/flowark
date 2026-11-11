@@ -10,7 +10,8 @@ public record AttributeRow(
         @Schema(description = "tool, environment, platform, product, system or workflow.",
                 example = "platform")
         String layer,
-        @Schema(description = "Kind of the object that holds the value.",
+        @Schema(description = "Kind of the object that holds the value; product_environment and product_tool are "
+                + "the product's own entries on an organization environment or tool.",
                 example = "platform")
         String ownerType,
         @Schema(description = "Id of that object.",

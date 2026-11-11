@@ -79,12 +79,16 @@ class ConfigurationAtomicityIT {
         jdbc.update("delete from workflow_systems");
         jdbc.update("delete from workflows");
         jdbc.update("delete from systems");
+        jdbc.update("delete from product_platforms");
         jdbc.update("delete from platforms");
+        jdbc.update("delete from product_environments");
+        jdbc.update("delete from product_tools");
         jdbc.update("delete from tool_environments");
         jdbc.update("delete from tools");
         jdbc.update("delete from environments");
         jdbc.update("delete from product_settings");
         jdbc.update("delete from products");
+        jdbc.update("delete from organizations");
     }
 
     private ResultActions putDoc(String query, String body) throws Exception {

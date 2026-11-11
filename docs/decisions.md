@@ -243,3 +243,54 @@ Dynatrace APM (apm, `links: [service, trace]`), Grafana (metrics); workflow Sett
 
 Not built from the design: deployment push and nightly collector (post-MVP as decided), a version pin on tools and the golden examples in the API (open items), the engine-side move of the resolver.
 
+
+## Organization scope (v0.6, built)
+
+Built 2026-11-10. Environments and tools moved from the product to an organization shared by the organization's
+products, so a multi-tenant deployment defines Splunk, production and so on once instead of per product.
+
+| Topic | What was built |
+|---|---|
+| Model | New `Organization` (name, description, metadata), with `Environment` and `Tool` keyed by `organizationId` instead of `productId` (unique name within the organization). `product_environments` and `product_tools` link a product to the organization items it uses, each row optionally carrying the product's own attribute entries as an override on top of the organization's. A product has exactly one `organizationId`, set on create (named, or implied when the deployment has only one organization, or a new "Default organization" when it has none). |
+| Catalog | `EnvironmentCatalog` kept its product-keyed `list`/`find`/`findByName` (now answered from the link table) and gained organization-keyed `listInOrganization`/`findInOrganization`/`findByNameInOrganization`, `overrides(productId, id)` and `productIds(id)`. A new `ToolCatalog` mirrors it; `RelationalToolCatalog` replaces the direct `ToolRepository` use in `ContextResolver`, `InvestigationService`, `AttributesService`, `AttributeSupport`, `SystemService` and `ProductService`. `ArchitectureTest` now guards both repositories the same way. |
+| Services | `OrganizationService` (CRUD; delete refused while it has products, environments or tools). `EnvironmentService`/`ToolService` keep their product-scoped methods (`create`/`update`/`delete` on `/products/{id}/...`) for backward compatibility: create now creates in (or links to) the product's organization, update changes the organization row for every product that uses it, delete only stops the product using it. New `use`/`stopUsing` methods and a `ProductScopeService` back the scope endpoints. |
+| Resolver | `ContextResolver` applies a tool's and an environment's organization attributes, then immediately applies the product's own override for that tool/environment in the same layer, so the override wins by field name without adding a layer. |
+| Endpoints (additive) | `/api/v1/organizations` CRUD; `/api/v1/organizations/{id}/environments` and `/tools` (the organization's own CRUD, replacing the product paths as the place names are enforced unique and deleted); `/api/v1/products/{id}/scope` (GET: every organization environment/tool, whether this product uses it, its override, how many products use it) and `PUT`/`DELETE` `/scope/environments/{id}` and `/scope/tools/{id}` to start/stop using one and set its override. `POST /products` takes an optional `organizationId`; `GET /products?organizationId=` filters. The existing `/products/{id}/environments` and `/tools` (GET/POST/PUT/DELETE) are unchanged in shape, so nothing that used them needed to change. |
+| Migration | V8 adds the tables (additive); the Java migration V9 creates one organization per existing deployment, merges same-named environments across products into one row (case-insensitive; a merged copy's own attributes become that product's override) and merges tools that are otherwise identical (vendor, category, URLs, template, variables, link kinds), renaming a differing duplicate `Name (Product)`; every id stored inside JSON (`attributes`, `dashboards`, system `environments`/`excludedToolIds`, connection `environments`, defaults) is remapped to the kept id. V10 drops `product_id` from `environments` and `tools` (SQLite rebuilds the three tables, since it cannot drop a foreign-key column). |
+| Seed | One "Demo Organization"; "Flowark Demo" uses all 3 environments and 8 tools, "Logistics Platform" uses `production` and `Datadog` from the same organization, removing the name collisions the two products used to have. |
+| Web | New `/organizations` page: create an organization, manage its environments and tools, and create products in it (there was no product-creation screen before). A fresh deployment with zero products shows only this page until the first organization and product exist. `types.ts`/`hooks.ts` gained the organization and scope types and hooks; existing pages (Setup, Settings, Investigate, Systems) needed no change, since the product-scoped endpoints they call kept their shape. |
+| Tests | New `OrganizationIT` (CRUD, sharing one environment/tool across two products, overrides, delete guards, cross-organization isolation, implicit/required `organizationId`) and a `MigrationIT` case that upgrades two products with a colliding environment name and a differing tool and checks the merge, the rename and the remapped references. New web integration test `organizations.test.tsx`. All existing Gradle and Vitest tests pass unchanged; Playwright e2e passes unchanged. |
+
+Not built: authentication and per-organization roles, moving the resolver into the engine module, a document-level
+"organization definition" JSON Schema and reference-only product documents (the `/configuration` document still
+exports and applies a product's full environment and tool definitions, which now live in the organization — applying
+one product's document therefore still creates or updates the organization's rows, it just no longer deletes an
+environment or tool that another product uses, since `prune` only removes the product's reference).
+
+## Organization platforms and JSON definitions (v0.7, built)
+
+Design and screens: `docs/design/organization-platforms-and-workflow-json.md`. What was built:
+
+- **Platforms belong to an organization.** `platforms.organization_id` (not null) and `owner_product_id`: set means the
+  platform is private to that product, null means it is shared and each product chooses it (`product_platforms`, with the
+  product's own attribute entries as an override, applied by `ContextResolver` and shown by `AttributesService` as
+  `product_platform`). Names are unique within the organization, private ones included. Migration V11 (SQL on H2, a table
+  rebuild on SQLite like V10): every existing platform stays private to its product, so nothing changes until someone shares one.
+- `PlatformCatalog` has a product side (private + used) and an organization side, like environments and tools.
+  `/products/{p}/platforms` keeps working: create makes a private platform (or starts using the shared one with that name),
+  update of a shared platform changes it for everyone, delete removes a private platform or only stops using a shared one.
+- New endpoints: `/organizations/{o}/platforms` (CRUD, 409 while a product uses it or a system runs on it) and
+  `PUT|DELETE /products/{p}/scope/platforms/{id}` (`ProductScopeDto.platforms`, `ScopeItemDto.privateToProduct`).
+  `PlatformDto` gained `organizationId`, `ownerProductId`, `productIds`, `productAttributes`.
+- **Item JSON.** For organization platforms, a product's private platforms, systems and workflows:
+  `GET {base}/definitions`, `GET {base}/{id}/definition`, `POST .../validate`, `PUT .../definitions` (`DefinitionRequest`:
+  `content` text, `mode` merge or sync, `dryRun`, `prune`, `createMissingSystems`, `platformId`; answer `DefinitionPreview`).
+  Items are the `$defs` platform, system and workflow of the product definition schema, with names instead of ids and no `id`;
+  they are validated with `DefinitionSchemaValidator.validateItem`, then applied through `DefinitionApplier.applyItems` (the same
+  services as the product document), so every rule holds. One transaction; validation and dry runs roll back; sync deletes need
+  `prune` and are subject to the services' guards; a workflow naming missing systems is refused (409) unless
+  `createMissingSystems` creates them on `platformId`, flagged `needsReview`.
+- Only private platforms get JSON from a product page; an upload naming an organization platform is refused.
+- Tests: `OrganizationPlatformIT`, `DefinitionIT`, `DefinitionAtomicityIT` (not transactional: dry runs and refused applies
+  write nothing), `MigrationIT` (V11), and `apps/flowark-web/e2e/crud.spec.ts` (create, view, update, delete of every object
+  from the UI against the real API).

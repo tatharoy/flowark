@@ -1,0 +1,11 @@
+{
+  "id": 1,
+  "name": "Acme Corp",
+  "description": "All digital products of Acme",
+  "metadata": {"owner": "platform-team"},
+  "productCount": 12,
+  "environmentCount": 3,
+  "toolCount": 6,
+  "createdAt": "2026-11-10T10:15:30Z",
+  "updatedAt": "2026-11-10T10:15:30Z"
+}

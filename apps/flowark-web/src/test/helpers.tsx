@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { ProductDto } from '../api/types';
+import { ConfirmProvider } from '../components/ConfirmDialog';
 import { ProductTestProvider } from '../product';
 
 export const PRODUCT: ProductDto = {
@@ -16,7 +17,7 @@ export function renderPage(ui: ReactElement, route = '/', existing?: QueryClient
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[route]}>
         <ProductTestProvider value={{ product: PRODUCT, productId: 1, products: [PRODUCT], select: () => undefined }}>
-          {ui}
+          <ConfirmProvider>{ui}</ConfirmProvider>
         </ProductTestProvider>
       </MemoryRouter>
     </QueryClientProvider>,

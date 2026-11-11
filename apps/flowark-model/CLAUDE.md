@@ -15,7 +15,7 @@ Contracts-only Java 21 library. Produces `flowark-model.jar` (group `com.flowark
 
 - `enums`: Boundary, Protocol, ConnectionMode, HttpMethod, ToolCategory (incl. `other`), InvestigationMode, InvestigationResultMode (A/B/C), DeploymentModel, CloudProvider, PlatformType, ConfigurationMode, ChangeAction, DefinitionKind, DuplicatePolicy, ThemeMode
 - `common`: PageResponse, ErrorResponse + FieldErrorDetail, ImportValidationSummary
-- `product`, `environment`, `tool`, `platform` (Location), `system`, `workflow` (EntryPoint, ConnectionDto, RequestSpec, ResponseSpec, CorrelationMapping, LogHints), `topology` (layout only), `context` (AttributeEntry, AttributeField, Dashboard, ContextField, ContextPreview), `configuration` (ConfigurationPlan, ConfigurationChange, ConfigurationIssue), `investigation`, `setup`, `settings`
+- `organization` (OrganizationDto/Request, ScopeItemDto/Request, ProductScopeDto — environments and tools belong to an organization, a product uses some of them and may override their attributes for itself), `product` (carries `organizationId` and the chosen `environmentIds`/`toolIds`), `environment`, `tool`, `platform` (Location), `system`, `workflow` (EntryPoint, ConnectionDto, RequestSpec, ResponseSpec, CorrelationMapping, LogHints), `topology` (layout only), `context` (AttributeEntry, AttributeField, Dashboard, ContextField, ContextPreview), `configuration` (ConfigurationPlan, ConfigurationChange, ConfigurationIssue), `investigation`, `setup`, `settings`
 - `validation`: custom constraints (`@AtLeastOneOf`, `@ValidHttpUrl`)
 
 ## Product definition schema

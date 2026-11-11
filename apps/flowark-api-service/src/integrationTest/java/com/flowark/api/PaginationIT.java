@@ -102,6 +102,8 @@ class PaginationIT extends AbstractApiIT {
                 .andExpect(jsonPath("$[1].name", is("Flowark")))
                 .andExpect(jsonPath("$[2].name", is("Zulu")));
         JsonNode docs = json(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()));
-        assertThat(docs.get("paths").get("/api/v1/products").get("get").has("parameters")).isFalse();
+        JsonNode parameters = docs.get("paths").get("/api/v1/products").get("get").get("parameters");
+        assertThat(parameters).hasSize(1);
+        assertThat(parameters.get(0).get("name").asText()).isEqualTo("organizationId");
     }
 }

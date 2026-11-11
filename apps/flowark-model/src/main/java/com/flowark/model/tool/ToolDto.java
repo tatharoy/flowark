@@ -40,5 +40,18 @@ public record ToolDto(
         String baseUrl,
         @Schema(description = "Which links the tool entry produces (log_search, service, trace, problems). Empty "
                 + "means the category default.")
-        List<LinkKind> links) {
+        List<LinkKind> links,
+        @Schema(description = "Organization that defines the tool; every product of it can use it.",
+                example = "1")
+        Long organizationId,
+        @Schema(description = "Ids of the products that use the tool.",
+                example = "[1, 2]")
+        List<Long> productIds) {
+
+    public ToolDto(Long id, String name, ToolCategory category, String vendor, String icon, String searchUrlTemplate,
+                   Map<String, String> variables, List<AttributeEntry> attributes, Map<String, Object> metadata,
+                   List<ToolEnvironmentDto> environments, String baseUrl, List<LinkKind> links) {
+        this(id, name, category, vendor, icon, searchUrlTemplate, variables, attributes, metadata, environments,
+                baseUrl, links, null, List.of());
+    }
 }

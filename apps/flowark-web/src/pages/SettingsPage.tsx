@@ -1,18 +1,15 @@
 import { useState } from 'react';
-import {
-  useDeleteEnvironment, useEnvironments, useEssentialSettings, useSaveEnvironment, useSaveEssentialSettings, useTools,
-  useUpdateProduct,
-} from '../api/hooks';
-import type { EnvironmentDto, InvestigationMode } from '../api/types';
+import { useEnvironments, useEssentialSettings, useOrganizations, useSaveEssentialSettings, useTools, useUpdateProduct } from '../api/hooks';
+import type { InvestigationMode } from '../api/types';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { RowActions } from '../components/ui';
 import { useProduct } from '../product';
 
-type Section = 'product' | 'environments' | 'teams';
+type Section = 'product' | 'teams';
 
 const NAV: Array<{ group: string; items: Array<{ id: string; label: string; mvp: boolean }> }> = [
-  { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'environments', label: 'Environments', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
+  { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
   { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: false }, { id: 'pii', label: 'PII Masking', mvp: false }] },
   { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: false }, { id: 'keys', label: 'API Keys', mvp: false }, { id: 'deployment', label: 'Deployment', mvp: false }] },
 ];
@@ -22,6 +19,7 @@ function ProductSection() {
   const envs = useEnvironments(productId).data ?? [];
   const tools = useTools(productId).data ?? [];
   const update = useUpdateProduct(productId);
+  const orgName = (useOrganizations().data ?? []).find((o) => o.id === product.organizationId)?.name ?? '';
   const [name, setName] = useState(product.name);
   const [description, setDescription] = useState(product.description ?? '');
   const [envId, setEnvId] = useState(String(product.defaultEnvironmentId ?? ''));
@@ -39,6 +37,7 @@ function ProductSection() {
     <div className="card stack">
       <h2>Product settings</h2>
       <div className="grid">
+        <Field label="Organization"><input readOnly value={orgName} /></Field>
         <Field label="Product name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description"><input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         <Field label="Default environment">
@@ -60,73 +59,9 @@ function ProductSection() {
           </select>
         </Field>
       </div>
-      <p className="muted small" style={{ margin: 0 }}>Tools are managed in Setup, step 4. Product definition JSON is loaded in Setup, step 1.</p>
+      <p className="muted small" style={{ margin: 0 }}>Tools are defined in Organizations; pick which ones this product uses in Setup, step 4. Product definition JSON is loaded in Setup, step 1.</p>
       <ErrorAlert error={update.error} />
       <StepActions onSave={submit} saving={update.isPending} saved={update.isSuccess} disabled={!name.trim()} />
-    </div>
-  );
-}
-
-function EnvironmentsSection() {
-  const { productId } = useProduct();
-  const envs = useEnvironments(productId);
-  const save = useSaveEnvironment(productId);
-  const remove = useDeleteEnvironment(productId);
-  const [editing, setEditing] = useState<EnvironmentDto | 'new' | null>(null);
-  const [id, setId] = useState<number | undefined>();
-  const [name, setName] = useState('');
-  const [label, setLabel] = useState('');
-  const [multi, setMulti] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const open = (e: EnvironmentDto | 'new') => {
-    setEditing(e);
-    setSaved(false);
-    setId(e === 'new' ? undefined : e.id);
-    setName(e === 'new' ? '' : e.name);
-    setLabel(e === 'new' ? '' : e.label ?? '');
-    setMulti(e === 'new' ? false : !!e.multiRegion);
-  };
-  const submit = (close: boolean) =>
-    save.mutate({ id, body: { name: name.trim(), label, multiRegion: multi } }, {
-      onSuccess: (r) => { setId(r.id); setSaved(true); if (close) setEditing(null); },
-    });
-  return (
-    <div className="stack">
-      <div className="row"><button className="primary" onClick={() => open('new')}>+ Add environment</button></div>
-      {editing && (
-        <div className="card stack" aria-label="Environment form">
-          <div className="grid">
-            <Field label="Name"><input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
-            <Field label="Label"><input value={label} onChange={(e) => { setLabel(e.target.value); setSaved(false); }} /></Field>
-          </div>
-          <label className="inline-check">
-            <input type="checkbox" checked={multi} onChange={(e) => { setMulti(e.target.checked); setSaved(false); }} /> Multi-region (attribute fields and dashboards can be scoped to a region)
-          </label>
-          <ErrorAlert error={save.error} />
-          <StepActions onBack={() => setEditing(null)} onSave={() => submit(false)} onContinue={() => submit(true)} continueLabel="Save and close" saving={save.isPending} saved={saved} disabled={!name.trim()} />
-        </div>
-      )}
-      <ErrorAlert error={remove.error} />
-      <div className="card">
-        {(envs.data ?? []).length === 0 ? <Empty>No environments.</Empty> : (
-          <table>
-            <thead><tr><th>Name</th><th>Label</th><th>Regions</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {envs.data!.map((e) => (
-                <tr key={e.id}>
-                  <td style={{ fontWeight: 600 }}>{e.name}</td>
-                  <td><span className="badge info">{e.label || e.name.toUpperCase()}</span></td>
-                  <td>{e.multiRegion ? <span className="badge info">multi-region</span> : <span className="muted">single</span>}</td>
-                  <td><span className="badge ok">Active</span></td>
-                  <td>
-                    <RowActions name={e.name} onEdit={() => open(e)} onRemove={() => { if (window.confirm(`Remove ${e.name}?`)) remove.mutate(e.id); }} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
     </div>
   );
 }
@@ -191,6 +126,7 @@ function TeamsSection() {
 
 /** Settings as in the original wireframe: essentials work, post-MVP groups are listed but greyed out. */
 export function SettingsPage() {
+  const { productId } = useProduct();
   const [section, setSection] = useState<Section>('product');
   return (
     <div>
@@ -216,9 +152,8 @@ export function SettingsPage() {
           ))}
         </nav>
         <div>
-          {section === 'product' && <ProductSection />}
-          {section === 'environments' && <EnvironmentsSection />}
-          {section === 'teams' && <TeamsSection />}
+          {section === 'product' && <ProductSection key={productId} />}
+          {section === 'teams' && <TeamsSection key={productId} />}
         </div>
       </div>
     </div>

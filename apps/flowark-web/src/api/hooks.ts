@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
+  DefinitionPreview,
+  DefinitionRequest,
   AttributeChange,
   AttributeChangePlan,
   ConfigurationPlan,
@@ -14,10 +16,14 @@ import type {
   LogSampleRequest,
   LogSampleResult,
   PageResponse,
+  OrganizationDto,
+  OrganizationRequest,
   PlatformDto,
   PlatformRequest,
   ProductDto,
   ProductRequest,
+  ProductScopeDto,
+  ScopeItemRequest,
   SetupData,
   SetupStateDto,
   SystemAttributeView,
@@ -40,6 +46,9 @@ const p = (productId: number) => `/products/${productId}`;
 export const keys = {
   products: ['products'] as const,
   scope: (productId: number, name: string) => ['product', productId, name] as const,
+  organizations: ['organizations'] as const,
+  org: (organizationId: number, name: string) => ['org', organizationId, name] as const,
+  productScope: (productId: number) => ['product', productId, 'scope'] as const,
 };
 
 function useInvalidate(productId: number, ...names: string[]) {
@@ -56,6 +65,201 @@ export function useUpdateProduct(productId: number) {
   return useMutation({
     mutationFn: (body: ProductRequest) => api.put<ProductDto>(`/products/${productId}`, body),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.products }),
+  });
+}
+
+export function useCreateProduct() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ProductRequest) => api.post<ProductDto>('/products', body),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.products }),
+  });
+}
+
+// ---------------------------------------------------------------- organizations
+export const useOrganizations = () =>
+  useQuery({ queryKey: keys.organizations, queryFn: () => api.get<OrganizationDto[]>('/organizations') });
+
+export const useOrganization = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'self'),
+    queryFn: () => api.get<OrganizationDto>(`/organizations/${organizationId}`),
+    enabled: !!organizationId,
+  });
+
+export function useSaveOrganization() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: number; body: OrganizationRequest }) =>
+      id ? api.put<OrganizationDto>(`/organizations/${id}`, body) : api.post<OrganizationDto>('/organizations', body),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.organizations }),
+  });
+}
+
+export function useDeleteOrganization() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/organizations/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.organizations }),
+  });
+}
+
+export const useOrgEnvironments = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'environments'),
+    queryFn: () => api.get<EnvironmentDto[]>(`/organizations/${organizationId}/environments`),
+    enabled: !!organizationId,
+    refetchOnMount: 'always',
+  });
+
+export function useSaveOrgEnvironment(organizationId: number) {
+  const client = useQueryClient();
+  const done = () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'environments') });
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: number; body: EnvironmentRequest }) =>
+      id
+        ? api.put<EnvironmentDto>(`/organizations/${organizationId}/environments/${id}`, body)
+        : api.post<EnvironmentDto>(`/organizations/${organizationId}/environments`, body),
+    onSuccess: done,
+  });
+}
+
+export function useDeleteOrgEnvironment(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/organizations/${organizationId}/environments/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'environments') }),
+  });
+}
+
+export const useOrgTools = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'tools'),
+    queryFn: () => api.get<ToolDto[]>(`/organizations/${organizationId}/tools`),
+    enabled: !!organizationId,
+    refetchOnMount: 'always',
+  });
+
+export function useSaveOrgTool(organizationId: number) {
+  const client = useQueryClient();
+  const done = () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'tools') });
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: number; body: ToolRequest }) =>
+      id
+        ? api.put<ToolDto>(`/organizations/${organizationId}/tools/${id}`, body)
+        : api.post<ToolDto>(`/organizations/${organizationId}/tools`, body),
+    onSuccess: done,
+  });
+}
+
+export function useDeleteOrgTool(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/organizations/${organizationId}/tools/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'tools') }),
+  });
+}
+
+// ---------------------------------------------------------------- product scope (which org environments/tools it uses)
+// ---------------------------------------------------------------- platforms of the organization
+export const useOrgPlatforms = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'platforms'),
+    queryFn: () => api.get<PlatformDto[]>(`/organizations/${organizationId}/platforms`),
+    enabled: !!organizationId,
+    refetchOnMount: 'always',
+  });
+
+export function useSaveOrgPlatform(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: number; body: PlatformRequest }) =>
+      id
+        ? api.put<PlatformDto>(`/organizations/${organizationId}/platforms/${id}`, body)
+        : api.post<PlatformDto>(`/organizations/${organizationId}/platforms`, body),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: keys.org(organizationId, 'platforms') }),
+      client.invalidateQueries({ queryKey: ['product'] }),
+    ]),
+  });
+}
+
+export function useDeleteOrgPlatform(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.del(`/organizations/${organizationId}/platforms/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'platforms') }),
+  });
+}
+
+/** Starts using an organization platform, or replaces the product's own attribute entries on it. */
+export function useUsePlatform(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body?: ScopeItemRequest }) =>
+      api.put<ProductScopeDto>(`${p(productId)}/scope/platforms/${id}`, body ?? {}),
+    onSuccess: done,
+  });
+}
+
+export function useStopUsingPlatform(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: (id: number) => api.del(`${p(productId)}/scope/platforms/${id}`),
+    onSuccess: done,
+  });
+}
+
+export const useProductScope = (productId: number) =>
+  useQuery({
+    queryKey: keys.productScope(productId),
+    queryFn: () => api.get<ProductScopeDto>(`${p(productId)}/scope`),
+    enabled: !!productId,
+    refetchOnMount: 'always',
+  });
+
+function useScopeInvalidate(productId: number) {
+  const client = useQueryClient();
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: keys.productScope(productId) }),
+      client.invalidateQueries({ queryKey: keys.scope(productId, 'environments') }),
+      client.invalidateQueries({ queryKey: keys.scope(productId, 'tools') }),
+      client.invalidateQueries({ queryKey: keys.scope(productId, 'platforms') }),
+    ]);
+}
+
+export function useUseEnvironment(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body?: ScopeItemRequest }) =>
+      api.put<ProductScopeDto>(`${p(productId)}/scope/environments/${id}`, body ?? {}),
+    onSuccess: done,
+  });
+}
+
+export function useStopUsingEnvironment(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: (id: number) => api.del(`${p(productId)}/scope/environments/${id}`),
+    onSuccess: done,
+  });
+}
+
+export function useUseTool(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body?: ScopeItemRequest }) =>
+      api.put<ProductScopeDto>(`${p(productId)}/scope/tools/${id}`, body ?? {}),
+    onSuccess: done,
+  });
+}
+
+export function useStopUsingTool(productId: number) {
+  const done = useScopeInvalidate(productId);
+  return useMutation({
+    mutationFn: (id: number) => api.del(`${p(productId)}/scope/tools/${id}`),
+    onSuccess: done,
   });
 }
 
@@ -111,7 +315,7 @@ export const usePlatforms = (productId: number) =>
   });
 
 export function useSavePlatform(productId: number) {
-  const done = useInvalidate(productId, 'platforms', 'systems', 'configuration');
+  const done = useInvalidate(productId, 'platforms', 'systems', 'configuration', 'scope');
   return useMutation({
     mutationFn: ({ id, body }: { id?: number; body: PlatformRequest }) =>
       id ? api.put<PlatformDto>(`${p(productId)}/platforms/${id}`, body) : api.post<PlatformDto>(`${p(productId)}/platforms`, body),
@@ -120,7 +324,7 @@ export function useSavePlatform(productId: number) {
 }
 
 export function useDeletePlatform(productId: number) {
-  const done = useInvalidate(productId, 'platforms', 'systems', 'configuration');
+  const done = useInvalidate(productId, 'platforms', 'systems', 'configuration', 'scope');
   return useMutation({ mutationFn: (id: number) => api.del(`${p(productId)}/platforms/${id}`), onSuccess: done });
 }
 
@@ -130,6 +334,7 @@ export interface SystemFilter {
   type?: string;
   platformId?: number;
   environmentId?: number;
+  team?: string;
   page?: number;
   size?: number;
 }
@@ -295,6 +500,51 @@ export const useWorkflowPrompt = (productId: number) =>
 export function usePreviewWorkflowImport(productId: number) {
   return useMutation({
     mutationFn: (body: WorkflowImportRequest) => api.post<WorkflowImportPreview>(`${p(productId)}/workflows/import/validate`, body),
+  });
+}
+
+// ---------------------------------------------------------------- JSON definitions (Upload JSON / Edit as JSON)
+// `base` is the collection path, for example `/products/1/systems` or `/organizations/1/platforms`. `scope` is the query
+// key prefix to refresh after a change: ['product', id] or ['org', id].
+
+/** One item as deterministic JSON (names, not ids). */
+export const useItemDefinition = (base: string, id?: number) =>
+  useQuery({
+    queryKey: ['definition', base, id],
+    queryFn: () => api.get<unknown>(`${base}/${id}/definition`),
+    enabled: id !== undefined,
+    refetchOnMount: 'always',
+    gcTime: 0,
+  });
+
+/** Every item of the collection as deterministic JSON (Load current definition). Fetched on demand. */
+export const useAllDefinitions = (base: string) =>
+  useQuery({
+    queryKey: ['definition', base, 'all'],
+    queryFn: () => api.get<unknown[]>(`${base}/definitions`),
+    enabled: false,
+    gcTime: 0,
+  });
+
+const definitionPath = (base: string, id?: number) => (id === undefined ? `${base}/definitions` : `${base}/${id}/definition`);
+
+/** Checks JSON (one object or a list; with `id`, one object replacing that item) without changing anything. */
+export function useValidateDefinition(base: string, id?: number) {
+  return useMutation({
+    mutationFn: (body: DefinitionRequest) => api.post<DefinitionPreview>(`${definitionPath(base, id)}/validate`, body),
+  });
+}
+
+/** Applies JSON: upserts by name, or replaces the item `id`. The API validates again and changes nothing on error. */
+export function useApplyDefinition(base: string, scope: readonly unknown[], id?: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DefinitionRequest) => api.put<DefinitionPreview>(definitionPath(base, id), body),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: scope }),
+      client.invalidateQueries({ queryKey: ['definition', base] }),
+      ...(scope[0] === 'org' ? [client.invalidateQueries({ queryKey: ['product'] })] : []),
+    ]),
   });
 }
 

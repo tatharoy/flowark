@@ -1,139 +1,54 @@
 import { useState } from 'react';
-import { useDeletePlatform, useEnvironments, usePlatforms, useSavePlatform, useSystems, useTools } from '../api/hooks';
 import {
-  CLOUD_PROVIDERS, DEPLOYMENT_MODELS, PLATFORM_TYPES,
-  type AttributeEntry, type CloudProvider, type DeploymentModel, type Dashboard, type Location, type Metadata,
-  type PlatformDto, type PlatformRequest, type PlatformType,
-} from '../api/types';
+  useDeletePlatform, useEnvironments, usePlatforms, useProductScope, useSavePlatform, useStopUsingPlatform, useSystems,
+  useTools, useUsePlatform,
+} from '../api/hooks';
+import type { AttributeEntry, PlatformDto } from '../api/types';
 import { AttributesEditor, cleanAttributes } from '../components/AttributesEditor';
-import { DashboardsEditor, cleanDashboards } from '../components/DashboardsEditor';
-import { MetadataEditor } from '../components/MetadataEditor';
-import { ErrorAlert, Field, PageHead } from '../components/common';
+import { useConfirm } from '../components/ConfirmDialog';
+import { ErrorAlert, PageHead } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
-import { RowActions } from '../components/ui';
+import { PlatformForm } from '../components/PlatformForm';
 import { StepActions } from '../components/StepActions';
+import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { useProduct } from '../product';
 
-interface Draft {
-  name: string;
-  description: string;
-  deploymentModel: DeploymentModel;
-  provider: CloudProvider | '';
-  type: PlatformType | '';
-  locations: Location[];
-  environmentIds: number[];
-  attributes: AttributeEntry[];
-  dashboards: Dashboard[];
-  metadata: Metadata;
-}
+export { toDraft, toRequest } from '../components/PlatformForm';
 
-const blank: Draft = {
-  name: '', description: '', deploymentModel: 'cloud', provider: 'azure', type: '', locations: [],
-  environmentIds: [], attributes: [], dashboards: [], metadata: {},
-};
+const isPrivate = (p: PlatformDto) => p.ownerProductId != null;
 
-export function toDraft(p?: PlatformDto): Draft {
-  if (!p) return { ...blank };
-  return {
-    name: p.name, description: p.description ?? '', deploymentModel: p.deploymentModel, provider: p.provider ?? '',
-    type: p.type ?? '', locations: p.locations ?? [], environmentIds: p.environmentIds ?? [],
-    attributes: p.attributes ?? [], dashboards: p.dashboards ?? [], metadata: p.metadata ?? {},
-  };
-}
-
-export function toRequest(d: Draft): PlatformRequest {
-  return {
-    name: d.name.trim(),
-    ...(d.description.trim() ? { description: d.description.trim() } : {}),
-    deploymentModel: d.deploymentModel,
-    ...(d.deploymentModel === 'cloud' && d.provider ? { provider: d.provider } : {}),
-    ...(d.type ? { type: d.type } : {}),
-    locations: d.locations.filter((l) => l.name.trim()),
-    environmentIds: d.environmentIds,
-    attributes: cleanAttributes(d.attributes),
-    dashboards: cleanDashboards(d.dashboards),
-    metadata: d.metadata,
-  };
-}
-
-function PlatformForm({ initial, onDone }: { initial?: PlatformDto; onDone: () => void }) {
+/** What a product may change on an organization platform: only its own attribute entries. */
+function OwnValues({ platform, scopeId, onDone }: { platform: PlatformDto; scopeId: number; onDone: () => void }) {
   const { productId } = useProduct();
   const tools = useTools(productId).data ?? [];
   const environments = useEnvironments(productId).data ?? [];
-  const save = useSavePlatform(productId);
-  const [d, setD] = useState<Draft>(() => toDraft(initial));
-  const [id, setId] = useState(initial?.id);
+  const use = useUsePlatform(productId);
+  const [attrs, setAttrs] = useState<AttributeEntry[]>(platform.productAttributes ?? []);
   const [saved, setSaved] = useState(false);
-  const set = (patch: Partial<Draft>) => { setSaved(false); setD((prev) => ({ ...prev, ...patch })); };
   const submit = (close: boolean) =>
-    save.mutate({ id, body: toRequest(d) }, { onSuccess: (r) => { setId(r.id); setSaved(true); if (close) onDone(); } });
-
-  const setLocation = (i: number, patch: Partial<Location>) =>
-    set({ locations: d.locations.map((l, x) => (x === i ? { ...l, ...patch } : patch.default ? { ...l, default: false } : l)) });
-
+    use.mutate({ id: scopeId, body: { attributes: cleanAttributes(attrs) } }, { onSuccess: () => { setSaved(true); if (close) onDone(); } });
+  const envName = (id: number) => environments.find((e) => e.id === id)?.name ?? String(id);
   return (
-    <div className="card stack" aria-label={initial ? 'Edit platform' : 'Add platform'}>
-      <h2>{initial ? `Edit ${initial.name}` : 'Add platform'}</h2>
-      <div className="grid">
-        <Field label="Name"><input value={d.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-        <Field label="Deployment model">
-          <select value={d.deploymentModel} onChange={(e) => set({ deploymentModel: e.target.value as DeploymentModel })}>
-            {DEPLOYMENT_MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </Field>
-        {d.deploymentModel === 'cloud' && (
-          <Field label="Provider">
-            <select value={d.provider} onChange={(e) => set({ provider: e.target.value as CloudProvider })}>
-              {CLOUD_PROVIDERS.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </Field>
-        )}
-        <Field label="Type">
-          <select value={d.type} onChange={(e) => set({ type: e.target.value as PlatformType | '' })}>
-            <option value="">—</option>
-            {PLATFORM_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </Field>
-      </div>
-      <Field label="Description"><input value={d.description} onChange={(e) => set({ description: e.target.value })} /></Field>
-
+    <div className="card stack" aria-label="Edit own values">
+      <h2>Edit own values: {platform.name}</h2>
+      <p className="muted">
+        Shared by the organization, so its definition is read-only here. Values below apply to this product only and win over the organization's.
+      </p>
       <div className="editor">
-        <div className="editor-title">Locations (regions or data centres)</div>
-        {d.locations.map((l, i) => (
-          <div className="row" key={i} style={{ marginBottom: 6 }}>
-            <input aria-label={`Location ${i + 1} name`} placeholder="name, e.g. eastus" value={l.name} onChange={(e) => setLocation(i, { name: e.target.value })} />
-            <input aria-label={`Location ${i + 1} label`} placeholder="label" value={l.label ?? ''} onChange={(e) => setLocation(i, { label: e.target.value })} />
-            <label className="inline-check">
-              <input type="checkbox" aria-label={`Location ${i + 1} default`} checked={!!l.default} onChange={(e) => setLocation(i, { default: e.target.checked })} />
-              default
-            </label>
-            <button className="danger small" aria-label={`Remove location ${i + 1}`} onClick={() => set({ locations: d.locations.filter((_, x) => x !== i) })}>×</button>
-          </div>
-        ))}
-        <button className="small" onClick={() => set({ locations: [...d.locations, { name: '', default: d.locations.length === 0 }] })}>+ Location</button>
-      </div>
-
-      <div className="editor">
-        <div className="editor-title">Environments (none selected = all)</div>
-        <div className="row">
-          {environments.map((e) => (
-            <label key={e.id} className="inline-check">
-              <input
-                type="checkbox"
-                checked={d.environmentIds.includes(e.id)}
-                onChange={(ev) => set({ environmentIds: ev.target.checked ? [...d.environmentIds, e.id] : d.environmentIds.filter((x) => x !== e.id) })}
-              />
-              {e.name}
-            </label>
-          ))}
+        <div className="editor-title">Organization values (read-only)</div>
+        <div className="small">
+          {platform.deploymentModel}{platform.provider ? ` · ${platform.provider}` : ''}
+          {' · '}locations: {(platform.locations ?? []).map((l) => l.name).join(', ') || '—'}
+          {' · '}environments: {(platform.environmentIds ?? []).length === 0 ? 'all' : platform.environmentIds!.map(envName).join(', ')}
         </div>
+        {(platform.attributes ?? []).map((a, i) => (
+          <div key={i} className="small">{a.tool ?? a.type ?? 'any tool'}: {(a.fields ?? []).length} field(s)</div>
+        ))}
       </div>
-
-      <AttributesEditor value={d.attributes} onChange={(attributes) => set({ attributes })} tools={tools} environments={environments} />
-      <DashboardsEditor value={d.dashboards} onChange={(dashboards) => set({ dashboards })} tools={tools} environments={environments} />
-      <MetadataEditor value={d.metadata} onChange={(metadata) => set({ metadata })} />
-      <ErrorAlert error={save.error} />
-      <StepActions onBack={onDone} onSave={() => submit(false)} onContinue={() => submit(true)} saving={save.isPending} saved={saved} disabled={!d.name.trim()} />
+      <AttributesEditor value={attrs} onChange={(v) => { setSaved(false); setAttrs(v); }} tools={tools} environments={environments} />
+      <ErrorAlert error={use.error} />
+      <StepActions onBack={onDone} onSave={() => submit(false)} onContinue={() => submit(true)} saving={use.isPending} saved={saved} />
     </div>
   );
 }
@@ -142,46 +57,128 @@ export function PlatformsPage() {
   const { productId } = useProduct();
   const platforms = usePlatforms(productId);
   const environments = useEnvironments(productId);
+  const tools = useTools(productId);
+  const scope = useProductScope(productId);
+  const save = useSavePlatform(productId);
   const remove = useDeletePlatform(productId);
+  const stop = useStopUsingPlatform(productId);
+  const use = useUsePlatform(productId);
+  const confirm = useConfirm();
   const systems = useSystems(productId, {}).data?.content ?? [];
   const [editing, setEditing] = useState<PlatformDto | 'new' | null>(null);
+  const [jsonOf, setJsonOf] = useState<{ id: number; name: string } | 'upload' | null>(null);
+  const base = `/products/${productId}/platforms`;
+  const [picking, setPicking] = useState(false);
   const envName = (id: number) => environments.data?.find((e) => e.id === id)?.name ?? String(id);
   const envsOf = (p: PlatformDto) => ((p.environmentIds ?? []).length === 0 ? 'all' : p.environmentIds!.map(envName).join(', '));
-  const systemsOf = (p: PlatformDto) => systems.filter((x) => x.platformId === p.id).map((x) => x.name).join(', ');
+  const systemsOfPlatform = (p: PlatformDto) => systems.filter((x) => x.platformId === p.id).map((x) => x.name);
+  const available = (scope.data?.platforms ?? []).filter((s) => !s.used && !s.privateToProduct);
+  const scopeIdOf = (p: PlatformDto) => (scope.data?.platforms ?? []).find((s) => s.name === p.name && !s.privateToProduct)?.id ?? p.id;
+
+  const onDelete = async (p: PlatformDto) => {
+    const using = systemsOfPlatform(p);
+    const priv = isPrivate(p);
+    if (using.length > 0) {
+      await confirm({
+        title: `${p.name} cannot be ${priv ? 'deleted' : 'removed'}`,
+        body: `These systems run on it: ${using.join(', ')}. Move them to another platform first.`,
+        blocked: true,
+      });
+      return;
+    }
+    const ok = priv
+      ? await confirm({ title: `Delete ${p.name}?`, body: 'This platform belongs to this product only. It is deleted for good.', confirmLabel: 'Delete platform', danger: true })
+      : await confirm({ title: `Remove ${p.name} from this product?`, body: 'The product stops using this organization platform. The platform stays in the organization and other products are not affected.', confirmLabel: 'Remove from product', danger: true });
+    if (!ok) return;
+    if (priv) remove.mutate(p.id); else stop.mutate(scopeIdOf(p));
+  };
+
   const columns: Array<Column<PlatformDto>> = [
     { id: 'name', header: 'Name', width: 190, value: (p) => p.name, cell: (p) => <strong>{p.name}</strong> },
+    {
+      id: 'owner', header: 'Owner', width: 140, value: (p) => (isPrivate(p) ? 'This product only' : 'Organization'),
+      cell: (p) => <span className={`badge${isPrivate(p) ? '' : ' info'}`}>{isPrivate(p) ? 'This product only' : 'Organization'}</span>,
+    },
     { id: 'model', header: 'Model', width: 120, value: (p) => `${p.deploymentModel}${p.provider ? ` ${p.provider}` : ''}`, cell: (p) => `${p.deploymentModel}${p.provider ? ` · ${p.provider}` : ''}` },
     { id: 'type', header: 'Type', width: 100, value: (p) => p.type ?? '', cell: (p) => p.type ?? '—' },
     {
       id: 'locations', header: 'Locations', width: 170, value: (p) => (p.locations ?? []).map((l) => l.name).join(' '),
       cell: (p) => (p.locations ?? []).map((l) => <span key={l.name} className={`badge${l.default ? ' info' : ''}`} style={{ marginRight: 4 }}>{l.name}{l.default ? ' ★' : ''}</span>),
     },
-    { id: 'envs', header: 'Environments', width: 200, value: envsOf, cell: (p) => (envsOf(p) === 'all' ? <span className="muted">all</span> : envsOf(p)) },
-    { id: 'systems', header: 'Systems', width: 320, value: systemsOf, cell: (p) => <span className="small">{systemsOf(p) || <span className="muted">none</span>}</span> },
+    { id: 'envs', header: 'Environments', width: 180, value: envsOf, cell: (p) => (envsOf(p) === 'all' ? <span className="muted">all</span> : envsOf(p)) },
     {
-      id: 'actions', header: '', width: 96,
-      cell: (p) => <RowActions name={p.name} onEdit={() => setEditing(p)} onRemove={() => { if (window.confirm(`Remove ${p.name}?`)) remove.mutate(p.id); }} />,
+      id: 'own', header: 'Own values', width: 120, value: (p) => String((p.productAttributes ?? []).length),
+      cell: (p) => ((p.productAttributes ?? []).length > 0 ? <span className="badge">{p.productAttributes!.length} own</span> : <span className="muted">—</span>),
+    },
+    { id: 'systems', header: 'Systems', width: 260, value: (p) => systemsOfPlatform(p).join(', '), cell: (p) => <span className="small">{systemsOfPlatform(p).join(', ') || <span className="muted">none</span>}</span> },
+    {
+      id: 'actions', header: '', width: 130,
+      cell: (p) => (
+        <span className="row-actions">
+          {/* JSON only for this product's own platforms: an organization platform is changed in Organizations */}
+          {isPrivate(p) && <IconButton icon="code" label="Edit as JSON" title={`Edit ${p.name} as JSON`} onClick={() => { setEditing(null); setJsonOf({ id: p.id, name: p.name }); }} />}
+          <RowActions name={p.name} onEdit={() => { setJsonOf(null); setEditing(p); }} onRemove={() => onDelete(p)} />
+        </span>
+      ),
     },
   ];
 
   return (
     <div>
       <PageHead title="Platforms">
-        <button className="primary" onClick={() => setEditing('new')}>+ Add platform</button>
+        <button onClick={() => setPicking((v) => !v)}>Use an organization platform</button>
+        <AddChoice onManual={() => { setJsonOf(null); setEditing('new'); }} onJson={() => { setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
-      <p className="muted">Where systems run. A system is available in the environments of its platform.</p>
-      {editing && (
-        <PlatformForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />
+      <p className="muted">
+        Where systems run. A system is available in the environments of its platform. Add creates a platform for this product
+        only; organization platforms are added and changed in Organizations.
+      </p>
+      {jsonOf === 'upload' && (
+        <JsonUploadCard kind="private platform" schemaDef="platform" scopeNote="All of this product's private platforms (organization platforms are not included)" base={base} scope={['product', productId]}
+          onDone={() => setJsonOf(null)} />
       )}
-      <ErrorAlert error={remove.error} />
+      {jsonOf && jsonOf !== 'upload' && (
+        <JsonItemEditor key={jsonOf.id} kind="platform" schemaDef="platform" name={jsonOf.name} id={jsonOf.id} base={base} scope={['product', productId]} onDone={() => setJsonOf(null)} />
+      )}
+      {picking && (
+        <div className="card stack" aria-label="Organization platforms">
+          <h2>Organization platforms</h2>
+          {available.length === 0 ? (
+            <p className="muted">Every platform of the organization is already used by this product.</p>
+          ) : (
+            available.map((s) => (
+              <div key={s.id} className="row">
+                <strong>{s.name}</strong>
+                <span className="muted small">used by {s.productCount} product(s)</span>
+                <button className="small primary" onClick={() => use.mutate({ id: s.id })}>Use {s.name}</button>
+              </div>
+            ))
+          )}
+          <ErrorAlert error={use.error} />
+        </div>
+      )}
+      {editing && editing !== 'new' && !isPrivate(editing) ? (
+        <OwnValues key={editing.id} platform={editing} scopeId={scopeIdOf(editing)} onDone={() => setEditing(null)} />
+      ) : editing ? (
+        <PlatformForm
+          key={editing === 'new' ? 'new' : editing.id}
+          title={editing === 'new' ? 'Add a private platform' : undefined}
+          initial={editing === 'new' ? undefined : editing}
+          tools={tools.data ?? []}
+          environments={environments.data ?? []}
+          save={save}
+          onDone={() => setEditing(null)}
+        />
+      ) : null}
+      <ErrorAlert error={remove.error ?? stop.error} />
       <div className="card">
         <DataTable
           rows={platforms.data ?? []}
           columns={columns}
           rowKey={(p) => p.id}
-          storageKey="platforms"
+          storageKey="platforms-v2"
           placeholder="Search platforms, systems, environments…"
-          empty={(platforms.data ?? []).length === 0 ? 'No platforms yet. A platform describes where systems run (a Kubernetes cluster, a VM group, a SaaS product). Add one before adding systems.' : undefined}
+          empty={(platforms.data ?? []).length === 0 ? 'No platforms yet. Use one of the organization\'s platforms or add a private one before adding systems.' : undefined}
         />
       </div>
     </div>

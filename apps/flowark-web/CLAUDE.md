@@ -25,9 +25,17 @@ Set `FLOWARK_API_URL` to proxy to another API address.
 - All server calls go through `src/api/client.ts` (`ApiError` carries the error envelope) and the TanStack Query hooks in
   `src/api/hooks.ts`. Mutations invalidate the related query keys (`['product', id, name]`).
 - `src/api/types.ts` mirrors the `flowark-model` DTOs (camelCase, lowercase enum values). Update it when the model changes.
-- Pages: `Investigate`, `Setup` (6-step wizard), `Platforms`, `Systems`, `Workflows` (definitions + topology), `Settings`
-  (Essential: Product, Environments, Teams with e-mail; Analysis and Advanced greyed as post-MVP). There is no Dashboard
-  Links page: dashboards are embedded and edited on platforms, systems and workflows.
+- Pages: `Investigate`, `Setup` (5 steps: Load, Product, Mode, Tools, Summary), `Platforms`, `Systems`, `Workflows` (definitions + topology), `Settings`
+  (Essential: Product, Environments, Teams with e-mail; Analysis and Advanced greyed as post-MVP), `Organizations`
+  (`OrganizationsPage`: create an organization, manage the environments and tools it owns, and create products in it —
+  the only place products are created). There is no Dashboard Links page: dashboards are embedded and edited on
+  platforms, systems and workflows.
+- Environments and tools belong to an organization, shared by its products; `/products/{id}/environments` and `/tools`
+  (`useEnvironments`/`useTools` etc.) are unchanged and still return the ones this product uses, so Setup, Settings and
+  every other page needed no change. `useProductScope`/`useUseEnvironment`/`useUseTool`/`useStopUsingEnvironment`/
+  `useStopUsingTool` back the Organizations page and any future per-product "which ones do I use" screen.
+- `App.tsx` shows a bootstrap shell with only `OrganizationsPage` when `useProducts()` loads zero products (a fresh
+  deployment with no organization or product yet); otherwise the normal `ProductProvider` + `Sidebar` + routes.
 - Buttons: steps and editors use `StepActions` (Back, Save, Save and continue); table rows use `RowActions` icon buttons.
 - Setup steps live in `src/pages/setup/` (`StepLoad`: product JSON with the readable/raw schema view; `StepProduct`: environments and teams as tags; `StepTools`: tool table, address modes same / prod+non-prod / per environment, link template preview; `StepAttributes`: sample paste or template library, layer review, environment-specific field table saved as product attributes). Tools and environments are saved through their own APIs; the wizard state only mirrors name, vendor, default address and category.
 - Tool rows keep the address mode in `metadata.addressMode` and are built only from fresh (not cached) data, so a saved mode reopens as saved.
@@ -67,3 +75,22 @@ so the mock always matches the app. Share or open it with no backend.
 - `e2e/*.spec.ts`: Playwright (Chromium) against the real API with the seeded demo (`npm run e2e`; needs Playwright 1.56 or newer on
   Node 24, older versions hang). Tests create their own data with unique names and clean up. Selectors use roles and exact label
   names (`getByRole('combobox', { name: 'Workflow', exact: true })`): `getByLabel` text includes the options of a wrapped select.
+  If Playwright's own `webServer` spawn fails on Windows (`'.' is not recognized...`), start the API (8081, with
+  `--flowark.cors.allowed-origins=http://localhost:5174`) and the web app (`npm run dev -- --port 5174 --strictPort`)
+  yourself first; Playwright then reuses them.
+- `src/integration/organizations.test.tsx`: the Organizations page, including that the mock's single synthetic
+  "Default organization" merges the recorded demo products' environments and tools by name, the same way the real V9
+  migration would. `mock/install.ts` has no recorded organization data (it predates organizations), so it synthesises
+  one from each product's own `/environments`/`/tools`; an item added straight to the organization (not through a
+  product) is kept in `extraDefaultEnvironments`/`extraDefaultTools` since no product's list can hold it. Query a
+  possibly-ambiguous name (it can appear in both the sidebar's product picker and a table) with `within(table)`.
+
+## JSON definitions and platforms (v0.7)
+
+- Platforms, Systems, Workflows and the organization's Platforms tab each offer `Add: Manual | Upload JSON` and, per row, `{ }`
+  Edit as JSON (`components/JsonDefinition.tsx`: `JsonUploadCard` laid out like the product definition, `JsonItemEditor`; hooks
+  `useAllDefinitions`, `useItemDefinition`, `useValidateDefinition`, `useApplyDefinition`). A product page offers JSON only for
+  private platforms. Platform ownership shows as an owner badge; delete means "remove from product" for a shared platform.
+- `e2e/crud.spec.ts` covers create, view, update and delete of organizations, environments, tools, platforms, systems,
+  workflows and products from the UI against the real API. Keys of item JSON follow the product schema (`environments`, `platform`).
+- The `key` of a settings section is the product id: a form that outlives a product switch would send the old product's defaults.

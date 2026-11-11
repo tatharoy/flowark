@@ -16,7 +16,7 @@ import java.util.Map;
 @Schema(description = "Create or update a monitoring tool (Splunk, Datadog, Dynatrace and so on) that "
         + "investigation deep links point to.")
 public record ToolRequest(
-        @Schema(description = "Display name; unique within the product, case-insensitive.",
+        @Schema(description = "Display name; unique within the organization, case-insensitive.",
                 example = "Splunk")
         @NotBlank @Size(max = 100) String name,
         @Schema(description = "What the tool is mainly used for; attribute entries of the same type are used "
@@ -39,7 +39,7 @@ public record ToolRequest(
         @Schema(description = "Optional extra template tokens, for example the Grafana datasource.",
                 example = "{\"datasource\": \"loki\"}")
         Map<String, String> variables,
-        @Schema(description = "Reserved for tool-wide attribute entries.")
+        @Schema(description = "Attribute entries for every product that uses the tool.")
         @Size(max = 50) @Valid List<AttributeEntry> attributes,
         @Schema(description = "Free-form informational key/value pairs. Never used in queries.")
         Map<String, Object> metadata,

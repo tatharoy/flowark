@@ -1,20 +1,22 @@
 # CLAUDE.md — flowark-api-service
 
-Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...`. Depends on `flowark-model` for all request/response types. Runs on H2 (default, tests) and SQLite.
+Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...` and `/api/v1/organizations/{organizationId}/...`. Depends on `flowark-model` for all request/response types. Runs on H2 (default, tests) and SQLite.
+
+Organizations own environments and tools; each product belongs to one organization and uses some of its environments and tools (optionally overriding their attributes for itself). The product-scoped environment/tool endpoints and `EnvironmentService`/`ToolService` kept their shape and names so nothing outside them had to change; see "Organization scope" in `docs/decisions.md` for the full model and `OrganizationService`/`ProductScopeService`/`ToolCatalog` for the new pieces.
 
 ## TDD workflow
 
 1. Pick a PRD requirement; write its scenarios as failing tests (names `shouldXxx`).
 2. Implement the minimum to pass; refactor.
-3. Levels: unit tests in `src/test` (`TabularReaderTest`, `TopologyLayouterTest`, `SupportTest`); integration tests in `src/integrationTest` extending `AbstractApiIT` (full context, MockMvc, each test rolls back): `FoundationIT`, `PlatformIT`, `SystemIT`, `WorkflowIT`, `InvestigationIT`, `ContextIT`, `ConfigurationIT`, `ConfigurationAtomicityIT`, `MigrationIT`, `SetupSettingsIT`, `HardeningIT`, `LinkingIT`, `AttributesIT`, and `SqliteIT` (same flows on the `sqlite` profile).
+3. Levels: unit tests in `src/test` (`TabularReaderTest`, `TopologyLayouterTest`, `SupportTest`); integration tests in `src/integrationTest` extending `AbstractApiIT` (full context, MockMvc, each test rolls back): `FoundationIT`, `PlatformIT`, `SystemIT`, `WorkflowIT`, `InvestigationIT`, `ContextIT`, `ConfigurationIT`, `ConfigurationAtomicityIT`, `MigrationIT`, `SetupSettingsIT`, `HardeningIT`, `LinkingIT`, `AttributesIT`, `OrganizationIT`, `OrganizationPlatformIT`, `DefinitionIT`, `DefinitionAtomicityIT`, and `SqliteIT` (same flows on the `sqlite` profile). `AbstractApiIT.product(name)` creates a fresh organization for the product, so products created in different tests never share an environment or tool namespace; a test of sharing within one organization creates its products with an explicit `organizationId` instead.
 4. Coverage gate: 80% lines on `service`, `importing` (currently about 95-100%). `./gradlew check` also runs Checkstyle and SpotBugs/Find Security Bugs.
 
 ## Layout (`com.flowark.api`)
 
 - `config` — CORS, `SecurityHeadersFilter`, `OpenApiConfig` (API overview and quick start, tag descriptions, shared error responses, parameter descriptions) and `config/doc` (`@Errors`, `ApiExamples`)
-- `catalog` — `EnvironmentCatalog` / `PlatformCatalog` ports and relational implementations; the only readers of those tables besides `EnvironmentService` / `PlatformService` (`ArchitectureTest`)
+- `catalog` — `EnvironmentCatalog` / `ToolCatalog` / `PlatformCatalog` ports and relational implementations; the only readers of those tables besides `EnvironmentService` / `ToolService` / `PlatformService` (`ArchitectureTest`). `EnvironmentCatalog`/`ToolCatalog` each have both a product-keyed side (the ones a product uses, with its attribute override) and an organization-keyed side (every one the organization owns)
 - `definition` — the product definition document: `ProductDefinitionStore` port + relational adapter, `DefinitionExporter`, `DefinitionApplier`, `DefinitionSchemaValidator`
-- `migration` and `db/migration/*` Java classes — the V4 data migration (shared logic, one thin class per database folder)
+- `migration` and `db/migration/*` Java classes — the V4 (platforms) and V9/V10 (organizations) data migrations (shared logic, one thin class per database folder)
 - `domain/model`, `domain/repository` — JPA entities (JSON fields kept as TEXT and (de)serialised by `JsonSupport`), Spring Data repos
 - `service` — all business logic; never touches HTTP
 - links are built by `apps/flowark-linking` (`LinkBuilder`, `DialectRegistry`) with the YAML dialects of `apps/flowark-dialects`; `config/LinkingConfig` wires them (`FLOWARK_DIALECTS_DIR` adds extra dialect files). `ContextResolver` (layers, roles, deployment, tool coverage) feeds it; `InvestigationService` and `AttributesService` call it
@@ -30,7 +32,8 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 ## Gotchas (learned the hard way)
 
 - **Rollback is invisible inside `@Transactional` tests.** `AbstractApiIT` wraps each test in a transaction, so a service that marks the transaction rollback-only (dry run, failed apply) still shows its writes to the test. Tests that check atomicity or dry runs must not be transactional: see `ConfigurationAtomicityIT` (own cleanup in `@AfterEach`).
-- **SQLite returns `Integer` for integer columns** from `ResultSet.getObject`; read ids with `getLong` + `wasNull` (the V4 migration had a `ClassCastException`). `MigrationIT` upgrades a V2 database with data on both H2 and SQLite.
+- **SQLite returns `Integer` for integer columns** from `ResultSet.getObject`; read ids with `getLong` + `wasNull` (the V4 migration had a `ClassCastException`). `MigrationIT` upgrades a V2 database with data on both H2 and SQLite, and (for V9) two products with a colliding environment name and a differing tool.
+- **SQLite cannot drop a foreign-key column.** V10 rebuilds `environments`, `tools` and `tool_environments` (create-copy-drop-rename) instead of `ALTER TABLE ... DROP COLUMN`; see `SqliteOrganizationTablesRebuild` (`PRAGMA defer_foreign_keys`/`foreign_keys` toggled around its own non-transactional migration, then `PRAGMA foreign_key_check`).
 - **Flyway 11 `JavaMigration` has no `isUndo`/`isBaselineMigration`.** The migration classes live in `db.migration.h2` / `db.migration.sqlite` (Flyway scans one package per location).
 - **Find Security Bugs also flags tests:** hard-coded `"sa"`/empty passwords and SQL built by concatenation. Use constant SQL and `USER=sa` in the H2 URL.
 
@@ -52,6 +55,8 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 - A system in any workflow cannot be deleted (409, message lists workflow names). Deleting a workflow never touches systems.
 - Workflow import: array only; systems not in inventory are flagged and the workflow rejected, unless the request sets `createMissingSystems` (then they are created as type `application` with `metadata.needsReview=true` on `platformId` or on a platform named Unspecified); partial selection works.
 - A tool has an optional default `baseUrl`; per-environment URLs override it. The setup wizard sets the default address and category of its tools but never rewrites per-environment URLs. `SystemDto.workflows` lists the workflows a system is in.
+- Platforms also belong to an organization: shared (products choose them, `product_platforms`) or private to one product (`owner_product_id`); names unique per organization. `ItemDefinitionService` + `DefinitionApplier.applyItems` read, validate and apply platforms, systems and workflows as JSON (`DefinitionController`); see "Organization platforms and JSON definitions" in `docs/decisions.md`. Tests of dry runs and refused applies must not be `@Transactional` (`DefinitionAtomicityIT`).
+- Environments and tools belong to an organization, not a product; a product's own attribute entries for one it uses are an override stored on the `product_environments`/`product_tools` link row, applied by `ContextResolver` right after the organization's entries in the same layer. Creating one under a product path creates it in (or links it to) the product's organization; deleting under a product path only stops using it (`EnvironmentService.stopUsing`/`ToolService.stopUsing`), refused while something of the product still references it. The organization-scoped paths (`/organizations/{id}/environments`/`tools`) do the real delete, refused while any product uses it.
 - A system runs on one platform and is available in the platform's environments (none listed = all). Attribute entries, dashboards and metadata are stored with ids (names are resolved on write by `AttributeSupport`).
 - Link building is `ContextResolver` (layers, specificity, regions, deployment, exclusions) + `LinkBuilder` and the vendor dialect (`{{query}}`, `{{filters}}`, `{{attr.x}}`, `{{role.x}}`); external systems are not searched unless a tool is named; the product default tool covers systems that name none.
 - Configuration API: `PUT /configuration` applies a document in one transaction (`merge` or `sync`+`prune`, `dryRun`); the plan is the diff of the exported document before and after. `validate` and dry runs roll back.
@@ -78,7 +83,8 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 - **Investigation input**: shouldRejectWhenNoIdentifierWorkflowOrSystem, shouldRejectMissingEnvironment
 - **PR-15 wizard**: shouldValidateEachStep, shouldPersistProgress, shouldAllowBackAndRerun, shouldProduceUsableConfiguration
 - **PR-16 settings**: shouldGroupSettingsIntoThreeTiers, shouldValidateUrlsAndKeys, shouldNotBreakExistingWorkflows
-- **Deeplink units**: shouldRenderSplunkSearchUrl, shouldRenderDatadogLogUrl, shouldRenderKibanaDiscoverUrl, shouldUrlEncodeVariableValues, shouldFlagUnresolvedVariables, shouldApplyVariablePrecedence
+- **Linking engine units** (`apps/flowark-linking`, `apps/flowark-dialects`): `LinkBuilderTest`, `UrlEncodingAndDialectTest`, and each dialect's `v1.examples.yaml` golden examples
+- **Organizations**: `OrganizationIT` (CRUD, two products sharing one environment/tool, an attribute override, delete guards, cross-organization isolation, implicit/required `organizationId` on create)
 
 ## Commands
 

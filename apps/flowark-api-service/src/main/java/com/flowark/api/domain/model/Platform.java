@@ -12,8 +12,12 @@ import lombok.Setter;
 @Table(name = "platforms")
 public class Platform extends BaseEntity {
 
-    @Column(name = "product_id", nullable = false)
-    private Long productId;
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
+
+    /** Set when the platform is private to one product; null for a platform shared by the organization. */
+    @Column(name = "owner_product_id")
+    private Long ownerProductId;
 
     @Column(nullable = false)
     private String name;

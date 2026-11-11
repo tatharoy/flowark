@@ -13,6 +13,7 @@ import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.enums.ToolCategory;
 import com.flowark.model.environment.EnvironmentRequest;
+import com.flowark.model.organization.OrganizationRequest;
 import com.flowark.model.platform.PlatformRequest;
 import com.flowark.model.product.ProductRequest;
 import com.flowark.model.system.SystemRequest;
@@ -67,8 +68,21 @@ public abstract class AbstractApiIT {
         return mapper.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong ORG_COUNTER = new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * Creates the product in its own, freshly created organization, so products created by different calls never
+     * share an environment or tool namespace (as in the old per-product model). Tests of sharing across products in
+     * one organization pass an explicit {@code organizationId} instead of using this helper.
+     */
     protected long product(String name) throws Exception {
-        return createdId("/api/v1/products", productRequest(name));
+        long organizationId = organization("Org for " + name + " " + ORG_COUNTER.incrementAndGet());
+        return createdId("/api/v1/products", new ProductRequest(name, null, null, null, null, null, null, null,
+                organizationId));
+    }
+
+    protected long organization(String name) throws Exception {
+        return createdId("/api/v1/organizations", new OrganizationRequest(name, null, null));
     }
 
     protected ProductRequest productRequest(String name) {

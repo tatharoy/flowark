@@ -35,8 +35,9 @@ public class ToolController {
 
     @GetMapping
     @Operation(operationId = "listTools", summary = "List tools",
-            description = "Returns all tools of the product ordered by name, each with its base URL per "
-                    + "environment. Not paged.")
+            description = "Returns the organization tools this product uses, ordered by name, each with its base "
+                    + "URL per environment. Not paged. `GET /api/v1/products/{productId}/scope` also lists the ones "
+                    + "it does not use.")
     @Errors(404)
     public List<ToolDto> list(@PathVariable Long productId) {
         return service.list(productId);
@@ -57,7 +58,9 @@ public class ToolController {
                     + "links (splunk, datadog, elk, dynatrace, grafana, cloudwatch). For anything else use "
                     + "`custom` and give a `searchUrlTemplate`. List a `baseUrl` per environment: an environment "
                     + "without one produces no links for this tool. The first tool you create becomes the "
-                    + "product's primary tool.\n\nTemplate tokens: `{{base_url}}`, `{{index}}`, "
+                    + "product's default tool. The tool is created in the product's organization; when the "
+                    + "organization already has one with this name, the product starts using that one and the other "
+                    + "fields are ignored (409 when the product already uses it).\n\nTemplate tokens: `{{base_url}}`, `{{index}}`, "
                     + "`{{identifier_field}}`, `{{correlation_id}}`, `{{time_from}}`, `{{time_to}}`, "
                     + "`{{time_from_epoch}}`, `{{time_to_epoch}}`, `{{environment}}`, `{{system_name}}`, plus "
                     + "anything you define in `variables`.",
@@ -74,7 +77,8 @@ public class ToolController {
     @PutMapping("/{id}")
     @Operation(operationId = "updateTool", summary = "Update a tool",
             description = "Replaces the tool's settings and its list of environment base URLs. Environments you "
-                    + "leave out lose their URL. Send the complete object.")
+                    + "leave out lose their URL. The tool belongs to the organization, so the change applies to every "
+                    + "product that uses it. Send the complete object.")
     @Errors({400, 404, 409})
     public ToolDto update(@PathVariable Long productId, @PathVariable Long id,
                           @Valid @RequestBody ToolRequest request) {
@@ -83,9 +87,10 @@ public class ToolController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(operationId = "deleteTool", summary = "Delete a tool",
-            description = "Deletes a tool. Refused with 409 while systems or dashboard links use it. If it was "
-                    + "the primary tool, the primary tool is cleared.")
+    @Operation(operationId = "deleteTool", summary = "Stop using a tool",
+            description = "Removes the tool from the product; the organization keeps it (delete it there with "
+                    + "`DELETE /api/v1/organizations/{organizationId}/tools/{id}`). Refused with 409 while a platform, "
+                    + "system, workflow or the product names it. If it was the default tool, the default is cleared.")
     @Errors({404, 409})
     public void delete(@PathVariable Long productId, @PathVariable Long id) {
         service.delete(productId, id);

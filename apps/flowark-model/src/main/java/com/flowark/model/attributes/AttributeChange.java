@@ -9,7 +9,9 @@ public record AttributeChange(
         @Schema(description = "set or remove.",
                 example = "set")
         String action,
-        @Schema(description = "product, environment, platform, system, workflow or tool.",
+        @Schema(description = "product, environment, platform, system, workflow, tool, or product_environment and "
+                + "product_tool for the product's own entries on an organization environment or tool (ownerId is "
+                + "then the environment or tool id).",
                 example = "system")
         String ownerType,
         @Schema(description = "Id of the object.",

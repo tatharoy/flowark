@@ -8,7 +8,7 @@ test.describe('Configure', () => {
   test('LE-17 a new system limited to staging is a warning row in production and normal in staging', async ({ page, request }) => {
     const name = unique();
     await open(page, '/systems');
-    await page.getByRole('button', { name: '+ Add system' }).click();
+    await page.getByRole('button', { name: 'Manual' }).click();
     await page.getByPlaceholder('e.g. refund-svc').fill(name);
     await option(page.getByRole('combobox', { name: 'Platform', exact: true }), 'AWS EKS cluster');
     await page.getByRole('checkbox', { name: 'Deployed in Staging', exact: true }).check();
@@ -48,7 +48,7 @@ test.describe('Configure', () => {
     await open(page, '/systems');
     await page.getByPlaceholder('Search systems').fill(name).catch(() => undefined);
     const row = page.getByRole('row', { name: new RegExp(name) });
-    await row.getByRole('button', { name: 'Edit' }).click();
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Splunk does not apply', exact: true }).check();
     await page.getByRole('button', { name: 'Save and continue' }).click();
     await investigate(page, { role: 'None', system: name });
@@ -67,10 +67,10 @@ test.describe('Configure', () => {
     await expect(page.getByText('not deployed here').first()).toBeVisible();
   });
 
-  test('the Tools step offers the link options of each vendor and saves the chosen one', async ({ page, request }) => {
-    await open(page, '/setup');
-    await page.getByRole('button', { name: /Tools/ }).click();
-    await expect(page.getByText('Connect your tools')).toBeVisible();
+  test('the organization Tools tab offers the link options of each vendor and saves the chosen one', async ({ page, request }) => {
+    await open(page, '/organizations');
+    await page.getByRole('button', { name: /Demo Organization/ }).click();
+    await page.getByRole('tab', { name: 'Tools' }).click();
     const splunk = page.getByRole('combobox', { name: 'Splunk is for', exact: true });
     await expect(splunk.locator('option', { hasText: 'APM and traces' })).toHaveCount(0);
     const apm = page.getByRole('combobox', { name: 'Datadog APM is for', exact: true });

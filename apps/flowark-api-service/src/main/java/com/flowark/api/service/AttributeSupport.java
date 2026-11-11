@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.flowark.api.catalog.EnvironmentCatalog;
 import com.flowark.api.domain.model.Environment;
 import com.flowark.api.domain.model.Tool;
-import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.support.JsonSupport;
 import com.flowark.api.support.Suggestions;
 import com.flowark.api.support.TextSanitizer;
@@ -15,7 +15,10 @@ import com.flowark.model.context.Dashboard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,11 +31,18 @@ public class AttributeSupport {
     private static final TypeReference<List<AttributeEntry>> ATTRIBUTES = new TypeReference<>() { };
     private static final TypeReference<List<Dashboard>> DASHBOARDS = new TypeReference<>() { };
 
-    private final ToolRepository tools;
+    /** Where tool and environment references are looked up: a product's chosen ones, or a whole organization's. */
+    private record Lookup(String owner, Function<Long, Optional<Tool>> toolById,
+                          Function<String, Optional<Tool>> toolByName, Supplier<List<Tool>> allTools,
+                          Function<Long, Optional<Environment>> envById,
+                          Function<String, Optional<Environment>> envByName, Supplier<List<Environment>> allEnvs) {
+    }
+
+    private final ToolCatalog tools;
     private final EnvironmentCatalog environments;
     private final JsonSupport json;
 
-    public AttributeSupport(ToolRepository tools, EnvironmentCatalog environments, JsonSupport json) {
+    public AttributeSupport(ToolCatalog tools, EnvironmentCatalog environments, JsonSupport json) {
         this.tools = tools;
         this.environments = environments;
         this.json = json;
@@ -65,6 +75,41 @@ public class AttributeSupport {
      * @param locations the location names of the owning platform, or null when there is no platform to check against
      */
     public List<AttributeEntry> normalize(Long productId, List<AttributeEntry> entries, Set<String> locations) {
+        return normalize(product(productId), entries, locations);
+    }
+
+    /** Checks entries stored on an organization environment or tool: any tool or environment of it may be named. */
+    public List<AttributeEntry> normalizeInOrganization(Long organizationId, List<AttributeEntry> entries) {
+        return normalize(organization(organizationId), entries, null);
+    }
+
+    /** As {@link #normalizeInOrganization(Long, List)}, also checking regions against a platform's locations. */
+    public List<AttributeEntry> normalizeInOrganization(Long organizationId, List<AttributeEntry> entries,
+                                                        Set<String> locations) {
+        return normalize(organization(organizationId), entries, locations);
+    }
+
+    /** Checks dashboards stored on an organization platform. */
+    public List<Dashboard> normalizeDashboardsInOrganization(Long organizationId, List<Dashboard> dashboards,
+                                                             Set<String> locations) {
+        return normalizeDashboards(organization(organizationId), dashboards, locations);
+    }
+
+    private Lookup product(Long productId) {
+        return new Lookup("this product", id -> tools.find(productId, id), n -> tools.findByName(productId, n),
+                () -> tools.list(productId), id -> environments.find(productId, id),
+                n -> environments.findByName(productId, n), () -> environments.list(productId));
+    }
+
+    private Lookup organization(Long organizationId) {
+        return new Lookup("the organization", id -> tools.findInOrganization(organizationId, id),
+                n -> tools.findByNameInOrganization(organizationId, n), () -> tools.listInOrganization(organizationId),
+                id -> environments.findInOrganization(organizationId, id),
+                n -> environments.findByNameInOrganization(organizationId, n),
+                () -> environments.listInOrganization(organizationId));
+    }
+
+    private List<AttributeEntry> normalize(Lookup productId, List<AttributeEntry> entries, Set<String> locations) {
         List<AttributeEntry> out = new ArrayList<>();
         if (entries == null) {
             return out;
@@ -92,7 +137,7 @@ public class AttributeSupport {
         return out;
     }
 
-    private AttributeField normalizeField(Long productId, AttributeField field, String path, Set<String> locations) {
+    private AttributeField normalizeField(Lookup productId, AttributeField field, String path, Set<String> locations) {
         Environment env = resolveEnvironment(productId, field.environmentId(), field.environment(), path);
         String region = TextSanitizer.clean(field.region());
         checkRegion(env, region, locations, path);
@@ -102,6 +147,10 @@ public class AttributeSupport {
     }
 
     public List<Dashboard> normalizeDashboards(Long productId, List<Dashboard> dashboards, Set<String> locations) {
+        return normalizeDashboards(product(productId), dashboards, locations);
+    }
+
+    private List<Dashboard> normalizeDashboards(Lookup lookup, List<Dashboard> dashboards, Set<String> locations) {
         List<Dashboard> out = new ArrayList<>();
         if (dashboards == null) {
             return out;
@@ -109,8 +158,8 @@ public class AttributeSupport {
         for (int i = 0; i < dashboards.size(); i++) {
             Dashboard d = dashboards.get(i);
             String path = "dashboards[" + i + "]";
-            Tool tool = resolveTool(productId, d.toolId(), d.tool(), path);
-            Environment env = resolveEnvironment(productId, d.environmentId(), d.environment(), path);
+            Tool tool = resolveTool(lookup, d.toolId(), d.tool(), path);
+            Environment env = resolveEnvironment(lookup, d.environmentId(), d.environment(), path);
             String region = TextSanitizer.clean(d.region());
             checkRegion(env, region, locations, path);
             out.add(new Dashboard(TextSanitizer.clean(d.name()), d.url().trim(), TextSanitizer.clean(d.description()),
@@ -120,26 +169,26 @@ public class AttributeSupport {
         return out;
     }
 
-    private Tool resolveTool(Long productId, Long id, String name, String path) {
-        Tool byId = id == null ? null : tools.findByIdAndProductId(id, productId).orElseThrow(
-                () -> new BadRequestException(path + ": tool " + id + " does not belong to this product"));
+    private static Tool resolveTool(Lookup lookup, Long id, String name, String path) {
+        Tool byId = id == null ? null : lookup.toolById().apply(id).orElseThrow(
+                () -> new BadRequestException(path + ": tool " + id + " is not used by " + lookup.owner()));
         String cleaned = TextSanitizer.clean(name);
-        Tool byName = cleaned == null ? null : tools.findByProductIdAndNameIgnoreCase(productId, cleaned).orElseThrow(
+        Tool byName = cleaned == null ? null : lookup.toolByName().apply(cleaned).orElseThrow(
                 () -> new BadRequestException(path + ": unknown tool '" + cleaned + "'" + Suggestions.hint(cleaned,
-                        tools.findByProductIdOrderByNameAsc(productId).stream().map(Tool::getName).toList())));
+                        lookup.allTools().get().stream().map(Tool::getName).toList())));
         if (byId != null && byName != null && !byId.getId().equals(byName.getId())) {
             throw new BadRequestException(path + ": toolId " + id + " and tool '" + cleaned + "' are different tools");
         }
         return byId != null ? byId : byName;
     }
 
-    private Environment resolveEnvironment(Long productId, Long id, String name, String path) {
-        Environment byId = id == null ? null : environments.find(productId, id).orElseThrow(
-                () -> new BadRequestException(path + ": environment " + id + " does not belong to this product"));
+    private static Environment resolveEnvironment(Lookup lookup, Long id, String name, String path) {
+        Environment byId = id == null ? null : lookup.envById().apply(id).orElseThrow(
+                () -> new BadRequestException(path + ": environment " + id + " is not used by " + lookup.owner()));
         String cleaned = TextSanitizer.clean(name);
-        Environment byName = cleaned == null ? null : environments.findByName(productId, cleaned).orElseThrow(
+        Environment byName = cleaned == null ? null : lookup.envByName().apply(cleaned).orElseThrow(
                 () -> new BadRequestException(path + ": unknown environment '" + cleaned + "'" + Suggestions.hint(cleaned,
-                        environments.list(productId).stream().map(Environment::getName).toList())));
+                        lookup.allEnvs().get().stream().map(Environment::getName).toList())));
         if (byId != null && byName != null && !byId.getId().equals(byName.getId())) {
             throw new BadRequestException(path + ": environmentId " + id + " and environment '" + cleaned
                     + "' are different environments");

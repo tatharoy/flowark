@@ -12,6 +12,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.core.io.ClassPathResource;
@@ -24,10 +26,15 @@ public class DefinitionSchemaValidator {
     private static final Pattern SEGMENT = Pattern.compile("\\[(\\d+)]|\\.([^.\\[]+)");
 
     private final JsonSchema schema;
+    private final ObjectMapper mapper;
+    private final JsonNode root;
+    private final Map<String, JsonSchema> items = new ConcurrentHashMap<>();
 
     public DefinitionSchemaValidator(ObjectMapper mapper) {
         try (InputStream in = new ClassPathResource("schema/product-definition-v1.schema.json").getInputStream()) {
             JsonNode node = mapper.readTree(in);
+            this.mapper = mapper;
+            this.root = node;
             this.schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(node);
         } catch (IOException e) {
             throw new UncheckedIOException("The product definition schema is missing from the model jar", e);
@@ -36,6 +43,28 @@ public class DefinitionSchemaValidator {
 
     public List<ConfigurationIssue> validate(JsonNode document) {
         return schema.validate(document).stream()
+                .sorted(Comparator.comparing((ValidationMessage m) -> pointer(m.getInstanceLocation().toString()))
+                        .thenComparing(ValidationMessage::getMessage))
+                .map(m -> new ConfigurationIssue(pointer(m.getInstanceLocation().toString()), message(m), null))
+                .toList();
+    }
+
+    /**
+     * Checks one platform, system or workflow object against its part of the schema ({@code $defs}). Pointers are
+     * relative to the item, for example {@code /entryPoint/system}.
+     *
+     * @param def platform, system or workflow
+     */
+    public List<ConfigurationIssue> validateItem(String def, JsonNode item) {
+        JsonSchema compiled = items.computeIfAbsent(def, d -> {
+            var wrapper = mapper.createObjectNode();
+            wrapper.put("$schema", "https://json-schema.org/draft/2020-12/schema");
+            wrapper.put("$id", "urn:flowark:schema:product-definition:v1:" + d);
+            wrapper.set("$defs", root.get("$defs"));
+            wrapper.put("$ref", "#/$defs/" + d);
+            return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(wrapper);
+        });
+        return compiled.validate(item).stream()
                 .sorted(Comparator.comparing((ValidationMessage m) -> pointer(m.getInstanceLocation().toString()))
                         .thenComparing(ValidationMessage::getMessage))
                 .map(m -> new ConfigurationIssue(pointer(m.getInstanceLocation().toString()), message(m), null))

@@ -13,6 +13,12 @@ import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.investigation.InvestigationResult;
+import com.flowark.model.definition.DefinitionPreview;
+import com.flowark.model.definition.DefinitionRequest;
+import com.flowark.model.organization.OrganizationDto;
+import com.flowark.model.organization.ProductScopeDto;
+import com.flowark.model.product.ProductDto;
+import com.flowark.model.platform.PlatformDto;
 import com.flowark.model.platform.PlatformRequest;
 import com.flowark.model.workflow.WorkflowImportItem;
 import com.flowark.model.workflow.WorkflowRequest;
@@ -69,6 +75,52 @@ class ContractSerializationTest {
         InvestigationResult result = mapper.treeToValue(fixture("investigation-result.json"), InvestigationResult.class);
         assertThat(result.links().get(0).systemType()).isEqualTo("application");
         assertThat(result.dashboards().get(0).ownerType()).isEqualTo("platform");
+    }
+
+    @Test
+    void shouldRoundTripOrganization() throws IOException {
+        assertRoundTrip("organization-dto.json", OrganizationDto.class);
+    }
+
+    @Test
+    void shouldRoundTripProductScopeWithOverrides() throws IOException {
+        assertRoundTrip("product-scope.json", ProductScopeDto.class);
+        ProductScopeDto scope = mapper.treeToValue(fixture("product-scope.json"), ProductScopeDto.class);
+        assertThat(scope.environments().get(1).attributes().get(0).fields().get(0).name()).isEqualTo("index");
+        assertThat(scope.tools().get(1).used()).isFalse();
+        assertThat(scope.platforms().get(1).privateToProduct()).isTrue();
+    }
+
+    @Test
+    void shouldRoundTripPlatformWithOwnerAndUsage() throws IOException {
+        assertRoundTrip("platform-dto.json", PlatformDto.class);
+        PlatformDto platform = mapper.treeToValue(fixture("platform-dto.json"), PlatformDto.class);
+        assertThat(platform.ownerProductId()).isEqualTo(3L);
+        assertThat(platform.organizationId()).isEqualTo(1L);
+    }
+
+    @Test
+    void shouldRoundTripDefinitionRequest() throws IOException {
+        assertRoundTrip("definition-request.json", DefinitionRequest.class);
+        DefinitionRequest request = mapper.treeToValue(fixture("definition-request.json"), DefinitionRequest.class);
+        assertThat(request.mode().value()).isEqualTo("sync");
+        assertThat(request.prune()).isTrue();
+    }
+
+    @Test
+    void shouldRoundTripDefinitionPreviewWithDeletes() throws IOException {
+        assertRoundTrip("definition-preview.json", DefinitionPreview.class);
+        DefinitionPreview preview = mapper.treeToValue(fixture("definition-preview.json"), DefinitionPreview.class);
+        assertThat(preview.items().get(1).action().value()).isEqualTo("delete");
+        assertThat(preview.missingSystems()).containsExactly("refund-svc");
+    }
+
+    @Test
+    void shouldRoundTripProductWithOrganizationAndChosenSubset() throws IOException {
+        assertRoundTrip("product-dto.json", ProductDto.class);
+        ProductDto product = mapper.treeToValue(fixture("product-dto.json"), ProductDto.class);
+        assertThat(product.organizationId()).isEqualTo(1L);
+        assertThat(product.toolIds()).containsExactly(1L, 4L);
     }
 
     @Test

@@ -10,7 +10,7 @@ import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.ToolEnvironment;
 import com.flowark.api.domain.model.Workflow;
 import com.flowark.api.domain.repository.SystemRepository;
-import com.flowark.api.domain.repository.ToolRepository;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.service.ContextResolver.RegionChoice;
 import com.flowark.api.service.ContextResolver.Resolved;
@@ -67,7 +67,7 @@ public class AttributesService {
 
     private static final Pattern FIELD_NAME = Pattern.compile("@?[A-Za-z_][A-Za-z0-9_.-]{0,127}");
     private static final List<String> OWNER_TYPES = List.of("product", "environment", "platform", "system", "workflow",
-            "tool");
+            "tool", "product_environment", "product_tool", "product_platform");
     private static final List<String> LAYERS = List.of("tool", "environment", "platform", "product", "system", "workflow");
 
     private final ProductService products;
@@ -75,7 +75,10 @@ public class AttributesService {
     private final PlatformCatalog platforms;
     private final SystemRepository systems;
     private final WorkflowRepository workflows;
-    private final ToolRepository tools;
+    private final ToolCatalog tools;
+    private final EnvironmentService environmentService;
+    private final ToolService toolService;
+    private final PlatformService platformService;
     private final ContextResolver resolver;
     private final AttributeSupport attributes;
     private final AttributeDetector detector;
@@ -85,9 +88,14 @@ public class AttributesService {
     private final JsonSupport json;
 
     public AttributesService(ProductService products, EnvironmentCatalog environments, PlatformCatalog platforms,
-                             SystemRepository systems, WorkflowRepository workflows, ToolRepository tools,
+                             SystemRepository systems, WorkflowRepository workflows, ToolCatalog tools,
                              ContextResolver resolver, AttributeSupport attributes, AttributeDetector detector,
-                             InvestigationService investigations, LinkBuilder builder, DtoMapper mapper, JsonSupport json) {
+                             InvestigationService investigations, LinkBuilder builder, DtoMapper mapper, JsonSupport json,
+                             EnvironmentService environmentService, ToolService toolService,
+                             PlatformService platformService) {
+        this.platformService = platformService;
+        this.environmentService = environmentService;
+        this.toolService = toolService;
         this.products = products;
         this.environments = environments;
         this.platforms = platforms;
@@ -122,8 +130,8 @@ public class AttributesService {
         }
         RegionChoice choice = resolver.region(env, platform, region);
         List<Tool> covering = resolver.coveringToolIds(product, system, platform).stream()
-                .map(id -> tools.findByIdAndProductId(id, productId).orElse(null)).filter(t -> t != null).toList();
-        Tool chosen = toolId == null ? null : tools.findByIdAndProductId(toolId, productId)
+                .map(id -> tools.find(productId, id).orElse(null)).filter(t -> t != null).toList();
+        Tool chosen = toolId == null ? null : tools.find(productId, toolId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Tool", toolId));
         List<Tool> selected = chosen != null ? List.of(chosen) : covering;
         Scope scope = new Scope(product, env, platform, system, workflow);
@@ -135,9 +143,9 @@ public class AttributesService {
     public SystemAttributeView productView(Long productId, Long toolId, Long environmentId, String region) {
         Product product = products.require(productId);
         Environment env = environments.require(productId, environmentId);
-        Tool chosen = toolId == null ? null : tools.findByIdAndProductId(toolId, productId)
+        Tool chosen = toolId == null ? null : tools.find(productId, toolId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Tool", toolId));
-        List<Tool> all = tools.findByProductIdOrderByNameAsc(productId);
+        List<Tool> all = tools.list(productId);
         RegionChoice choice = resolver.region(env, null, region);
         return view(product, new Scope(product, env, null, null, null), choice, chosen != null ? List.of(chosen) : all, all,
                 null, null);
@@ -150,11 +158,18 @@ public class AttributesService {
         List<AttributeRow> rows = new ArrayList<>();
         for (Tool tool : selected) {
             collect(rows, "tool", tool.getId(), tool.getName(), tool.getAttributes());
+            collect(rows, "tool", "product_tool", tool.getId(), ownName(tool.getName(), product),
+                    tools.overrides(product.getId(), tool.getId()));
         }
         collect(rows, "environment", env.getId(), env.getName(), env.getAttributes());
+        collect(rows, "environment", "product_environment", env.getId(), ownName(env.getName(), product),
+                environments.overrides(product.getId(), env.getId()));
         if (scope.platform() != null) {
             collect(rows, "platform", scope.platform().getId(), scope.platform().getName(),
                     scope.platform().getAttributes());
+            collect(rows, "platform", "product_platform", scope.platform().getId(),
+                    ownName(scope.platform().getName(), product),
+                    platforms.overrides(product.getId(), scope.platform().getId()));
         } else {
             for (Platform p : platforms.list(product.getId())) {
                 collect(rows, "platform", p.getId(), p.getName(), p.getAttributes());
@@ -208,14 +223,24 @@ public class AttributesService {
         return out;
     }
 
+    /** How the product's own entries on an organization environment or tool are named on screen. */
+    static String ownName(String item, Product product) {
+        return item + " (" + product.getName() + ")";
+    }
+
     private void collect(List<AttributeRow> rows, String layer, Long ownerId, String ownerName, String stored) {
+        collect(rows, layer, layer, ownerId, ownerName, stored);
+    }
+
+    private void collect(List<AttributeRow> rows, String layer, String ownerType, Long ownerId, String ownerName,
+                         String stored) {
         for (AttributeEntry entry : attributes.read(stored)) {
             if (entry.fields() == null) {
                 continue;
             }
             String binding = entry.toolId() != null ? "tool" : entry.type() != null ? "type" : "any";
             for (AttributeField f : entry.fields()) {
-                rows.add(new AttributeRow(layer, layer, ownerId, ownerName, binding, entry.toolId(), entry.type(), f.name(),
+                rows.add(new AttributeRow(layer, ownerType, ownerId, ownerName, binding, entry.toolId(), entry.type(), f.name(),
                         f.value(), f.role(), f.environmentId(), f.region(), "used"));
             }
         }
@@ -428,8 +453,18 @@ public class AttributesService {
                 s.getAttributes(), s::setAttributes)));
         workflows.findByProductId(product.getId()).forEach(w -> out.add(owner("workflow", w.getId(), w.getName(),
                 w.getAttributes(), w::setAttributes)));
-        tools.findByProductIdOrderByNameAsc(product.getId()).forEach(t -> out.add(owner("tool", t.getId(), t.getName(),
+        tools.list(product.getId()).forEach(t -> out.add(owner("tool", t.getId(), t.getName(),
                 t.getAttributes(), t::setAttributes)));
+        environments.list(product.getId()).forEach(e -> out.add(owner("product_environment", e.getId(),
+                ownName(e.getName(), product), environments.overrides(product.getId(), e.getId()),
+                stored -> environmentService.storeOverrides(product.getId(), e.getId(), stored))));
+        platforms.list(product.getId()).stream().filter(p -> p.getOwnerProductId() == null)
+                .forEach(p -> out.add(owner("product_platform", p.getId(), ownName(p.getName(), product),
+                        platforms.overrides(product.getId(), p.getId()),
+                        stored -> platformService.storeOverrides(product.getId(), p.getId(), stored))));
+        tools.list(product.getId()).forEach(t -> out.add(owner("product_tool", t.getId(), ownName(t.getName(), product),
+                tools.overrides(product.getId(), t.getId()),
+                stored -> toolService.storeOverrides(product.getId(), t.getId(), stored))));
         return out;
     }
 
@@ -444,7 +479,7 @@ public class AttributesService {
         Map<String, Owner> owners = new LinkedHashMap<>();
         allOwners(product).forEach(o -> owners.put(o.type + ":" + o.id, o));
         Set<Long> toolIds = new java.util.HashSet<>();
-        tools.findByProductIdOrderByNameAsc(productId).forEach(t -> toolIds.add(t.getId()));
+        tools.list(productId).forEach(t -> toolIds.add(t.getId()));
         Set<Long> environmentIds = new java.util.HashSet<>();
         environments.list(productId).forEach(e -> environmentIds.add(e.getId()));
         List<AttributeChangeItem> items = new ArrayList<>();
@@ -490,13 +525,13 @@ public class AttributesService {
             return "binding must be any, type or tool";
         }
         if ("tool".equals(binding) && (c.toolId() == null || !toolIds.contains(c.toolId()))) {
-            return "Tool " + c.toolId() + " does not belong to this product";
+            return "Tool " + c.toolId() + " is not used by this product";
         }
         if ("type".equals(binding) && c.type() == null) {
             return "A tool type is needed when binding is type";
         }
         if (c.environmentId() != null && !environmentIds.contains(c.environmentId())) {
-            return "Environment " + c.environmentId() + " does not belong to this product";
+            return "Environment " + c.environmentId() + " is not used by this product";
         }
         return null;
     }
