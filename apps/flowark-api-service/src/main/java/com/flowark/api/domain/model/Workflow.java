@@ -1,5 +1,6 @@
 package com.flowark.api.domain.model;
 
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
@@ -38,7 +39,12 @@ public class Workflow extends BaseEntity {
     private Long entrySystemId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "entry_method", nullable = false)
+    @Column(name = "entry_type", nullable = false)
+    private EntryType entryType = EntryType.HTTP;
+
+    /** Only http entry points have a method. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entry_method")
     private HttpMethod entryMethod;
 
     @Column(name = "entry_endpoint", nullable = false)

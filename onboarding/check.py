@@ -1,4 +1,5 @@
-"""Checks the few-shot examples of the onboarding prompts against the Flowark product definition schema.
+"""Checks the few-shot examples of both onboarding prompts against the Flowark product definition schema and the
+discovery rules: one system per physical resource (systems), one workflow per entry point (workflows).
 
 Usage: python onboarding/check.py
 Needs the `jsonschema` package (pip install jsonschema). Exits 1 when any example breaks a rule.
@@ -10,9 +11,12 @@ import sys
 
 import jsonschema
 
+from check_workflows import check_workflow_example
+
 ROOT = pathlib.Path(__file__).resolve().parent
 SCHEMA = ROOT.parent / "docs" / "schema" / "product-definition-v1.schema.json"
 EXAMPLES = ROOT / "systems-discovery" / "examples"
+WORKFLOW_EXAMPLES = ROOT / "workflows-discovery" / "examples"
 
 SYSTEM_TYPES = {"application", "gateway", "integration", "database", "cache", "messaging", "storage", "other"}
 DETAILS = {"table", "schema", "database", "collection", "topic", "consumer_group", "queue", "exchange", "subscription",
@@ -133,18 +137,31 @@ def check_example(folder, platform_validator, system_validator):
     return errors
 
 
-def main():
-    defs = json.loads(SCHEMA.read_text(encoding="utf-8"))["$defs"]
-    platform_validator, system_validator = validator(defs, "platform"), validator(defs, "system")
-    folders = sorted(p for p in EXAMPLES.iterdir() if p.is_dir())
+def looks_secret(value):
+    return bool(SECRET.search(value) or CREDENTIAL_URL.search(value))
+
+
+def run(title, folders, check):
     failed = 0
+    print(title)
     for folder in folders:
-        errors = check_example(folder, platform_validator, system_validator)
+        errors = check(folder)
         print(f"{'FAIL' if errors else 'ok  '} {folder.name}")
         for e in errors:
             print(f"     - {e}")
         failed += bool(errors)
     print(f"{len(folders) - failed}/{len(folders)} examples pass")
+    return failed
+
+
+def main():
+    defs = json.loads(SCHEMA.read_text(encoding="utf-8"))["$defs"]
+    platform_validator, system_validator = validator(defs, "platform"), validator(defs, "system")
+    workflow_validator = validator(defs, "workflow")
+    failed = run("systems-discovery", sorted(p for p in EXAMPLES.iterdir() if p.is_dir()),
+                 lambda f: check_example(f, platform_validator, system_validator))
+    failed += run("workflows-discovery", sorted(p for p in WORKFLOW_EXAMPLES.iterdir() if p.is_dir()),
+                  lambda f: check_workflow_example(f, workflow_validator, walk_keys, looks_secret))
     return 1 if failed else 0
 
 

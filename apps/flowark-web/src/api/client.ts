@@ -48,6 +48,15 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
   return data as T;
 }
 
+async function fetchBody(path: string): Promise<Response> {
+  const response = await fetch(`${BASE}${path}`);
+  if (!response.ok) {
+    const data = safeParse(await response.text()) as Partial<ErrorResponse> | undefined;
+    throw new ApiError(response.status, data?.message ?? `Request failed (${response.status})`, data?.details ?? []);
+  }
+  return response;
+}
+
 function safeParse(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -62,4 +71,8 @@ export const api = {
   put: <T>(path: string, body?: unknown, query?: Query) => request<T>('PUT', path, body ?? {}, query),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),
   del: <T = void>(path: string) => request<T>('DELETE', path),
+  /** A text file (a prompt), not JSON. */
+  text: async (path: string) => (await fetchBody(path)).text(),
+  /** A binary file (a zip). */
+  blob: async (path: string) => (await fetchBody(path)).blob(),
 };

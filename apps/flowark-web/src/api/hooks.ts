@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
+  OnboardingPromptDto,
   DefinitionPreview,
   DefinitionRequest,
   AttributeChange,
@@ -490,10 +491,11 @@ export const useProductSchema = () =>
     staleTime: Infinity,
   });
 
-export const useWorkflowPrompt = (productId: number) =>
+/** The onboarding prompts, in the order to run them. The files are fetched on click, not cached. */
+export const useOnboardingPrompts = () =>
   useQuery({
-    queryKey: keys.scope(productId, 'workflow-prompt'),
-    queryFn: () => api.get<{ prompt: string }>(`${p(productId)}/workflows/ai-prompt-template`),
+    queryKey: ['onboarding', 'prompts'],
+    queryFn: () => api.get<OnboardingPromptDto[]>('/onboarding/prompts'),
     staleTime: Infinity,
   });
 

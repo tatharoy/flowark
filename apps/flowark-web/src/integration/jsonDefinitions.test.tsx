@@ -44,6 +44,23 @@ describe('JSON definitions (integration)', () => {
     expect(await within(card).findByRole('status')).toHaveTextContent('Saved');
   });
 
+  it('shouldTurnAWorkflowIntoAScheduledJobAndRefuseAMethodOnIt', async () => {
+    const { card, box, json } = await openItemJson('/workflows', 'Create Payment', '.wf-card');
+    const def = json() as Record<string, unknown> & { entryPoint: Record<string, unknown>; systems: string[]; connections: Array<Record<string, unknown>> };
+    expect(def.entryPoint.type).toBe('http');
+    def.entryPoint = { system: def.entryPoint.system, type: 'schedule', method: 'POST', endpoint: '0 2 * * *' };
+    def.connections[0].protocol = 'cache_read';
+    fireEvent.change(box, { target: { value: JSON.stringify(def) } });
+    await validate(card);
+    expect(await within(card).findByRole('alert')).toHaveTextContent('only http entry points have a');
+    delete def.entryPoint.method;
+    fireEvent.change(box, { target: { value: JSON.stringify(def) } });
+    await validate(card);
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Save' })).toBeEnabled());
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(puts(/\/workflows\/\d+\/definition$/)).toHaveLength(1));
+  });
+
   it('shouldRejectAnUnknownProtocolOrBadJsonWithAClearMessageAndNotSave', async () => {
     const { card, box, json } = await openItemJson('/workflows', 'Create Payment', '.wf-card');
     const def = json();

@@ -412,6 +412,28 @@ class DefinitionIT extends AbstractApiIT {
     }
 
     @Test
+    void shouldApplyAndExportWorkflowsThatStartFromAScheduleOrAMessage() throws Exception {
+        twoSystems();
+        String list = "[{\"name\":\"Nightly\",\"entryPoint\":{\"system\":\"Api\",\"type\":\"schedule\","
+                + "\"endpoint\":\"0 2 * * *\"},\"systems\":[\"Api\",\"Db\"],\"connections\":[{\"from\":\"Api\","
+                + "\"to\":\"Db\",\"protocol\":\"cache_read\",\"label\":\"rates:*\"},{\"from\":\"Api\",\"to\":\"Db\","
+                + "\"protocol\":\"file_write\",\"label\":\"/out/report.csv\"}]},"
+                + "{\"name\":\"Consume\",\"entryPoint\":{\"system\":\"Api\",\"type\":\"message\",\"endpoint\":\"orders.v1\"},"
+                + "\"systems\":[\"Api\"]}]";
+        validate(products + "/workflows", list, null).andExpect(jsonPath("$.valid", is(true)));
+        apply(products + "/workflows", list, "merge", null, null).andExpect(jsonPath("$.applied", is(true)));
+        JsonNode back = json(mvc.perform(get(products + "/workflows/" + idOf(products + "/workflows", "Nightly")
+                + "/definition")));
+        assertThat(back.get("entryPoint").get("type").asText()).isEqualTo("schedule");
+        assertThat(back.get("entryPoint").has("method")).isFalse();
+        assertThat(back.get("connections").get(1).get("protocol").asText()).isEqualTo("file_write");
+        validate(products + "/workflows", list.replace("\"type\":\"message\",", "\"type\":\"message\",\"method\":\"POST\","),
+                null).andExpect(jsonPath("$.valid", is(false)));
+        validate(products + "/workflows", "{\"name\":\"No method\",\"entryPoint\":{\"system\":\"Api\",\"endpoint\":\"/x\"},"
+                + "\"systems\":[\"Api\"]}", null).andExpect(jsonPath("$.valid", is(false)));
+    }
+
+    @Test
     void shouldReportMissingSystemsAndRefuseUntilTheyAreToBeCreated() throws Exception {
         system(product, "Api", "application", null, sharedPlatformId);
         validate(products + "/workflows", CREATE_PAYMENT, null).andExpect(status().isOk())

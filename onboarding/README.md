@@ -6,22 +6,64 @@ so onboarding a product does not start with typing every system by hand.
 | Prompt | What it produces | Status |
 |---|---|---|
 | `systems-discovery` | `platforms.json`, `systems.json`, `resources-used.json`, `discovery-report.md` | ready |
-| `workflows-discovery` | workflows built from `resources-used.json` | planned |
+| `workflows-discovery` | `workflows.json`, `entry-registry.json`, `discovery-report.md` | ready |
 
-The rules are written once, in `systems-discovery/rules/` and `systems-discovery/examples/`. `build.py` packages
-them for each assistant into `dist/`. **Do not edit `dist/` by hand.**
+**Get them from Flowark.** The Systems and Platforms pages have a **Discover with AI** card (systems and platforms
+prompt), the Workflows page has one for workflows, and Setup step 1 has both. Each card offers:
+- **Copy for Copilot** and **Download for Copilot** (the `.prompt.md` file)
+- **Download Claude skill (.zip)**
+- **Download context**: `flowark-context.json`, the product's own environments, tools, platforms, systems and
+  workflows. Give it to the assistant at the start and it asks only what that file does not answer.
+
+The API serves the same files (`GET /api/v1/onboarding/prompts`), built from this folder, so they always match the
+Flowark version you run. They are also in `dist/` here.
+
+**Run them in this order:** systems first (upload its output), then workflows. The workflows prompt only connects
+systems that Flowark already knows.
+
+The rules are written once: `common/rules/` holds what both prompts share, and each prompt has its own `rules/` and
+`examples/`. `build.py` packages them for each assistant into `dist/`. **Do not edit `dist/` by hand.**
 
 ```
 onboarding/
-  systems-discovery/rules/       the rules (00 protocol ... 80 exclusions): the source of truth
+  common/rules/                  golden rules and repository access, shared (published as common-*)
+  systems-discovery/rules/       the systems rules (00 protocol ... 80 exclusions)
   systems-discovery/examples/    few-shot examples: input excerpts, expected JSON, notes
+  workflows-discovery/rules/     the workflows rules (00 protocol ... 80 output contract)
+  workflows-discovery/examples/  few-shot examples: input excerpts, inventory, expected workflows and registry, notes
   build.py                       writes dist/ (python onboarding/build.py; --check to verify it is current)
-  check.py                       validates the examples against the Flowark schema and the discovery rules
-  dist/copilot/systems-discovery.prompt.md          GitHub Copilot (one file)
-  dist/claude/flowark-systems-discovery/            Claude skill (SKILL.md, references/, examples/)
+  check.py                       validates the examples of both prompts (check_workflows.py for workflows)
+  dist/copilot/<prompt>.prompt.md          GitHub Copilot (one file per prompt)
+  dist/claude/flowark-<prompt>/            Claude skill (SKILL.md, references/, examples/)
 ```
 
-## What the prompt does
+## What the workflows prompt does
+
+1. **Setup.** It takes the systems inventory (`systems.json` and `resources-used.json`, or a Flowark download),
+   reuses the systems checkpoint's repos and answers, and asks only for the workflow naming style.
+2. **Index.** It finds every entry point in every repo:
+   - HTTP, gRPC, SOAP and GraphQL APIs
+   - consumed topics and queues
+   - schedules and batch jobs
+   - cloud events, file drops, database triggers (CDC, outbox), manual jobs
+
+   For each one it records who calls it from inside the product. **No workflow is built yet.**
+3. **Classify.** Each entry point is:
+   - `edge`: reachable from outside; it gets its own workflow
+   - `inlined`: only called by other product systems; it appears inside its callers' workflows and gets none of its
+     own
+   - `orphan`: no caller found; it gets a workflow marked for review
+   - `skip`
+
+   Health, admin and technical endpoints are proposed for skipping in one question.
+4. **Trace.** From each entry handler it follows the code to every call that **leaves a system**: databases,
+   caches, brokers, storage, files, other services, other products. It continues into other product repos and
+   through topics to the product's consumers, and stops at external systems. Calls inside a system are never output.
+5. **Assemble, review, emit.** One workflow per entry point, never two:
+   - a call already inside one workflow never becomes a second workflow when its own repo is scanned
+   - the same table, topic or bucket may appear in many workflows
+
+## What the systems prompt does
 
 The assistant works through six phases:
 
@@ -81,7 +123,15 @@ Copilot and Claude have no built-in Bitbucket integration. Use one of these:
 - a Bitbucket MCP server your company approves, for Bitbucket Cloud or Data Center
 - clone the confirmed repos into one folder and point the assistant at it (VS Code agent mode or Claude Code)
 
-## Uploading the result into Flowark
+## Uploading workflows
+
+1. Upload the systems first (below). Every system named in `workflows.json` must exist. **Do not** tick "create
+   missing systems": a missing system means the inventory is incomplete. Run systems discovery for it instead.
+2. Go to Workflows → Add: **Upload JSON**, paste `workflows.json`, then **Validate**, then **Dry run**, then
+   **Apply** (merge).
+3. Open a few workflows (Topology, then Investigate with a real identifier) to check them.
+
+## Uploading systems into Flowark
 
 1. The environments and tools named in the files must exist in your organization, and the product must use them.
 2. **Shared platforms.** Go to Organizations → Platforms → **Upload JSON**, paste `platforms.json`, then

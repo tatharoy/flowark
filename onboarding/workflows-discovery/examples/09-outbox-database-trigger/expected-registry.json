@@ -1,0 +1,10 @@
+[
+  {
+    "id": "order-outbox-relay database_trigger sales.outbox_events",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "rows written by order-api"
+    ]
+  }
+]

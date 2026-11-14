@@ -212,6 +212,7 @@ export function SetupPage() {
       {step === 1 && (
         <StepLoad
           productId={productId}
+          productName={product.name}
           applied={applied}
           onApplied={() => { setApplied(true); setLoaded(true); }}
           onSkip={() => go(2)}

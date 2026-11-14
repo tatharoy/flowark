@@ -94,3 +94,21 @@ so the mock always matches the app. Share or open it with no backend.
 - `e2e/crud.spec.ts` covers create, view, update and delete of organizations, environments, tools, platforms, systems,
   workflows and products from the UI against the real API. Keys of item JSON follow the product schema (`environments`, `platform`).
 - The `key` of a settings section is the product id: a form that outlives a product switch would send the old product's defaults.
+
+## Entry types and protocols (v0.9)
+
+- A workflow entry point has a `type` (`ENTRY_TYPES` in `api/types.ts`: http, grpc, soap, graphql, websocket, message,
+  schedule, event, file, database_trigger, manual). The workflow form shows the method only for http, and the endpoint
+  label and placeholder follow the type. Show entries with `entryLabel()` (`POST /payments`, `schedule 0 2 * * *`).
+- Protocols are grouped (`PROTOCOL_GROUPS`) and classified by `protocolFamily()` (api, messaging, database, cache, storage,
+  file, other). Topology wording (`unitOf`, `detailOf`) and Investigate use the family, never a hard-coded list.
+
+## Discover with AI (v0.10)
+
+- `components/DiscoverWithAi.tsx`: `DiscoverWithAi` (one card per onboarding prompt, or `only="<name>"`, optionally `collapsed`) and
+  `saveFile`. Copy and download fetch the files on click through `api.text` / `api.blob` (no query cache). "Download context" is the
+  product's configuration export saved as `flowark-context.json`.
+- Placement: Systems and Platforms pages (systems prompt, collapsed), Workflows page (workflows prompt), Setup step 1 (both).
+  The old "Extract a workflow with AI" card is gone; `useOnboardingPrompts` lists the prompts.
+- The mock records the files (`record-mock-data.mjs`, zips as base64) and serves them from `mock/install.ts`.
+

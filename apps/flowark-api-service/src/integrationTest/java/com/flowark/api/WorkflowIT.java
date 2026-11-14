@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.topology.NodeLayout;
@@ -66,6 +67,46 @@ class WorkflowIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.connections[0].response.errorCodes[0]", is(500)))
                 .andExpect(jsonPath("$.connections[0].correlationMapping.downstreamField", is("paymentRef")))
                 .andExpect(jsonPath("$.warnings", hasSize(0)));
+    }
+
+    @Test
+    void shouldStartAWorkflowFromAScheduleOrAMessageWithoutAMethod() throws Exception {
+        WorkflowRequest nightly = new WorkflowRequest("Nightly Settlement", null,
+                new EntryPoint(api, null, "0 2 * * *", EntryType.SCHEDULE), false, Set.of("batch"),
+                List.of(api, db), List.of(new ConnectionRequest(api, db, Protocol.DATABASE_READ, null,
+                "SELECT payments", null, null, null, null)), null, null, null, null);
+        long id = json(postJson(base, nightly).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.entryPoint.type", is("schedule")))
+                .andExpect(jsonPath("$.entryPoint.endpoint", is("0 2 * * *")))
+                .andExpect(jsonPath("$.entryPoint.method").doesNotExist())).get("id").asLong();
+        mvc.perform(get(base + "/" + id + "/topology"))
+                .andExpect(jsonPath("$.nodes[0].entryType", is("schedule")))
+                .andExpect(jsonPath("$.nodes[0].entryMethod").doesNotExist());
+        WorkflowRequest consumer = new WorkflowRequest("Consume Payments", null,
+                new EntryPoint(api, null, "payments.created", EntryType.MESSAGE), false, null, List.of(api, queue),
+                List.of(new ConnectionRequest(api, queue, Protocol.OBJECT_STORAGE_WRITE, null, "receipts/", null,
+                        null, null, null)), null, null, null, null);
+        postJson(base, consumer).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.connections[0].protocol", is("object_storage_write")));
+        putJson(base + "/" + id, new WorkflowRequest("Nightly Settlement", null,
+                new EntryPoint(api, null, "0 3 * * *", EntryType.SCHEDULE), false, null, List.of(api), List.of(),
+                null, null, null, null)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entryPoint.endpoint", is("0 3 * * *")));
+        mvc.perform(get(base).param("entryType", "schedule")).andExpect(jsonPath("$.totalElements", is(1)))
+                .andExpect(jsonPath("$.content[0].name", is("Nightly Settlement")));
+        mvc.perform(get(base).param("entryType", "carrier")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldRequireAMethodOnlyForHttpEntryPoints() throws Exception {
+        postJson(base, new WorkflowRequest("No method", null, new EntryPoint(api, null, "/x", EntryType.HTTP), false,
+                null, List.of(api), null, null, null, null, null)).andExpect(status().isBadRequest());
+        postJson(base, new WorkflowRequest("Method on a topic", null,
+                new EntryPoint(api, HttpMethod.POST, "orders.v1", EntryType.MESSAGE), false, null, List.of(api), null,
+                null, null, null, null)).andExpect(status().isBadRequest());
+        postJson(base, java.util.Map.of("name", "Old style", "entryPoint",
+                java.util.Map.of("systemId", api, "method", "GET", "endpoint", "/old"), "systemIds", List.of(api)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.entryPoint.type", is("http")));
     }
 
     @Test

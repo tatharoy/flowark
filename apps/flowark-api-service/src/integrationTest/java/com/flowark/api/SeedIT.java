@@ -118,8 +118,11 @@ class SeedIT {
         assertThat(fetch(base + "/environments")).hasSize(3);
         assertThat(fetch(base + "/tools")).hasSize(8);
         assertThat(fetch(base + "/systems?size=100").get("totalElements").asInt()).isEqualTo(14);
-        assertThat(fetch(base + "/workflows").get("totalElements").asInt()).isEqualTo(5);
+        assertThat(fetch(base + "/workflows").get("totalElements").asInt()).isEqualTo(6);
         assertThat(fetch(base + "/platforms")).hasSize(6);
+        JsonNode nightly = fetch(base + "/workflows/" + workflowId("Nightly Settlement Report"));
+        assertThat(nightly.get("entryPoint").get("type").asText()).isEqualTo("schedule");
+        assertThat(nightly.get("entryPoint").has("method")).isFalse();
     }
 
     @Test
@@ -235,7 +238,7 @@ class SeedIT {
         JsonNode document = fetch(base);
         assertThat(document.get("systems")).hasSize(14);
         assertThat(document.get("platforms")).hasSize(6);
-        assertThat(document.get("workflows")).hasSize(5);
+        assertThat(document.get("workflows")).hasSize(6);
         JsonNode plan = mapper.readTree(mvc.perform(org.springframework.test.web.servlet.request
                 .MockMvcRequestBuilders.post(base + "/validate").contentType(MediaType.APPLICATION_JSON)
                 .content(document.toString())).andExpect(status().isOk()).andReturn().getResponse()
@@ -263,6 +266,6 @@ class SeedIT {
         JsonNode again = fetch("/api/v1/products/" + demo + "/workflows/" + workflowId("Settle Payment"));
         assertThat(again.get("connections")).hasSize(12);
         seeder.run(new DefaultApplicationArguments());
-        assertThat(fetch("/api/v1/products/" + demo + "/workflows").get("totalElements").asInt()).isEqualTo(5);
+        assertThat(fetch("/api/v1/products/" + demo + "/workflows").get("totalElements").asInt()).isEqualTo(6);
     }
 }

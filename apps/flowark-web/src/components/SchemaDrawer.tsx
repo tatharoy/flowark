@@ -27,7 +27,7 @@ export const EXAMPLES: Record<string, string> = {
   tool: '{ "name": "Splunk", "vendor": "splunk", "category": "logging",\n  "baseUrl": "https://splunk.example.com",\n  "urls": [{ "environment": "uat", "baseUrl": "https://splunk-nonprod.example.com" }] }',
   platform: '{ "name": "AKS", "deploymentModel": "cloud", "provider": "azure", "type": "aks",\n  "locations": [{ "name": "eastus", "default": true }, { "name": "westus" }] }',
   system: '{ "name": "payment-svc", "type": "application", "platform": "AKS",\n  "metadata": { "owner": "Payments", "framework": "Spring Boot 3", "icon": "spring-boot" } }',
-  workflow: '{ "name": "Payment", "entryPoint": { "system": "payment-svc", "method": "POST", "endpoint": "/payments" },\n  "systems": ["payment-svc", "ledger-db"],\n  "connections": [{ "from": "payment-svc", "to": "ledger-db", "protocol": "database_write", "label": "ledger_entries" }] }',
+  workflow: '{ "name": "Payment", "entryPoint": { "system": "payment-svc", "type": "http", "method": "POST", "endpoint": "/payments" },\n  "systems": ["payment-svc", "ledger-db"],\n  "connections": [{ "from": "payment-svc", "to": "ledger-db", "protocol": "database_write", "label": "ledger_entries" }] }',
   attributeEntry: '{ "tool": "Splunk", "fields": [{ "name": "index", "value": "payments" },\n  { "environment": "prod", "name": "kubernetes.cluster", "value": "eks-prod" }] }',
   dashboard: '{ "name": "Payments overview", "url": "https://grafana.example.com/d/abc", "tool": "Grafana" }',
 };

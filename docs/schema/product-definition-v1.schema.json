@@ -845,14 +845,30 @@
         },
         "entryPoint": {
           "type": "object",
-          "description": "Where the flow starts: a system, an HTTP method and an endpoint.",
+          "description": "Where the flow starts: the system that receives the call or runs the job, how it is started (type) and the endpoint for that type. Only http entry points have a method.",
           "additionalProperties": false,
           "required": [
             "system",
-            "method",
             "endpoint"
           ],
           "properties": {
+            "type": {
+              "enum": [
+                "http",
+                "grpc",
+                "soap",
+                "graphql",
+                "websocket",
+                "message",
+                "schedule",
+                "event",
+                "file",
+                "database_trigger",
+                "manual"
+              ],
+              "description": "How the flow starts, and so what endpoint holds: http (a path, with a method), grpc (Service/Method), soap (operation), graphql (query or mutation name), websocket (path or channel), message (topic or queue consumed), schedule (cron expression or schedule name), event (event source and name, for example s3:ObjectCreated), file (path or pattern of the files picked up), database_trigger (table or change stream) or manual (job or command name).",
+              "default": "http"
+            },
             "system": {
               "$ref": "#/$defs/systemRef",
               "description": "The entry system, by id or name. It must be in the workflow's systems."
@@ -865,13 +881,32 @@
                 "DELETE",
                 "PATCH"
               ],
-              "description": "HTTP method of the entry call."
+              "description": "HTTP method of the entry call. Required for http entry points (also when type is left out) and not allowed for any other type."
             },
             "endpoint": {
               "type": "string",
-              "description": "Path or endpoint of the entry call, for example /payments.",
+              "description": "What starts the flow, read according to type: a path such as /payments, a topic or queue, a cron expression such as 0 2 * * *, an event, a file pattern, a table...",
               "minLength": 1,
               "maxLength": 1000
+            }
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "http"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "method"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "method"
+              ]
             }
           }
         },
@@ -907,6 +942,10 @@
                 "enum": [
                   "http",
                   "grpc",
+                  "soap",
+                  "graphql",
+                  "websocket",
+                  "service_mesh",
                   "kafka",
                   "sqs",
                   "sns",
@@ -914,11 +953,27 @@
                   "rabbitmq",
                   "ibm_mq",
                   "activemq",
-                  "database_write",
+                  "jms",
+                  "service_bus",
+                  "event_hubs",
+                  "pubsub",
+                  "eventbridge",
+                  "event_grid",
+                  "nats",
+                  "pulsar",
+                  "mqtt",
                   "database_read",
-                  "service_mesh"
+                  "database_write",
+                  "cache_read",
+                  "cache_write",
+                  "object_storage_read",
+                  "object_storage_write",
+                  "file_read",
+                  "file_write",
+                  "smtp",
+                  "other"
                 ],
-                "description": "Protocol of the call."
+                "description": "Protocol of the call. APIs: http, grpc, soap, graphql, websocket, service_mesh. Messaging: kafka, sqs, sns, kinesis, rabbitmq, ibm_mq, activemq, jms, service_bus, event_hubs, pubsub, eventbridge, event_grid, nats, pulsar, mqtt. Data: database_read, database_write, cache_read, cache_write. Storage and files: object_storage_read, object_storage_write, file_read, file_write. Other: smtp, other."
               },
               "mode": {
                 "enum": [

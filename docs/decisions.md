@@ -311,3 +311,45 @@ not describe most real estates.
 | Seed | EKS and AKS are `kubernetes`, Lambda is `serverless`, MSK is `event_streaming`, MuleSoft CloudHub is `integration`, Stripe is `payments`, Azure SQL MI is `relational_database`. "AWS data services" stays `other`, because it groups several services. |
 | Discovery prompt | `onboarding/systems-discovery`: one platform per kind of managed service, per provider and region (`AWS RDS eu-west-1` as `relational_database`), typed by kind, with `metadata.technology` recommended. |
 | Tests | `ContractSerializationTest` (old values read, new written), `PlatformIT` (an old value stored as its kind, unknown values refused), `DefinitionIT` (old values in item JSON validate and apply), `MigrationIT` (V12 on H2 and SQLite, keeping an existing `technology`), and web `pages.test.tsx` (grouped picker saves `crm`). |
+
+## Entry types and protocols (v0.9, built)
+
+Workflows can now start from anything, not only an HTTP call, and connections can name every kind of system Flowark
+supports. These are what the workflows discovery prompt needs.
+
+| Decision | Resolution |
+|---|---|
+| Entry type | `EntryPoint.type` (`EntryType`): `http`, `grpc`, `soap`, `graphql`, `websocket`, `message`, `schedule`, `event`, `file`, `database_trigger`, `manual`. A missing type means `http`, so old requests and documents are unchanged. `endpoint` is read by type: a path, `Service/Method`, an operation, a topic or queue, a cron expression, an event, a file pattern, a table, a job name. |
+| Method | Required for `http` and refused for every other type, enforced in three places: `@HttpMethodForHttpEntries` (model), `WorkflowService.apply` (a 400 for every path, JSON included) and the schema (`if`/`then`/`else`). This was the only relaxed constraint: `entry_method` became nullable. |
+| Protocols (additive) | Added `soap`, `graphql`, `websocket`, `jms`, `service_bus`, `event_hubs`, `pubsub`, `eventbridge`, `event_grid`, `nats`, `pulsar`, `mqtt`, `cache_read`, `cache_write`, `object_storage_read`, `object_storage_write`, `file_read`, `file_write`, `smtp`, `other`. The server does not branch on protocol values. The web app groups them by family. |
+| Migration V13 | `workflows.entry_type VARCHAR(30) NOT NULL DEFAULT 'HTTP'`, and `entry_method` nullable. H2 uses plain SQL. SQLite rebuilds `workflows` (`SqliteWorkflowEntryTypeRebuild`, as in V10 and V11, with foreign keys deferred and then checked). |
+| API | `entryType` filter on the workflow list; `TopologyNode.entryType`; `WorkflowImportPreviewItem.entryType`. The export always writes `type` and writes `method` only for http. The in-app AI prompt (`PromptTemplates`) knows the entry types and protocols. |
+| Seed | "Nightly Settlement Report" (a `schedule` entry: Payments DB read, then publish to `settlements.daily`). The Redis read in "Payment History" is `cache_read`. |
+| UI | Entry type select, method only for http, endpoint label and placeholder by type (`ENTRY_TYPES`), `entryLabel()` on the cards and import preview, grouped protocol select (`PROTOCOL_GROUPS`), and `protocolFamily()` for the topology and Investigate wording. |
+
+## Workflows discovery prompt (v0.9, built)
+
+`onboarding/workflows-discovery` is the second onboarding prompt, built and checked like systems discovery. The
+rules that both prompts share now live in `onboarding/common/rules`.
+
+| Decision | Resolution |
+|---|---|
+| Input | The systems inventory (`systems.json` and `resources-used.json`, or a Flowark download). Workflows only name inventory systems. A missing system is reported and goes back to systems discovery; `createMissingSystems` is never used. |
+| Scope | End to end. A workflow starts at an `edge` entry and follows calls into other product repos, and through topics to the product's consumers, until it reaches an external system. Only calls that leave a system are output. |
+| No duplicates | An **entry registry** of every entry point in every repo is built before any workflow. `edge`: own workflow. `inlined`: only called internally, so it appears inside its callers' workflows. `orphan`: no caller found, own workflow with `needsReview`. `skip`: confirmed admin or health. Deduplication is by entry id (`<system> <type> [METHOD] <endpoint>`), never by resource, so tables and topics repeat across workflows. |
+| Skips | Health, metrics, docs, admin and ops endpoints are proposed in one batch question. Simple flows (one read) are kept and tagged `simple`. |
+| Checks | `onboarding/check.py` (with `check_workflows.py`) checks every example: the schema `$defs/workflow`, inventory names, method only for http, protocol vs target type (database, cache, storage, messaging), `metadata.entryId`, and one workflow per `edge`/`orphan` entry with none for `inlined`/`skip`. |
+
+## Onboarding prompts in the UI (v0.10, built)
+
+The two discovery prompts (`onboarding/`) are served by the API and offered on the pages where their output is uploaded.
+
+| Decision | Resolution |
+|---|---|
+| Single source | `onboarding/` stays the only source. `build.py` also writes `dist/index.json` (name, title, description, order, runAfter, file names, Copilot size). |
+| Packaging | `apps/flowark-api-service/build.gradle` copies `onboarding/dist` onto the classpath under `onboarding/` (like the model's `docs/schema`), so users get the prompts that match the Flowark version they run. Rebuild with `python onboarding/build.py` before `./gradlew build` after changing the rules. |
+| API | `GET /api/v1/onboarding/prompts` (the list, in the order to run them), `/{name}/copilot` (`text/markdown`, attachment) and `/{name}/claude` (a zip of `flowark-<name>/` built from the classpath files, cached). Unknown name: 404. `OnboardingController`, `OnboardingPromptDto`, `OnboardingIT`. |
+| Context | No new endpoint: the product's configuration export (`GET /products/{id}/configuration`) is `flowark-context.json`. The prompts read it at Setup when given (`common-05-repository-access`) and ask only for what it does not answer. |
+| UI | `DiscoverWithAi` cards: Copy for Copilot, Download for Copilot, Download Claude skill (.zip), Download context, and a collapsed how-to (Copilot in the browser, VS Code agent mode, Claude Code, claude.ai, Bitbucket). Systems and Platforms pages: the systems prompt (collapsed); Workflows page: the workflows prompt; Setup step 1: both, in order. |
+| Old card | The "Extract a workflow with AI" card and `useWorkflowPrompt` are removed from the UI. The endpoint `GET /products/{id}/workflows/ai-prompt-template` stays (published API). |
+| Mock | `record-mock-data.mjs` records the list, both Copilot files and both zips (base64); `mock/install.ts` serves them, so copy and download work offline. |

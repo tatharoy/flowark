@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import type { ConnectionDto, TopologyEdge, TopologyView } from '../api/types';
+import type { ConnectionDto, ProtocolFamily, TopologyEdge, TopologyView } from '../api/types';
+import { protocolFamily } from '../api/types';
 import { Icon, iconFor, type IconSource } from '../icons';
 
 const NODE_W = 160;
@@ -92,9 +93,10 @@ export function buildItems(edges: TopologyEdge[], expanded: Set<number>): EdgeIt
   return items;
 }
 
-const unitOf = (protocol?: string) =>
-  protocol === 'database_read' || protocol === 'database_write' ? 'tables'
-    : protocol && ['kafka', 'sqs', 'sns', 'kinesis', 'rabbitmq', 'ibm_mq', 'activemq'].includes(protocol) ? 'topics' : 'calls';
+const UNITS: Record<ProtocolFamily, string> = {
+  api: 'calls', messaging: 'topics', database: 'tables', cache: 'keys', storage: 'buckets', file: 'files', other: 'calls',
+};
+const unitOf = (protocol?: string) => UNITS[protocolFamily(protocol)];
 
 export const protocolLabel = (p?: string) => (p ?? '').replace(/_/g, ' ');
 
@@ -104,11 +106,12 @@ export function detailOf(c: Pick<ConnectionDto, 'protocol' | 'label' | 'logHints
   const label = c?.label ?? edge?.label ?? '';
   const topic = c?.logHints?.request?.topic;
   const group = c?.logHints?.request?.consumerGroup;
-  if (protocol && ['kafka', 'sqs', 'sns', 'kinesis', 'rabbitmq', 'ibm_mq', 'activemq'].includes(protocol)) {
+  const family = protocolFamily(protocol);
+  if (family === 'messaging') {
     const where = topic || label;
     return [where, group ? `group ${group}` : ''].filter(Boolean).join(' · ');
   }
-  if (protocol === 'database_read' || protocol === 'database_write') {
+  if (family === 'database') {
     if (!label) return '';
     // a statement such as "INSERT ledger_entries" already says what it does; a bare name is a table
     return /^(insert|update|delete|select|merge|upsert)\b/i.test(label) ? label : `table ${label.replace(/^table\s+/i, '')}`;

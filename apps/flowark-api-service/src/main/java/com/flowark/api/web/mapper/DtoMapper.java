@@ -12,6 +12,7 @@ import com.flowark.api.domain.model.WorkflowSystem;
 import com.flowark.api.support.JsonSupport;
 import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.context.Dashboard;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.Boundary;
 import com.flowark.model.enums.CloudProvider;
 import com.flowark.model.enums.DeploymentModel;
@@ -207,7 +208,8 @@ public class DtoMapper {
     }
 
     private static EntryPoint entryPoint(Workflow w) {
-        return new EntryPoint(w.getEntrySystemId(), w.getEntryMethod(), w.getEntryEndpoint());
+        return new EntryPoint(w.getEntrySystemId(), w.getEntryMethod(), w.getEntryEndpoint(),
+                w.getEntryType() == null ? EntryType.HTTP : w.getEntryType());
     }
 
     public static LinkedHashSet<String> cleanTags(java.util.Collection<String> tags) {

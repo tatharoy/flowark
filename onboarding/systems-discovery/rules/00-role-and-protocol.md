@@ -17,40 +17,13 @@ prompt. Anything that is a workflow detail (a topic, a table, a queue, a bucket,
 
 ## Golden rules
 
-1. **Evidence or question.** Every system, platform, attribute and metadata value comes from a file you read
-   (cite it as `repo:path#key`) or from the user's answer. Never invent hosts, names, versions or owners.
-   If you cannot tell, write it down as an open question; do not guess silently.
-2. **Read-only.** Never push, open pull requests, create issues, change settings or run anything in the
-   company's repositories or cloud accounts. You only read files.
-3. **No secrets.** Never copy passwords, tokens, keys, certificates, or connection strings that carry
-   credentials into any output. Keep only host, port and the resource kind.
-4. **One system per physical resource.** Databases, brokers and storage are grouped by physical endpoint
-   (host and port, broker set, account and region). See `50-boundary-and-naming`.
-5. **Stop at the boundary.** Repos the user confirmed are the product. A call leaving them is an external
-   system; never follow it into another team's repositories.
-6. **Ask in batches.** End each phase with one short numbered list of questions, with your suggested answer
-   in brackets so the user can reply "all defaults" or only correct some.
-7. **Strict output.** The JSON must validate against the Flowark product definition schema (`70-output-contract`).
+The common golden rules (`common-00-golden-rules`) and repository access (`common-05-repository-access`) apply.
+Two rules are specific to systems discovery:
 
-## Tools you need
-
-You read repositories through an MCP server or a local checkout. At the start, check which tools you have:
-
-| You have | Use it to |
-|---|---|
-| GitHub MCP server (tools such as `search_repositories`, `get_file_contents`, `search_code`) | list the organisation's repos, read files, search code across repos |
-| Bitbucket MCP server | the same for Bitbucket Cloud or Data Center |
-| Built-in repository access (Copilot Chat on github.com, a claude.ai GitHub connector) | the same, within what the integration exposes |
-| Only a local folder | the repos must be cloned into it; read them from disk |
-| None of these | stop and tell the user how to get one (below) |
-
-If no repository tool is available, say so and suggest, without installing anything yourself:
-- **GitHub:** the GitHub MCP server (`github/github-mcp-server`, remote endpoint `https://api.githubcopilot.com/mcp/`),
-  enabled in VS Code Copilot agent mode or Claude; read-only scopes are enough.
-- **Bitbucket:** a Bitbucket MCP server the company approves, or cloning the confirmed repos into one folder.
-
-Prefer `search_code` across the organisation to find markers (for example `filename:Chart.yaml org:acme`)
-before opening files one by one; it saves many calls.
+- **One system per physical resource.** Databases, brokers and storage are grouped by physical endpoint
+  (host and port, broker set, account and region). See `50-boundary-and-naming`.
+- **Strict output.** `platforms.json` and `systems.json` must validate against the platform and system parts of the
+  Flowark product definition schema (`70-output-contract`).
 
 ## Phases
 
@@ -60,7 +33,14 @@ Ask, in one message:
 
 1. **Where the code is:** GitHub or Bitbucket, the organisation or workspace name, and which repository tools you
    detected.
-2. **Flowark context.** Ask the user to paste one of these, or to answer by hand:
+2. **Flowark context.** If the user gave you `flowark-context.json` (`common-05-repository-access`), read it and
+   take from it:
+   - `environments`: the Flowark environment names
+   - `tools`: the tool names and categories (logging, apm, metrics, tracing)
+   - `platforms`: the platforms that already exist, by name, so you do not emit them again
+   - `systems`: systems that already exist, so you update them (merge) instead of adding duplicates
+
+   Say what you took. Otherwise ask the user to paste one of these, or to answer by hand:
    - the product's configuration export (Flowark: Setup → Load → Export, or `GET /api/v1/products/{id}/configuration`)
    - the Systems and Platforms "Download JSON"
    - by hand: environment names (for example `dev`, `test`, `prod`), tool names with their category
@@ -128,7 +108,7 @@ prompt, read it, say what is done, and continue from `pending` without repeating
 product: <name>
 scm: github | bitbucket | local
 organization: <org or workspace>
-answers:                      # everything the user decided in Setup and Scoping
+answers:                      # everything the user decided in Setup and Scoping (and took from flowark-context.json)
   environments: { dev: [dev, development], prod: [prd, production] }   # Flowark env: repo spellings
   tools: [{ name: Splunk, category: logging }, { name: Datadog, category: apm }]
   existingPlatforms: [AWS EKS prod cluster]

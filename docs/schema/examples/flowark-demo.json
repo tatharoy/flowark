@@ -267,6 +267,18 @@
         { "name": "Create Payment overview", "url": "https://dynatrace.example.com/d/create-payment", "toolId": 3, "environmentId": 2 }
       ],
       "metadata": { "owner": "Payment Team" }
+    },
+    {
+      "id": 2,
+      "name": "Nightly Payment Reconciliation",
+      "description": "A scheduled job that reads the day's payments and publishes the reconciliation summary.",
+      "tags": ["payments", "batch"],
+      "entryPoint": { "system": "Payment API", "type": "schedule", "endpoint": "0 2 * * *" },
+      "systems": ["Payment API", "Payment DB2 Database", "Payment Kafka"],
+      "connections": [
+        { "from": "Payment API", "to": "Payment DB2 Database", "protocol": "database_read", "label": "SELECT payments" },
+        { "from": "Payment API", "to": "Payment Kafka", "protocol": "kafka", "mode": "async", "label": "payments.reconciled" }
+      ]
     }
   ]
 }

@@ -1,8 +1,10 @@
 import { ConfigurationApply } from '../../components/ConfigurationApply';
+import { DiscoverWithAi } from '../../components/DiscoverWithAi';
 
 /** Step 1: load a whole product from JSON (or skip). Everything after this step reads what was loaded. */
-export function StepLoad({ productId, applied, onApplied, onSkip, onContinue }: {
+export function StepLoad({ productId, productName, applied, onApplied, onSkip, onContinue }: {
   productId: number;
+  productName?: string;
   applied: boolean;
   onApplied: () => void;
   onSkip: () => void;
@@ -18,6 +20,7 @@ export function StepLoad({ productId, applied, onApplied, onSkip, onContinue }: 
         </div>
       </div>
       <ConfigurationApply productId={productId} title="Product definition" onApplied={onApplied} />
+      <DiscoverWithAi productId={productId} productName={productName} collapsed />
       {applied && <div className="alert ok" role="status">Product loaded. The next steps now show its environments, tools and fields.</div>}
       <div className="actions">
         <button onClick={onSkip}>Skip, start from scratch</button>

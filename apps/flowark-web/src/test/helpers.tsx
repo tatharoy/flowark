@@ -55,6 +55,7 @@ export function mockApi(routes: Route[]) {
     const [, , handler, status = 200] = route;
     const payload = typeof handler === 'function' ? (handler as (c: RecordedCall) => unknown)(call) : handler;
     if (payload === undefined) return new Response(null, { status: 204 });
+    if (payload instanceof Response) return payload; // a text or binary file
     return new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
   });
   vi.stubGlobal('fetch', fn);

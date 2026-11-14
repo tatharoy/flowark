@@ -196,5 +196,24 @@ class ProductDefinitionSchemaTest {
         assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("connections").get(0))
                 .put("protocol", "carrier-pigeon"))).isNotEmpty();
         assertThat(mutated(d -> first(d, "workflows").remove("systems"))).isNotEmpty();
+        assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("connections").get(0))
+                .put("protocol", "object_storage_write"))).isEmpty();
+    }
+
+    @Test
+    void shouldRequireAMethodOnlyForHttpEntryPoints() throws IOException {
+        assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("entryPoint")).remove("method")))
+                .isNotEmpty();
+        assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("entryPoint")).put("type", "http")))
+                .isEmpty();
+        assertThat(mutated(d -> {
+            ObjectNode entry = (ObjectNode) first(d, "workflows").get("entryPoint");
+            entry.remove("method");
+            entry.put("type", "schedule").put("endpoint", "0 2 * * *");
+        })).isEmpty();
+        assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("entryPoint")).put("type", "message")))
+                .isNotEmpty();
+        assertThat(mutated(d -> ((ObjectNode) first(d, "workflows").get("entryPoint")).put("type", "carrier")))
+                .isNotEmpty();
     }
 }

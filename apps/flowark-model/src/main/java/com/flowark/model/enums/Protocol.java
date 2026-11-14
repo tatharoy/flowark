@@ -4,8 +4,11 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Locale;
 
-@Schema(description = "How two systems talk to each other: http, grpc, kafka, sqs, sns, kinesis, "
-        + "rabbitmq, ibm_mq, activemq, database_write, database_read or service_mesh.")
+@Schema(description = "How two systems talk to each other. APIs: http, grpc, soap, graphql, websocket, service_mesh. "
+        + "Messaging: kafka, sqs, sns, kinesis, rabbitmq, ibm_mq, activemq, jms, service_bus, event_hubs, pubsub, "
+        + "eventbridge, event_grid, nats, pulsar, mqtt. Data: database_read, database_write, cache_read, cache_write. "
+        + "Storage and files: object_storage_read, object_storage_write, file_read, file_write. Other: smtp, other.",
+        example = "http")
 public enum Protocol {
     HTTP,
     GRPC,
@@ -18,7 +21,27 @@ public enum Protocol {
     ACTIVEMQ,
     DATABASE_WRITE,
     DATABASE_READ,
-    SERVICE_MESH;
+    SERVICE_MESH,
+    SOAP,
+    GRAPHQL,
+    WEBSOCKET,
+    JMS,
+    SERVICE_BUS,
+    EVENT_HUBS,
+    PUBSUB,
+    EVENTBRIDGE,
+    EVENT_GRID,
+    NATS,
+    PULSAR,
+    MQTT,
+    CACHE_READ,
+    CACHE_WRITE,
+    OBJECT_STORAGE_READ,
+    OBJECT_STORAGE_WRITE,
+    FILE_READ,
+    FILE_WRITE,
+    SMTP,
+    OTHER;
 
     @JsonValue
     public String value() {

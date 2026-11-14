@@ -11,17 +11,20 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.flowark.model.common.ErrorResponse;
 import com.flowark.model.enums.DeploymentModel;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.PlatformType;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.investigation.InvestigationResult;
 import com.flowark.model.definition.DefinitionPreview;
 import com.flowark.model.definition.DefinitionRequest;
+import com.flowark.model.onboarding.OnboardingPromptDto;
 import com.flowark.model.organization.OrganizationDto;
 import com.flowark.model.organization.ProductScopeDto;
 import com.flowark.model.product.ProductDto;
 import com.flowark.model.platform.PlatformDto;
 import com.flowark.model.platform.PlatformRequest;
+import com.flowark.model.workflow.EntryPoint;
 import com.flowark.model.workflow.WorkflowImportItem;
 import com.flowark.model.workflow.WorkflowRequest;
 import java.io.IOException;
@@ -57,6 +60,24 @@ class ContractSerializationTest {
         assertThat(request.entryPoint().method()).isEqualTo(HttpMethod.POST);
         assertThat(request.connections().get(0).protocol()).isEqualTo(Protocol.HTTP);
         assertThat(request.connections().get(0).correlationMapping().downstreamField()).isEqualTo("paymentRef");
+        assertThat(request.entryPoint().type()).isEqualTo(EntryType.HTTP);
+    }
+
+    @Test
+    void shouldRoundTripAMessageEntryWithoutMethodAndTheNewProtocols() throws IOException {
+        assertRoundTrip("workflow-request-message.json", WorkflowRequest.class);
+        WorkflowRequest request = mapper.treeToValue(fixture("workflow-request-message.json"), WorkflowRequest.class);
+        assertThat(request.entryPoint().type()).isEqualTo(EntryType.MESSAGE);
+        assertThat(request.entryPoint().method()).isNull();
+        assertThat(request.connections()).extracting(c -> c.protocol())
+                .containsExactly(Protocol.CACHE_READ, Protocol.OBJECT_STORAGE_WRITE);
+    }
+
+    @Test
+    void shouldReadAnEntryPointWithoutTypeAsHttpInput() throws IOException {
+        EntryPoint entry = mapper.readValue("{\"systemId\":1,\"method\":\"GET\",\"endpoint\":\"/x\"}", EntryPoint.class);
+        assertThat(entry.type()).isNull();
+        assertThat(mapper.writeValueAsString(EntryType.DATABASE_TRIGGER)).isEqualTo("\"database_trigger\"");
     }
 
     @Test
@@ -82,6 +103,14 @@ class ContractSerializationTest {
         assertThat(mapper.writeValueAsString(PlatformType.CONTAINER_SERVICE)).isEqualTo("\"container_service\"");
         assertThatThrownBy(() -> mapper.readValue("\"mainframe-cics\"", PlatformType.class))
                 .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void shouldRoundTripAnOnboardingPrompt() throws IOException {
+        assertRoundTrip("onboarding-prompt-dto.json", OnboardingPromptDto.class);
+        OnboardingPromptDto prompt = mapper.treeToValue(fixture("onboarding-prompt-dto.json"), OnboardingPromptDto.class);
+        assertThat(prompt.runAfter()).isEqualTo("systems-discovery");
+        assertThat(prompt.order()).isEqualTo(2);
     }
 
     @Test

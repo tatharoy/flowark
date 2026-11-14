@@ -27,6 +27,7 @@ import com.flowark.model.enums.ConfigurationMode;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.DefinitionKind;
 import com.flowark.model.enums.DeploymentModel;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.InvestigationMode;
 import com.flowark.model.enums.LinkKind;
@@ -631,7 +632,8 @@ public class DefinitionApplier {
     private WorkflowRequest workflowRequest(Run run, JsonNode node, String pointer) {
         JsonNode entry = node.get("entryPoint");
         EntryPoint entryPoint = new EntryPoint(run.systems.ref(entry.get("system"), pointer + "/entryPoint/system"),
-                convert(entry.get("method"), HttpMethod.class), entry.get("endpoint").asText());
+                convert(entry.get("method"), HttpMethod.class), entry.path("endpoint").asText(),
+                convert(entry.get("type"), EntryType.class));
         List<Long> systemIds = new ArrayList<>();
         JsonNode systemNodes = node.path("systems");
         for (int s = 0; s < systemNodes.size(); s++) {

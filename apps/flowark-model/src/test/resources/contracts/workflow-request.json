@@ -1,7 +1,7 @@
 {
   "name": "Create Payment",
   "description": "POST /payments",
-  "entryPoint": {"systemId": 1, "method": "POST", "endpoint": "/payments"},
+  "entryPoint": {"systemId": 1, "method": "POST", "endpoint": "/payments", "type": "http"},
   "favorite": true,
   "tags": ["critical"],
   "systemIds": [1, 2],

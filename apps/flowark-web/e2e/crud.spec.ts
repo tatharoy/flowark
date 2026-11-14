@@ -375,6 +375,50 @@ test.describe('Workflows', () => {
     await request.delete(`${API}/products/${DEMO}/systems/${dbId}`);
   });
 
+  test('a scheduled workflow is created by hand and a message workflow through JSON, without a method', async ({ page, request }) => {
+    const { api, db, mk } = await twoSystems(request);
+    const apiId = await mk(api, 'application');
+    const dbId = await mk(db, 'database');
+    const name = unique('nightly');
+    await open(page, '/workflows');
+    await page.getByRole('button', { name: 'Manual' }).click();
+    const form = page.getByLabel('New workflow');
+    await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await form.getByRole('checkbox', { name: new RegExp(`^${api}`) }).check();
+    await form.getByRole('checkbox', { name: new RegExp(`^${db}`) }).check();
+    await option(form.getByRole('combobox', { name: 'Entry system' }), api);
+    await form.getByRole('combobox', { name: 'Entry type' }).selectOption('schedule');
+    await expect(form.getByRole('combobox', { name: 'Entry method' })).toHaveCount(0);
+    await form.getByRole('textbox', { name: 'Entry endpoint' }).fill('0 2 * * *');
+    await form.getByRole('button', { name: '+ Connection' }).click();
+    await option(form.getByRole('combobox', { name: 'Connection 1 from' }), api);
+    await option(form.getByRole('combobox', { name: 'Connection 1 to' }), db);
+    await form.getByRole('combobox', { name: 'Connection 1 protocol' }).selectOption('object_storage_write');
+    await form.getByRole('button', { name: 'Save and continue' }).click();
+    await expect.poll(async () => (await pageOf(request, `/products/${DEMO}/workflows`)).some((w) => w.name === name)).toBe(true);
+    const saved = (await pageOf(request, `/products/${DEMO}/workflows`)).find((w) => w.name === name)!;
+    const detail = await get<{ entryPoint: { type: string; method?: string }; connections: { protocol: string }[] }>(request, `/products/${DEMO}/workflows/${saved.id}`);
+    expect(detail.entryPoint.type).toBe('schedule');
+    expect(detail.entryPoint.method).toBeUndefined();
+    expect(detail.connections[0].protocol).toBe('object_storage_write');
+    await expect(page.locator('.wf-card').filter({ hasText: name })).toContainText('schedule 0 2 * * *');
+
+    const consumer = unique('consume');
+    await page.getByRole('button', { name: 'Upload JSON' }).click();
+    const card = page.getByLabel('Workflow definition', { exact: true });
+    await setJson(page, 'Workflow definition JSON', JSON.stringify([{ name: consumer,
+      entryPoint: { system: api, type: 'message', endpoint: 'orders.created' }, systems: [api, db],
+      connections: [{ from: api, to: db, protocol: 'cache_write', label: 'order:*' }] }]));
+    await card.getByRole('button', { name: 'Validate' }).click();
+    await card.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByLabel('Validation result')).toContainText('Applied.');
+    const message = (await pageOf(request, `/products/${DEMO}/workflows`)).find((w) => w.name === consumer)!;
+    expect(message).toBeTruthy();
+    for (const id of [saved.id, message.id]) await request.delete(`${API}/products/${DEMO}/workflows/${id}`);
+    await request.delete(`${API}/products/${DEMO}/systems/${apiId}`);
+    await request.delete(`${API}/products/${DEMO}/systems/${dbId}`);
+  });
+
   test('a workflow is uploaded as JSON, edited as JSON, and missing systems can be created', async ({ page, request }) => {
     const { api, db, mk } = await twoSystems(request);
     const apiId = await mk(api, 'application');

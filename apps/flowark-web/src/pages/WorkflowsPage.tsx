@@ -4,10 +4,10 @@ import { useDeleteWorkflow, useEnvironments, usePlatforms, useSaveWorkflow, useS
 import { api } from '../api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  HTTP_METHODS, PROTOCOLS,
-  type HttpMethod, type Protocol, type WorkflowDetailDto,
+  ENTRY_TYPES, HTTP_METHODS, PROTOCOL_GROUPS, entryLabel,
+  type EntryType, type HttpMethod, type Protocol, type WorkflowDetailDto,
 } from '../api/types';
-import { AiPromptCard } from '../components/WorkflowImport';
+import { DiscoverWithAi } from '../components/DiscoverWithAi';
 import { ConnectionDetails, HoverLink, TopologyGraph, detailOf, protocolLabel, type SystemInfos } from '../components/TopologyGraph';
 import { Empty, ErrorAlert, Field, PageHead, Tabs } from '../components/common';
 import { StepActions } from '../components/StepActions';
@@ -49,6 +49,7 @@ function WorkflowFormInner({
   const setConn = (i: number, patch: Partial<ConnDraft>) =>
     set({ connections: d.connections.map((c, x) => (x === i ? { ...c, ...patch } : c)) });
   const entryInList = d.entrySystemId !== '' && d.systemIds.includes(Number(d.entrySystemId));
+  const entryMeta = ENTRY_TYPES.find((t) => t.value === d.entryType) ?? ENTRY_TYPES[0];
 
   return (
     <div className="card stack" aria-label={initial ? 'Edit workflow' : 'New workflow'}>
@@ -79,10 +80,15 @@ function WorkflowFormInner({
             <option value="">— system —</option>
             {inWorkflow.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <select aria-label="Entry method" value={d.method} onChange={(e) => set({ method: e.target.value as HttpMethod })} style={{ maxWidth: 110 }}>
-            {HTTP_METHODS.map((m) => <option key={m}>{m}</option>)}
+          <select aria-label="Entry type" value={d.entryType} onChange={(e) => set({ entryType: e.target.value as EntryType, endpoint: e.target.value === d.entryType ? d.endpoint : '' })} style={{ maxWidth: 220 }}>
+            {ENTRY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-          <input aria-label="Entry endpoint" value={d.endpoint} onChange={(e) => set({ endpoint: e.target.value })} placeholder="/api/payments" />
+          {d.entryType === 'http' && (
+            <select aria-label="Entry method" value={d.method} onChange={(e) => set({ method: e.target.value as HttpMethod })} style={{ maxWidth: 110 }}>
+              {HTTP_METHODS.map((m) => <option key={m}>{m}</option>)}
+            </select>
+          )}
+          <input aria-label="Entry endpoint" title={entryMeta.endpoint} value={d.endpoint} onChange={(e) => set({ endpoint: e.target.value })} placeholder={`${entryMeta.endpoint}, e.g. ${entryMeta.placeholder}`} />
         </div>
       </div>
       <div className="editor">
@@ -98,12 +104,16 @@ function WorkflowFormInner({
               {inWorkflow.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <select aria-label={`Connection ${i + 1} protocol`} value={c.protocol} onChange={(e) => setConn(i, { protocol: e.target.value as Protocol })}>
-              {PROTOCOLS.map((p) => <option key={p}>{p}</option>)}
+              {PROTOCOL_GROUPS.map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.protocols.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </optgroup>
+              ))}
             </select>
             <select aria-label={`Connection ${i + 1} mode`} value={c.mode} onChange={(e) => setConn(i, { mode: e.target.value as 'sync' | 'async' })} style={{ maxWidth: 90 }}>
               <option>sync</option><option>async</option>
             </select>
-            <input aria-label={`Connection ${i + 1} label`} placeholder="label, e.g. POST /ledger/entries" value={c.label} onChange={(e) => setConn(i, { label: e.target.value })} />
+            <input aria-label={`Connection ${i + 1} label`} placeholder="what it reaches: path, table, topic, bucket…" value={c.label} onChange={(e) => setConn(i, { label: e.target.value })} />
             <details className="small" style={{ minWidth: 90 }}>
               <summary>{(c.environmentIds ?? []).length ? `Only in ${(c.environmentIds ?? []).length}` : 'All envs'}</summary>
               <div className="stack" style={{ position: 'absolute', background: 'var(--surface)', border: '1px solid var(--border)', padding: 8, borderRadius: 6, zIndex: 5 }}>
@@ -135,7 +145,7 @@ function WorkflowFormInner({
         onContinue={() => submit(true)}
         saving={save.isPending}
         saved={saved}
-        disabled={!d.name.trim() || d.systemIds.length === 0 || d.entrySystemId === '' || !entryInList}
+        disabled={!d.name.trim() || d.systemIds.length === 0 || d.entrySystemId === '' || !entryInList || (d.entryType !== 'http' && !d.endpoint.trim())}
       />
     </div>
   );
@@ -213,7 +223,7 @@ function TopologyTab({ initialId }: { initialId?: number }) {
 }
 
 export function WorkflowsPage() {
-  const { productId } = useProduct();
+  const { productId, product } = useProduct();
   const workflows = useWorkflows(productId);
   const remove = useDeleteWorkflow(productId);
   const confirm = useConfirm();
@@ -286,7 +296,7 @@ export function WorkflowsPage() {
                   </div>
                   <div className="wf-card-body">
                     <span className="muted small" style={{ width: '100%' }}>
-                      {w.description} <span className="mono">{w.entryPoint?.method} {w.entryPoint?.endpoint}</span> on {w.entrySystemName}
+                      {w.description} <span className="mono">{entryLabel(w.entryPoint)}</span> on {w.entrySystemName}
                     </span>
                     {(systemsByWorkflow[w.id] ?? []).map((x) => (
                       <span className="tag" key={x.id}><SystemIcon system={x} size={14} />{x.name} <span className="muted small">{x.type}</span></span>
@@ -296,7 +306,7 @@ export function WorkflowsPage() {
               ))
             )}
           </div>
-          <AiPromptCard productId={productId} />
+          <DiscoverWithAi productId={productId} productName={product.name} only="workflows-discovery" />
         </>
       )}
     </div>

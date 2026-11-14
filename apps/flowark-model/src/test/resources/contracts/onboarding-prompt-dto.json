@@ -1,0 +1,10 @@
+{
+  "name": "workflows-discovery",
+  "title": "Flowark workflows discovery",
+  "description": "Discover a product's workflows from its repositories.",
+  "order": 2,
+  "runAfter": "systems-discovery",
+  "copilotFileName": "workflows-discovery.prompt.md",
+  "skillFileName": "flowark-workflows-discovery.zip",
+  "copilotBytes": 56901
+}

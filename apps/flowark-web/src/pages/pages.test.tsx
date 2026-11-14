@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ConfigurationPlan, TopologyView } from '../api/types';
+import { entryLabel, protocolFamily } from '../api/types';
 import { PlanViewer } from '../components/PlanViewer';
 import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage } from '../test/helpers';
 import { InvestigatePage } from './InvestigatePage';
@@ -380,10 +381,42 @@ describe('WorkflowsPage', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
       name: 'Refunds',
-      entryPoint: { systemId: 100, method: 'POST', endpoint: '/' },
+      entryPoint: { systemId: 100, type: 'http', method: 'POST', endpoint: '/' },
       systemIds: [100, 101],
       connections: [{ fromSystemId: 100, toSystemId: 101, protocol: 'database_write', mode: 'sync' }],
     });
+  });
+
+  it('shouldStartAWorkflowFromAScheduleWithoutAMethodAndShowItOnTheCard', async () => {
+    const { calls } = base([['POST', /\/workflows$/, { id: 9 }, 201]]);
+    renderPage(<WorkflowsPage />);
+    await screen.findByText('Payment Processing');
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    const form = await screen.findByLabelText('New workflow');
+    await userEvent.type(within(form).getByLabelText('Name'), 'Nightly report');
+    await userEvent.click(within(form).getByLabelText(/payment-svc/));
+    await userEvent.click(within(form).getByLabelText(/ledger-db/));
+    await userEvent.selectOptions(within(form).getByLabelText('Entry system'), '100');
+    expect(within(form).getByLabelText('Entry method')).toBeInTheDocument();
+    await userEvent.selectOptions(within(form).getByLabelText('Entry type'), 'schedule');
+    expect(within(form).queryByLabelText('Entry method')).not.toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Save and continue' })).toBeDisabled();
+    await userEvent.type(within(form).getByLabelText('Entry endpoint'), '0 2 * * *');
+    await userEvent.click(within(form).getByText('+ Connection'));
+    await userEvent.selectOptions(within(form).getByLabelText('Connection 1 from'), '100');
+    await userEvent.selectOptions(within(form).getByLabelText('Connection 1 to'), '101');
+    const protocol = within(form).getByLabelText('Connection 1 protocol');
+    expect(within(protocol).getByRole('group', { name: 'Storage and files' })).toBeInTheDocument();
+    await userEvent.selectOptions(protocol, 'object_storage_write');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
+      entryPoint: { systemId: 100, type: 'schedule', endpoint: '0 2 * * *' },
+      connections: [{ protocol: 'object_storage_write' }],
+    });
+    expect((calls.find((c) => c.method === 'POST')!.body as { entryPoint: object }).entryPoint).not.toHaveProperty('method');
+    expect(entryLabel({ type: 'message', endpoint: 'orders.created' })).toBe('message orders.created');
+    expect(entryLabel({ method: 'GET', endpoint: '/x' })).toBe('GET /x');
   });
 
   it('shouldDrawEveryNodeAndEdgeOfTheTopology', () => {
@@ -681,22 +714,9 @@ describe('Configure section additions', () => {
     expect(screen.getByRole('cell', { name: 'Payments' })).toBeInTheDocument();
   });
 
-  it('shouldShowTheAiPromptAndCopyIt', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    base([['GET', /\/workflows\/ai-prompt-template$/, { prompt: 'Return ONLY a JSON array' }]]);
-    renderPage(<WorkflowsPage />);
-    expect(await screen.findByText('Extract a workflow with AI')).toBeInTheDocument();
-    expect(await screen.findByLabelText('AI prompt')).toHaveTextContent('Return ONLY a JSON array');
-    await userEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Return ONLY a JSON array'));
-    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
-  });
-
   it('shouldValidateWorkflowJsonThenApplyCreatingMissingSystemsOnAChosenPlatform', async () => {
     const preview = { valid: true, errors: [], items: [{ name: 'Refund', action: 'create', changes: [] }], missingSystems: ['fraud-api'] };
     const { calls } = base([
-      ['GET', /\/workflows\/ai-prompt-template$/, { prompt: 'p' }],
       ['POST', /\/workflows\/definitions\/validate$/, preview],
       ['PUT', /\/workflows\/definitions$/, { ...preview, applied: true }],
     ]);
@@ -808,6 +828,11 @@ describe('Topology details and icons', () => {
     expect(detailOf({ protocol: 'http', label: 'POST /pay' })).toBe('POST /pay');
     expect(detailOf({ protocol: 'database_read', label: 'claims_header' })).toBe('table claims_header');
     expect(detailOf({ protocol: 'kafka', label: 'x', logHints: { request: { topic: 'payments.completed', consumerGroup: 'cg' } } })).toBe('payments.completed · group cg');
+    expect(detailOf({ protocol: 'service_bus', label: 'invoice-requests' })).toBe('invoice-requests');
+    expect(detailOf({ protocol: 'object_storage_write', label: 'labels/' })).toBe('labels/');
+    expect(protocolFamily('cache_read')).toBe('cache');
+    expect(protocolFamily('pubsub')).toBe('messaging');
+    expect(protocolFamily('file_write')).toBe('file');
   });
 });
 

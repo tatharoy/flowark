@@ -198,6 +198,44 @@ class MigrationIT {
         }
     }
 
+    /** V13: existing workflows become http entry points and keep their method; new ones may have none. */
+    private void assertEntryTypeMigrated(String url, String location) throws Exception {
+        flyway(url, location, "2").migrate();
+        try (Connection c = DriverManager.getConnection(url)) {
+            seedLegacyData(c);
+            flyway(url, location, "12").migrate();
+            run(c, "insert into workflows (product_id, name, entry_system_id, entry_method, entry_endpoint, created_at, "
+                    + "updated_at) values (1, 'Pay', 1, 'POST', '/pay', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+            run(c, "insert into workflow_systems (workflow_id, system_id) values (1, 1)");
+            run(c, "insert into workflow_tags (workflow_id, tag) values (1, 'payments')");
+            run(c, "insert into connections (workflow_id, from_system_id, to_system_id, protocol, mode, label, "
+                    + "created_at) values (1, 1, 2, 'DATABASE_WRITE', 'sync', 'payments', '2026-01-01 00:00:00')");
+            flyway(url, location, "latest").migrate();
+            assertThat(text(c, "select entry_type from workflows where name = ?", "Pay")).isEqualTo("HTTP");
+            assertThat(text(c, "select entry_method from workflows where name = ?", "Pay")).isEqualTo("POST");
+            assertThat(one(c, "select count(*) from connections where workflow_id = 1")).isEqualTo(1);
+            assertThat(one(c, "select count(*) from workflow_systems where workflow_id = 1")).isEqualTo(1);
+            assertThat(one(c, "select count(*) from workflow_tags where workflow_id = 1")).isEqualTo(1);
+            run(c, "insert into workflows (product_id, name, entry_system_id, entry_type, entry_endpoint, created_at, "
+                    + "updated_at) values (1, 'Nightly', 1, 'SCHEDULE', '0 2 * * *', '2026-01-01 00:00:00', "
+                    + "'2026-01-01 00:00:00')");
+            assertThat(one(c, "select count(*) from workflows where entry_method is null")).isEqualTo(1);
+            run(c, "delete from workflows where name = 'Pay'");
+            assertThat(one(c, "select count(*) from connections")).isZero();
+        }
+    }
+
+    @Test
+    void shouldMakeExistingWorkflowsHttpEntryPointsOnH2() throws Exception {
+        assertEntryTypeMigrated("jdbc:h2:mem:migration-entry;DB_CLOSE_DELAY=-1;USER=sa", "classpath:db/migration/h2");
+    }
+
+    @Test
+    void shouldMakeExistingWorkflowsHttpEntryPointsOnSqlite() throws Exception {
+        String url = "jdbc:sqlite:" + Files.createFile(folder.resolve("entry.db")).toAbsolutePath() + "?foreign_keys=on";
+        assertEntryTypeMigrated(url, "classpath:db/migration/sqlite");
+    }
+
     @Test
     void shouldMapVersionOnePlatformTypesToTheirKindOnH2() throws Exception {
         assertPlatformTypesMigrated("jdbc:h2:mem:migration-types;DB_CLOSE_DELAY=-1;USER=sa", "classpath:db/migration/h2");

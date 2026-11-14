@@ -18,6 +18,7 @@ import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.common.PageResponse;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.DeploymentModel;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.topology.NodeLayout;
 import com.flowark.model.topology.TopologyEdge;
@@ -96,10 +97,10 @@ public class WorkflowService {
 
     @Transactional(readOnly = true)
     public PageResponse<WorkflowSummaryDto> list(Long productId, String tag, Boolean favorite, HttpMethod entryMethod,
-                                                 String search, Pageable pageable) {
+                                                 EntryType entryType, String search, Pageable pageable) {
         products.require(productId);
         Map<Long, String> names = systemNames(productId);
-        return Pages.of(workflows.findAll(spec(productId, tag, favorite, entryMethod, search), pageable),
+        return Pages.of(workflows.findAll(spec(productId, tag, favorite, entryMethod, entryType, search), pageable),
                 w -> mapper.toSummary(w, names.get(w.getEntrySystemId())));
     }
 
@@ -196,9 +197,10 @@ public class WorkflowService {
             double[] position = auto.get(s.getId());
             double x = layout != null ? layout.x() : position[0];
             double y = layout != null ? layout.y() : position[1];
+            HttpMethod method = workflow.getEntryMethod();
             nodes.add(new TopologyNode(s.getId(), s.getName(), s.getType(), mapper.boundary(s), entry,
-                    entry ? workflow.getEntryMethod().name() : null, entry ? workflow.getEntryEndpoint() : null, x, y,
-                    env == null ? null : deployed(productId, s, env)));
+                    entry && method != null ? method.name() : null, entry ? workflow.getEntryEndpoint() : null, x, y,
+                    env == null ? null : deployed(productId, s, env), entry ? entryType(workflow).value() : null));
         }
         List<TopologyEdge> topologyEdges = detail.connections().stream()
                 .filter(c -> env == null || active(productId, workflow, c, env))
@@ -280,7 +282,8 @@ public class WorkflowService {
                     errors.add("Another workflow in this import has the same name");
                 }
                 rejected.add(new WorkflowImportPreviewItem(i, preview.name(), preview.method(), preview.endpoint(),
-                        preview.systemCount(), preview.connectionCount(), preview.missingSystems(), errors));
+                        preview.systemCount(), preview.connectionCount(), preview.missingSystems(), errors,
+                        preview.entryType()));
                 continue;
             }
             WorkflowDetailDto detail = create(productId, toRequest(item, inventory));
@@ -342,8 +345,13 @@ public class WorkflowService {
             errors.add("A workflow named '" + name + "' already exists");
         }
         ImportEntryPointView entry = ImportEntryPointView.of(item);
-        if (entry.system() == null || entry.method() == null || entry.endpoint() == null) {
-            errors.add("Entry point needs system, method and endpoint");
+        if (entry.system() == null || entry.endpoint() == null) {
+            errors.add("Entry point needs a system and an endpoint");
+        }
+        if (entry.type() == EntryType.HTTP && entry.method() == null) {
+            errors.add("An http entry point needs a method");
+        } else if (entry.type() != EntryType.HTTP && entry.method() != null) {
+            errors.add("Only http entry points have a method; this one is " + entry.type().value());
         }
         Set<String> declared = new LinkedHashSet<>();
         if (item.systems() != null) {
@@ -366,18 +374,19 @@ public class WorkflowService {
                     .forEach(v -> errors.add(v.getPropertyPath() + " " + v.getMessage()));
         }
         return new WorkflowImportPreviewItem(index, name, entry.method(), entry.endpoint(), systemCount,
-                connectionCount, missing, errors);
+                connectionCount, missing, errors, entry.type());
     }
 
-    private record ImportEntryPointView(String system, HttpMethod method, String endpoint) {
+    private record ImportEntryPointView(String system, HttpMethod method, String endpoint, EntryType type) {
 
         static ImportEntryPointView of(WorkflowImportItem item) {
             if (item.entryPoint() == null) {
-                return new ImportEntryPointView(null, null, null);
+                return new ImportEntryPointView(null, null, null, EntryType.HTTP);
             }
             String system = TextSanitizer.clean(item.entryPoint().system());
             String endpoint = TextSanitizer.clean(item.entryPoint().endpoint());
-            return new ImportEntryPointView(system, item.entryPoint().method(), endpoint);
+            EntryType type = item.entryPoint().type() == null ? EntryType.HTTP : item.entryPoint().type();
+            return new ImportEntryPointView(system, item.entryPoint().method(), endpoint, type);
         }
     }
 
@@ -407,7 +416,7 @@ public class WorkflowService {
     private static WorkflowRequest toRequest(WorkflowImportItem item, Map<String, SystemEntity> inventory) {
         List<Long> ids = referencedNames(item).stream().map(n -> inventory.get(key(n)).getId()).toList();
         EntryPoint entry = new EntryPoint(inventory.get(key(item.entryPoint().system())).getId(),
-                item.entryPoint().method(), item.entryPoint().endpoint());
+                item.entryPoint().method(), item.entryPoint().endpoint(), item.entryPoint().type());
         List<ConnectionRequest> connections = new ArrayList<>();
         if (item.connections() != null) {
             for (ImportConnection c : item.connections()) {
@@ -442,7 +451,15 @@ public class WorkflowService {
         }
         workflow.setName(name);
         workflow.setDescription(TextSanitizer.clean(request.description()));
+        EntryType type = request.entryPoint().type() == null ? EntryType.HTTP : request.entryPoint().type();
+        if (type == EntryType.HTTP && request.entryPoint().method() == null) {
+            throw new BadRequestException("An http entry point needs a method");
+        }
+        if (type != EntryType.HTTP && request.entryPoint().method() != null) {
+            throw new BadRequestException("Only http entry points have a method; this one is " + type.value());
+        }
         workflow.setEntrySystemId(request.entryPoint().systemId());
+        workflow.setEntryType(type);
         workflow.setEntryMethod(request.entryPoint().method());
         workflow.setEntryEndpoint(requireText(request.entryPoint().endpoint(), "Entry point endpoint"));
         workflow.setFavorite(request.favorite());
@@ -580,7 +597,7 @@ public class WorkflowService {
     }
 
     private static Specification<Workflow> spec(Long productId, String tag, Boolean favorite, HttpMethod entryMethod,
-                                                String search) {
+                                                EntryType entryType, String search) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.equal(root.get("productId"), productId));
@@ -593,6 +610,9 @@ public class WorkflowService {
             if (entryMethod != null) {
                 predicates.add(cb.equal(root.get("entryMethod"), entryMethod));
             }
+            if (entryType != null) {
+                predicates.add(cb.equal(root.get("entryType"), entryType));
+            }
             if (search != null && !search.isBlank()) {
                 String escaped = search.trim().toLowerCase(Locale.ROOT)
                         .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
@@ -600,5 +620,9 @@ public class WorkflowService {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static EntryType entryType(Workflow workflow) {
+        return workflow.getEntryType() == null ? EntryType.HTTP : workflow.getEntryType();
     }
 }

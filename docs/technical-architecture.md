@@ -234,8 +234,9 @@ A tool does **not** carry an identifier field or a log index. Those are properti
 | name | VARCHAR(255) | NOT NULL | Workflow display name |
 | description | TEXT |  | What this workflow does |
 | entry\_system\_id | BIGINT | FK → systems.id | System where the flow begins |
-| entry\_method | VARCHAR(10) |  | HTTP method: GET, POST, PUT, DELETE, PATCH |
-| entry\_endpoint | VARCHAR(1000) |  | API path (e.g., /api/v1/orders) |
+| entry\_type | VARCHAR(30) | NOT NULL, DEFAULT HTTP | How the flow starts: http, grpc, soap, graphql, websocket, message, schedule, event, file, database\_trigger, manual (V13) |
+| entry\_method | VARCHAR(10) |  | HTTP method (GET, POST, PUT, DELETE, PATCH); only for http entry points |
+| entry\_endpoint | VARCHAR(1000) |  | Path, topic or queue, cron expression, event, file pattern, table... according to entry\_type |
 | topology | JSON | NOT NULL, DEFAULT '{}' | Visual layout for React Flow (node positions, viewport) |
 | is\_active | BOOLEAN | NOT NULL, DEFAULT true | Whether this workflow is active |
 | created\_at | TIMESTAMP | NOT NULL, DEFAULT NOW() | Creation timestamp |
@@ -261,7 +262,7 @@ A tool does **not** carry an identifier field or a log index. Those are properti
 | workflow\_id | BIGINT | FK → workflows.id, NOT NULL | Owning workflow |
 | from\_system\_id | BIGINT | FK → systems.id, NOT NULL | Source system |
 | to\_system\_id | BIGINT | FK → systems.id, NOT NULL | Target system |
-| protocol | VARCHAR(50) | NOT NULL | http, grpc, kafka, sqs, sns, kinesis, rabbitmq, ibm\_mq, activemq, database\_write, database\_read, service\_mesh |
+| protocol | VARCHAR(50) | NOT NULL | APIs: http, grpc, soap, graphql, websocket, service\_mesh. Messaging: kafka, sqs, sns, kinesis, rabbitmq, ibm\_mq, activemq, jms, service\_bus, event\_hubs, pubsub, eventbridge, event\_grid, nats, pulsar, mqtt. Data: database\_read, database\_write, cache\_read, cache\_write. Storage: object\_storage\_read, object\_storage\_write, file\_read, file\_write. Other: smtp, other |
 | mode | VARCHAR(20) | NOT NULL, DEFAULT 'sync' | sync or async |
 | label | VARCHAR(255) |  | Display label on the edge |
 | edge\_config | JSON |  | React Flow edge style overrides |

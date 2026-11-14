@@ -18,6 +18,7 @@ import com.flowark.model.enums.CloudProvider;
 import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.enums.ConnectionMode;
 import com.flowark.model.enums.DeploymentModel;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.InvestigationMode;
 import com.flowark.model.enums.LinkKind;
@@ -284,10 +285,18 @@ public class DemoDataSeeder implements ApplicationRunner {
                 List.of(gateway, paymentApi, redis, paymentsDb),
                 List.of(http(gateway, paymentApi, "GET /payments/{id}", "paymentId", List.of(), List.of(200),
                                 List.of(404, 500), List.of("amount", "status"), "X-Correlation-ID", "correlationId"),
-                        connection(paymentApi, redis, Protocol.DATABASE_READ, ConnectionMode.SYNC, "GET payment:{id}",
+                        connection(paymentApi, redis, Protocol.CACHE_READ, ConnectionMode.SYNC, "GET payment:{id}",
                                 new CorrelationMapping("paymentId", "cacheKey")),
                         connection(paymentApi, paymentsDb, Protocol.DATABASE_READ, ConnectionMode.SYNC,
                                 "SELECT payment", null)), null, null, null, null));
+        workflows.create(product, new WorkflowRequest("Nightly Settlement Report",
+                "Scheduled job that totals the day's payments and publishes the settlement report.",
+                new EntryPoint(paymentApi, null, "0 2 * * *", EntryType.SCHEDULE), false, Set.of("payments", "batch"),
+                List.of(paymentApi, paymentsDb, kafka),
+                List.of(connection(paymentApi, paymentsDb, Protocol.DATABASE_READ, ConnectionMode.SYNC,
+                                "SELECT payments", null),
+                        kafkaConnection(paymentApi, kafka, "settlements.daily", null,
+                                new CorrelationMapping("settlementDate", "messageKey"))), null, null, null, null));
         workflows.create(product, new WorkflowRequest(PLACE_ORDER,
                 "Order creation through to warehouse fulfilment.",
                 new EntryPoint(gateway, HttpMethod.POST, "/api/v1/orders"), false, Set.of("orders", "critical"),

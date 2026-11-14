@@ -16,7 +16,7 @@ Organizations own environments and tools; each product belongs to one organizati
 - `config` — CORS, `SecurityHeadersFilter`, `OpenApiConfig` (API overview and quick start, tag descriptions, shared error responses, parameter descriptions) and `config/doc` (`@Errors`, `ApiExamples`)
 - `catalog` — `EnvironmentCatalog` / `ToolCatalog` / `PlatformCatalog` ports and relational implementations; the only readers of those tables besides `EnvironmentService` / `ToolService` / `PlatformService` (`ArchitectureTest`). `EnvironmentCatalog`/`ToolCatalog` each have both a product-keyed side (the ones a product uses, with its attribute override) and an organization-keyed side (every one the organization owns)
 - `definition` — the product definition document: `ProductDefinitionStore` port + relational adapter, `DefinitionExporter`, `DefinitionApplier`, `DefinitionSchemaValidator`
-- `migration` and `db/migration/*` Java classes — the V4 (platforms), V9/V10 (organizations) and V12 (platform types by kind) data migrations (shared logic, one thin class per database folder)
+- `migration` and `db/migration/*` Java classes — the V4 (platforms), V9/V10 (organizations) and V12 (platform types by kind) data migrations, and the SQLite V13 rebuild (workflow entry type) (shared logic, one thin class per database folder)
 - `domain/model`, `domain/repository` — JPA entities (JSON fields kept as TEXT and (de)serialised by `JsonSupport`), Spring Data repos
 - `service` — all business logic; never touches HTTP
 - links are built by `apps/flowark-linking` (`LinkBuilder`, `DialectRegistry`) with the YAML dialects of `apps/flowark-dialects`; `config/LinkingConfig` wires them (`FLOWARK_DIALECTS_DIR` adds extra dialect files). `ContextResolver` (layers, roles, deployment, tool coverage) feeds it; `InvestigationService` and `AttributesService` call it
@@ -50,7 +50,7 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 
 ## Business rules
 
-- Workflow needs an entry point and at least one system; connections reference workflow systems only; removing a system drops its connections.
+- Workflow needs an entry point and at least one system; an entry point has a type (default http) and a method only when it is http (400 otherwise); connections reference workflow systems only; removing a system drops its connections.
 - Missing correlation mapping is a non-blocking warning.
 - A system in any workflow cannot be deleted (409, message lists workflow names). Deleting a workflow never touches systems.
 - Workflow import: array only; systems not in inventory are flagged and the workflow rejected, unless the request sets `createMissingSystems` (then they are created as type `application` with `metadata.needsReview=true` on `platformId` or on a platform named Unspecified); partial selection works.
@@ -94,3 +94,10 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 ./gradlew :apps:flowark-api-service:integrationTest
 ./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"
 ```
+
+## Onboarding prompts
+
+`OnboardingController` serves `onboarding/dist` (copied onto the classpath as `onboarding/` by `processResources`):
+`GET /api/v1/onboarding/prompts`, `/{name}/copilot`, `/{name}/claude` (a zip built in memory). Run `python onboarding/build.py`
+after changing the prompt rules, before building the API. `OnboardingIT` unzips the skill and checks its files.
+

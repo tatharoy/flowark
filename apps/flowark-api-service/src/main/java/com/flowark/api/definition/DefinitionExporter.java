@@ -169,8 +169,14 @@ public class DefinitionExporter {
             ArrayNode tags = node.putArray("tags");
             w.tags().forEach(tags::add);
         }
-        node.putObject("entryPoint").put("system", w.entryPoint().systemId())
-                .put("method", w.entryPoint().method().name()).put("endpoint", w.entryPoint().endpoint());
+        ObjectNode entry = node.putObject("entryPoint").put("system", w.entryPoint().systemId());
+        if (w.entryPoint().type() != null) {
+            entry.put("type", w.entryPoint().type().value());
+        }
+        if (w.entryPoint().method() != null) {
+            entry.put("method", w.entryPoint().method().name());
+        }
+        entry.put("endpoint", w.entryPoint().endpoint());
         ArrayNode ids = node.putArray("systems");
         w.systems().forEach(s -> ids.add(s.systemId()));
         ArrayNode connections = node.putArray("connections");

@@ -5,6 +5,7 @@ import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.WorkflowService;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.common.PageResponse;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.topology.TopologyView;
 import com.flowark.model.workflow.AiPromptTemplateDto;
@@ -54,7 +55,8 @@ public class WorkflowController {
     @GetMapping
     @Operation(operationId = "listWorkflows", summary = "List workflows",
             description = "Returns a page of workflow summaries. All parameters are optional and can be combined: "
-                    + "`tag` (exact, case-insensitive), `favorite`, `entryMethod`, and `search` (part of the name). "
+                    + "`tag` (exact, case-insensitive), `favorite`, `entryMethod`, `entryType` (http, message, "
+                    + "schedule...), and `search` (part of the name). "
                     + "Sortable properties: `name`, `entryMethod`, `entryEndpoint`, `favorite`, `createdAt`, "
                     + "`updatedAt`.\n\nExample: `GET /api/v1/products/1/workflows?favorite=true&tag=payments`")
     @Errors({400, 404})
@@ -62,11 +64,12 @@ public class WorkflowController {
                                                  @RequestParam(required = false) String tag,
                                                  @RequestParam(required = false) Boolean favorite,
                                                  @RequestParam(required = false) String entryMethod,
+                                                 @RequestParam(required = false) String entryType,
                                                  @RequestParam(required = false) String search,
                                                  @ParameterObject
                                                  @PageableDefault(size = 20, sort = "name",
                                                          direction = Sort.Direction.ASC) Pageable pageable) {
-        return service.list(productId, tag, favorite, parseMethod(entryMethod), search,
+        return service.list(productId, tag, favorite, parseMethod(entryMethod), parseEntryType(entryType), search,
                 Sorts.allow(pageable, Set.of("name", "entryMethod", "entryEndpoint", "favorite", "createdAt",
                         "updatedAt")));
     }
@@ -194,6 +197,17 @@ public class WorkflowController {
     public WorkflowImportResult importWorkflows(@PathVariable Long productId,
                                                 @Valid @RequestBody WorkflowImportRequest request) {
         return service.importWorkflows(productId, request);
+    }
+
+    private static EntryType parseEntryType(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return EntryType.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Unknown entry type " + value);
+        }
     }
 
     private static HttpMethod parseMethod(String value) {

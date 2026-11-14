@@ -45,6 +45,14 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// The onboarding prompts (built from /onboarding by build.py) are served by the API, so users get the prompts that
+// match the Flowark version they run. Copied onto the classpath like the model's JSON Schema.
+tasks.named('processResources') {
+    from(rootProject.file('onboarding/dist')) {
+        into 'onboarding'
+    }
+}
+
 sourceSets {
     integrationTest {
         compileClasspath += sourceSets.main.output + sourceSets.test.output

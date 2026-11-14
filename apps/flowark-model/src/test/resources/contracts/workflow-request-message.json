@@ -1,0 +1,24 @@
+{
+  "name": "Ship Order",
+  "description": "Consumes orders.received and books the shipment",
+  "entryPoint": {"systemId": 3, "endpoint": "fulfilment.orders.received", "type": "message"},
+  "favorite": false,
+  "tags": ["shipping"],
+  "systemIds": [3, 4, 5],
+  "connections": [
+    {
+      "fromSystemId": 3,
+      "toSystemId": 4,
+      "protocol": "cache_read",
+      "mode": "sync",
+      "label": "carrier:*"
+    },
+    {
+      "fromSystemId": 3,
+      "toSystemId": 5,
+      "protocol": "object_storage_write",
+      "mode": "async",
+      "label": "labels/{shipmentId}.pdf"
+    }
+  ]
+}

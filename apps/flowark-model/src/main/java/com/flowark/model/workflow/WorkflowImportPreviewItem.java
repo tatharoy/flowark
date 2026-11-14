@@ -1,5 +1,6 @@
 package com.flowark.model.workflow;
 
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -12,9 +13,9 @@ public record WorkflowImportPreviewItem(
         @Schema(description = "Workflow name.",
                 example = "Create Payment")
         String name,
-        @Schema(description = "Entry point HTTP method.")
+        @Schema(description = "Entry point HTTP method; only for http entry points.")
         HttpMethod method,
-        @Schema(description = "Entry point path.",
+        @Schema(description = "Entry point endpoint: a path, a topic, a cron expression... according to the entry type.",
                 example = "/payments")
         String endpoint,
         @Schema(description = "Distinct systems referenced.",
@@ -29,5 +30,8 @@ public record WorkflowImportPreviewItem(
         List<String> missingSystems,
         @Schema(description = "Other problems, such as a duplicate workflow name or a missing entry point.",
                 example = "[\"A workflow named Create Payment already exists\"]")
-        List<String> errors) {
+        List<String> errors,
+        @Schema(description = "How the workflow starts.",
+                example = "http")
+        EntryType entryType) {
 }

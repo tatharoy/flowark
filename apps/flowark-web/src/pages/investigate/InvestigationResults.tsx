@@ -4,6 +4,7 @@ import type {
   ConnectionDto, ContextField, DashboardHit, InvestigationResult, MissingLink, SystemDto, SystemLink, SystemRow, ToolDto,
   WorkflowLink,
 } from '../../api/types';
+import { protocolFamily } from '../../api/types';
 import { TopologyGraph, protocolLabel, type SystemInfos } from '../../components/TopologyGraph';
 import { ICONS, Icon, iconFor } from '../../icons';
 
@@ -45,7 +46,7 @@ function ToolIcon({ tool, size = 13 }: { tool?: ToolDto; size?: number }) {
 
 const kindOf = (l: SystemLink) => l.kind ?? 'log_search';
 const verb = (c: ConnectionDto) => c.label || protocolLabel(c.protocol);
-const protoName = (c: ConnectionDto) => (c.protocol.startsWith('database') ? 'database' : protocolLabel(c.protocol));
+const protoName = (c: ConnectionDto) => (protocolFamily(c.protocol) === 'database' ? 'database' : protocolLabel(c.protocol));
 const sent = (c: ConnectionDto) => [...(c.request?.fields ?? []), ...(c.logHints?.request?.params ?? []).map((p) => p.name)];
 const headers = (c: ConnectionDto) => (c.logHints?.request?.headers ?? []).map((h) => h.name);
 const back = (c: ConnectionDto) => [

@@ -27,6 +27,17 @@ out.gets['/products'] = await get('/products');
 out.gets['/catalog/dialects'] = await get('/catalog/dialects');
 out.gets['/schemas/product-definition'] = await get('/schemas/product-definition', 'application/schema+json');
 
+// the onboarding prompts: the list, each Copilot file as text and each Claude skill zip as base64 (the mock serves them offline)
+out.gets['/onboarding/prompts'] = await get('/onboarding/prompts');
+for (const prompt of out.gets['/onboarding/prompts']) {
+  const copilot = await fetch(`${API}/onboarding/prompts/${prompt.name}/copilot`);
+  if (!copilot.ok) throw new Error(`GET copilot ${prompt.name} -> ${copilot.status}`);
+  out.gets[`/onboarding/prompts/${prompt.name}/copilot`] = await copilot.text();
+  const skill = await fetch(`${API}/onboarding/prompts/${prompt.name}/claude`);
+  if (!skill.ok) throw new Error(`GET claude ${prompt.name} -> ${skill.status}`);
+  out.gets[`/onboarding/prompts/${prompt.name}/claude`] = Buffer.from(await skill.arrayBuffer()).toString('base64');
+}
+
 for (const product of out.gets['/products']) {
   const p = `/products/${product.id}`;
   for (const part of ['environments', 'tools', 'platforms', 'setup/state', 'settings/essential', 'configuration', 'workflows/ai-prompt-template']) {

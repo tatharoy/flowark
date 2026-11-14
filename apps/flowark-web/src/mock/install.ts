@@ -1,7 +1,7 @@
 // Mock build only (vite --mode mock): answers the app's /api/v1 calls in the browser from data recorded from the real
 // API (scripts/record-mock-data.mjs), so every screen works without a backend. Edits are kept in memory until reload.
 import recorded from './recorded.json';
-import { CLOUD_PROVIDERS, DEPLOYMENT_MODELS, HTTP_METHODS, LEGACY_PLATFORM_TYPES, PLATFORM_TYPES, PROTOCOLS } from '../api/types';
+import { CLOUD_PROVIDERS, DEPLOYMENT_MODELS, ENTRY_TYPES, HTTP_METHODS, LEGACY_PLATFORM_TYPES, PLATFORM_TYPES, PROTOCOLS } from '../api/types';
 
 type Json = Record<string, unknown>;
 type Recorded = { status: number; body: unknown };
@@ -154,7 +154,7 @@ function definitionOf(p: string, detail: Json): Json {
   return {
     name: detail.name,
     ...(detail.description ? { description: detail.description } : {}),
-    entryPoint: { system: name(entry.systemId), method: entry.method, endpoint: entry.endpoint },
+    entryPoint: strip({ system: name(entry.systemId), type: entry.type ?? 'http', method: entry.method ?? undefined, endpoint: entry.endpoint }),
     ...((detail.tags as string[] | undefined)?.length ? { tags: detail.tags } : {}),
     systems: (detail.systems as Json[]).map((x) => name(x.systemId)),
     connections: ((detail.connections as Json[]) ?? []).map((c) => ({
@@ -342,6 +342,10 @@ function workflowKind(p: string): DefKind {
       const entry = def.entryPoint as Json | undefined;
       if (!entry || !entry.system) errors.push(`${at}: 'entryPoint.system' is required`);
       else if (!sys.some((x) => lower(x) === lower(entry.system))) errors.push(`${at}: entry system '${entry.system}' must be listed in 'systems'`);
+      if (entry?.type !== undefined) oneOf(entry, 'type', ENTRY_TYPES.map((t) => t.value), `${at} entryPoint`, errors);
+      const http = (entry?.type ?? 'http') === 'http';
+      if (entry && http && entry.method === undefined) errors.push(`${at}: an http entry point needs a 'method'`);
+      if (entry && !http && entry.method !== undefined) errors.push(`${at}: only http entry points have a 'method'; this one is ${entry.type}`);
       if (entry?.method !== undefined) oneOf(entry, 'method', HTTP_METHODS, `${at} entryPoint`, errors);
       if (def.connections !== undefined && !Array.isArray(def.connections)) errors.push(`${at}: 'connections' must be a list`);
       ((def.connections as Json[]) ?? []).forEach((c, i) => {
@@ -377,7 +381,7 @@ function workflowKind(p: string): DefKind {
       const entry = def.entryPoint as Json;
       const body = {
         name: String(def.name).trim(), description: def.description, tags: def.tags ?? existing?.tags ?? [], favorite: def.favorite ?? existing?.favorite ?? false,
-        entryPoint: { systemId: idOf(entry.system), method: entry.method ?? 'POST', endpoint: entry.endpoint ?? '/' },
+        entryPoint: strip({ systemId: idOf(entry.system), type: entry.type ?? 'http', method: (entry.type ?? 'http') === 'http' ? entry.method : undefined, endpoint: entry.endpoint ?? '/' }),
         systemIds: (def.systems as string[]).map(idOf),
         attributes: attrsFromJson(def.attributes, tools()), dashboards: dashFromJson(def.dashboards, tools(), envs()), metadata: def.metadata ?? {},
         connections: ((def.connections as Json[]) ?? []).map(({ from, to, environments, ...c }) => strip({
@@ -550,6 +554,16 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
   }
   if (path === '/schemas/product-definition') return reply(data.gets['/schemas/product-definition']);
   if (path === '/catalog/dialects') return reply(data.gets['/catalog/dialects']);
+  // the onboarding prompts: the list, the Copilot file (text) and the Claude skill (a zip kept as base64)
+  if (path === '/onboarding/prompts') return reply(data.gets['/onboarding/prompts']);
+  const prompt = /^\/onboarding\/prompts\/([^/]+)\/(copilot|claude)$/.exec(path);
+  if (prompt) {
+    const stored = data.gets[path] as string | undefined;
+    if (stored === undefined) return error(404, `Onboarding prompt ${prompt[1]} was not found`);
+    if (prompt[2] === 'copilot') return new Response(stored, { status: 200, headers: { 'Content-Type': 'text/markdown;charset=UTF-8' } });
+    const bytes = Uint8Array.from(atob(stored), (c) => c.charCodeAt(0));
+    return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/zip' } });
+  }
 
   // organizations (see the synthesis helpers above)
   if (path === '/organizations' && method === 'GET') return reply(orgs.map(organizationDto));
@@ -747,7 +761,7 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
     const names = new Set(page(`${p}/systems`).map((s) => String(s.name).toLowerCase()));
     const preview = items.map((w, index) => {
       const refs = [...new Set([...(w.systems as string[] ?? []), (w.entryPoint as Json)?.system as string].filter(Boolean))];
-      return { index, name: w.name, method: (w.entryPoint as Json)?.method, endpoint: (w.entryPoint as Json)?.endpoint, systemCount: refs.length,
+      return { index, name: w.name, method: (w.entryPoint as Json)?.method, endpoint: (w.entryPoint as Json)?.endpoint, entryType: (w.entryPoint as Json)?.type ?? 'http', systemCount: refs.length,
         connectionCount: (w.connections as Json[] ?? []).length, missingSystems: refs.filter((r) => !names.has(String(r).toLowerCase())), errors: w.name ? [] : ['Workflow name is required'] };
     });
     if (rest.endsWith('validate')) return reply({ total: items.length, workflows: preview });

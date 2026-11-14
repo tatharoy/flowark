@@ -16,8 +16,16 @@ export type PlatformType =
   | 'crm' | 'erp' | 'payments' | 'identity' | 'communications' | 'itsm' | 'external_api'
   | 'other';
 export type Protocol =
-  | 'http' | 'grpc' | 'kafka' | 'sqs' | 'sns' | 'kinesis' | 'rabbitmq' | 'ibm_mq' | 'activemq'
-  | 'database_write' | 'database_read' | 'service_mesh';
+  | 'http' | 'grpc' | 'soap' | 'graphql' | 'websocket' | 'service_mesh'
+  | 'kafka' | 'sqs' | 'sns' | 'kinesis' | 'rabbitmq' | 'ibm_mq' | 'activemq' | 'jms' | 'service_bus' | 'event_hubs'
+  | 'pubsub' | 'eventbridge' | 'event_grid' | 'nats' | 'pulsar' | 'mqtt'
+  | 'database_read' | 'database_write' | 'cache_read' | 'cache_write'
+  | 'object_storage_read' | 'object_storage_write' | 'file_read' | 'file_write'
+  | 'smtp' | 'other';
+/** How a workflow starts; the entry endpoint is read according to it. */
+export type EntryType =
+  | 'http' | 'grpc' | 'soap' | 'graphql' | 'websocket' | 'message' | 'schedule' | 'event' | 'file'
+  | 'database_trigger' | 'manual';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 export type InvestigationMode = 'links_only' | 'ai_assisted';
 
@@ -86,10 +94,58 @@ export const LEGACY_PLATFORM_TYPES: Record<string, PlatformType> = {
 };
 export const platformTypeLabel = (t?: string | null): string =>
   PLATFORM_TYPE_GROUPS.flatMap((g) => g.types).find((x) => x.value === t)?.label ?? t ?? '';
-export const PROTOCOLS: Protocol[] = [
-  'http', 'grpc', 'kafka', 'sqs', 'sns', 'kinesis', 'rabbitmq', 'ibm_mq', 'activemq',
-  'database_write', 'database_read', 'service_mesh',
+/** What a call reaches, by kind; drives the topology wording (tables, topics, buckets, calls). */
+export type ProtocolFamily = 'api' | 'messaging' | 'database' | 'cache' | 'storage' | 'file' | 'other';
+export const PROTOCOL_GROUPS: { group: string; family: ProtocolFamily; protocols: { value: Protocol; label: string }[] }[] = [
+  { group: 'APIs', family: 'api', protocols: [
+    { value: 'http', label: 'HTTP / REST' }, { value: 'grpc', label: 'gRPC' }, { value: 'soap', label: 'SOAP' },
+    { value: 'graphql', label: 'GraphQL' }, { value: 'websocket', label: 'WebSocket' }, { value: 'service_mesh', label: 'Service mesh' },
+  ] },
+  { group: 'Messaging', family: 'messaging', protocols: [
+    { value: 'kafka', label: 'Kafka' }, { value: 'sqs', label: 'SQS' }, { value: 'sns', label: 'SNS' },
+    { value: 'kinesis', label: 'Kinesis' }, { value: 'rabbitmq', label: 'RabbitMQ' }, { value: 'ibm_mq', label: 'IBM MQ' },
+    { value: 'activemq', label: 'ActiveMQ' }, { value: 'jms', label: 'JMS' }, { value: 'service_bus', label: 'Service Bus' },
+    { value: 'event_hubs', label: 'Event Hubs' }, { value: 'pubsub', label: 'Pub/Sub' }, { value: 'eventbridge', label: 'EventBridge' },
+    { value: 'event_grid', label: 'Event Grid' }, { value: 'nats', label: 'NATS' }, { value: 'pulsar', label: 'Pulsar' },
+    { value: 'mqtt', label: 'MQTT' },
+  ] },
+  { group: 'Databases', family: 'database', protocols: [
+    { value: 'database_read', label: 'Database read' }, { value: 'database_write', label: 'Database write' },
+  ] },
+  { group: 'Caches', family: 'cache', protocols: [
+    { value: 'cache_read', label: 'Cache read' }, { value: 'cache_write', label: 'Cache write' },
+  ] },
+  { group: 'Storage and files', family: 'storage', protocols: [
+    { value: 'object_storage_read', label: 'Object storage read' }, { value: 'object_storage_write', label: 'Object storage write' },
+    { value: 'file_read', label: 'File read' }, { value: 'file_write', label: 'File write' },
+  ] },
+  { group: 'Other', family: 'other', protocols: [{ value: 'smtp', label: 'SMTP (e-mail)' }, { value: 'other', label: 'Other' }] },
 ];
+export const PROTOCOLS: Protocol[] = PROTOCOL_GROUPS.flatMap((g) => g.protocols.map((p) => p.value));
+export function protocolFamily(p?: string | null): ProtocolFamily {
+  if (p === 'file_read' || p === 'file_write') return 'file';
+  return PROTOCOL_GROUPS.find((g) => g.protocols.some((x) => x.value === p))?.family ?? 'other';
+}
+/** Entry types with the label of their endpoint and an example, for the entry point editor. */
+export const ENTRY_TYPES: { value: EntryType; label: string; endpoint: string; placeholder: string }[] = [
+  { value: 'http', label: 'HTTP API', endpoint: 'Path', placeholder: '/api/payments' },
+  { value: 'grpc', label: 'gRPC', endpoint: 'Service/Method', placeholder: 'PaymentService/Charge' },
+  { value: 'soap', label: 'SOAP', endpoint: 'Operation', placeholder: 'SubmitClaim' },
+  { value: 'graphql', label: 'GraphQL', endpoint: 'Query or mutation', placeholder: 'createOrder' },
+  { value: 'websocket', label: 'WebSocket', endpoint: 'Path or channel', placeholder: '/ws/prices' },
+  { value: 'message', label: 'Message (topic or queue)', endpoint: 'Topic or queue', placeholder: 'orders.created' },
+  { value: 'schedule', label: 'Schedule (cron / batch)', endpoint: 'Cron or schedule name', placeholder: '0 2 * * *' },
+  { value: 'event', label: 'Cloud event', endpoint: 'Event source and name', placeholder: 's3:ObjectCreated' },
+  { value: 'file', label: 'File drop', endpoint: 'Path or pattern', placeholder: '/inbound/*.csv' },
+  { value: 'database_trigger', label: 'Database trigger / CDC', endpoint: 'Table or stream', placeholder: 'outbox_events' },
+  { value: 'manual', label: 'Manual run', endpoint: 'Job or command', placeholder: 'reprocess-failed-payments' },
+];
+/** "POST /payments", "message orders.created", "schedule 0 2 * * *". */
+export function entryLabel(e?: { type?: EntryType | null; method?: HttpMethod | null; endpoint?: string | null } | null): string {
+  if (!e) return '';
+  const type = e.type ?? 'http';
+  return type === 'http' ? `${e.method ?? ''} ${e.endpoint ?? ''}`.trim() : `${type.replace(/_/g, ' ')} ${e.endpoint ?? ''}`.trim();
+}
 export const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
 
 export type Metadata = Record<string, unknown>;
@@ -328,8 +384,11 @@ export interface PageResponse<T> {
 
 export interface EntryPoint {
   systemId: number;
-  method: HttpMethod;
+  /** Only for http entry points. */
+  method?: HttpMethod | null;
   endpoint: string;
+  /** Missing means http. */
+  type?: EntryType;
 }
 
 export interface WorkflowSummaryDto {
@@ -616,6 +675,7 @@ export interface WorkflowImportPreviewItem {
   name: string | null;
   method?: HttpMethod | null;
   endpoint?: string | null;
+  entryType?: EntryType | null;
   systemCount: number;
   connectionCount: number;
   missingSystems: string[];
@@ -839,3 +899,16 @@ export interface AttributeChangePlan {
   items: Array<{ change: AttributeChange; outcome: 'create' | 'update' | 'unchanged' | 'delete'; ownerName?: string }>;
   errors: Array<{ path: string; message: string }>;
 }
+
+/** An onboarding prompt (GET /onboarding/prompts): run them in order, systems first. */
+export interface OnboardingPromptDto {
+  name: string;
+  title: string;
+  description: string;
+  order: number;
+  runAfter?: string | null;
+  copilotFileName: string;
+  skillFileName: string;
+  copilotBytes: number;
+}
+

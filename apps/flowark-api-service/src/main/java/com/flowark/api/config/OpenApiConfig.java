@@ -104,7 +104,10 @@ public class OpenApiConfig {
                                 + "fields on any object."),
                         tag("Catalog", "What Flowark knows by itself, for example the vendors it builds links for."),
                         tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
-                                + "definition document.")));
+                                + "definition document."),
+                        tag("Onboarding", "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a "
+                                + "product's systems, platforms and workflows from its repositories and write the "
+                                + "JSON to upload.")));
     }
 
     private static Tag tag(String name, String description) {
@@ -194,6 +197,8 @@ public class OpenApiConfig {
                     + "matches allowed).", "pay"}),
             Map.entry("type", new String[] {"Optional system type filter, for example `database`.", "database"}),
             Map.entry("platformId", new String[] {"Optional platform filter.", "1"}),
+            Map.entry("name", new String[] {"Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: "
+                    + "`systems-discovery` or `workflows-discovery`.", "systems-discovery"}),
             Map.entry("team", new String[] {"Optional team filter: the exact owning team (the system's `owner` "
                     + "metadata), case-insensitive.", "Payments"}),
             Map.entry("region", new String[] {"Optional region (a platform location) for multi-region "
@@ -209,6 +214,8 @@ public class OpenApiConfig {
             Map.entry("systemId", new String[] {"Optional system filter.", "3"}),
             Map.entry("tag", new String[] {"Optional tag filter (case-insensitive exact match).", "critical"}),
             Map.entry("favorite", new String[] {"Optional favorites filter.", "true"}),
+            Map.entry("entryType", new String[] {"Optional entry type filter: http, grpc, soap, graphql, websocket, "
+                    + "message, schedule, event, file, database_trigger or manual.", "schedule"}),
             Map.entry("entryMethod", new String[] {"Optional entry point HTTP method filter.", "POST"}),
             Map.entry("search", new String[] {"Optional case-insensitive text matched against the workflow name.",
                     "payment"}),

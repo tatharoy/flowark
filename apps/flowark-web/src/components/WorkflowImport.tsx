@@ -1,33 +1,8 @@
 import { useRef, useState } from 'react';
-import { useImportWorkflows, usePlatforms, usePreviewWorkflowImport, useWorkflowPrompt } from '../api/hooks';
+import { useImportWorkflows, usePlatforms, usePreviewWorkflowImport } from '../api/hooks';
 import type { WorkflowImportPreview, WorkflowImportResult } from '../api/types';
+import { entryLabel } from '../api/types';
 import { ErrorAlert } from './common';
-
-/** "Extract a workflow with AI": the prompt to run in the user's own AI tool, with a copy button. */
-export function AiPromptCard({ productId }: { productId: number }) {
-  const prompt = useWorkflowPrompt(productId);
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard.writeText(prompt.data?.prompt ?? '').then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }).catch(() => undefined);
-  };
-  return (
-    <div className="card">
-      <h2 className="big">Extract a workflow with AI</h2>
-      <p className="lead">
-        Run this prompt in your enterprise AI to get the systems and connections of one workflow as JSON, then import it below.
-        You can edit the result afterwards.
-      </p>
-      <div className="codebox">
-        <button onClick={copy} disabled={!prompt.data}>{copied ? 'Copied!' : 'Copy prompt'}</button>
-        <pre aria-label="AI prompt">{prompt.isLoading ? 'Loading…' : prompt.data?.prompt ?? 'The prompt could not be loaded.'}</pre>
-      </div>
-      <div className="muted small" style={{ marginTop: 8 }}>Add the workflow you want mapped at the end of the prompt. Run once per workflow.</div>
-    </div>
-  );
-}
 
 /** "Import workflow JSON": paste or upload, preview, then import; systems that are missing can be added on confirm. */
 export function ImportWorkflowCard({ productId }: { productId: number }) {
@@ -80,7 +55,7 @@ export function ImportWorkflowCard({ productId }: { productId: number }) {
                       onChange={(e) => setSelected(e.target.checked ? [...selected, w.index] : selected.filter((x) => x !== w.index))} />
                   </td>
                   <td>{w.name ?? '(no name)'}</td>
-                  <td className="mono">{w.method} {w.endpoint}</td>
+                  <td className="mono">{entryLabel({ type: w.entryType ?? 'http', method: w.method, endpoint: w.endpoint })}</td>
                   <td>{w.systemCount}</td>
                   <td>{w.connectionCount}</td>
                   <td className="small">{w.errors.map((e) => <div key={e} className="badge err">{e}</div>)}</td>

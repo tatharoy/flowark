@@ -4,19 +4,21 @@ package com.flowark.api.service;
 final class PromptTemplates {
 
     static final String WORKFLOW_EXTRACTION = """
-            You are documenting how API requests flow through a distributed system.
+            You are documenting how requests and jobs flow through a distributed system.
 
-            Analyse the code or architecture documentation I provide below. For every distinct API path (an entry
-            point such as POST /payments), produce one workflow object. Return ONLY a JSON ARRAY of workflow
-            objects - no commentary, no markdown fences. Even if you find a single API path, return an array with
+            Analyse the code or architecture documentation I provide below. For every distinct entry point (an API
+            path such as POST /payments, a consumed topic or queue, a schedule, an event, a file drop...) produce one
+            workflow object. Keep only calls that leave a system (databases, caches, message brokers, storage, other
+            services); ignore calls between functions inside one system. Return ONLY a JSON ARRAY of workflow
+            objects - no commentary, no markdown fences. Even if you find a single entry point, return an array with
             one element.
 
             Each workflow object has exactly these fields:
             {
               "name": "Create Payment",
-              "description": "What this API path does",
+              "description": "What this flow does",
               "tags": ["payments", "critical"],
-              "entryPoint": { "system": "Payment API", "method": "POST", "endpoint": "/payments" },
+              "entryPoint": { "system": "Payment API", "type": "http", "method": "POST", "endpoint": "/payments" },
               "systems": ["Payment API", "Fraud Service", "Payments DB"],
               "connections": [
                 {
@@ -36,10 +38,20 @@ final class PromptTemplates {
               ]
             }
 
+            A flow that does not start with an HTTP call has no method, for example:
+              "entryPoint": { "system": "Settlement Job", "type": "schedule", "endpoint": "0 2 * * *" }
+              "entryPoint": { "system": "Shipping Worker", "type": "message", "endpoint": "orders.created" }
+
             Rules:
-            - method is one of GET, POST, PUT, DELETE, PATCH.
-            - protocol is one of http, grpc, kafka, sqs, sns, kinesis, rabbitmq, ibm_mq, activemq, database_write,
-              database_read, service_mesh. mode is sync or async.
+            - entryPoint.type is one of http, grpc, soap, graphql, websocket, message, schedule, event, file,
+              database_trigger, manual (default http). endpoint holds the path, Service/Method, operation, topic or
+              queue, cron expression, event name, file pattern, table or job name accordingly.
+            - method (GET, POST, PUT, DELETE, PATCH) is given only for http entry points.
+            - protocol is one of http, grpc, soap, graphql, websocket, service_mesh, kafka, sqs, sns, kinesis,
+              rabbitmq, ibm_mq, activemq, jms, service_bus, event_hubs, pubsub, eventbridge, event_grid, nats,
+              pulsar, mqtt, database_read, database_write, cache_read, cache_write, object_storage_read,
+              object_storage_write, file_read, file_write, smtp, other. mode is sync or async.
+            - The label says what is used: the path called, the table, the topic or queue, the bucket or file path.
             - Use the same system name everywhere; every name in entryPoint and connections must also appear in
               "systems".
             - request.identifierField is the field that identifies the transaction in that call.

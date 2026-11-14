@@ -1,0 +1,25 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "settlement-job",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL pay-db",
+      "type": "database"
+    },
+    {
+      "name": "S3 pay (eu-west-1)",
+      "type": "storage"
+    },
+    {
+      "name": "Bank SFTP",
+      "type": "storage",
+      "boundary": "external"
+    }
+  ]
+}

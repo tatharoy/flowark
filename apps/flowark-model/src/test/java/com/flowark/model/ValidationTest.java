@@ -3,6 +3,7 @@ package com.flowark.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowark.model.context.Dashboard;
+import com.flowark.model.enums.EntryType;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.investigation.InvestigationRequest;
 import com.flowark.model.product.ProductRequest;
@@ -104,6 +105,16 @@ class ValidationTest {
     void shouldRejectWorkflowWithoutEntryPointOrSystems() {
         WorkflowRequest request = new WorkflowRequest("w", null, null, false, null, List.of(), null, null, null, null, null);
         assertThat(properties(request)).containsExactlyInAnyOrder("entryPoint", "systemIds");
+    }
+
+    @Test
+    void shouldRequireAMethodOnlyForHttpEntryPoints() {
+        assertThat(validator.validate(new EntryPoint(1L, null, "/x", EntryType.HTTP))).hasSize(1);
+        assertThat(validator.validate(new EntryPoint(1L, null, "/x", null))).hasSize(1);
+        assertThat(validator.validate(new EntryPoint(1L, HttpMethod.POST, "orders.v1", EntryType.MESSAGE)))
+                .hasSize(1);
+        assertThat(validator.validate(new EntryPoint(1L, null, "0 2 * * *", EntryType.SCHEDULE))).isEmpty();
+        assertThat(validator.validate(new EntryPoint(1L, HttpMethod.GET, "/x", null))).isEmpty();
     }
 
     @Test
