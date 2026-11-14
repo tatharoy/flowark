@@ -184,7 +184,8 @@ public class DemoDataSeeder implements ApplicationRunner {
                         + "&from={{time_from}}&to={{time_to}}{{filters}}", null,
                 urls(staging, "https://logs-stg.example.com", prod, "https://logs.example.com"));
 
-        long eks = platform(product, "AWS EKS cluster", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.EKS,
+        long eks = platform(product, "AWS EKS cluster", DeploymentModel.CLOUD, CloudProvider.AWS,
+                PlatformType.KUBERNETES,
                 List.of(new Location(US_EAST, "N. Virginia", true), new Location(EU_WEST, "Ireland", false)), allEnvs,
                 List.of(entry(ToolCategory.LOGGING, null,
                         field(dev, null, CLUSTER_FIELD, "eks-dev"), field(staging, null, CLUSTER_FIELD, CLUSTER_STAGING),
@@ -192,15 +193,17 @@ public class DemoDataSeeder implements ApplicationRunner {
                         field(prod, EU_WEST, CLUSTER_FIELD, "eks-prod-euw1"))),
                 List.of(dashboard("EKS cluster overview", "https://dt.example.live.dynatrace.com/d/eks", dynatrace,
                         prod, null, null)));
-        long lambda = platform(product, "AWS Lambda", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.LAMBDA,
+        long lambda = platform(product, "AWS Lambda", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.SERVERLESS,
                 List.of(new Location(US_EAST, "N. Virginia", true)), upperEnvs, List.of(), List.of());
         long data = platform(product, "AWS data services", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.OTHER,
                 List.of(new Location(US_EAST, "N. Virginia", true)), allEnvs, List.of(), List.of());
-        long msk = platform(product, "AWS MSK", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.KAFKA,
+        long msk = platform(product, "AWS MSK", DeploymentModel.CLOUD, CloudProvider.AWS, PlatformType.EVENT_STREAMING,
                 List.of(new Location(US_EAST, "N. Virginia", true)), allEnvs, List.of(), List.of());
-        long cloudhub = platform(product, "MuleSoft CloudHub", DeploymentModel.SAAS, null, PlatformType.OTHER, List.of(),
+        long cloudhub = platform(product, "MuleSoft CloudHub", DeploymentModel.SAAS, null,
+                PlatformType.INTEGRATION, List.of(),
                 upperEnvs, List.of(), List.of());
-        long stripePlatform = privatePlatform(product, "Stripe", DeploymentModel.SAAS, null, PlatformType.OTHER, List.of(),
+        long stripePlatform = privatePlatform(product, "Stripe", DeploymentModel.SAAS, null,
+                PlatformType.PAYMENTS, List.of(),
                 upperEnvs, List.of(), List.of());
 
         system(product, "Edge Load Balancer", eks, "application", null, null,
@@ -438,10 +441,12 @@ public class DemoDataSeeder implements ApplicationRunner {
         long prod = environment(product, "production", "Production", false);
         long datadog = tool(product, "Datadog", ToolCategory.APM, "datadog", null,
                 null, urls(prod, "https://app.datadoghq.com"), LinkKind.LOG_SEARCH);
-        long aks = platform(product, "Azure AKS cluster", DeploymentModel.CLOUD, CloudProvider.AZURE, PlatformType.AKS,
+        long aks = platform(product, "Azure AKS cluster", DeploymentModel.CLOUD, CloudProvider.AZURE,
+                PlatformType.KUBERNETES,
                 List.of(new Location("eastus", "East US", true)), Set.of(prod), List.of(), List.of());
         long sql = platform(product, "Azure SQL managed instance", DeploymentModel.CLOUD, CloudProvider.AZURE,
-                PlatformType.OTHER, List.of(new Location("eastus", "East US", true)), Set.of(prod), List.of(),
+               
+                PlatformType.RELATIONAL_DATABASE, List.of(new Location("eastus", "East US", true)), Set.of(prod), List.of(),
                 List.of());
         long shipmentApi = system(product, "Shipment API", aks, "application", datadog, null,
                 meta("owner", "Logistics", "language", "Java", "framework", SPRING_BOOT, "identifierField", "shipmentId",

@@ -1,0 +1,103 @@
+[
+  {
+    "name": "order-api",
+    "description": "Takes and serves customer orders.",
+    "type": "application",
+    "platform": "AWS EKS cluster",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "k8s.deployment.name", "value": "order-api", "role": "application" },
+          { "name": "k8s.namespace.name", "value": "orders-dev", "environment": "dev", "role": "namespace" },
+          { "name": "k8s.namespace.name", "value": "orders-prd", "environment": "prod", "role": "namespace" },
+          { "name": "index", "value": "ord_nonprod", "environment": "dev", "role": "index" },
+          { "name": "index", "value": "ord_prod", "environment": "prod", "role": "index" }
+        ]
+      },
+      {
+        "type": "apm",
+        "tool": "Datadog",
+        "fields": [{ "name": "service", "value": "order-api", "role": "service" }]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "java",
+      "framework": "Spring Boot 3.2",
+      "version": "2.4.1",
+      "repository": "https://github.com/acme/ord-order-api",
+      "identifierField": "correlationId"
+    }
+  },
+  {
+    "name": "PostgreSQL orders-db",
+    "description": "Amazon RDS PostgreSQL instance used by the Orders product.",
+    "type": "database",
+    "platform": "AWS RDS eu-west-1",
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "kind": "postgresql",
+      "boundary": "internal",
+      "endpoints": {
+        "dev": "orders-db.dev.acme.internal:5432",
+        "prod": "orders-db.prd.acme.internal:5432"
+      }
+    }
+  },
+  {
+    "name": "Kafka ord-msk",
+    "description": "Amazon MSK cluster of the Orders product.",
+    "type": "messaging",
+    "platform": "AWS MSK eu-west-1",
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "kind": "kafka",
+      "boundary": "internal",
+      "endpoints": {
+        "dev": "b-1.ord-msk-dev.k3x9q.c2.kafka.eu-west-1.amazonaws.com:9092,b-2.ord-msk-dev.k3x9q.c2.kafka.eu-west-1.amazonaws.com:9092",
+        "prod": "b-1.ord-msk-prd.p7m2w.c3.kafka.eu-west-1.amazonaws.com:9092,b-2.ord-msk-prd.p7m2w.c3.kafka.eu-west-1.amazonaws.com:9092"
+      }
+    }
+  },
+  {
+    "name": "Customer API (Customer 360)",
+    "description": "Customer lookup API of the Customer 360 product.",
+    "type": "application",
+    "platform": "Other Acme products",
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "kind": "other_product",
+      "boundary": "external",
+      "endpoints": {
+        "dev": "https://customer-api.dev.acme.internal",
+        "prod": "https://customer-api.prd.acme.internal"
+      },
+      "externalInfo": {
+        "vendorName": "Customer 360",
+        "ownerTeam": "@acme/customer-team",
+        "notes": "Called by order-api to look up customers."
+      }
+    }
+  },
+  {
+    "name": "Stripe API",
+    "description": "Stripe payments API.",
+    "type": "application",
+    "platform": "Stripe",
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "kind": "external_api",
+      "boundary": "external",
+      "endpoints": { "dev": "https://api.stripe.com", "prod": "https://api.stripe.com" },
+      "externalInfo": {
+        "vendorName": "Stripe",
+        "docsUrl": "https://docs.stripe.com/api",
+        "notes": "Called by order-api to create payment intents."
+      }
+    }
+  }
+]

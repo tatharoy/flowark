@@ -40,21 +40,21 @@ class PlatformIT extends AbstractApiIT {
 
     private PlatformRequest cloud(String name, List<Location> locations, List<AttributeEntry> attributes) {
         return new PlatformRequest(name, "desc", DeploymentModel.CLOUD, CloudProvider.AZURE, locations,
-                PlatformType.AKS, Set.of(prod, staging), attributes, null, Map.of("owner", "platform"));
+                PlatformType.KUBERNETES, Set.of(prod, staging), attributes, null, Map.of("owner", "platform"));
     }
 
     @Test
     void shouldCreateACloudPlatformWithLocationsAttributesAndDashboards() throws Exception {
         PlatformRequest request = new PlatformRequest("Azure AKS", "desc", DeploymentModel.CLOUD, CloudProvider.AZURE,
                 List.of(new Location("eastus", "East US", true), new Location("northcentralus", null, false)),
-                PlatformType.AKS, Set.of(prod), List.of(new AttributeEntry(ToolCategory.LOGGING, null, null,
+                PlatformType.KUBERNETES, Set.of(prod), List.of(new AttributeEntry(ToolCategory.LOGGING, null, null,
                 List.of(new AttributeField(null, prod, "eastus", "kubernetes.cluster", "aks-prod")))),
                 List.of(new Dashboard("AKS", "https://dynatrace.example.com/d/aks", null, null, null, prod, null, null,
                         null)), Map.of("owner", "platform"));
         postJson(base, request).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.deploymentModel", is("cloud")))
                 .andExpect(jsonPath("$.provider", is("azure")))
-                .andExpect(jsonPath("$.type", is("aks")))
+                .andExpect(jsonPath("$.type", is("kubernetes")))
                 .andExpect(jsonPath("$.locations", hasSize(2)))
                 .andExpect(jsonPath("$.locations[0].default", is(true)))
                 .andExpect(jsonPath("$.locations[1].default", is(false)))
@@ -62,6 +62,17 @@ class PlatformIT extends AbstractApiIT {
                 .andExpect(jsonPath("$.attributes[0].fields[0].region", is("eastus")))
                 .andExpect(jsonPath("$.dashboards[0].name", is("AKS")))
                 .andExpect(jsonPath("$.metadata.owner", is("platform")));
+    }
+
+    @Test
+    void shouldStoreTheKindForAVersionOnePlatformTypeAndRejectUnknownTypes() throws Exception {
+        postJson(base, Map.of("name", "Old EKS", "deploymentModel", "cloud", "provider", "aws", "type", "eks"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.type", is("kubernetes")));
+        postJson(base, Map.of("name", "Fargate", "deploymentModel", "cloud", "provider", "aws",
+                "type", "container_service")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type", is("container_service")));
+        postJson(base, Map.of("name", "Odd", "deploymentModel", "other", "type", "openshift"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -107,7 +118,7 @@ class PlatformIT extends AbstractApiIT {
         long id = createdId(base, cloud("Zeta", null, null));
         createdId(base, cloud("Alpha", null, null));
         putJson(base + "/" + id, new PlatformRequest("Zeta renamed", null, DeploymentModel.ON_PREM, null,
-                List.of(new Location("frankfurt", null, true)), PlatformType.LINUX, Set.of(), null, null, null))
+                List.of(new Location("frankfurt", null, true)), PlatformType.BARE_METAL, Set.of(), null, null, null))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.deploymentModel", is("on-prem")))
                 .andExpect(jsonPath("$.environmentIds", hasSize(0)));
         mvc.perform(get(base)).andExpect(jsonPath("$[0].name", is("Alpha"))).andExpect(jsonPath("$", hasSize(2)));

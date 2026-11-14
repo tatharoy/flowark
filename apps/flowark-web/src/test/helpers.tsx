@@ -73,7 +73,7 @@ export const TOOLS = [
 
 export const PLATFORMS = [
   {
-    id: 10, name: 'AKS', deploymentModel: 'cloud', provider: 'azure', type: 'aks', environmentIds: [],
+    id: 10, name: 'AKS', deploymentModel: 'cloud', provider: 'azure', type: 'kubernetes', environmentIds: [],
     locations: [{ name: 'eastus', default: true }, { name: 'westus' }],
   },
   { id: 11, name: 'Salesforce', deploymentModel: 'saas', environmentIds: [1], locations: [] },

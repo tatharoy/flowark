@@ -4,6 +4,7 @@ import {
   useOrgTools, useOrgPlatforms, useSaveOrgPlatform, useDeleteOrgPlatform, useOrganization, useOrganizations, useProducts, useSaveOrgEnvironment, useSaveOrgTool, useSaveOrganization,
 } from '../api/hooks';
 import type { EnvironmentDto, OrganizationDto, PlatformDto } from '../api/types';
+import { platformTypeLabel } from '../api/types';
 import { PlatformForm } from '../components/PlatformForm';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
@@ -220,7 +221,7 @@ function OrgPlatforms({ organizationId }: { organizationId: number }) {
                 <tr key={p.id}>
                   <td style={{ fontWeight: 600 }}>{p.name}</td>
                   <td>{p.deploymentModel}{p.provider ? ` · ${p.provider}` : ''}</td>
-                  <td>{p.type ?? '—'}</td>
+                  <td>{p.type ? platformTypeLabel(p.type) : '—'}</td>
                   <td>{(p.locations ?? []).map((l) => <span key={l.name} className={`badge${l.default ? ' info' : ''}`} style={{ marginRight: 4 }}>{l.name}</span>)}</td>
                   <td>{(p.environmentIds ?? []).length === 0 ? <span className="muted">all</span> : p.environmentIds!.map(envName).join(', ')}</td>
                   <td>{(p.productIds ?? []).length} product(s)</td>

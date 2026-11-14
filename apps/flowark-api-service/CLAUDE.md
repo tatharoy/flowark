@@ -16,7 +16,7 @@ Organizations own environments and tools; each product belongs to one organizati
 - `config` — CORS, `SecurityHeadersFilter`, `OpenApiConfig` (API overview and quick start, tag descriptions, shared error responses, parameter descriptions) and `config/doc` (`@Errors`, `ApiExamples`)
 - `catalog` — `EnvironmentCatalog` / `ToolCatalog` / `PlatformCatalog` ports and relational implementations; the only readers of those tables besides `EnvironmentService` / `ToolService` / `PlatformService` (`ArchitectureTest`). `EnvironmentCatalog`/`ToolCatalog` each have both a product-keyed side (the ones a product uses, with its attribute override) and an organization-keyed side (every one the organization owns)
 - `definition` — the product definition document: `ProductDefinitionStore` port + relational adapter, `DefinitionExporter`, `DefinitionApplier`, `DefinitionSchemaValidator`
-- `migration` and `db/migration/*` Java classes — the V4 (platforms) and V9/V10 (organizations) data migrations (shared logic, one thin class per database folder)
+- `migration` and `db/migration/*` Java classes — the V4 (platforms), V9/V10 (organizations) and V12 (platform types by kind) data migrations (shared logic, one thin class per database folder)
 - `domain/model`, `domain/repository` — JPA entities (JSON fields kept as TEXT and (de)serialised by `JsonSupport`), Spring Data repos
 - `service` — all business logic; never touches HTTP
 - links are built by `apps/flowark-linking` (`LinkBuilder`, `DialectRegistry`) with the YAML dialects of `apps/flowark-dialects`; `config/LinkingConfig` wires them (`FLOWARK_DIALECTS_DIR` adds extra dialect files). `ContextResolver` (layers, roles, deployment, tool coverage) feeds it; `InvestigationService` and `AttributesService` call it

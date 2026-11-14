@@ -119,6 +119,22 @@ class DefinitionIT extends AbstractApiIT {
     }
 
     @Test
+    void shouldAcceptVersionOnePlatformTypesAndStoreTheirKind() throws Exception {
+        String list = "[{\"name\":\"Old lambda\",\"deploymentModel\":\"cloud\",\"provider\":\"aws\",\"type\":\"lambda\"},"
+                + "{\"name\":\"Old WebLogic\",\"deploymentModel\":\"on-prem\",\"type\":\"WEBLOGIC\"},"
+                + "{\"name\":\"Salesforce\",\"deploymentModel\":\"saas\",\"type\":\"crm\"}]";
+        validate(orgPlatforms, list, null).andExpect(jsonPath("$.valid", is(true)));
+        apply(orgPlatforms, list, "merge", null, null).andExpect(jsonPath("$.applied", is(true)));
+        mvc.perform(get(orgPlatforms + "/definitions"))
+                .andExpect(jsonPath("$[?(@.name == 'Old lambda')].type", hasItem("serverless")))
+                .andExpect(jsonPath("$[?(@.name == 'Old WebLogic')].type", hasItem("application_server")))
+                .andExpect(jsonPath("$[?(@.name == 'Salesforce')].type", hasItem("crm")));
+        validate(orgPlatforms, "[{\"name\":\"Odd\",\"deploymentModel\":\"other\",\"type\":\"openshift\"}]", null)
+                .andExpect(jsonPath("$.valid", is(false)))
+                .andExpect(jsonPath("$.errors[0]", containsString("type")));
+    }
+
+    @Test
     void shouldAcceptOneObjectInsteadOfAList() throws Exception {
         apply(orgPlatforms, "{\"name\":\"Lone\",\"deploymentModel\":\"saas\"}", null, null, null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].action", is("create")));

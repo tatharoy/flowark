@@ -1,0 +1,8 @@
+[
+  { "application": "order-intake", "resource": "PostgreSQL ful-pg", "detail": "table", "name": "intake.received_order", "access": "read_write", "evidence": "ful-order-intake:IntakeEntity" },
+  { "application": "order-intake", "resource": "Kafka ful-msk", "detail": "topic", "name": "fulfilment.orders.received", "access": "produce", "evidence": "ful-order-intake:application.yml#app.topics.intake" },
+  { "application": "shipping-worker", "resource": "Kafka ful-msk", "detail": "topic", "name": "fulfilment.orders.received", "access": "consume", "evidence": "ful-shipping-worker:@KafkaListener" },
+  { "application": "shipping-worker", "resource": "Kafka ful-msk", "detail": "topic", "name": "fulfilment.shipments.created", "access": "produce", "evidence": "ful-shipping-worker:KafkaTemplate.send" },
+  { "application": "shipping-worker", "resource": "PostgreSQL ful-pg", "detail": "table", "name": "shipping.shipment", "access": "read_write", "evidence": "ful-shipping-worker:ShipmentEntity" },
+  { "application": "ful-reporting", "resource": "PostgreSQL ful-reporting-pg", "detail": "database", "name": "reports", "access": "read", "evidence": "ful-reporting:chart/values-prod.yaml#DATABASE_URL" }
+]

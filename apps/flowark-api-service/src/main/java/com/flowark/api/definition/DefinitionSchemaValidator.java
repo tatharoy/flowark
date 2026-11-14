@@ -2,7 +2,10 @@ package com.flowark.api.definition;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.flowark.model.configuration.ConfigurationIssue;
+import com.flowark.model.enums.PlatformType;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
@@ -12,6 +15,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -42,7 +46,7 @@ public class DefinitionSchemaValidator {
     }
 
     public List<ConfigurationIssue> validate(JsonNode document) {
-        return schema.validate(document).stream()
+        return schema.validate(currentPlatformTypes(document, "platforms")).stream()
                 .sorted(Comparator.comparing((ValidationMessage m) -> pointer(m.getInstanceLocation().toString()))
                         .thenComparing(ValidationMessage::getMessage))
                 .map(m -> new ConfigurationIssue(pointer(m.getInstanceLocation().toString()), message(m), null))
@@ -64,11 +68,44 @@ public class DefinitionSchemaValidator {
             wrapper.put("$ref", "#/$defs/" + d);
             return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(wrapper);
         });
-        return compiled.validate(item).stream()
+        JsonNode checked = "platform".equals(def) ? currentPlatformType(item) : item;
+        return compiled.validate(checked).stream()
                 .sorted(Comparator.comparing((ValidationMessage m) -> pointer(m.getInstanceLocation().toString()))
                         .thenComparing(ValidationMessage::getMessage))
                 .map(m -> new ConfigurationIssue(pointer(m.getInstanceLocation().toString()), message(m), null))
                 .toList();
+    }
+
+    /**
+     * The schema lists only the current platform types; version 1 values ({@code eks}, {@code lambda}...) are still
+     * accepted and mapped when the document is applied ({@link PlatformType#fromValue}). Validation therefore sees a
+     * copy with those values replaced. The caller's document is not changed.
+     */
+    private static JsonNode currentPlatformTypes(JsonNode document, String field) {
+        JsonNode platforms = document == null ? null : document.get(field);
+        if (platforms == null || !platforms.isArray()) {
+            return document;
+        }
+        ObjectNode copy = ((ObjectNode) document).deepCopy();
+        ArrayNode list = (ArrayNode) copy.get(field);
+        for (int i = 0; i < list.size(); i++) {
+            list.set(i, currentPlatformType(list.get(i)));
+        }
+        return copy;
+    }
+
+    private static JsonNode currentPlatformType(JsonNode platform) {
+        JsonNode type = platform == null ? null : platform.get("type");
+        if (type == null || !type.isTextual()) {
+            return platform;
+        }
+        PlatformType legacy = PlatformType.LEGACY.get(type.asText().trim().toLowerCase(Locale.ROOT));
+        if (legacy == null) {
+            return platform;
+        }
+        ObjectNode copy = ((ObjectNode) platform).deepCopy();
+        copy.put("type", legacy.value());
+        return copy;
     }
 
     private static String message(ValidationMessage message) {

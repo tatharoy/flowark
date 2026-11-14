@@ -85,7 +85,7 @@
         { "name": "eastus", "label": "East US", "default": true },
         { "name": "northcentralus", "label": "North Central US" }
       ],
-      "type": "aks",
+      "type": "kubernetes",
       "attributes": [
         {
           "type": "logging",
@@ -123,7 +123,7 @@
       "deploymentModel": "cloud",
       "provider": "azure",
       "locations": [ { "name": "centralus", "label": "Central US", "default": true } ],
-      "type": "kafka",
+      "type": "event_streaming",
       "attributes": [
         { "type": "apm", "toolId": 2, "fields": [ { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" } ] },
         { "type": "other", "toolId": 4, "fields": [ { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" } ] }
@@ -141,6 +141,7 @@
       "name": "Salesforce SaaS",
       "description": "Salesforce SaaS platform.",
       "deploymentModel": "saas",
+      "type": "crm",
       "locations": [ { "name": "uscentral", "default": true } ],
       "dashboards": [
         { "name": "SaaS Health", "url": "https://salesforce.example.com/d/health", "region": "uscentral" }
@@ -152,6 +153,7 @@
       "name": "On premise database",
       "description": "On premise database platform.",
       "deploymentModel": "on-prem",
+      "type": "relational_database",
       "locations": [ { "name": "local-region", "default": true } ],
       "environments": [ 1, 2 ],
       "dashboards": [

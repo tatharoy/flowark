@@ -65,7 +65,7 @@ class ContextIT extends AbstractApiIT {
     private long cloudPlatform(String name, boolean withDefault, AttributeEntry... entries) throws Exception {
         PlatformRequest request = new PlatformRequest(name, null, DeploymentModel.CLOUD, CloudProvider.AZURE,
                 List.of(new Location("eastus", null, withDefault), new Location("northcentralus", null, false)),
-                PlatformType.AKS, Set.of(), List.of(entries), null, null);
+                PlatformType.KUBERNETES, Set.of(), List.of(entries), null, null);
         return createdId("/api/v1/products/" + productId + "/platforms", request);
     }
 

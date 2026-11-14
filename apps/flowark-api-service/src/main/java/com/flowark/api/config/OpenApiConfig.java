@@ -194,6 +194,8 @@ public class OpenApiConfig {
                     + "matches allowed).", "pay"}),
             Map.entry("type", new String[] {"Optional system type filter, for example `database`.", "database"}),
             Map.entry("platformId", new String[] {"Optional platform filter.", "1"}),
+            Map.entry("team", new String[] {"Optional team filter: the exact owning team (the system's `owner` "
+                    + "metadata), case-insensitive.", "Payments"}),
             Map.entry("region", new String[] {"Optional region (a platform location) for multi-region "
                     + "environments; the platform's default location is used when left out.", "eastus"}),
             Map.entry("environmentId", new String[] {"Optional environment filter.", "3"}),

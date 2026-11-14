@@ -1,6 +1,7 @@
 package com.flowark.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -11,6 +12,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.flowark.model.common.ErrorResponse;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.HttpMethod;
+import com.flowark.model.enums.PlatformType;
 import com.flowark.model.enums.Protocol;
 import com.flowark.model.investigation.InvestigationResult;
 import com.flowark.model.definition.DefinitionPreview;
@@ -24,6 +26,7 @@ import com.flowark.model.workflow.WorkflowImportItem;
 import com.flowark.model.workflow.WorkflowRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ContractSerializationTest {
@@ -62,6 +65,23 @@ class ContractSerializationTest {
         PlatformRequest request = mapper.treeToValue(fixture("platform-request.json"), PlatformRequest.class);
         assertThat(request.locations().get(0).defaultLocation()).isTrue();
         assertThat(request.deploymentModel()).isEqualTo(DeploymentModel.CLOUD);
+    }
+
+    @Test
+    void shouldReadVersionOnePlatformTypesAsTheirNewKindAndWriteOnlyNewValues() throws IOException {
+        Map<String, PlatformType> legacy = Map.of("aks", PlatformType.KUBERNETES, "EKS", PlatformType.KUBERNETES,
+                "gke", PlatformType.KUBERNETES, "lambda", PlatformType.SERVERLESS, "function", PlatformType.SERVERLESS,
+                "ecs", PlatformType.CONTAINER_SERVICE, "linux", PlatformType.VIRTUAL_MACHINE,
+                "weblogic", PlatformType.APPLICATION_SERVER, "tomcat", PlatformType.APPLICATION_SERVER,
+                "kafka", PlatformType.EVENT_STREAMING);
+        for (Map.Entry<String, PlatformType> e : legacy.entrySet()) {
+            assertThat(mapper.readValue("\"" + e.getKey() + "\"", PlatformType.class)).isEqualTo(e.getValue());
+        }
+        assertThat(mapper.readValue("\"relational_database\"", PlatformType.class))
+                .isEqualTo(PlatformType.RELATIONAL_DATABASE);
+        assertThat(mapper.writeValueAsString(PlatformType.CONTAINER_SERVICE)).isEqualTo("\"container_service\"");
+        assertThatThrownBy(() -> mapper.readValue("\"mainframe-cics\"", PlatformType.class))
+                .isInstanceOf(IOException.class);
     }
 
     @Test

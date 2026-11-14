@@ -65,7 +65,7 @@ public final class ApiExamples {
               "description": "Shared AKS cluster for payments",
               "deploymentModel": "cloud",
               "provider": "azure",
-              "type": "aks",
+              "type": "kubernetes",
               "locations": [
                 { "name": "eastus", "label": "East US", "default": true },
                 { "name": "northcentralus", "label": "North Central US" }
@@ -90,7 +90,7 @@ public final class ApiExamples {
             {
               "name": "Frankfurt data centre",
               "deploymentModel": "on-prem",
-              "type": "linux",
+              "type": "bare_metal",
               "locations": [ { "name": "frankfurt-dc1", "default": true } ],
               "metadata": { "owner": "infrastructure" }
             }""";
@@ -199,7 +199,7 @@ public final class ApiExamples {
                   "name": "Azure AKS cluster",
                   "deploymentModel": "cloud",
                   "provider": "azure",
-                  "type": "aks",
+                  "type": "kubernetes",
                   "locations": [ { "name": "eastus", "default": true }, { "name": "northcentralus" } ],
                   "attributes": [
                     {

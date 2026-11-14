@@ -1,0 +1,6 @@
+{
+  "environments": ["dev", "prod"],
+  "tools": [{ "name": "CloudWatch", "category": "logging" }],
+  "existingPlatforms": ["AWS RDS eu-west-1", "AWS S3 eu-west-1"],
+  "knownSystems": []
+}

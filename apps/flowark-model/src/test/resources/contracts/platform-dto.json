@@ -5,7 +5,7 @@
   "deploymentModel": "cloud",
   "provider": "azure",
   "locations": [{"name": "eastus", "label": "East US", "default": true}],
-  "type": "aks",
+  "type": "kubernetes",
   "environmentIds": [1, 2],
   "attributes": [],
   "dashboards": [],

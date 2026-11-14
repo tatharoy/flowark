@@ -1,7 +1,7 @@
 // Mock build only (vite --mode mock): answers the app's /api/v1 calls in the browser from data recorded from the real
 // API (scripts/record-mock-data.mjs), so every screen works without a backend. Edits are kept in memory until reload.
 import recorded from './recorded.json';
-import { CLOUD_PROVIDERS, DEPLOYMENT_MODELS, HTTP_METHODS, PLATFORM_TYPES, PROTOCOLS } from '../api/types';
+import { CLOUD_PROVIDERS, DEPLOYMENT_MODELS, HTTP_METHODS, LEGACY_PLATFORM_TYPES, PLATFORM_TYPES, PROTOCOLS } from '../api/types';
 
 type Json = Record<string, unknown>;
 type Recorded = { status: number; body: unknown };
@@ -263,7 +263,7 @@ function platformKind(items: () => Json[], envs: () => Json[], tools: () => Json
       if (!common(def, at, errors, allowed)) return;
       oneOf(def, 'deploymentModel', DEPLOYMENT_MODELS, at, errors, true);
       oneOf(def, 'provider', CLOUD_PROVIDERS, at, errors);
-      oneOf(def, 'type', PLATFORM_TYPES, at, errors);
+      oneOf({ ...def, type: currentPlatformType(def.type) }, 'type', PLATFORM_TYPES, at, errors);
       if (def.locations !== undefined && (!Array.isArray(def.locations) || (def.locations as Json[]).some((l) => !l?.name))) errors.push(`${at}: 'locations' must be a list of { name, label?, default? }`);
       if (Array.isArray(def.locations) && (def.locations as Json[]).filter((l) => l.default).length > 1) errors.push(`${at}: only one location can be the default`);
       namesExist(def, 'environments', envs(), 'environment', at, errors);
@@ -271,10 +271,14 @@ function platformKind(items: () => Json[], envs: () => Json[], tools: () => Json
     },
   };
 }
+/** Version 1 platform types (eks, lambda...) are accepted like the real API and stored as their kind. */
+function currentPlatformType(type: unknown): unknown {
+  return typeof type === 'string' ? LEGACY_PLATFORM_TYPES[type.trim().toLowerCase()] ?? type : type;
+}
 function platformBody(def: Json, envs: Json[], tools: Json[]): Json {
   return strip({
     name: String(def.name).trim(), description: def.description, deploymentModel: def.deploymentModel,
-    provider: def.deploymentModel === 'cloud' ? def.provider : undefined, type: def.type,
+    provider: def.deploymentModel === 'cloud' ? def.provider : undefined, type: currentPlatformType(def.type),
     locations: (def.locations as Json[]) ?? [],
     environmentIds: ((def.environments as string[]) ?? []).map((n) => named(envs, n)?.id),
     attributes: attrsFromJson(def.attributes, tools), dashboards: dashFromJson(def.dashboards, tools, envs), metadata: def.metadata ?? {},

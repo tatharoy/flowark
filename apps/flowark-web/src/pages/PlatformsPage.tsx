@@ -4,6 +4,7 @@ import {
   useTools, useUsePlatform,
 } from '../api/hooks';
 import type { AttributeEntry, PlatformDto } from '../api/types';
+import { platformTypeLabel } from '../api/types';
 import { AttributesEditor, cleanAttributes } from '../components/AttributesEditor';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ErrorAlert, PageHead } from '../components/common';
@@ -100,7 +101,7 @@ export function PlatformsPage() {
       cell: (p) => <span className={`badge${isPrivate(p) ? '' : ' info'}`}>{isPrivate(p) ? 'This product only' : 'Organization'}</span>,
     },
     { id: 'model', header: 'Model', width: 120, value: (p) => `${p.deploymentModel}${p.provider ? ` ${p.provider}` : ''}`, cell: (p) => `${p.deploymentModel}${p.provider ? ` · ${p.provider}` : ''}` },
-    { id: 'type', header: 'Type', width: 100, value: (p) => p.type ?? '', cell: (p) => p.type ?? '—' },
+    { id: 'type', header: 'Type', width: 160, value: (p) => platformTypeLabel(p.type), cell: (p) => (p.type ? platformTypeLabel(p.type) : '—') },
     {
       id: 'locations', header: 'Locations', width: 170, value: (p) => (p.locations ?? []).map((l) => l.name).join(' '),
       cell: (p) => (p.locations ?? []).map((l) => <span key={l.name} className={`badge${l.default ? ' info' : ''}`} style={{ marginRight: 4 }}>{l.name}{l.default ? ' ★' : ''}</span>),

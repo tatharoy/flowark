@@ -294,3 +294,20 @@ Design and screens: `docs/design/organization-platforms-and-workflow-json.md`. W
 - Tests: `OrganizationPlatformIT`, `DefinitionIT`, `DefinitionAtomicityIT` (not transactional: dry runs and refused applies
   write nothing), `MigrationIT` (V11), and `apps/flowark-web/e2e/crud.spec.ts` (create, view, update, delete of every object
   from the UI against the real API).
+
+## Platform types by kind (v0.8, built)
+
+A platform's `type` now says **what kind of platform** it is, not which vendor product. Version 1 had a short vendor
+list (`aks`, `eks`, `gke`, `lambda`, `function`, `ecs`, `linux`, `weblogic`, `tomcat`, `kafka`, `other`) that could
+not describe most real estates.
+
+| Decision | Resolution |
+|---|---|
+| Types | Compute: `kubernetes`, `serverless` (functions), `container_service` (ECS including Fargate, Cloud Run, Container Apps), `app_platform`, `application_server`, `virtual_machine`, `bare_metal`, `mainframe`, `static_hosting`. Integration: `integration`, `api_gateway`, `workflow_orchestration`. Messaging: `event_streaming`, `message_queue`, `event_bus`. Data: `relational_database`, `document_database`, `key_value_database`, `cache`, `search`, `data_warehouse`, `data_processing`, `graph_database`. Storage: `object_storage`, `file_storage`. AI: `ai_service`. SaaS, by purpose (with `deploymentModel: saas`): `crm`, `erp`, `payments`, `identity`, `communications`, `itsm`, `external_api`. Fallback `other`. |
+| Vendor product | Not a field. It is in the platform name, in `provider` for cloud, and optionally in free-form `metadata.technology` (`eks`, `openshift`, `weblogic`), which the discovery prompt fills. Nothing in Flowark reads the platform type or `technology` to build links. |
+| Breaking enum change | The one deliberate exception to "model changes are additive". `PlatformType` reads the version 1 values through `@JsonCreator` (`PlatformType.LEGACY`) and never writes them. The JSON Schema lists only the new values, and `DefinitionSchemaValidator` validates a copy with the old values mapped, so old product documents and item JSON still validate and apply. |
+| Migration V12 | `PlatformTypeMigration` (Java, shared by H2 and SQLite) rewrites each stored version 1 value to its kind: `aks`, `eks` and `gke` become `kubernetes`; `lambda` and `function` become `serverless`; `ecs` becomes `container_service`; `linux` becomes `virtual_machine`; `weblogic` and `tomcat` become `application_server`; `kafka` becomes `event_streaming`. The old value is kept in `metadata.technology` unless the platform already has one. The mapping is frozen in the migration, not taken from the enum. |
+| UI | The platform form groups the types (`<optgroup>`) with readable labels and typical products as hints (`PLATFORM_TYPE_GROUPS` in `api/types.ts`). Tables show the label. The mock maps the old values the way the API does. |
+| Seed | EKS and AKS are `kubernetes`, Lambda is `serverless`, MSK is `event_streaming`, MuleSoft CloudHub is `integration`, Stripe is `payments`, Azure SQL MI is `relational_database`. "AWS data services" stays `other`, because it groups several services. |
+| Discovery prompt | `onboarding/systems-discovery`: one platform per kind of managed service, per provider and region (`AWS RDS eu-west-1` as `relational_database`), typed by kind, with `metadata.technology` recommended. |
+| Tests | `ContractSerializationTest` (old values read, new written), `PlatformIT` (an old value stored as its kind, unknown values refused), `DefinitionIT` (old values in item JSON validate and apply), `MigrationIT` (V12 on H2 and SQLite, keeping an existing `technology`), and web `pages.test.tsx` (grouped picker saves `crm`). |

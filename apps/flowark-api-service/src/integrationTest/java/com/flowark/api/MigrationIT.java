@@ -173,6 +173,42 @@ class MigrationIT {
         }
     }
 
+    /** V12: version 1 platform types become their kind; the old value stays in metadata.technology. */
+    private void assertPlatformTypesMigrated(String url, String location) throws Exception {
+        flyway(url, location, "2").migrate();
+        try (Connection c = DriverManager.getConnection(url)) {
+            seedLegacyData(c);
+            flyway(url, location, "11").migrate();
+            run(c, "update platforms set type = 'eks', metadata = '{\"owner\":\"sre\"}' where name = 'EKS (production)'");
+            run(c, "update platforms set type = 'weblogic', metadata = '{\"technology\":\"weblogic 14\"}' "
+                    + "where name = 'EKS (dev, production)'");
+            run(c, "update platforms set type = 'other', metadata = null where name = 'Unspecified'");
+            flyway(url, location, "latest").migrate();
+            assertThat(text(c, "select type from platforms where name = ?", "EKS (production)"))
+                    .isEqualTo("kubernetes");
+            JsonNode kept = JSON.readTree(text(c, "select metadata from platforms where name = ?", "EKS (production)"));
+            assertThat(kept.get("technology").asText()).isEqualTo("eks");
+            assertThat(kept.get("owner").asText()).isEqualTo("sre");
+            assertThat(text(c, "select type from platforms where name = ?", "EKS (dev, production)"))
+                    .isEqualTo("application_server");
+            JsonNode own = JSON.readTree(text(c, "select metadata from platforms where name = ?",
+                    "EKS (dev, production)"));
+            assertThat(own.get("technology").asText()).isEqualTo("weblogic 14");
+            assertThat(text(c, "select type from platforms where name = ?", "Unspecified")).isEqualTo("other");
+        }
+    }
+
+    @Test
+    void shouldMapVersionOnePlatformTypesToTheirKindOnH2() throws Exception {
+        assertPlatformTypesMigrated("jdbc:h2:mem:migration-types;DB_CLOSE_DELAY=-1;USER=sa", "classpath:db/migration/h2");
+    }
+
+    @Test
+    void shouldMapVersionOnePlatformTypesToTheirKindOnSqlite() throws Exception {
+        String url = "jdbc:sqlite:" + Files.createFile(folder.resolve("types.db")).toAbsolutePath() + "?foreign_keys=on";
+        assertPlatformTypesMigrated(url, "classpath:db/migration/sqlite");
+    }
+
     @Test
     void shouldCarryLegacyDataOverToPlatformsAndMetadataOnSqlite() throws Exception {
         String url = "jdbc:sqlite:" + Files.createFile(folder.resolve("legacy.db")).toAbsolutePath() + "?foreign_keys=on";

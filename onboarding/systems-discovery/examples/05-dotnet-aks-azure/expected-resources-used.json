@@ -1,0 +1,7 @@
+[
+  { "application": "invoice-service", "resource": "Service Bus bil-sb", "detail": "queue", "name": "invoice-requests", "access": "consume", "evidence": "bil-invoice-service:appsettings.json#ServiceBus.Queue" },
+  { "application": "invoice-service", "resource": "Service Bus bil-sb", "detail": "topic", "name": "invoice-issued", "access": "produce", "evidence": "bil-invoice-service:appsettings.json#ServiceBus.Topic" },
+  { "application": "invoice-service", "resource": "Cosmos DB bil-cosmos", "detail": "collection", "name": "billing/invoices", "access": "read_write", "evidence": "bil-invoice-service:appsettings.json#Cosmos" },
+  { "application": "invoice-service", "resource": "Redis bil-cache", "detail": "cache_key", "name": "invoice:*", "access": "read_write", "evidence": "bil-invoice-service:src/InvoiceService" },
+  { "application": "invoice-service", "resource": "TaxCalc API", "detail": "endpoint", "name": "GET /rates", "access": "call", "evidence": "bil-invoice-service:src/InvoiceService/Program.cs#AddHttpClient<TaxClient>" }
+]

@@ -316,6 +316,24 @@ describe('PlatformsPage', () => {
     expect(body).not.toHaveProperty('provider');
     expect(body.locations).toEqual([{ name: 'us', default: false }, { name: 'eu', default: true }]);
   });
+
+  it('shouldOfferPlatformTypesByKindInGroupsAndShowTheirLabel', async () => {
+    const { calls } = base([['POST', /\/platforms$/, { id: 13 }, 201]]);
+    renderPage(<PlatformsPage />);
+    expect(await screen.findByText('Kubernetes')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    const form = await screen.findByLabelText('Add platform');
+    const type = within(form).getByLabelText('Type');
+    expect(within(type).getByRole('group', { name: 'Data' })).toBeInTheDocument();
+    expect(within(type).getByRole('group', { name: 'SaaS and external' })).toBeInTheDocument();
+    expect(within(type).queryByRole('option', { name: 'eks' })).not.toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText('Name'), 'Salesforce');
+    await userEvent.selectOptions(within(form).getByLabelText('Deployment model'), 'saas');
+    await userEvent.selectOptions(type, 'CRM');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ name: 'Salesforce', type: 'crm' });
+  });
 });
 
 describe('WorkflowsPage', () => {

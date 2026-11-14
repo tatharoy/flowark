@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  CLOUD_PROVIDERS, DEPLOYMENT_MODELS, PLATFORM_TYPES,
+  CLOUD_PROVIDERS, DEPLOYMENT_MODELS, PLATFORM_TYPE_GROUPS,
   type AttributeEntry, type CloudProvider, type DeploymentModel, type Dashboard, type EnvironmentDto, type Location,
   type Metadata, type PlatformDto, type PlatformRequest, type PlatformType, type ToolDto,
 } from '../api/types';
@@ -97,7 +97,11 @@ export function PlatformForm({ initial, title, tools, environments, save, onDone
         <Field label="Type">
           <select value={d.type} onChange={(e) => set({ type: e.target.value as PlatformType | '' })}>
             <option value="">—</option>
-            {PLATFORM_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
+            {PLATFORM_TYPE_GROUPS.map((g) => (
+              <optgroup key={g.group} label={g.group}>
+                {g.types.map((t) => <option key={t.value} value={t.value} title={t.examples}>{t.label}</option>)}
+              </optgroup>
+            ))}
           </select>
         </Field>
       </div>

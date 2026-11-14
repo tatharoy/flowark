@@ -4,7 +4,7 @@
   "deploymentModel": "cloud",
   "provider": "azure",
   "locations": [{"name": "eastus", "label": "East US", "default": true}, {"name": "northcentralus", "default": false}],
-  "type": "aks",
+  "type": "kubernetes",
   "environmentIds": [1, 2],
   "attributes": [{"type": "logging", "toolId": 1, "fields": [{"environmentId": 2, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod"}]}],
   "dashboards": [{"name": "AKS", "url": "https://dynatrace.example.com/d/aks", "toolId": 3}],

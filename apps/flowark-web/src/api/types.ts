@@ -3,8 +3,18 @@
 export type ToolCategory = 'logging' | 'apm' | 'metrics' | 'tracing' | 'other';
 export type DeploymentModel = 'cloud' | 'saas' | 'on-prem' | 'other';
 export type CloudProvider = 'azure' | 'aws' | 'gcp' | 'other';
+/** What kind of platform it is (not the vendor product: that is the name, the provider or metadata.technology). */
 export type PlatformType =
-  | 'aks' | 'eks' | 'gke' | 'lambda' | 'function' | 'ecs' | 'linux' | 'weblogic' | 'tomcat' | 'kafka' | 'other';
+  | 'kubernetes' | 'serverless' | 'container_service' | 'app_platform' | 'application_server' | 'virtual_machine'
+  | 'bare_metal' | 'mainframe' | 'static_hosting'
+  | 'integration' | 'api_gateway' | 'workflow_orchestration'
+  | 'event_streaming' | 'message_queue' | 'event_bus'
+  | 'relational_database' | 'document_database' | 'key_value_database' | 'cache' | 'search' | 'data_warehouse'
+  | 'data_processing' | 'graph_database'
+  | 'object_storage' | 'file_storage'
+  | 'ai_service'
+  | 'crm' | 'erp' | 'payments' | 'identity' | 'communications' | 'itsm' | 'external_api'
+  | 'other';
 export type Protocol =
   | 'http' | 'grpc' | 'kafka' | 'sqs' | 'sns' | 'kinesis' | 'rabbitmq' | 'ibm_mq' | 'activemq'
   | 'database_write' | 'database_read' | 'service_mesh';
@@ -14,9 +24,68 @@ export type InvestigationMode = 'links_only' | 'ai_assisted';
 export const TOOL_CATEGORIES: ToolCategory[] = ['logging', 'apm', 'metrics', 'tracing', 'other'];
 export const DEPLOYMENT_MODELS: DeploymentModel[] = ['cloud', 'saas', 'on-prem', 'other'];
 export const CLOUD_PROVIDERS: CloudProvider[] = ['azure', 'aws', 'gcp', 'other'];
-export const PLATFORM_TYPES: PlatformType[] = [
-  'aks', 'eks', 'gke', 'lambda', 'function', 'ecs', 'linux', 'weblogic', 'tomcat', 'kafka', 'other',
+/** Platform types grouped for pickers, each with a label and typical products. */
+export const PLATFORM_TYPE_GROUPS: { group: string; types: { value: PlatformType; label: string; examples: string }[] }[] = [
+  { group: 'Compute', types: [
+    { value: 'kubernetes', label: 'Kubernetes', examples: 'EKS, AKS, GKE, OpenShift, Rancher' },
+    { value: 'serverless', label: 'Serverless functions', examples: 'Lambda, Azure Functions, Cloud Functions' },
+    { value: 'container_service', label: 'Container service', examples: 'ECS, Fargate, Cloud Run, Container Apps' },
+    { value: 'app_platform', label: 'App platform (PaaS)', examples: 'App Service, Elastic Beanstalk, App Engine' },
+    { value: 'application_server', label: 'Application server', examples: 'WebLogic, WebSphere, JBoss, Tomcat, IIS' },
+    { value: 'virtual_machine', label: 'Virtual machines', examples: 'EC2, Azure VMs, Compute Engine, VMware' },
+    { value: 'bare_metal', label: 'Bare metal', examples: 'physical Linux or Windows servers' },
+    { value: 'mainframe', label: 'Mainframe', examples: 'z/OS CICS, IMS, batch' },
+    { value: 'static_hosting', label: 'Static hosting', examples: 'S3 + CloudFront, Static Web Apps' },
+  ] },
+  { group: 'Integration and APIs', types: [
+    { value: 'integration', label: 'Integration (ESB / iPaaS)', examples: 'MuleSoft, Boomi, TIBCO, IBM ACE' },
+    { value: 'api_gateway', label: 'API gateway', examples: 'API Gateway, APIM, Apigee, Kong' },
+    { value: 'workflow_orchestration', label: 'Workflow orchestration', examples: 'Step Functions, Logic Apps, Airflow' },
+  ] },
+  { group: 'Messaging', types: [
+    { value: 'event_streaming', label: 'Event streaming', examples: 'MSK, Kafka, Confluent, Event Hubs, Kinesis' },
+    { value: 'message_queue', label: 'Message queue', examples: 'SQS, Service Bus, RabbitMQ, IBM MQ' },
+    { value: 'event_bus', label: 'Event bus (pub/sub)', examples: 'SNS, EventBridge, Event Grid, Pub/Sub' },
+  ] },
+  { group: 'Data', types: [
+    { value: 'relational_database', label: 'Relational database', examples: 'RDS, Azure SQL / SQL MI, Oracle, DB2' },
+    { value: 'document_database', label: 'Document database', examples: 'DocumentDB, Cosmos DB, MongoDB' },
+    { value: 'key_value_database', label: 'Key-value / wide-column', examples: 'DynamoDB, Bigtable, Cassandra' },
+    { value: 'cache', label: 'Cache', examples: 'ElastiCache, Azure Cache for Redis, Memorystore' },
+    { value: 'search', label: 'Search', examples: 'OpenSearch, Elasticsearch, Azure AI Search' },
+    { value: 'data_warehouse', label: 'Data warehouse', examples: 'Redshift, Synapse, BigQuery, Snowflake' },
+    { value: 'data_processing', label: 'Data processing', examples: 'EMR, Glue, Databricks, Dataflow' },
+    { value: 'graph_database', label: 'Graph database', examples: 'Neptune, Neo4j' },
+  ] },
+  { group: 'Storage', types: [
+    { value: 'object_storage', label: 'Object storage', examples: 'S3, Blob Storage, Cloud Storage' },
+    { value: 'file_storage', label: 'File storage', examples: 'EFS, Azure Files, NFS, SFTP' },
+  ] },
+  { group: 'AI', types: [
+    { value: 'ai_service', label: 'AI service', examples: 'Bedrock, Azure OpenAI, Vertex AI' },
+  ] },
+  { group: 'SaaS and external', types: [
+    { value: 'crm', label: 'CRM', examples: 'Salesforce, Dynamics 365, HubSpot' },
+    { value: 'erp', label: 'ERP', examples: 'SAP, Oracle Fusion, NetSuite, Workday' },
+    { value: 'payments', label: 'Payments', examples: 'Stripe, Adyen, PayPal' },
+    { value: 'identity', label: 'Identity', examples: 'Okta, Auth0, Entra ID' },
+    { value: 'communications', label: 'Communications', examples: 'Twilio, SendGrid, SES' },
+    { value: 'itsm', label: 'IT service management', examples: 'ServiceNow, Jira Service Management' },
+    { value: 'external_api', label: 'External API', examples: 'partner APIs, other products' },
+  ] },
+  { group: 'Other', types: [
+    { value: 'other', label: 'Other', examples: 'anything else' },
+  ] },
 ];
+export const PLATFORM_TYPES: PlatformType[] = PLATFORM_TYPE_GROUPS.flatMap((g) => g.types.map((t) => t.value));
+/** Version 1 platform types, still accepted on input, and the type each one now means. */
+export const LEGACY_PLATFORM_TYPES: Record<string, PlatformType> = {
+  aks: 'kubernetes', eks: 'kubernetes', gke: 'kubernetes', lambda: 'serverless', function: 'serverless',
+  ecs: 'container_service', linux: 'virtual_machine', weblogic: 'application_server', tomcat: 'application_server',
+  kafka: 'event_streaming',
+};
+export const platformTypeLabel = (t?: string | null): string =>
+  PLATFORM_TYPE_GROUPS.flatMap((g) => g.types).find((x) => x.value === t)?.label ?? t ?? '';
 export const PROTOCOLS: Protocol[] = [
   'http', 'grpc', 'kafka', 'sqs', 'sns', 'kinesis', 'rabbitmq', 'ibm_mq', 'activemq',
   'database_write', 'database_read', 'service_mesh',
