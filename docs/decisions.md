@@ -353,3 +353,12 @@ The two discovery prompts (`onboarding/`) are served by the API and offered on t
 | UI | `DiscoverWithAi` cards: Copy for Copilot, Download for Copilot, Download Claude skill (.zip), Download context, and a collapsed how-to (Copilot in the browser, VS Code agent mode, Claude Code, claude.ai, Bitbucket). Systems and Platforms pages: the systems prompt (collapsed); Workflows page: the workflows prompt; Setup step 1: both, in order. |
 | Old card | The "Extract a workflow with AI" card and `useWorkflowPrompt` are removed from the UI. The endpoint `GET /products/{id}/workflows/ai-prompt-template` stays (published API). |
 | Mock | `record-mock-data.mjs` records the list, both Copilot files and both zips (base64); `mock/install.ts` serves them, so copy and download work offline. |
+
+## Post-MVP UI (designed in mocks, not built)
+
+The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Settings sections, sign-in and roles, audit log) are in
+`docs/post-mvp-decisions.md`; the screens are in `docs/design/post-mvp-ui.md`. They cover the AI rules (opt-in, AI gateway, token
+usage, PII masking, no whole logs sent), the read-only rule after the MVP (read and query calls only, a read-only credential per
+tool), secrets (references into the organization's store, never stored) and access (SSO or username/password, groups to three roles,
+a configuration-only audit log). Open there: how a question becomes tool calls (MCP or other), and the decision record that replaces
+"never call the tools".
