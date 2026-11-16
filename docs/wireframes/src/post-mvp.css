@@ -168,3 +168,4 @@ tr.click { cursor: pointer; } tr.click:hover > td { background: var(--surface-al
   .heat-axis { width: 140px; }
 }
 .cols > * { min-width: 0; }
+.card.stack > .inline-check { display: flex; }

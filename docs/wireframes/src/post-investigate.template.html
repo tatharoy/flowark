@@ -13,6 +13,7 @@
 .askbox button { white-space: nowrap; }
 .defaults { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-secondary); }
 .defaults select { width: auto; padding: 3px 6px; font-size: 12px; }
+.usage { font-size: 11px; color: var(--fg-tertiary); font-family: var(--font-mono); }
 .understood { font-size: 12px; color: var(--fg-secondary); margin-right: 2px; }
 .dr-res td.stc { min-width: 260px; max-width: 420px; font-size: 13px; line-height: 1.5; }
 .dr-res td.stc .st { margin-bottom: 2px; }
@@ -57,7 +58,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
         </div>
         <p class="small muted" style="margin:10px 0 0">Ask about one identifier (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).</p>
       </div>
-      <div class="rules"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Agents &amp; Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="rules"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
     </section>
 
     <!-- ===================================== 2. FIELDS ===================================== -->
@@ -88,7 +89,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span><button class="link small" data-go="clarify">Change</button><span class="dr-sp"></span><label class="inline-check"><input type="checkbox"> Errors only</label><button class="small" data-toast="Copied every link.">Copy all links</button></div>
 
       <div class="answer">
-        <div class="meta"><span class="st err"><i></i>2 with problems</span><span class="st ok"><i></i>2 OK</span><span class="st unk"><i></i>2 not reached</span><span>&middot; checked 14:31 in 9 s</span></div>
+        <div class="meta"><span class="st err"><i></i>2 with problems</span><span class="st ok"><i></i>2 OK</span><span class="st unk"><i></i>2 not reached</span><span>&middot; checked 14:31 in 9 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c1e">AI: 18,240 tokens in &middot; 1,180 out &middot; $0.11</span></div>
         <h2 style="margin-top:8px">The payment was not saved: Payments DB is overloaded and Payment API could not get a connection.</h2>
         <p>Payment API received the payment at 14:02:09, Fraud Check approved it, and then the write to Payments DB waited 30 s for a free connection and failed. Since 13:57 the database runs at 97% CPU with all 200 connections in use. The heaviest query is the <b>Nightly Settlement Report</b> export, which started late at 13:55 and is still running.</p>
         <dl class="cause">
@@ -119,7 +120,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
       <div class="card stack"><div class="askbox"><input value="Was order ORD-88213 created in every system?"><button class="primary">Investigate</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 24 h</span><span class="badge info">Place Order</span><span class="badge">order id</span><span class="mono">ORD-88213</span><button class="link small" data-go="clarify">Change</button></div>
       <div class="answer ok">
-        <div class="meta"><span class="st ok"><i></i>Created everywhere</span><span>&middot; 4 systems &middot; checked in 6 s</span></div>
+        <div class="meta"><span class="st ok"><i></i>Created everywhere</span><span>&middot; 4 systems &middot; checked in 6 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c2a">AI: 9,410 tokens in &middot; 520 out &middot; $0.05</span></div>
         <h2 style="margin-top:8px">Yes. ORD-88213 was created and reached the warehouse.</h2>
         <p>Order API accepted it at 09:14:02, Orders DB has the row (status <span class="mono">CONFIRMED</span>), the order event was published to Kafka Order Events and Warehouse Consumer picked it up 1.2 s later.</p>
       </div>
@@ -132,7 +133,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
       <div class="card stack"><div class="askbox"><input value="Is something wrong in us-east-1?"><button class="primary">Investigate</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge">all workflows</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
       <div class="answer warn">
-        <div class="meta"><span class="st warn"><i></i>1 degraded</span><span class="st ok"><i></i>8 OK</span><span>&middot; 9 systems in us-east-1 &middot; 2 external</span></div>
+        <div class="meta"><span class="st warn"><i></i>1 degraded</span><span class="st ok"><i></i>8 OK</span><span>&middot; 9 systems in us-east-1 &middot; 2 external</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c31">AI: 26,900 tokens in &middot; 1,640 out &middot; $0.16</span></div>
         <h2 style="margin-top:8px">AWS Lambda is degraded in us-east-1. Fraud Check Lambda is slow; everything else is fine.</h2>
         <p>The AWS Health dashboard reports "Increased invocation latency, AWS Lambda, US-EAST-1" since 13:40. Fraud Check Lambda p95 went from 240 ms to 2.1 s and 3% of calls time out, so Create Payment and Settle Payment are slower but still succeed. Stripe API and the other external services report no incident.</p>
       </div>
@@ -183,7 +184,7 @@ Next: stop or move the report export, then retry failed payments.</textarea></la
       <div class="answer warn"><div class="meta"><span class="st err"><i></i>1 failed</span><span class="st unk"><i></i>3 not checked</span><span class="st ok"><i></i>2 OK</span></div>
         <h2 style="margin-top:8px">Payment API failed, but Splunk could not be read, so the exact error is missing.</h2>
         <p>Datadog APM shows 30 s spans to Payments DB, so a database problem is likely.</p>
-        <div class="alert err" style="margin:0"><b>Splunk: 401 Unauthorized.</b> The read-only token expired on 12 Nov. <button class="small" data-toast="Opens Agents &amp; Connectors → Splunk (admins).">Renew token</button> <button class="small" data-toast="Retrying Splunk only.">Retry Splunk</button></div></div>
+        <div class="alert err" style="margin:0"><b>Splunk: 401 Unauthorized.</b> The read-only token expired on 12 Nov. <button class="small" data-toast="Opens Settings → Connectors → Splunk (Flowark Admins).">Renew token</button> <button class="small" data-toast="Retrying Splunk only.">Retry Splunk</button></div></div>
       <p class="state-title" style="margin-top:20px">AI is unavailable: the page works like the MVP</p>
       <div class="alert warn"><b>Flowark cannot read your question right now.</b> Use the fields, you get the links per system as before. <button class="small" data-go="fields">Use fields</button> <button class="small" data-toast="Retrying.">Try again</button></div>
       <p class="state-title" style="margin-top:20px">Took too long</p>
@@ -197,8 +198,8 @@ Next: stop or move the report export, then retry failed payments.</textarea></la
     <!-- ===================================== 10. NOT ALLOWED ===================================== -->
     <section class="panel" id="denied" data-title="Not allowed / not set up">
       <div class="page-head"><h1>Investigate</h1></div>
-      <div class="card" style="max-width:680px"><h2>Checking systems is not set up</h2><p class="muted small">An admin has to choose an AI model and give Flowark read-only access to your tools first. Until then Investigate builds links, as today.</p><div class="row"><button class="primary" data-toast="Opens Settings → Advanced → AI Model (admins).">Set up (admins)</button><button data-go="fields">Use fields</button></div></div>
-      <div class="card" style="max-width:680px"><h2>Your role can only build links</h2><p class="muted small">You are a <b>Viewer</b> in Flowark Demo. Viewers get the links; Investigators and Admins can let Flowark check the systems. Ask an admin (Priya Nair) for access.</p><button data-toast="Request sent.">Request access</button></div>
+      <div class="card" style="max-width:680px"><h2>Checking systems is not set up</h2><p class="muted small">A Flowark Admin has to choose an AI model and give Flowark read-only access to your tools first. Until then Investigate builds links, as today.</p><div class="row"><button class="primary" data-toast="Opens Settings → Advanced → AI Model (Flowark Admins).">Set up (Flowark Admins)</button><button data-go="fields">Use fields</button></div></div>
+      <div class="card" style="max-width:680px"><h2>You have no role in this product</h2><p class="muted small">None of your groups has a role in Logistics Platform. Ask a Flowark Admin to map one of your groups, for example as Product Investigator.</p><button data-toast="Request sent.">Request access</button></div>
       <div class="card" style="max-width:680px"><h2>One system is restricted</h2><p class="muted small">Payments DB metrics are visible to the Payments team only. Flowark checked the other 5 systems; that row shows only its links.</p></div>
     </section>
 

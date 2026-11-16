@@ -21,8 +21,8 @@
   const SECTIONS = [
     ['Investigate', [['investigate', 'Investigate', 'flowark-post-investigate.html']]],
     ['Monitor', [['pulse', 'Flow Pulse', 'flowark-post-pulse.html', 'new']]],
-    ['Configure', [['setup', 'Setup', null], ['platforms', 'Platforms', null], ['systems', 'Systems', null], ['workflows', 'Workflows', null], ['attributes', 'Attributes & Tools', null], ['agents', 'Agents & Connectors', 'flowark-post-settings.html#agents', 'new'], ['settings', 'Settings', 'flowark-post-settings.html']]],
-    ['Account', [['organizations', 'Organizations', null], ['members', 'Members & roles', 'flowark-post-enterprise.html#roles', 'new'], ['audit', 'Audit log', 'flowark-post-enterprise.html#audit', 'new']]],
+    ['Configure', [['setup', 'Setup', null], ['platforms', 'Platforms', null], ['systems', 'Systems', null], ['workflows', 'Workflows', null], ['attributes', 'Attributes & Tools', null], ['settings', 'Settings', 'flowark-post-settings.html']]],
+    ['Account', [['organizations', 'Organizations', null], ['members', 'Sign-in & roles', 'flowark-post-enterprise.html#signin', 'new'], ['audit', 'Audit log', 'flowark-post-enterprise.html#audit', 'new']]],
   ];
   // shared status helpers (topology captured from the app mock is in APP when the page includes it)
   const LABEL = { ok: 'OK', warn: 'Degraded', err: 'Failed', unk: 'No data', run: 'Checking…', wait: 'Waiting' };

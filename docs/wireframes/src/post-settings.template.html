@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark Next: Settings (design review)</title>
+<style>
+/*APP_STYLES*/
+/*POST_STYLES*/
+.set-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; }
+.set-nav .nav-section { padding: 10px 0 4px; }
+.set-nav .tab { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border-bottom: none; border-left: 2px solid transparent; padding: 6px 10px; }
+.set-nav .tab.active { border-left-color: var(--accent); background: var(--accent-light); }
+.set-nav .tab .badge { margin-left: auto; }
+.envrow { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.rule { display: grid; grid-template-columns: 24px 160px 1fr 120px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.rule:last-child { border-bottom: none; }
+.mask { background: var(--warning-light); color: var(--fg); border-radius: 3px; padding: 0 3px; }
+.prov { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.prov .radio-card { margin: 0; }
+.secret { font-family: var(--font-mono); font-size: 12px; letter-spacing: .05em; }
+@media (max-width: 760px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); }
+  .set-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  .set-nav .nav-section { width: 100%; padding: 4px 0 0; }
+  .set-nav .tab { width: auto; }
+  .rule { grid-template-columns: 24px 1fr; } .rule > :nth-child(n+3) { grid-column: 2; }
+}
+</style>
+</head>
+<body data-active="settings">
+<div class="shell">
+  <nav class="sidebar" id="nav" aria-label="Main"></nav>
+  <main class="main">
+    <div class="mock-ribbon">Design: post-MVP Settings &middot; static mock on demo data &middot; nothing is built</div>
+    <div class="review-banner" id="review"></div>
+    <div class="page-head"><h1>Settings</h1><span class="muted small">Flowark Demo</span><span class="spacer"></span></div>
+    <div class="set-layout">
+      <nav class="set-nav" id="setnav" aria-label="Settings sections"></nav>
+      <div>
+
+    <!-- ============ PRODUCT ============ -->
+    <section class="panel" id="product" data-title="Product">
+      <div class="card stack"><h2>Product settings</h2>
+        <div class="grid"><label class="field">Organization<input readonly value="Default organization"></label><label class="field">Product name<input value="Flowark Demo"></label><label class="field">Default environment<select><option>production</option></select></label><label class="field">Default tool<select><option>Splunk</option></select></label>
+          <label class="field">Investigation default<select><option>Let Flowark check the systems (read-only)</option><option>Links only (no tool is read)</option></select></label></div>
+        <p class="muted small" style="margin:0">"Let Flowark check the systems" needs an AI model (Advanced) and read access to at least one tool (Connectors). People can still pick "Links only" on each investigation.</p>
+        <div class="actions"><button data-toast="Saved.">Save</button></div></div>
+    </section>
+
+    <!-- ============ FLOW PULSE ============ -->
+    <section class="panel" id="pulse" data-title="Flow Pulse">
+      <div class="card stack"><h2>How often</h2>
+        <p class="muted small" style="margin:0">Add a row for each environment Flow Pulse should check. Environments without a row are not checked.</p>
+        <div>
+          <div class="envrow"><select><option>production</option><option>staging</option><option>dev</option></select><select><option>every 30 min</option><option>every 15 min</option><option>every 5 min</option><option>every hour</option></select><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></div>
+          <div class="envrow"><select><option>staging</option><option>production</option><option>dev</option></select><select><option>every hour</option></select><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></div>
+          <button class="small" data-toast="Adds a row; only environments not listed yet can be picked.">+ Add environment</button>
+        </div>
+        <p class="small muted" style="margin:0">Each check looks back over the same period (every 30 min = the last 30 minutes). About 650 read calls per hour across 4 tools, within their rate limits.</p>
+      </div>
+      <div class="card stack"><h2>Business hours</h2>
+        <div class="grid"><label class="field">Days<select><option>Monday to Friday</option><option>Every day</option></select></label><label class="field">From<input value="07:00"></label><label class="field">To<input value="20:00"></label><label class="field">Time zone<select><option>Europe/London</option></select></label></div>
+        <p class="small muted" style="margin:0">A step with no success messages is red in business hours and amber outside them. Workflows that run on a schedule use their own run window instead (set on the workflow: Nightly Settlement Report, 02:00-03:00).</p>
+      </div>
+      <div class="card stack"><h2>Red, amber and green</h2>
+        <p class="small" style="margin:0">Flowark does not set thresholds. Dashboards are red or amber when their own panels or alerts say so in your tools; message flow is red when a step logged no success message in the period.</p>
+      </div>
+      <div class="card stack"><h2>Who is told</h2>
+        <label class="inline-check"><input type="checkbox" checked> E-mail the team that owns the system (Teams) when something turns red</label>
+        <label class="inline-check"><input type="checkbox" checked> E-mail a weekly coverage summary to the owners</label>
+        <label class="inline-check"><input type="checkbox" disabled> Post to Slack <span class="badge">connector off</span></label>
+        <p class="small muted" style="margin:0">Your tools keep their own alerts. Flowark's e-mail adds the one-line health of every related workflow and dashboard.</p>
+      </div>
+      <div class="actions"><button data-toast="Saved.">Save</button></div>
+    </section>
+
+    <!-- ============ CONNECTORS ============ -->
+    <section class="panel" id="connectors" data-title="Connectors">
+      <div class="card stack"><h2>Secret store</h2>
+        <p class="muted small" style="margin:0">Flowark never stores tokens, keys or passwords. It keeps only a reference and reads the secret from your organization's store each time it calls a tool; nothing is cached on disk.</p>
+        <dl class="kv"><dt>Store</dt><dd>HashiCorp Vault &middot; <span class="mono">https://vault.acme.internal</span></dd><dt>Flowark signs in with</dt><dd>Kubernetes service account <span class="mono">flowark</span> (role <span class="mono">flowark-readonly</span>)</dd><dt>Also supported</dt><dd>AWS Secrets Manager, Azure Key Vault, Google Secret Manager, CyberArk</dd></dl>
+        <p class="small muted" style="margin:0">Set at install time (Deployment); shown here so Flowark Admins know where the references point.</p>
+      </div>
+      <div class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Read access to your tools</h2><button class="small primary" data-go="connector">+ Add read access</button></div>
+        <p class="muted small" style="margin:0">What Flowark may read when it checks systems (Investigate) and runs Flow Pulse. Without read access a tool still gets links, as in the MVP. The tools themselves are defined in Organizations.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Tool</th><th>Secret reference</th><th>Can read</th><th>Expires</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Splunk</b></td><td class="secret">secret/flowark/splunk#token</td><td class="small">search (indexes payments, lambda)</td><td><span class="badge err">expired 12 Nov</span></td><td class="row-actions"><button class="small" data-toast="Test read: 401, the token in Vault has expired. Not stored.">Test</button><button class="small" data-go="connector">Edit</button></td></tr>
+            <tr><td><b>Datadog</b></td><td class="secret">secret/flowark/datadog#api_key, #app_key</td><td class="small">logs, APM, monitors, dashboards (read)</td><td>no expiry</td><td class="row-actions"><button class="small" data-toast="Test read: OK, write refused. Not stored.">Test</button><button class="small" data-go="connector">Edit</button></td></tr>
+            <tr><td><b>Grafana</b></td><td class="secret">secret/flowark/grafana#token</td><td class="small">dashboards and panel queries (Viewer)</td><td><span class="badge warn">in 106 days</span></td><td class="row-actions"><button class="small" data-toast="Test read: OK. Not stored.">Test</button><button class="small" data-go="connector">Edit</button></td></tr>
+            <tr><td><b>CloudWatch</b></td><td class="secret">IAM role flowark-readonly (no secret)</td><td class="small">Logs Insights, metrics, alarms (read)</td><td>no expiry</td><td class="row-actions"><button class="small" data-toast="Test read: OK. Not stored.">Test</button><button class="small" data-go="connector">Edit</button></td></tr>
+            <tr><td><b>Kibana</b></td><td class="secret">secret/flowark/kibana#password</td><td class="small">index kafka-*</td><td>no expiry</td><td class="row-actions"><button class="small" data-toast="Test read: index kafka-* OK, index msk-* 403. Not stored.">Test</button><button class="small" data-go="connector">Edit</button></td></tr>
+            <tr><td><b>Dynatrace</b></td><td colspan="3" class="muted small">No read access: links only.</td><td><button class="small" data-go="connector">Add</button></td></tr>
+            <tr><td><b>Internal Log Portal</b></td><td colspan="3" class="muted small">No API: links only.</td><td></td></tr>
+          </tbody></table></div>
+        <p class="small muted" style="margin:0">Expiry is read from the secret store or the tool when the page opens. Test results are shown once and not kept; failed reads during Investigate or Flow Pulse show up there.</p>
+      </div>
+      <div class="card stack"><h2>Sending messages <span class="badge">off</span></h2>
+        <p class="muted small" style="margin:0">These let Flowark send messages outside Flowark, so they are off until a Flowark Admin turns each one on. They never write to the systems being investigated.</p>
+        <table><tbody>
+          <tr><td><b>Slack</b></td><td class="small muted">post Flow Pulse e-mails to a channel</td><td><button class="small" data-toast="Turning on Slack asks for the workspace and channel, and an admin's confirmation.">Turn on</button></td></tr>
+          <tr><td><b>PagerDuty</b></td><td class="small muted">open an incident when Flow Pulse turns red</td><td><button class="small" data-toast="Turning on PagerDuty asks for an integration key and an admin's confirmation.">Turn on</button></td></tr>
+        </tbody></table></div>
+      <div class="rules"><b>Read-only</b><span>Flowark checks every credential when it is saved and on every test: if it can write, delete or change anything, Flowark refuses it and asks for a read-only one.</span></div>
+    </section>
+
+    <!-- ============ CONNECTOR EDIT ============ -->
+    <section class="panel" id="connector" data-title="Connectors: edit Splunk">
+      <div class="card stack" style="opacity:.45"><h2>Read access to your tools</h2><div class="skeleton"></div><div class="skeleton"></div></div>
+      <div class="drawer-backdrop" data-go="connectors"></div>
+      <aside class="drawer stack">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Splunk: read access</h2><button class="icon-btn" data-go="connectors" title="Close">&#10005;</button></div>
+        <div class="alert err" style="margin:0"><b>The token in Vault expired on 12 Nov.</b> Rotate it in Vault under the same path; Flowark picks up the new one on its next call. Links still work meanwhile.</div>
+        <label class="field">Address<input readonly value="https://splunk.example.com (from Organizations → Tools)"></label>
+        <label class="field">Kind of access<select><option>Token of a read-only user</option><option>Username and password</option></select></label>
+        <label class="field">Secret reference<input class="secret" value="secret/flowark/splunk#token"></label>
+        <p class="small muted" style="margin:0">A path in your secret store (HashiCorp Vault). The token itself is never typed into or stored by Flowark.</p>
+        <details><summary class="small" style="cursor:pointer">Limit how hard Flowark reads (optional)</summary>
+          <div class="stack" style="margin-top:8px"><label class="field">At most<select><option>tool default (Splunk: 10 searches at a time)</option><option>5 searches at a time</option></select></label>
+          <p class="small muted" style="margin:0">Flowark shares the tool's API limits with your own users, dashboards and alerts. A cap keeps Flow Pulse and investigations from using up the quota of the read-only user, so your teams' own searches are never queued behind Flowark's.</p></div></details>
+        <div class="note" id="test-out"><b>Test read</b> runs now and is not saved: search on index=payments, search on index=lambda, a write attempt that must be refused.</div>
+        <div class="row"><button data-toast="Test read: 401, the token in Vault has expired. Nothing was saved.">Test read</button><span class="dr-sp"></span><button data-go="connectors">Cancel</button><button class="primary" data-go="connectors">Save</button></div>
+      </aside>
+    </section>
+
+    <!-- ============ PII MASKING ============ -->
+    <section class="panel" id="pii" data-title="PII masking">
+      <div class="card stack"><h2>What is masked</h2>
+        <p class="muted small" style="margin:0">Masking runs on anything Flowark reads before it goes to the AI model, and on the evidence lines shown in answers and e-mails. Links into your tools are not changed: people with access to the tool still see the real data there.</p>
+        <div>
+          <div class="rule"><input type="checkbox" checked><b>E-mail addresses</b><span class="small muted">built-in</span><span class="small">&rarr; <span class="mask">[email]</span></span></div>
+          <div class="rule"><input type="checkbox" checked><b>Card numbers</b><span class="small muted">built-in, checks the Luhn digit</span><span class="small">&rarr; <span class="mask">[card ••4242]</span></span></div>
+          <div class="rule"><input type="checkbox" checked><b>Phone numbers</b><span class="small muted">built-in</span><span class="small">&rarr; <span class="mask">[phone]</span></span></div>
+          <div class="rule"><input type="checkbox" checked><b>IBAN</b><span class="small muted">built-in</span><span class="small">&rarr; <span class="mask">[iban]</span></span></div>
+          <div class="rule"><input type="checkbox" checked><b>Customer id</b><span class="mono">CUST-[0-9]{6}</span><span class="small">&rarr; <span class="mask">[customer]</span></span></div>
+          <div class="rule"><input type="checkbox"><b>Names</b><span class="small muted">built-in, may hide some product names</span><span class="small">&rarr; <span class="mask">[name]</span></span></div>
+        </div>
+        <button class="small" data-toast="Adds a custom pattern with a name and a replacement.">+ Add pattern</button>
+      </div>
+      <div class="card stack"><h2>Try it on a log line</h2>
+        <textarea style="min-height:60px">14:02:39 payment-api ERROR corr=PAY-20261109-4829 customer=CUST-008841 email=j.doe@example.com card=4242424242424242 Connection is not available</textarea>
+        <div class="dr-code">14:02:39 payment-api ERROR corr=PAY-20261109-4829 customer=<span class="mask">[customer]</span> email=<span class="mask">[email]</span> card=<span class="mask">[card ••4242]</span> Connection is not available</div>
+        <p class="small muted" style="margin:0">Identifiers used to investigate (payment, order, correlation ids) are kept so the answer still points at the right record.</p>
+      </div>
+      <div class="actions"><button data-toast="Saved.">Save</button></div>
+    </section>
+
+    <!-- ============ AI MODEL ============ -->
+    <section class="panel" id="ai" data-title="AI model">
+      <div class="card stack"><h2>How Flowark reaches the model</h2>
+        <div class="radio-cards" style="margin:0">
+          <label class="radio-card"><input type="radio" name="route" value="direct"><span><b>Directly</b><small>Flowark calls the provider (Anthropic, Amazon Bedrock, Google Vertex AI, Azure OpenAI, OpenAI).</small></span></label>
+          <label class="radio-card selected"><input type="radio" name="route" value="gw" checked><span><b>Through your AI gateway</b><small>Every call goes to your company's AI proxy (for example LiteLLM, Portkey, Kong or an in-house gateway), which logs, meters and routes it.</small></span></label>
+        </div>
+        <div data-route="direct" hidden class="stack"><div class="grid"><label class="field">Provider<select><option>Anthropic</option><option>Amazon Bedrock</option><option>Google Vertex AI</option><option>Azure OpenAI</option><option>OpenAI</option></select></label><label class="field">Model<select><option>claude-opus-5-5</option><option>claude-sonnet-5-5</option></select></label><label class="field">API key (secret reference)<input class="secret" value="secret/flowark/anthropic#api_key"></label><label class="field">Data region<select><option>EU</option><option>US</option></select></label></div>
+          <div class="row"><button class="small" data-toast="Test: the model answered in 1.2 s. Not saved.">Test</button></div></div>
+        <div data-route="gw" class="stack">
+        <div class="grid"><label class="field">Gateway URL<input class="secret" value="https://ai-gateway.acme.internal/v1"></label>
+          <label class="field">API style<select><option>OpenAI-compatible</option><option>Anthropic Messages</option><option>Amazon Bedrock</option></select></label>
+          <label class="field">Model name at the gateway<input class="secret" value="claude-opus-5-5"></label>
+          <label class="field">Gateway key (secret reference)<input class="secret" value="secret/flowark/ai-gateway#key"></label></div>
+        <label class="field">Extra headers for the gateway<input class="secret" value="X-Team: flowark, X-Cost-Center: sre-platform"></label>
+        <p class="small muted" style="margin:0">Flowark adds an <span class="mono">X-Flowark-Request</span> id to each call, so the gateway's logs and the audit log can be matched. Data region and model choice are then the gateway's job.</p>
+        <div class="row"><button class="small" data-toast="Test: the gateway answered with claude-opus-5-5 in 1.4 s. Not saved.">Test</button></div>
+        </div>
+      </div>
+      <div class="card stack"><h2>Where AI may be used</h2>
+        <table><thead><tr><th>Environment</th><th>Questions in Investigate</th><th>Explain Flow Pulse alerts</th></tr></thead><tbody>
+          <tr><td>production</td><td><input type="checkbox" checked></td><td><input type="checkbox" checked></td></tr>
+          <tr><td>staging</td><td><input type="checkbox" checked></td><td><input type="checkbox" checked></td></tr>
+          <tr><td>dev</td><td><input type="checkbox" checked></td><td><input type="checkbox"></td></tr>
+        </tbody></table></div>
+      <div class="card stack"><h2>Limits</h2>
+        <div class="grid"><label class="field">Time per investigation<select><option>30 s</option><option>60 s</option></select></label><label class="field">Reads per investigation<select><option>40</option></select></label><label class="field">Spend per month<input value="$400"></label></div>
+        <p class="small muted" style="margin:0">This month: 1,240 investigations, 24.1 M tokens in, 1.6 M out, $212 of $400.</p>
+      </div>
+      <div class="card stack"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Usage per investigation</h2><button class="small" data-toast="Downloaded ai-usage-2026-11.csv.">Export CSV</button></div>
+        <p class="muted small" style="margin:0">Tokens for every investigation, as reported by the model or your AI gateway. The same numbers are shown under each answer in Investigate.</p>
+        <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Product</th><th>Question</th><th>Tokens in</th><th>Tokens out</th><th>Cost</th><th>Request id</th></tr></thead><tbody>
+          <tr><td class="small">14:31</td><td>Tatha R.</td><td>Flowark Demo</td><td class="small">What happened to payment PAY-20261109-4829?</td><td>18,240</td><td>1,180</td><td>$0.11</td><td class="mono">fwk-7c1e</td></tr>
+          <tr><td class="small">14:30</td><td>Flow Pulse</td><td>Flowark Demo</td><td class="small">summary of the 14:30 check</td><td>6,020</td><td>310</td><td>$0.03</td><td class="mono">fwk-7c1d</td></tr>
+          <tr><td class="small">13:02</td><td>Sam Okoro</td><td>Flowark Demo</td><td class="small">Was order ORD-88213 created in every system?</td><td>9,410</td><td>520</td><td>$0.05</td><td class="mono">fwk-7c2a</td></tr>
+        </tbody></table></div>
+      </div>
+      <div class="note"><b>What is sent to the model:</b> the question, the workflow and systems, and short evidence lines after PII masking. Never whole logs, never credentials. Log text is passed as quoted data, never as instructions.</div>
+      <div class="actions"><button data-toast="Saved.">Save</button></div>
+    </section>
+
+    <!-- ============ DEPLOYMENT ============ -->
+    <section class="panel" id="deploy" data-title="Deployment">
+      <div class="card stack"><h2>This installation</h2>
+        <dl class="kv"><dt>Version</dt><dd>Flowark 1.0.0</dd><dt>Database</dt><dd>PostgreSQL 16 (flowark-db.internal)</dd><dt>Secret store</dt><dd>HashiCorp Vault, Kubernetes auth, path secret/flowark</dd><dt>Outbound calls</dt><dd>only to the tools in Connectors, status pages of your systems and platforms, and the AI model or your AI gateway</dd></dl>
+        <p class="small muted" style="margin:0">Read only here: set at install time (Helm values or environment variables).</p></div>
+      <div class="card stack"><h2>Keeping data</h2>
+        <div class="grid"><label class="field">Answers and evidence lines<select><option>30 days</option><option>90 days</option></select></label><label class="field">Flow Pulse history<select><option>90 days</option></select></label><label class="field">Audit log<select><option>1 year</option></select></label></div>
+        <div class="actions" style="margin-top:0"><button data-toast="Saved.">Save</button></div></div>
+    </section>
+
+    <!-- ============ STATES ============ -->
+    <section class="panel" id="states" data-title="Not admin / errors">
+      <div class="alert" style="background:var(--surface-alt);margin-top:0">You are a <b>Product Investigator</b>: Settings are read-only for you. Product Admins change Product, Teams and Flow Pulse for their product; Flowark Admins also see and change Connectors, PII masking, AI model and Deployment.</div>
+      <div class="card stack" style="opacity:.6"><h2>Flow Pulse: how often</h2><div class="envrow"><select disabled><option>production</option></select><select disabled><option>every 30 min</option></select><span></span></div></div>
+      <p class="state-title" style="margin-top:20px">Saving fails</p>
+      <div class="alert err"><b>Not saved:</b> the Grafana token can create dashboards (role Editor). Give Flowark a Viewer service account. <button class="small" data-go="connector">Change</button></div>
+      <p class="state-title" style="margin-top:20px">AI not set up</p>
+      <div class="alert warn"><b>No AI model yet.</b> Investigate builds links only and Flow Pulse shows statuses without a summary. <button class="small" data-go="ai">Choose a model</button></div>
+    </section>
+
+      </div>
+    </div>
+    <p class="mock-note">Static design page, built from the web app's stylesheet. Tools and environments come from the demo data; keys, dates and amounts are illustrative.</p>
+  </main>
+</div>
+<script>
+/*POST_SCRIPT*/
+(function () {
+  const NAV = [['Essential', [['product', 'Product'], ['teams', 'Teams']]], ['Monitoring', [['pulse', 'Flow Pulse', 1]]], ['Analysis', [['connectors', 'Connectors', 1], ['pii', 'PII Masking', 1]]], ['Advanced', [['ai', 'AI Model', 1], ['deploy', 'Deployment', 1]]]];
+  const nav = document.getElementById('setnav');
+  nav.innerHTML = NAV.map(([s, items]) => `<div class="nav-section">${s}</div>` + items.map(([id, l, isNew]) => `<button class="tab" data-sid="${id}" ${id === 'teams' ? 'data-toast="Teams is unchanged from the app."' : `data-go="${id}"`}>${l}${isNew ? '<span class="badge info">New</span>' : ''}</button>`).join('')).join('');
+  const sync = () => { const h = location.hash.slice(1) || 'product'; const id = { connector: 'connectors', states: 'product' }[h] || h; nav.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.sid === id)); };
+  window.addEventListener('hashchange', sync);
+  document.addEventListener('change', e => { if (e.target.matches('.radio-card input')) document.querySelectorAll(`.radio-card input[name="${e.target.name}"]`).forEach(i => i.closest('.radio-card').classList.toggle('selected', i.checked)); if (e.target.name === 'route') document.querySelectorAll('[data-route]').forEach(d => d.hidden = d.dataset.route !== e.target.value); }); document.addEventListener('click', () => setTimeout(sync)); sync();
+})();
+</script>
+</body>
+</html>

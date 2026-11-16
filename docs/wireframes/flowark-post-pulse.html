@@ -418,6 +418,7 @@ tr.click { cursor: pointer; } tr.click:hover > td { background: var(--surface-al
   .heat-axis { width: 140px; }
 }
 .cols > * { min-width: 0; }
+.card.stack > .inline-check { display: flex; }
 
 .grp > td { background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--fg-secondary); padding: 6px 10px; }
 .dash-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -473,7 +474,7 @@ h2.sec { font-size: 15px; margin: 22px 0 4px; }
       <p class="muted small" style="margin:0 0 8px">Red and amber come from the thresholds and alert states already set in your tools. Shared dashboards (for example one SLO dashboard for all APIs) are read per service.</p>
       <div class="row" style="margin-bottom:8px"><span class="small muted">Group by</span><button class="small primary">Platform</button><button class="small" data-toast="Same rows grouped by workflow.">Workflow</button><span class="dr-sp"></span><label class="inline-check"><input type="checkbox"> Only red and amber</label></div>
       <div class="card" style="padding:0"><table class="dr-res" id="health-table"></table></div>
-      <div class="rules"><b>Read-only</b><span>Flowark runs log searches and reads dashboard panels with the read-only access set in Agents &amp; Connectors. It never changes a dashboard or an alert, never sets thresholds of its own and never sends test traffic.</span></div>
+      <div class="rules"><b>Read-only</b><span>Flowark runs log searches and reads dashboard panels with the read-only access set in Settings → Connectors. It never changes a dashboard or an alert, never sets thresholds of its own and never sends test traffic.</span></div>
     </section>
 
     <!-- ============ 2. COVERAGE ============ -->
@@ -539,12 +540,12 @@ h2.sec { font-size: 15px; margin: 22px 0 4px; }
       <div class="alert warn"><b>Datadog dashboards were last read 48 min ago</b> (rate limited). Their status is shown faded and is never shown as green. <button class="small" data-toast="Retrying.">Retry</button></div>
       <p class="state-title" style="margin-top:20px">Something cannot be read</p>
       <div class="card" style="padding:0"><table class="dr-res"><tbody>
-        <tr class="warnrow"><td><b>Place Order</b><div class="dr-sysmeta">message flow &middot; Kibana</div></td><td><span class="st unk"><i></i>Cannot check</span></td><td class="small">Kibana returned 403 for the log search of Kafka Order Events. The step is grey, not red: Flowark does not know whether messages flow. <button class="small" data-toast="Opens Agents &amp; Connectors → Kibana.">Fix access</button></td></tr>
+        <tr class="warnrow"><td><b>Place Order</b><div class="dr-sysmeta">message flow &middot; Kibana</div></td><td><span class="st unk"><i></i>Cannot check</span></td><td class="small">Kibana returned 403 for the log search of Kafka Order Events. The step is grey, not red: Flowark does not know whether messages flow. <button class="small" data-toast="Opens Settings → Connectors → Kibana.">Fix access</button></td></tr>
         <tr class="warnrow"><td><b>EKS cluster overview</b><div class="dr-sysmeta">dashboard &middot; Dynatrace</div></td><td><span class="st unk"><i></i>Cannot read</span></td><td class="small">403: the read-only token has no access to this dashboard.</td></tr>
         <tr><td><b>Nightly Settlement Report</b><div class="dr-sysmeta">message flow</div></td><td><span class="st unk"><i></i>Not expected now</span></td><td class="small">Runs at 02:00; outside its window no messages is normal.</td></tr>
       </tbody></table></div>
       <p class="state-title" style="margin-top:20px">Roles</p>
-      <div class="note">Everyone sees the health of the product and the suggestions. Systems restricted to a team show their status only, without counts or values.</div>
+      <div class="note">Every role sees the health of the product and the suggestions. Systems restricted to a team show their status only, without counts or values.</div>
     </section>
 
     <p class="mock-note">Static design page, built from the web app's stylesheet. Systems, platforms, icons and the two existing dashboards (JVM metrics, EKS cluster overview) come from the app mock; the other dashboards, counts and values are illustrative. How often Flow Pulse runs, business hours and who is told are in Settings → Flow Pulse.</p>
@@ -577,8 +578,8 @@ const APP = {"topo": "<svg width=\"1062\" height=\"296\" viewBox=\"0 0 1062 296\
   const SECTIONS = [
     ['Investigate', [['investigate', 'Investigate', 'flowark-post-investigate.html']]],
     ['Monitor', [['pulse', 'Flow Pulse', 'flowark-post-pulse.html', 'new']]],
-    ['Configure', [['setup', 'Setup', null], ['platforms', 'Platforms', null], ['systems', 'Systems', null], ['workflows', 'Workflows', null], ['attributes', 'Attributes & Tools', null], ['agents', 'Agents & Connectors', 'flowark-post-settings.html#agents', 'new'], ['settings', 'Settings', 'flowark-post-settings.html']]],
-    ['Account', [['organizations', 'Organizations', null], ['members', 'Members & roles', 'flowark-post-enterprise.html#roles', 'new'], ['audit', 'Audit log', 'flowark-post-enterprise.html#audit', 'new']]],
+    ['Configure', [['setup', 'Setup', null], ['platforms', 'Platforms', null], ['systems', 'Systems', null], ['workflows', 'Workflows', null], ['attributes', 'Attributes & Tools', null], ['settings', 'Settings', 'flowark-post-settings.html']]],
+    ['Account', [['organizations', 'Organizations', null], ['members', 'Sign-in & roles', 'flowark-post-enterprise.html#signin', 'new'], ['audit', 'Audit log', 'flowark-post-enterprise.html#audit', 'new']]],
   ];
   // shared status helpers (topology captured from the app mock is in APP when the page includes it)
   const LABEL = { ok: 'OK', warn: 'Degraded', err: 'Failed', unk: 'No data', run: 'Checking…', wait: 'Waiting' };
