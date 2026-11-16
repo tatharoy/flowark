@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark Next: Flow Pulse (design review)</title>
+<style>
+/*APP_STYLES*/
+/*POST_STYLES*/
+.grp > td { background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--fg-secondary); padding: 6px 10px; }
+.dash-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dash-name svg { width: 14px; height: 14px; flex: none; }
+.miss { color: var(--fg-tertiary); font-size: 12px; }
+.miss a { cursor: pointer; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.step-box { border: 1px solid var(--border); border-left: 3px solid var(--success); border-radius: var(--radius-sm); padding: 3px 8px; font-size: 12px; background: var(--surface); line-height: 1.35; }
+.step-box b { font-weight: 600; }
+.step-box .n { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--fg-secondary); }
+.step-box.err { border-left-color: var(--error); background: var(--error-light); } .step-box.err .n { color: var(--error); font-weight: 700; }
+.step-box.warn { border-left-color: var(--warning); } .step-box.unk { border-left-color: var(--fg-tertiary); border-left-style: dashed; }
+.chain .to { color: var(--fg-tertiary); font-size: 12px; }
+.sugg { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.sugg:last-child { border-bottom: none; }
+.sugg .t { font-weight: 600; }
+.sugg p { margin: 2px 0 0; font-size: 13px; color: var(--fg-secondary); }
+.sugg .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sev { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; text-align: center; }
+.sev.h { background: var(--error-light); color: var(--error); } .sev.m { background: var(--warning-light); color: var(--warning); } .sev.l { background: var(--surface-alt); color: var(--fg-secondary); }
+.cov td, .cov th { text-align: center; } .cov td:first-child, .cov th:first-child { text-align: left; }
+.cov .y { color: var(--success); font-weight: 700; } .cov .n { color: var(--error); font-weight: 700; cursor: pointer; } .cov .na { color: var(--fg-tertiary); } .cov .sh { color: var(--success); font-size: 11px; }
+h2.sec { font-size: 15px; margin: 22px 0 4px; }
+@media (max-width: 760px) { .sugg { grid-template-columns: 1fr; } .sugg .acts { justify-content: flex-start; } }
+</style>
+</head>
+<body data-active="pulse">
+<div class="shell">
+  <nav class="sidebar" id="nav" aria-label="Main"></nav>
+  <main class="main">
+    <div class="mock-ribbon">Design: post-MVP Flow Pulse &middot; static mock on demo data &middot; nothing is built</div>
+    <div class="review-banner" id="review"></div>
+
+    <!-- ============ 1. HEALTH OF THE PRODUCT ============ -->
+    <section class="panel" id="health" data-title="Health of the product">
+      <div class="page-head"><h1>Flow Pulse</h1><span class="spacer"></span>
+        <select style="width:auto"><option>Production</option><option>Staging</option></select>
+        <span class="st run" title="How often: Settings → Flow Pulse"><i></i>Checked 14:00-14:30 · next 15:00</span></div>
+      <div class="tabs"><button class="tab active" data-go="health">Health of the product</button><button class="tab" data-go="coverage">Coverage <span class="badge warn">7</span></button></div>
+      <p class="lead">On a schedule Flowark checks two things for the whole product, not for one identifier: are messages flowing through every workflow (success messages in the logs), and what do the dashboards your teams built say.</p>
+
+      <div class="answer">
+        <div class="meta"><span class="st err"><i></i>2 problems</span><span class="st warn"><i></i>1 warning</span><span class="st ok"><i></i>everything else OK</span><span>&middot; last 30 min &middot; business hours</span></div>
+        <h2 style="margin-top:8px">Nothing reached the warehouse for 30 minutes, and Payments DB is overloaded.</h2>
+        <p style="margin:0"><b>Place Order:</b> 342 orders were published to Kafka Order Events, but Warehouse Consumer logged no "Received order event" since 13:58. <b>Settle Payment:</b> 212 of 1,198 payments failed to save; the "Payments DB: CPU and connections" dashboard is red (CPU 97%, all connections in use). <a href="flowark-post-investigate.html#answer">Investigate this</a></p>
+      </div>
+
+      <h2 class="sec">Messages flowing, per workflow</h2>
+      <p class="muted small" style="margin:0 0 8px">Count of each step's success message in the logs in the last 30 minutes. A step with no messages during business hours is red: nothing is flowing in.</p>
+      <div class="card" style="padding:0"><table class="dr-res" id="flow-table"></table></div>
+
+      <h2 class="sec">What your dashboards say</h2>
+      <p class="muted small" style="margin:0 0 8px">Red and amber come from the thresholds and alert states already set in your tools. Shared dashboards (for example one SLO dashboard for all APIs) are read per service.</p>
+      <div class="row" style="margin-bottom:8px"><span class="small muted">Group by</span><button class="small primary">Platform</button><button class="small" data-toast="Same rows grouped by workflow.">Workflow</button><span class="dr-sp"></span><label class="inline-check"><input type="checkbox"> Only red and amber</label></div>
+      <div class="card" style="padding:0"><table class="dr-res" id="health-table"></table></div>
+      <div class="rules"><b>Read-only</b><span>Flowark runs log searches and reads dashboard panels with the read-only access set in Agents &amp; Connectors. It never changes a dashboard or an alert, never sets thresholds of its own and never sends test traffic.</span></div>
+    </section>
+
+    <!-- ============ 2. COVERAGE ============ -->
+    <section class="panel" id="coverage" data-title="Coverage (suggestions)">
+      <div class="page-head"><h1>Flow Pulse</h1><span class="spacer"></span></div>
+      <div class="tabs"><button class="tab" data-go="health">Health of the product</button><button class="tab active" data-go="coverage">Coverage <span class="badge warn">7</span></button></div>
+      <p class="lead">Gaps Flowark noticed while checking: things that would make problems visible sooner. They are suggestions for your teams; a suggestion goes away by itself once the dashboard, alert, link or success message exists.</p>
+      <div class="card" style="padding:0">
+        <div class="sugg"><span class="sev h">High</span><div><div class="t">Warehouse Consumer has no success message defined</div><p>Flowark cannot tell whether it receives orders, so Place Order's flow check stops at Kafka. Its logs contain "Received order event" 40 times an hour; that looks like the one to use.</p></div><div class="acts"><button class="small" data-toast="Opens Workflows → Place Order → Kafka Order Events → Warehouse Consumer (log hints).">Define it in the workflow</button></div></div>
+        <div class="sugg"><span class="sev h">High</span><div><div class="t">Kafka Order Events has no message-flow view</div><p>No dashboard shows messages in and out of <span class="mono">order-events</span> or the consumer lag, so a stuck consumer is found only through missing orders.</p></div><div class="acts"><button class="small" data-go="suggest">What it could show</button></div></div>
+        <div class="sugg"><span class="sev h">High</span><div><div class="t">Payment API is not on any SLO or SLA dashboard</div><p>The shared "API SLOs" dashboard covers 4 services, but not <span class="mono">payment-api</span>, the entry point of 3 workflows.</p></div><div class="acts"><button class="small" data-go="suggest">What it could show</button></div></div>
+        <div class="sugg"><span class="sev h">High</span><div><div class="t">Stripe API (external SaaS) has no health link</div><p>When Stripe has an outage nobody here sees it. Its public status page is <span class="mono">https://status.stripe.com</span>; add it to the system and Flowark reads it with every check.</p></div><div class="acts"><button class="small" data-toast="Opens Systems → Stripe API.">Add it to the system</button></div></div>
+        <div class="sugg"><span class="sev m">Medium</span><div><div class="t">Fraud Check Lambda has no alert on errors or throttles</div><p>No CloudWatch alarm or Datadog monitor covers it, so a spike shows only here.</p></div><div class="acts"></div></div>
+        <div class="sugg"><span class="sev l">Low</span><div><div class="t">The "Deadlocks" panel on Payments DB has had no data since 2 Nov</div><p>The metric may have been renamed in the last agent upgrade.</p></div><div class="acts"><button class="small" data-toast="Would open the dashboard in Datadog.">Open dashboard &#8599;</button></div></div>
+        <div class="sugg"><span class="sev l">Low</span><div><div class="t">Notification Service: the "Mail queue" dashboard link is broken (404)</div><p>The dashboard was deleted or moved.</p></div><div class="acts"><button class="small" data-toast="Opens Systems → Notification Service → Dashboards.">Fix the link</button></div></div>
+      </div>
+
+      <div class="card"><h2>Coverage by system</h2>
+        <p class="muted small">What each kind of system usually has. A shared dashboard counts when it covers the system (for example through a <span class="mono">service</span> variable).</p>
+        <div class="table-scroll"><table class="cov" id="cov"></table></div>
+      </div>
+    </section>
+
+    <!-- ============ 3. SUGGESTION DETAIL ============ -->
+    <section class="panel" id="suggest" data-title="One suggestion">
+      <div class="page-head"><h1>Flow Pulse</h1></div>
+      <div class="drawer-backdrop" data-go="coverage"></div>
+      <aside class="drawer stack">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Kafka Order Events has no message-flow view</h2><button class="icon-btn" data-go="coverage" title="Close">&#10005;</button></div>
+        <p class="muted small" style="margin:0">The topic <span class="mono">order-events</span> is in Place Order and Settle Payment. Today a stuck consumer is only noticed when orders go missing. Teams in this situation usually watch these signals; how and where to build them is up to your team.</p>
+        <table><thead><tr><th>Signal (SLI)</th><th>Why it helps</th><th>Often used objective</th></tr></thead><tbody>
+          <tr><td>Messages in per minute</td><td>Shows when producers stop.</td><td>not 0 for 10 min in business hours</td></tr>
+          <tr><td>Consumer lag per group</td><td>Shows a slow or stopped consumer before orders are late.</td><td>under 1,000 messages</td></tr>
+          <tr><td>Messages out per group</td><td>Confirms each consumer keeps up.</td><td>close to messages in</td></tr>
+          <tr><td>Dead-letter messages</td><td>Messages nobody could process.</td><td>0</td></tr>
+        </tbody></table>
+        <p class="small muted" style="margin:0">When a dashboard with these signals is linked to Kafka Order Events (or a shared Kafka dashboard covers the topic), this suggestion goes away and Flow Pulse starts reading it.</p>
+        <div class="row"><span class="dr-sp"></span><button data-go="coverage">Close</button></div>
+      </aside>
+    </section>
+
+    <!-- ============ 4. EMPTY ============ -->
+    <section class="panel" id="empty" data-title="Empty (nothing linked)">
+      <div class="page-head"><h1>Flow Pulse</h1></div>
+      <div class="card" style="max-width:820px"><h2 class="big">No dashboards linked yet</h2>
+        <p class="lead">Flowark looked at the dashboards in your tools (read-only list) and found 11 that match your platforms and systems by name, tags or queries. Link the right ones and Pulse starts reading them. Message-flow checks work already for the 9 steps that have a success message.</p>
+        <table><thead><tr><th></th><th>Dashboard</th><th>In</th><th>Looks like it belongs to</th></tr></thead><tbody>
+          <tr><td><input type="checkbox" checked></td><td>Payments DB: CPU and connections</td><td>Datadog</td><td>Payments DB <span class="muted small">(query on payments-db)</span></td></tr>
+          <tr><td><input type="checkbox" checked></td><td>API SLOs (all services)</td><td>Datadog</td><td>product, shared by 4 systems <span class="muted small">(variable service)</span></td></tr>
+          <tr><td><input type="checkbox" checked></td><td>JVM metrics</td><td>Grafana</td><td>Payment API <span class="muted small">(service=payment-api)</span></td></tr>
+          <tr><td><input type="checkbox" checked></td><td>EKS cluster overview</td><td>Dynatrace</td><td>platform AWS EKS cluster</td></tr>
+          <tr><td><input type="checkbox"></td><td>Orders API latency (old)</td><td>Grafana</td><td>Order API <span class="muted small">(not viewed for 8 months)</span></td></tr>
+        </tbody></table>
+        <div class="actions"><button data-toast="Opens Systems to link dashboards by hand.">Link by hand</button><button class="primary" data-go="health">Link 4 dashboards</button></div></div>
+    </section>
+
+    <!-- ============ 5. LOADING / ERRORS / ROLES ============ -->
+    <section class="panel" id="errors" data-title="Loading / errors / roles">
+      <div class="page-head"><h1>Flow Pulse</h1></div>
+      <p class="state-title">Loading</p>
+      <div class="card stack"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></div>
+      <p class="state-title" style="margin-top:20px">Out of date</p>
+      <div class="alert warn"><b>Datadog dashboards were last read 48 min ago</b> (rate limited). Their status is shown faded and is never shown as green. <button class="small" data-toast="Retrying.">Retry</button></div>
+      <p class="state-title" style="margin-top:20px">Something cannot be read</p>
+      <div class="card" style="padding:0"><table class="dr-res"><tbody>
+        <tr class="warnrow"><td><b>Place Order</b><div class="dr-sysmeta">message flow &middot; Kibana</div></td><td><span class="st unk"><i></i>Cannot check</span></td><td class="small">Kibana returned 403 for the log search of Kafka Order Events. The step is grey, not red: Flowark does not know whether messages flow. <button class="small" data-toast="Opens Agents &amp; Connectors → Kibana.">Fix access</button></td></tr>
+        <tr class="warnrow"><td><b>EKS cluster overview</b><div class="dr-sysmeta">dashboard &middot; Dynatrace</div></td><td><span class="st unk"><i></i>Cannot read</span></td><td class="small">403: the read-only token has no access to this dashboard.</td></tr>
+        <tr><td><b>Nightly Settlement Report</b><div class="dr-sysmeta">message flow</div></td><td><span class="st unk"><i></i>Not expected now</span></td><td class="small">Runs at 02:00; outside its window no messages is normal.</td></tr>
+      </tbody></table></div>
+      <p class="state-title" style="margin-top:20px">Roles</p>
+      <div class="note">Everyone sees the health of the product and the suggestions. Systems restricted to a team show their status only, without counts or values.</div>
+    </section>
+
+    <p class="mock-note">Static design page, built from the web app's stylesheet. Systems, platforms, icons and the two existing dashboards (JVM metrics, EKS cluster overview) come from the app mock; the other dashboards, counts and values are illustrative. How often Flow Pulse runs, business hours and who is told are in Settings → Flow Pulse.</p>
+  </main>
+</div>
+<script>
+/*APP_CAPTURE*/
+/*POST_SCRIPT*/
+(function () {
+  const R = FW.rows();
+  const tmp = document.createElement('div');
+  tmp.innerHTML = APP.rows.map(r => r.logs + r.health + r.dash).join('') + APP.dashCard;
+  const ICON = {};
+  tmp.querySelectorAll('a.dr-lk').forEach(a => { const t = a.textContent; const s = a.querySelector('svg');
+    for (const k of ['Datadog', 'Splunk', 'CloudWatch', 'Kibana']) if (t.includes(k) && !ICON[k]) ICON[k] = s.outerHTML; });
+  ICON.Grafana = tmp.querySelector('a[href*="grafana"] svg').outerHTML;
+  ICON.Dynatrace = tmp.querySelector('a[href*="dynatrace"] svg').outerHTML;
+  const RAG = { ok: 'Green', warn: 'Amber', err: 'Red', unk: 'Broken link' };
+
+  // ---- message flow per workflow: [name, status, steps:[system, success message, count, st]]
+  const step = (sys, msg, n, st) => `<span class="step-box ${st || ''}" title="Success message: ${msg}"><b>${sys}</b><span class="n">${n}</span></span>`;
+  const to = '<span class="to">&rarr;</span>';
+  const FLOW = [
+    ['Place Order', 'err', 'Stopped at Warehouse Consumer', [step('Order API', 'Order accepted', '342'), step('Orders DB', 'order row written (APM)', '342'), step('Kafka Order Events', 'order.created published', '342'), step('Warehouse Consumer', 'Received order event', '0 since 13:58', 'err')], 'Splunk, Kibana, Datadog APM'],
+    ['Settle Payment', 'err', '212 failed at Payments DB', [step('API Gateway', 'POST /payments/settle 2xx', '1,204'), step('Payment API', 'Payment settled', '986 of 1,198', 'err'), step('Kafka Order Events', 'payments.settled published', '986'), step('Notification Service', 'Settlement mail sent', '980')], 'Datadog, Splunk, Kibana'],
+    ['Create Payment', 'warn', 'Slower, all flowing', [step('API Gateway', 'POST /payments 2xx', '2,410'), step('Payment API', 'Payment created', '2,402', 'warn'), step('Fraud Check Lambda', 'Fraud decision', '2,402')], 'Datadog, Splunk, CloudWatch'],
+    ['Refund Payment', 'ok', 'Flowing', [step('Payment API', 'Refund accepted', '41'), step('Stripe API', 'refund.created (webhook log)', '41')], 'Splunk'],
+    ['Payment History', 'ok', 'Flowing', [step('Payment API', 'History served', '5,120'), step('Redis Cache', 'cache hit ratio (APM)', '94%')], 'Splunk, Datadog APM'],
+    ['Nightly Settlement Report', 'unk', 'Not expected now (runs 02:00)', [step('Integration Hub', 'Report export started', '—', 'unk')], 'Internal Log Portal'],
+  ];
+  document.getElementById('flow-table').innerHTML = '<thead><tr><th>Workflow</th><th>Status</th><th>Success messages, last 30 min</th><th>From</th></tr></thead><tbody>' +
+    FLOW.map(([n, s, l, steps, src]) => `<tr class="${s === 'err' ? 'bad' : s === 'warn' ? 'warnrow' : ''}"><td><b>${n}</b></td><td>${FW.st(s, l)}</td><td><div class="chain">${steps.join(to)}</div></td><td class="small muted">${src}</td></tr>`).join('') + '</tbody>';
+
+  // ---- dashboards
+  const dn = (tool, name, shared) => `<span class="dash-name">${ICON[tool] || ''}${name}</span><div class="dr-sysmeta">${tool}${shared ? ' &middot; shared, read for this service' : ''}</div>`;
+  const open = tool => `<a class="dr-lk" data-toast="Would open the dashboard in ${tool}.">Open &#8599;</a>`;
+  const miss = what => `<span class="miss">No dashboard. <a data-go="coverage">${what}</a></span>`;
+  const H = [
+    ['Product (shared)', null, [['Datadog', 'API SLOs (all services)', 'warn', 'api-gateway: 99.4% this month, error budget 12% left. Other 3 services within SLO.']]],
+    ['AWS EKS cluster', null, [['Dynatrace', 'EKS cluster overview', 'ok', 'Nodes 12/12 ready, CPU 54%, no pods restarting.']]],
+    [null, '3', [['Grafana', 'JVM metrics', 'err', '38 threads blocked waiting for DB connections; heap normal. Since 13:57.'], ['Datadog', 'API SLOs (all services)', 'unk', 'payment-api is not on this dashboard.', true]]],
+    [null, '2', [['Datadog', 'API SLOs (all services)', 'warn', 'Availability 99.4% (objective 99.9%), 5xx at 6% since 13:57.', true]]],
+    [null, '12', [['Grafana', 'Mail queue', 'unk', 'Link broken (404).']]],
+    ['AWS Lambda', null, [['CloudWatch', 'Lambda account overview', 'ok', 'Concurrency 18%, no throttles.']]],
+    [null, '4', [['CloudWatch', 'Fraud Check: invocations', 'ok', 'p95 240 ms, errors 0.']], 'No alert on errors'],
+    ['AWS data services', null, []],
+    [null, '5', [['Datadog', 'Payments DB: CPU and connections', 'err', 'CPU 97% (alert at 80%), connections 200/200, one query 92% of load.']]],
+    ['AWS MSK', null, [['Datadog', 'MSK broker health', 'ok', 'Brokers 3/3, disk 41%.']]],
+    [null, '7', []],
+    ['External', null, []],
+    [null, 'stripe', []],
+  ];
+  let h = '<thead><tr><th>System</th><th>Dashboard</th><th>Status</th><th>What it says</th><th></th></tr></thead><tbody>';
+  for (const [plat, sys, dashes, note] of H) {
+    if (plat) { h += `<tr class="grp"><td colspan="5">${plat}${dashes.length ? '' : ' <span class="miss">&middot; no platform dashboard</span>'}</td></tr>`;
+      dashes.forEach(([t, n, s, w]) => { h += `<tr class="${s === 'warn' ? 'warnrow' : ''}"><td class="muted small">${plat.startsWith('Product') ? 'all APIs' : 'platform'}</td><td>${dn(t, n)}</td><td>${FW.st(s, RAG[s])}</td><td class="small">${w}</td><td>${open(t)}</td></tr>`; }); continue; }
+    const sysCell = sys === 'stripe' ? '<div class="dr-sysname"><span>Stripe API<div class="dr-sysmeta">application · external SaaS</div></span></div>' : FW.sysName(R[sys]);
+    if (!dashes.length) { h += `<tr><td class="keep">${sysCell}</td><td colspan="4">${miss(sys === 'stripe' ? 'No status page link: see suggestion' : sys === '7' ? 'No message-flow view: see suggestion' : 'See suggestions')}</td></tr>`; continue; }
+    dashes.forEach(([t, n, s, w, shared], i) => {
+      const label = s === 'unk' && shared ? 'Not covered' : RAG[s];
+      h += `<tr class="${s === 'err' ? 'bad' : s === 'warn' ? 'warnrow' : ''}"><td class="keep">${i ? '' : sysCell}</td><td>${dn(t, n, shared)}</td><td>${FW.st(s, label)}</td><td class="small">${w}${note ? `<div class="miss" style="margin-top:2px"><a data-go="coverage">${note}</a></div>` : ''}</td><td>${open(t)}</td></tr>`; });
+  }
+  h += '<tr><td colspan="5" class="dr-miss">+ 8 more systems in other workflows (Order API, Orders DB, Redis Cache, Warehouse Consumer…): 4 green, 4 without a dashboard. <button class="link small" data-toast="Shown.">Show</button></td></tr>';
+  document.getElementById('health-table').innerHTML = h + '</tbody>';
+
+  // ---- coverage grid
+  const Y = '<span class="y">&#10003;</span>', SH = '<span class="sh">&#10003; shared</span>', N = '<span class="n" data-go="coverage" title="See the suggestion">&#10007;</span>', NA = '<span class="na">n/a</span>';
+  const C = [
+    ['API Gateway', Y, Y, SH, NA, SH, Y, NA], ['Payment API', Y, Y, Y, NA, N, Y, NA], ['Fraud Check Lambda', Y, Y, Y, NA, NA, N, NA],
+    ['Payments DB', NA, Y, Y, NA, NA, Y, NA], ['Kafka Order Events', Y, Y, Y, N, NA, N, NA], ['Warehouse Consumer', Y, N, N, NA, NA, N, NA],
+    ['Notification Service', Y, Y, N, NA, NA, N, NA], ['Stripe API (external)', NA, Y, NA, NA, NA, NA, N],
+  ];
+  document.getElementById('cov').innerHTML = '<thead><tr><th>System</th><th>Logs</th><th>Success message</th><th>Health dashboard</th><th>Message flow</th><th>SLO / SLA</th><th>Alerts</th><th>Status link</th></tr></thead><tbody>' +
+    C.map(r => `<tr><td><b>${r[0]}</b></td>${r.slice(1).map(c => `<td>${c}</td>`).join('')}</tr>`).join('') + '</tbody>';
+})();
+</script>
+</body>
+</html>
