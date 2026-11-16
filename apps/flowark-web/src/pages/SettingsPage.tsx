@@ -1,12 +1,23 @@
 import { useState } from 'react';
 import { useEnvironments, useEssentialSettings, useOrganizations, useSaveEssentialSettings, useTools, useUpdateProduct } from '../api/hooks';
 import type { InvestigationMode } from '../api/types';
+import { Suspense, lazy } from 'react';
+import { POST_MVP } from '../design/mode';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { RowActions } from '../components/ui';
 import { useProduct } from '../product';
 
-type Section = 'product' | 'teams';
+type Section = 'product' | 'teams' | 'pulse' | 'connectors' | 'pii' | 'ai' | 'deployment';
+
+// Post-MVP mock only (mock-post build): the greyed sections become real screens, API Keys goes away, Flow Pulse is new.
+const PostSettingsSection = lazy(() => import('../post/SettingsPost').then((m) => ({ default: m.PostSettingsSection })));
+const POST_NAV: Array<{ group: string; items: Array<{ id: string; label: string; mvp: boolean }> }> = [
+  { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
+  { group: 'Monitoring', items: [{ id: 'pulse', label: 'Flow Pulse', mvp: true }] },
+  { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: true }, { id: 'pii', label: 'PII Masking', mvp: true }] },
+  { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: true }, { id: 'deployment', label: 'Deployment', mvp: true }] },
+];
 
 const NAV: Array<{ group: string; items: Array<{ id: string; label: string; mvp: boolean }> }> = [
   { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
@@ -133,7 +144,7 @@ export function SettingsPage() {
       <PageHead title="Settings" />
       <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 24 }}>
         <nav aria-label="Settings sections">
-          {NAV.map((g) => (
+          {(POST_MVP ? POST_NAV : NAV).map((g) => (
             <div key={g.group}>
               <div className="nav-section" style={{ padding: '12px 8px 4px' }}>{g.group}</div>
               {g.items.map((i) => (
@@ -154,6 +165,7 @@ export function SettingsPage() {
         <div>
           {section === 'product' && <ProductSection key={productId} />}
           {section === 'teams' && <TeamsSection key={productId} />}
+          {POST_MVP && section !== 'product' && section !== 'teams' && <Suspense fallback={null}><PostSettingsSection section={section} /></Suspense>}
         </div>
       </div>
     </div>

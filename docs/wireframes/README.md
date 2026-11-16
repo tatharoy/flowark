@@ -5,6 +5,7 @@
 | `flowark-app-mock.html` | **The app mock**: the real web app on recorded demo data, every screen clickable, no backend needed. Designed but not yet built screens (Attributes & Tools, Investigate results as Logs · Health · Trace) are included and marked **Design**. | `cd apps/flowark-web && npm run build:mock` |
 | `flowark-attributes-v4.html` | The Attributes & Tools design page on its own (also shown inside the app mock). | `python docs/wireframes/src/build-mocks.py` |
 | `flowark-attributes-api.html` | The Attributes & Tools API, shown like Swagger UI, with request and response examples. | `python docs/wireframes/src/build-mocks.py` |
+| `flowark-app-mock-post-mvp-ui.html` | **Post-MVP app mock**: the app mock plus the next-level screens (ask in plain words, Flow Pulse, new Settings sections, sign-in and roles, audit log) on demo data; a role picker in the ribbon shows permission states. No backend exists for them yet. | `cd apps/flowark-web && npm run build:mock-post` |
 | `flowark-post-index.html` | **Post-MVP design** (not built): index of the pages below, with open questions. Notes in `docs/design/post-mvp-ui.md`. | `python docs/wireframes/src/build-mocks.py` |
 | `flowark-post-investigate.html` | Investigate in plain words: status, error and cause per system, links kept. | same |
 | `flowark-post-pulse.html` | Flow Pulse: messages flowing per workflow, what the dashboards say, coverage suggestions. | same |

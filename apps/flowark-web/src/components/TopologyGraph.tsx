@@ -170,10 +170,14 @@ interface Tip { x: number; y: number; content: ReactNode }
  * Read-only workflow diagram: icon and name per system, arrows with protocol and endpoint. Everything else from the
  * workflow JSON appears in a hover card. Wide flows scroll horizontally inside the container.
  */
-export function TopologyGraph({ view, systems = {}, connections = [] }: {
+const STATUS_COLOR = { ok: 'var(--success)', warn: 'var(--warning)', err: 'var(--error)', unk: 'var(--fg-tertiary)' } as const;
+
+export function TopologyGraph({ view, systems = {}, connections = [], status }: {
   view: TopologyView;
   systems?: SystemInfos;
   connections?: ConnectionDto[];
+  /** Post-MVP: a health status per system id, drawn as the node's border colour and a dot. */
+  status?: Record<number, 'ok' | 'warn' | 'err' | 'unk'>;
   /** @deprecated kept so older callers still compile; subtitles are no longer drawn */
   notes?: NodeNotes;
 }) {
@@ -280,8 +284,9 @@ export function TopologyGraph({ view, systems = {}, connections = [] }: {
                 <g key={n.systemId} transform={`translate(${n.x},${n.y})`} data-node={n.systemId} style={{ cursor: hidden ? 'pointer' : 'help' }}
                   onClick={() => hidden > 0 && toggle(n.systemId)}
                   onMouseMove={(ev) => show(ev, <NodeDetails id={n.systemId} name={n.name} type={n.type} entry={n.entryPoint} info={info} />)}>
-                  <rect width={NODE_W} height={n.h} rx="8" fill="var(--surface)" stroke={colorOf(n.type)} strokeWidth={n.entryPoint ? 3 : 2}
-                    strokeDasharray={n.deployed === false ? '5 4' : undefined} opacity={n.deployed === false ? 0.55 : 1} data-deployed={n.deployed === false ? 'false' : undefined} />
+                  <rect width={NODE_W} height={n.h} rx="8" fill={status?.[n.systemId] === 'err' ? 'var(--error-light)' : 'var(--surface)'} stroke={status?.[n.systemId] ? STATUS_COLOR[status[n.systemId]] : colorOf(n.type)} strokeWidth={status?.[n.systemId] === 'err' || n.entryPoint ? 3 : 2}
+                    strokeDasharray={n.deployed === false || status?.[n.systemId] === 'unk' ? '5 4' : undefined} opacity={n.deployed === false ? 0.55 : 1} data-deployed={n.deployed === false ? 'false' : undefined} />
+                  {status?.[n.systemId] && <circle cx={NODE_W - 4} cy={4} r={6} fill={STATUS_COLOR[status[n.systemId]]} stroke="var(--surface)" strokeWidth={2} data-status={status[n.systemId]} />}
                   <Icon icon={icon} size={24} x={11} y={Math.min(11, n.h / 2 - 12)} />
                   <text x={44} y={Math.min(NODE_H / 2 + (n.deployed === false ? 0 : 4), n.h / 2 + (n.deployed === false ? 0 : 4))} fontSize="12" fontWeight="600" fill="var(--fg)">{name}</text>
                   {n.deployed === false && <text x={44} y={Math.min(NODE_H / 2 + 12, n.h / 2 + 12)} fontSize="9.5" fill="var(--warning)">not deployed here</text>}

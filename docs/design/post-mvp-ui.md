@@ -46,4 +46,4 @@ of this is built.
 6. **Flowark's own user list** stores password hashes. Acceptable next to the "no stored secrets" rule, or only LDAP / sign-in proxy for username and password?
 7. **AI cost.** Taken from the AI gateway's response, or computed by Flowark from a price list per model?
 8. **Who sees the usage per investigation** (Flowark Admins only, or Product Admins for their product).
-9. **Bringing it into the app mock.** Merging these pages into `flowark-app-mock.html` means changing `apps/flowark-web`; to be done only on a go-ahead.
+9. **Backend.** None yet: `flowark-app-mock-post-mvp-ui.html` (built with `npm run build:mock-post`) shows the screens on demo data. Its answers, statuses and audit entries are canned; the backend design comes next and will differ from today's API.

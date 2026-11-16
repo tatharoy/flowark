@@ -66,6 +66,20 @@ so the mock always matches the app. Share or open it with no backend.
   `npm run record:mock -- http://localhost:8080` (writes `src/mock/recorded.json`), then `npm run build:mock`.
 - `npm run build:mock` also regenerates the static design pages via `docs/wireframes/src/build-mocks.py`.
 
+## Post-MVP mock (`npm run build:mock-post`)
+
+`docs/wireframes/flowark-app-mock-post-mvp-ui.html`: the same app plus the designed next-level screens, on demo data. **No backend exists for
+these screens yet**: it is a design mock, not an implementation, and its API will differ from the current one.
+
+- `vite build --mode mock-post` sets `POST_MVP` (`src/design/mode.ts`, `MOCK` is true too). Everything new is under `src/post/` and loaded
+  lazily behind `POST_MVP`, so the MVP app and `npm run build:mock` behave as before. Hooks into existing files are small and
+  optional: the Ask panel on `InvestigatePage`, the extra Settings sections, the Monitor and Account menu entries, three routes
+  (`/pulse`, `/access`, `/audit`) and, in the Investigate results, an optional `findings` prop (a Status column and a coloured topology).
+- Screens: Investigate in plain words (`AskPanel`: canned answers, real topology and links), Flow Pulse, Settings (Flow Pulse, Connectors,
+  PII masking, AI model with usage, Deployment), Sign-in & roles, Audit log (configuration changes only). The ribbon's "Demo as" and
+  "Sign-in" pickers switch the role (Flowark Admin, Product Admin, Product Investigator) and the sign-in state to show permission states.
+- Design notes: `docs/design/post-mvp-ui.md`; static design pages with every state: `docs/wireframes/flowark-post-index.html`.
+
 ## Integration and end-to-end tests
 
 - `src/integration/*.test.tsx`: the whole app (`App`) against a fake backend that answers from `src/mock/recorded.json` (real API

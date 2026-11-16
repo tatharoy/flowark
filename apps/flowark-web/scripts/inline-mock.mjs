@@ -3,8 +3,11 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dist = new URL('../dist-mock/', import.meta.url);
-const target = new URL('../../../docs/wireframes/flowark-app-mock.html', import.meta.url);
+// `node scripts/inline-mock.mjs post` inlines the post-MVP mock build instead of the MVP one.
+const post = process.argv[2] === 'post';
+const dist = new URL(post ? '../dist-mock-post/' : '../dist-mock/', import.meta.url);
+const targetName = post ? 'flowark-app-mock-post-mvp-ui.html' : 'flowark-app-mock.html';
+const target = new URL(`../../../docs/wireframes/${targetName}`, import.meta.url);
 let html = readFileSync(new URL('index.html', dist), 'utf8');
 const assets = readdirSync(new URL('assets/', dist));
 
@@ -17,7 +20,7 @@ for (const name of assets.filter((a) => a.endsWith('.js'))) {
     .replace(/<\/script/gi, '<\\/script');
   html = html.replace(new RegExp(`<script([^>]*)src="[^"]*${name}"[^>]*></script>`), (_, attrs) => `<script${attrs.replace(/\s*crossorigin/, '')}>${js}</script>`);
 }
-html = html.replace('<title>', '<title>Mock · ').replace('</head>', '<meta name="description" content="Flowark app mock: the real web app on recorded demo data, plus designed screens marked Design."></head>');
+html = html.replace('<title>', post ? '<title>Next mock · ' : '<title>Mock · ').replace('</head>', '<meta name="description" content="Flowark app mock: the real web app on recorded demo data, plus designed screens marked Design."></head>');
 if (/src="[^"]*assets\//.test(html)) throw new Error('an asset was not inlined');
 writeFileSync(target, html);
-console.log(`wrote docs/wireframes/flowark-app-mock.html (${Math.round(html.length / 1024)} KB)`);
+console.log(`wrote docs/wireframes/${targetName} (${Math.round(html.length / 1024)} KB)`);

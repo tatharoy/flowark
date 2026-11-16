@@ -51,3 +51,4 @@ flowark-data/
 *.db
 *.mv.db
 dist-mock/
+dist-mock-post/

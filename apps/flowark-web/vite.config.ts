@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   // The mock build becomes one HTML file (scripts/inline-mock.mjs): relative paths, a single script, no split chunks.
-  ...(mode === 'mock' ? { base: './', build: { rollupOptions: { output: { inlineDynamicImports: true } }, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 2000 } } : {}),
+  ...(mode === 'mock' || mode === 'mock-post' ? { base: './', build: { cssCodeSplit: false, rollupOptions: { output: { inlineDynamicImports: true } }, assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 2000 } } : {}),
   server: {
     port: 5173,
     proxy: {

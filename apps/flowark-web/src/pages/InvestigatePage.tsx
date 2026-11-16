@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
+import { POST_MVP } from '../design/mode';
 import { useEnvironments, useInvestigate, usePlatforms, useSystems, useWorkflows } from '../api/hooks';
 import type { AttributeRole, InvestigationRequest, InvestigationResult } from '../api/types';
 import { ErrorAlert, Field, PageHead } from '../components/common';
 import { useProduct } from '../product';
 import { InvestigationResults, type RequestView } from './investigate/InvestigationResults';
+
+// Post-MVP mock only (mock-post build): ask in plain words above the fields.
+const AskPanel = lazy(() => import('../post/AskPanel').then((m) => ({ default: m.AskPanel })));
 
 export const TIME_RANGES: Array<{ label: string; minutes: number }> = [
   { label: 'Last 30 min', minutes: 30 },
@@ -99,6 +103,7 @@ export function InvestigatePage() {
   return (
     <div>
       <PageHead title="Investigate" />
+      {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
         <p className="muted small" style={{ margin: 0 }}>
           Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never

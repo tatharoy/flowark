@@ -1,3 +1,4 @@
+import { Suspense, lazy, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useOrganizations, useProducts } from './api/hooks';
 import { NewProductPage } from './pages/NewProductPage';
@@ -11,7 +12,18 @@ import { SystemsPage } from './pages/SystemsPage';
 import { WorkflowsPage } from './pages/WorkflowsPage';
 import { ProductProvider, useProduct } from './product';
 import { AttributesPage } from './pages/AttributesPage';
-import { MOCK } from './design/mode';
+import { MOCK, POST_MVP } from './design/mode';
+
+// Post-MVP mock only: loaded lazily so the MVP app and its mock never include these screens.
+const PostFrame = lazy(() => import('./post/PostShell').then((m) => ({ default: m.PostFrame })));
+const PostMonitorNav = lazy(() => import('./post/PostShell').then((m) => ({ default: m.PostMonitorNav })));
+const PostAccountNav = lazy(() => import('./post/PostShell').then((m) => ({ default: m.PostAccountNav })));
+const PostRibbon = lazy(() => import('./post/PostShell').then((m) => ({ default: m.PostRibbon })));
+const PulsePage = lazy(() => import('./post/PulsePage').then((m) => ({ default: m.PulsePage })));
+const AccessPage = lazy(() => import('./post/AccessPage').then((m) => ({ default: m.AccessPage })));
+const LoginPreview = lazy(() => import('./post/AccessPage').then((m) => ({ default: m.LoginPreview })));
+const AuditPage = lazy(() => import('./post/AuditPage').then((m) => ({ default: m.AuditPage })));
+const later = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
 
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -25,6 +37,8 @@ const NAV_ICONS: Record<string, JSX.Element> = {
   workflows: <><circle cx="3" cy="8" r="2" {...P} /><circle cx="13" cy="4" r="2" {...P} /><circle cx="13" cy="12" r="2" {...P} /><path d="M5 7.5l6-3M5 8.5l6 3" {...P} strokeWidth={1.3} /></>,
   attributes: <><path d="M2 3h6l6 6-5 5-6-6V3z" {...P} /><circle cx="5.2" cy="6.2" r="1" fill="currentColor" /></>,
   settings: <><path d="M2 4h12M2 8h12M2 12h12" {...P} /><circle cx="5" cy="4" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="10" cy="8" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="7" cy="12" r="1.5" {...P} fill="var(--nav-bg)" /></>,
+  access: <><circle cx="6" cy="5" r="2.5" {...P} /><path d="M1.5 14c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4" {...P} /><path d="M11 3.5a2.2 2.2 0 010 4M12.5 10c1.4.5 2 1.6 2 3.5" {...P} /></>,
+  audit: <><path d="M3 1.5h7l3 3v10H3z" {...P} /><path d="M5.5 8h5M5.5 11h5M5.5 5h2" {...P} /></>,
   organizations: <><rect x="1" y="1" width="6" height="6" rx="1" {...P} /><circle cx="12" cy="4" r="3" {...P} /><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" {...P} /></>,
 };
 
@@ -39,7 +53,7 @@ function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Main">
       <div className="brand">
-        Flowark <small>MVP</small>
+        Flowark <small>{POST_MVP ? 'Next' : 'MVP'}</small>
       </div>
       <div className="product-picker">
         <select aria-label="Product" value={product.id} onChange={(e) => select(Number(e.target.value))}>
@@ -59,9 +73,13 @@ function Sidebar() {
       </div>
       <div className="nav-section">Investigate</div>
       <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
-      <div className="nav-section">Monitor</div>
-      <span className="nav-link disabled"><NavIcon name="dashboard" />Dashboard</span>
-      <span className="nav-link disabled"><NavIcon name="pulse" />Flow Pulse</span>
+      {POST_MVP ? later(<PostMonitorNav icon={(n) => <NavIcon name={n} />} link={link} />) : (
+        <>
+          <div className="nav-section">Monitor</div>
+          <span className="nav-link disabled"><NavIcon name="dashboard" />Dashboard</span>
+          <span className="nav-link disabled"><NavIcon name="pulse" />Flow Pulse</span>
+        </>
+      )}
       <div className="nav-section">Configure</div>
       <NavLink to="/setup" className={link}><NavIcon name="setup" />Setup</NavLink>
       <NavLink to="/platforms" className={link}><NavIcon name="platforms" />Platforms</NavLink>
@@ -71,6 +89,7 @@ function Sidebar() {
       <NavLink to="/settings" className={link}><NavIcon name="settings" />Settings</NavLink>
       <div className="nav-section">Account</div>
       <NavLink to="/organizations" className={link}><NavIcon name="organizations" />Organizations</NavLink>
+      {POST_MVP && later(<PostAccountNav icon={(n) => <NavIcon name={n} />} link={link} />)}
     </nav>
   );
 }
@@ -99,12 +118,13 @@ export function App() {
 function AppBody() {
   const products = useProducts();
   if (products.data && products.data.length === 0) return <BootstrapShell />;
-  return (
+  const frame = (children: ReactNode) => (POST_MVP ? later(<PostFrame>{children}</PostFrame>) : children);
+  return frame(
     <ProductProvider>
       <div className="shell">
         <Sidebar />
         <main className="main">
-          {MOCK && <div className="mock-ribbon">Mock of the Flowark app · demo data in your browser · changes are not saved</div>}
+          {MOCK && (POST_MVP ? later(<PostRibbon />) : <div className="mock-ribbon">Mock of the Flowark app · demo data in your browser · changes are not saved</div>)}
           <Routes>
             <Route path="/" element={<Navigate to="/investigate" replace />} />
             <Route path="/investigate" element={<InvestigatePage />} />
@@ -115,11 +135,15 @@ function AppBody() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/attributes" element={<AttributesPage />} />
             <Route path="/organizations" element={<OrganizationsPage />} />
+            {POST_MVP && <Route path="/pulse" element={later(<PulsePage />)} />}
+            {POST_MVP && <Route path="/access" element={later(<AccessPage />)} />}
+            {POST_MVP && <Route path="/audit" element={later(<AuditPage />)} />}
+            {POST_MVP && <Route path="/login" element={later(<LoginPreview />)} />}
             <Route path="/products/new" element={<NewProductPage />} />
             <Route path="*" element={<Navigate to="/investigate" replace />} />
           </Routes>
         </main>
       </div>
-    </ProductProvider>
+    </ProductProvider>,
   );
 }
