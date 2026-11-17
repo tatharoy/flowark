@@ -13,6 +13,15 @@
             "mainClass": "com.flowark.api.FlowarkApiApplication",
             "projectName": "flowark-api-service",
             "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "$Auto",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main"
+            ],
             "name": "Flowark API (H2 in memory)"
         },
         {
@@ -21,6 +30,15 @@
             "mainClass": "com.flowark.api.FlowarkApiApplication",
             "projectName": "flowark-api-service",
             "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "$Auto",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main"
+            ],
             "name": "Flowark API (SQLite)",
             "args": "--spring.profiles.active=sqlite"
         },
@@ -30,6 +48,15 @@
             "mainClass": "com.flowark.api.FlowarkApiApplication",
             "projectName": "flowark-api-service",
             "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "$Auto",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main"
+            ],
             "name": "Flowark API (H2 file)",
             "args": "--spring.profiles.active=h2-file"
         },
