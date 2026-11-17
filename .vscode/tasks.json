@@ -2,17 +2,21 @@
     "version": "2.0.0",
     "tasks": [
         {
-            // The product definition schema lives in docs/schema and is copied into the model jar by Gradle's
-            // processResources. VS Code's Java launcher does not run Gradle, so a fresh clone (no build/ folder)
-            // fails with "could not load schema/product-definition-v1.schema.json" without this.
-            "label": "gradle: prepare model resources",
+            // VS Code's Java launcher does not run Gradle, it only uses whatever is already in each module's build/ folder.
+            // On a fresh clone that means missing classes (NoClassDefFoundError com.flowark.linking.DialectRegistry)
+            // and missing resources (schema/product-definition-v1.schema.json, copied from docs/schema into the model).
+            // This builds classes + resources of every module the API needs, like ./gradlew bootRun does.
+            "label": "gradle: build modules for launch",
             "type": "shell",
             "command": "${workspaceFolder}/gradlew",
             "windows": {
                 "command": "${workspaceFolder}\\gradlew.bat"
             },
             "args": [
-                ":apps:flowark-model:processResources",
+                ":apps:flowark-model:classes",
+                ":apps:flowark-linking:classes",
+                ":apps:flowark-dialects:classes",
+                ":apps:flowark-api-service:classes",
                 "--console=plain"
             ],
             "options": {
