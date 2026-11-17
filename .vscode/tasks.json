@@ -1,0 +1,29 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // The product definition schema lives in docs/schema and is copied into the model jar by Gradle's
+            // processResources. VS Code's Java launcher does not run Gradle, so a fresh clone (no build/ folder)
+            // fails with "could not load schema/product-definition-v1.schema.json" without this.
+            "label": "gradle: prepare model resources",
+            "type": "shell",
+            "command": "${workspaceFolder}/gradlew",
+            "windows": {
+                "command": "${workspaceFolder}\\gradlew.bat"
+            },
+            "args": [
+                ":apps:flowark-model:processResources",
+                "--console=plain"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared",
+                "clear": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
