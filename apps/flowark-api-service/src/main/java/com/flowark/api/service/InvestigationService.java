@@ -434,15 +434,16 @@ public class InvestigationService {
             if (kinds.contains(LinkKind.LOG_SEARCH) && !entry.groups.isEmpty()) {
                 Built built = builder.build(BuildRequest.builder(LinkKind.LOG_SEARCH).vendor(entry.tool.getVendor())
                         .toolPattern(entry.tool.getSearchUrlTemplate()).address(entry.address).groups(entry.groups)
-                        .identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly()).window(ctx.from(), ctx.to())
-                        .region(ctx.requestedRegion()).environment(ctx.env().getName())
+                        .services(List.copyOf(entry.services)).identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly())
+                        .window(ctx.from(), ctx.to()).region(ctx.requestedRegion()).environment(ctx.env().getName())
                         .variables(json.read(entry.tool.getVariables(), STRING_MAP)).excluded(ctx.excluded()).build());
                 out.add(workflowLink(entry.tool, LinkKind.LOG_SEARCH, entry.address, built, entry.systemIds, List.of()));
             }
             if (kinds.contains(LinkKind.PROBLEMS)) {
                 Built built = builder.build(BuildRequest.builder(LinkKind.PROBLEMS).vendor(entry.tool.getVendor())
                         .address(entry.address).services(List.copyOf(entry.services)).window(ctx.from(), ctx.to())
-                        .environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                        .environment(ctx.env().getName()).variables(json.read(entry.tool.getVariables(), STRING_MAP))
+                        .excluded(ctx.excluded()).build());
                 out.add(workflowLink(entry.tool, LinkKind.PROBLEMS, entry.address, built, entry.systemIds,
                         List.copyOf(entry.services)));
             }
@@ -450,9 +451,16 @@ public class InvestigationService {
         for (Tool tool : ctx.tools().values()) {
             if (kindsOf(tool).contains(LinkKind.TRACE)) {
                 Optional<String> address = baseUrl(tool, ctx.env());
+                RegionChoice choice = resolver.region(ctx.env(), null, ctx.requestedRegion());
+                Resolved resolved = resolver.resolve(tool, new Scope(ctx.product(), ctx.env(), null, null, ctx.workflow()),
+                        choice.region(), choice.warnings());
+                ToolWide covered = wide.get(tool.getId());
+                List<String> services = covered == null ? List.of() : List.copyOf(covered.services);
                 Built built = builder.build(BuildRequest.builder(LinkKind.TRACE).vendor(tool.getVendor())
-                        .address(address.orElse(null)).identifier(ctx.identifier()).window(ctx.from(), ctx.to())
-                        .region(ctx.requestedRegion()).environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                        .address(address.orElse(null)).fields(fieldsOf(resolved)).services(services)
+                        .identifier(ctx.identifier())
+                        .window(ctx.from(), ctx.to()).region(ctx.requestedRegion()).environment(ctx.env().getName())
+                        .variables(json.read(tool.getVariables(), STRING_MAP)).excluded(ctx.excluded()).build());
                 out.add(workflowLink(tool, LinkKind.TRACE, address.orElse(null), built, Set.of(), List.of()));
             }
         }
@@ -509,9 +517,13 @@ public class InvestigationService {
         }
         for (Tool tool : traceTools) {
             String address = baseUrl(tool, ctx.env()).orElseThrow();
+            Resolved resolved = resolver.resolve(tool, new Scope(ctx.product(), ctx.env(), null, null, null),
+                    choice.region(), choice.warnings());
             Built built = builder.build(BuildRequest.builder(LinkKind.TRACE).vendor(tool.getVendor()).address(address)
-                    .identifier(ctx.identifier()).window(ctx.from(), ctx.to()).region(choice.region())
-                    .environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                    .fields(fieldsOf(resolved)).identifier(ctx.identifier()).window(ctx.from(), ctx.to())
+                    .region(choice.region())
+                    .environment(ctx.env().getName()).variables(json.read(tool.getVariables(), STRING_MAP))
+                    .excluded(ctx.excluded()).build());
             extra.add(workflowLink(tool, LinkKind.TRACE, address, built, Set.of(), List.of()));
         }
         InvestigationResult base = result(ctx, InvestigationResultMode.B, choice.region(), List.of(), aggregated, List.of(),

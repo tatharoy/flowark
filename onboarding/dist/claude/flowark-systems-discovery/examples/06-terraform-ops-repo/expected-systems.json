@@ -1,0 +1,49 @@
+[
+  {
+    "name": "PostgreSQL orders-db",
+    "description": "Amazon RDS PostgreSQL 15 instance used by the Orders product.",
+    "type": "database",
+    "platform": "AWS RDS eu-west-1",
+    "metadata": {
+      "owner": "@acme/orders-platform",
+      "kind": "postgresql",
+      "boundary": "internal",
+      "version": "15.6",
+      "awsResource": "aws_db_instance orders-db-{env}",
+      "endpoints": {
+        "dev": "orders-db.dev.acme.internal:5432",
+        "prod": "orders-db.prd.acme.internal:5432"
+      }
+    }
+  },
+  {
+    "name": "Kafka ord-msk",
+    "description": "Amazon MSK cluster (Kafka 3.6) of the Orders product.",
+    "type": "messaging",
+    "platform": "AWS MSK eu-west-1",
+    "metadata": {
+      "owner": "@acme/orders-platform",
+      "kind": "kafka",
+      "boundary": "internal",
+      "version": "3.6.0",
+      "awsResource": "aws_msk_cluster ord-msk-{env}",
+      "endpoints": {
+        "dev": "b-1.ord-msk-dev.k3x9q.c2.kafka.eu-west-1.amazonaws.com:9092,b-2.ord-msk-dev.k3x9q.c2.kafka.eu-west-1.amazonaws.com:9092",
+        "prod": "b-1.ord-msk-prd.p7m2w.c3.kafka.eu-west-1.amazonaws.com:9092,b-2.ord-msk-prd.p7m2w.c3.kafka.eu-west-1.amazonaws.com:9092"
+      }
+    }
+  },
+  {
+    "name": "S3 ord (eu-west-1)",
+    "description": "Amazon S3 in the Orders accounts.",
+    "type": "storage",
+    "platform": "AWS S3 eu-west-1",
+    "metadata": {
+      "owner": "@acme/orders-platform",
+      "kind": "s3",
+      "boundary": "internal",
+      "needsReview": true,
+      "endpoints": { "dev": "s3 eu-west-1 333333333333", "prod": "s3 eu-west-1 444444444444" }
+    }
+  }
+]

@@ -1,23 +1,20 @@
-node_modules
-npm-debug.log
-
-dist
-build
-coverage
-
+# Build context of the API image (the repository root). Keep it small: only sources are needed.
 .git
-.gitignore
-
-# Java / Maven / Gradle
-**/target/
-**/build/
-**/.gradle/
-
-# Python
-**/__pycache__/
-**/.venv/
-**/venv/
-
-# IDE
-.vscode
+.gradle
+.claude
 .idea
+.vscode
+.vite
+**/node_modules
+**/build
+**/target
+**/.gradle
+**/__pycache__
+**/.venv
+**/venv
+apps/flowark-web
+docs/wireframes
+docs/site
+flowark-data
+*.db
+*.log

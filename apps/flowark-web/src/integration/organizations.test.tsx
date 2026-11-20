@@ -29,8 +29,11 @@ describe('Organizations (integration)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
     await userEvent.click(screen.getByRole('button', { name: '+ Add environment' }));
     await userEvent.type(screen.getByLabelText('Name'), 'qa');
-    await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    expect(screen.queryByRole('button', { name: 'Save and close' })).not.toBeInTheDocument(); // one Save button, not two
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByText('qa')).toBeInTheDocument());
+    // saving closes the form, so the next environment starts from "+ Add environment"
+    expect(screen.queryByLabelText('Environment form')).not.toBeInTheDocument();
   });
 
   it('shouldCreateAProductFromTheNewProductPageNotFromTheOrganizationScreen', async () => {

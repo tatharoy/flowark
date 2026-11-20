@@ -1,0 +1,10 @@
+[
+  {
+    "id": "ntf-notifier event s3:ObjectCreated ntf-uploads",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "S3 event"
+    ]
+  }
+]

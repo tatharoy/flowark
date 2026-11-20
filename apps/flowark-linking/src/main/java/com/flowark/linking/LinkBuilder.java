@@ -112,7 +112,8 @@ public final class LinkBuilder {
             idField = identifierField(r, dialect);
             all.add(clause(spec, idField, r.identifier().value()));
         }
-        String query = queryText(r, spec, all, services);
+        String prefix = prefix(r, dialect, spec, filtersToken, idField, services);
+        String query = queryText(r, spec, prefix, all, services);
         Map<String, String> values = placeholders(r, dialect, spec, query, filtersToken, idField, services);
         UrlTemplate.Filled filled = UrlTemplate.fill(pattern, values, encoding);
         boolean carries = pattern.contains("{{query}}") || pattern.contains("{{filters}}") || pattern.contains("{{attr.");
@@ -120,13 +121,24 @@ public final class LinkBuilder {
         return new Built(filled.url(), query, filters, used, filled.unresolved(), null, null);
     }
 
-    private static String queryText(BuildRequest r, KindSpec spec, List<String> clauses, List<String> services) {
+    /** The dialect's query prefix; {@code {{placeholders}}} in it (a stream selector, say) are filled, unencoded. */
+    private String prefix(BuildRequest r, Dialect dialect, KindSpec spec, String filtersToken, String idField,
+                          List<String> services) {
+        if (!spec.queryPrefix().contains("{{")) {
+            return spec.queryPrefix();
+        }
+        Map<String, String> values = placeholders(r, dialect, spec, "", filtersToken, idField, services);
+        return UrlTemplate.fill(spec.queryPrefix(), values, UrlEncoding.NONE).url();
+    }
+
+    private static String queryText(BuildRequest r, KindSpec spec, String prefix, List<String> clauses,
+                                    List<String> services) {
         return switch (r.kind()) {
             case SERVICE -> services.isEmpty() ? null : "service " + services.get(0);
             case PROBLEMS -> services.isEmpty() ? null : "problems for " + String.join(", ", services);
             default -> {
                 String body = String.join(spec.join(), clauses);
-                yield body.isEmpty() ? spec.queryPrefix().trim() : spec.queryPrefix() + body;
+                yield body.isEmpty() ? (prefix + spec.querySuffix()).trim() : prefix + body + spec.querySuffix();
             }
         };
     }

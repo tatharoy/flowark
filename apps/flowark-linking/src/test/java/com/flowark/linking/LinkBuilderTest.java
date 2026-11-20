@@ -115,6 +115,58 @@ class LinkBuilderTest {
         assertThat(built.query()).isEqualTo("find i:'p' & [a:'1' | a:'2']");
     }
 
+    private BuildRequest.Builder prefixed() {
+        return BuildRequest.builder(LinkKind.LOG_SEARCH).vendor("prefixed").address("https://t.example.com").window(FROM, TO);
+    }
+
+    @Test
+    void shouldFillPlaceholdersInTheQueryPrefix() {
+        Built one = builder.build(prefixed().fields(List.of(f("service", "order-gateway", AttributeRole.SERVICE)))
+                .identifier(new Identifier(AttributeRole.CORRELATION_ID, "id-1")).build());
+        assertThat(one.query()).isEqualTo("{app=~\"order-gateway\"} |= \"id-1\"");
+
+        Built several = builder.build(prefixed().services(List.of("a", "b")).build());
+        assertThat(several.query()).isEqualTo("{app=~\"a|b\"}");
+    }
+
+    @Test
+    void shouldFallBackToTheDialectsDefaultVariablesAndLetTheToolOverrideThem() {
+        Built none = builder.build(prefixed().identifier(new Identifier(AttributeRole.OBJECT_ID, "x")).build());
+        assertThat(none.query()).isEqualTo("{app=~\".+\"} |= \"x\"");
+
+        Built renamed = builder.build(prefixed().variables(Map.of("label", "service")).build());
+        assertThat(renamed.query()).isEqualTo("{service=~\".+\"}");
+    }
+
+    @Test
+    void shouldKeepAttributesOutOfTheQueryWhenTheDialectNamesNoFieldRoles() {
+        Built built = builder.build(prefixed().fields(List.of(f("namespace", "prod", null),
+                f("service", "pay", AttributeRole.SERVICE))).build());
+        assertThat(built.query()).isEqualTo("{app=~\"pay\"}");
+        assertThat(built.filters()).isNull();
+    }
+
+    @Test
+    void shouldEscapeQuotesAndBackslashesOfTheIdentifierInTheQueryAndAgainstJsonInTheUrl() {
+        Built built = builder.build(prefixed().identifier(new Identifier(AttributeRole.CORRELATION_ID, "a\"b\\c")).build());
+        assertThat(built.query()).isEqualTo("{app=~\".+\"} |= \"a\\\"b\\\\c\"");
+        assertThat(built.url()).isEqualTo("https://t.example.com/x?j=%22"
+                + "%7Bapp%3D%7E%5C%22.%2B%5C%22%7D%20%7C%3D%20%5C%22a%5C%5C%5C%22b%5C%5C%5C%5Cc%5C%22%22");
+    }
+
+    @Test
+    void shouldWriteTheQuerySuffixAfterTheLastClause() {
+        BuildRequest.Builder braced = BuildRequest.builder(LinkKind.TRACE).vendor("braced").address("https://t.example.com")
+                .window(FROM, TO);
+        Built byCorrelation = builder.build(braced.identifier(new Identifier(AttributeRole.CORRELATION_ID, "c-1")).build());
+        assertThat(byCorrelation.query()).isEqualTo("{ span.correlationId = \"c-1\" }");
+        assertThat(byCorrelation.url()).isEqualTo("https://t.example.com/t?q=%7B%20span.correlationId%20%3D%20%22c-1%22%20%7D");
+
+        Built byObject = builder.build(BuildRequest.builder(LinkKind.TRACE).vendor("braced").address("https://t.example.com")
+                .identifier(new Identifier(AttributeRole.OBJECT_ID, "o-9")).build());
+        assertThat(byObject.query()).isEqualTo("{ span.objectId = \"o-9\" }");
+    }
+
     @Test
     void shouldPickAPinnedVersionAndAliases() {
         assertThat(builder.registry().find("dm").vendor()).isEqualTo("demo");

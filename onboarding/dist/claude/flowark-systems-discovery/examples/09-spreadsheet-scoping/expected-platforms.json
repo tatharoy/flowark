@@ -1,0 +1,35 @@
+[
+  {
+    "name": "OpenShift ocp-dc2",
+    "description": "On-prem OpenShift cluster ocp-dc2 in data centre DC2.",
+    "deploymentModel": "on-prem",
+    "type": "kubernetes",
+    "locations": [
+      {
+        "name": "dc2",
+        "label": "Data centre 2",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "openshift",
+      "apiServer": "https://api.ocp-dc2.acme-insurance.local:6443"
+    }
+  },
+  {
+    "name": "On-prem Oracle DC2",
+    "description": "Oracle databases hosted in data centre DC2.",
+    "deploymentModel": "on-prem",
+    "type": "relational_database",
+    "locations": [
+      {
+        "name": "dc2",
+        "label": "Data centre 2",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "oracle"
+    }
+  }
+]

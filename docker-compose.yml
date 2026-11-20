@@ -1,16 +1,148 @@
-version: "3.9"
+# Flowark on Docker, as one of two profiles (never both at once: both bind :8080 and :5173):
+#
+#   docker compose --profile sqlite up --build      # SQLite in a named volume, with the demo data
+#   docker compose --profile postgres up --build    # a persisted PostgreSQL instead, no demo data
+#
+# FLOWARK_SEED_ENABLED=false docker compose --profile sqlite up --build   # sqlite profile without the demo data
+#
+# Data survives restarts in the flowark-data / pgdata volume; `docker compose --profile <name> down -v` deletes it.
+#
+# For a persisted PostgreSQL with the demo data already loaded (so ongoing local changes are never lost across
+# restarts the way they would be with the in-memory default), see docker-compose.persistent.yml instead.
+#
+# Every base image here is overridable (FLOWARK_JAVA_BUILD_IMAGE, FLOWARK_JAVA_RUNTIME_IMAGE,
+# FLOWARK_NODE_BUILD_IMAGE, FLOWARK_NGINX_RUNTIME_IMAGE, FLOWARK_POSTGRES_IMAGE), so an organization can point the
+# build at its own vulnerability-patched Java, Node, nginx and PostgreSQL images; see "Base images" in CLAUDE.md.
+#
+# If 8080, 5173 or 5432 is already used by something else on this machine, override the host side only
+# (FLOWARK_API_HOST_PORT, FLOWARK_WEB_HOST_PORT, FLOWARK_PG_HOST_PORT); containers still reach each other
+# on their normal ports.
+name: flowark
 
 services:
-  web:
-    build: ./apps/flowark-web
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=development
-
   api:
-    build: ./apps/flowark-api-service
-    ports:
-      - "8080:8080"
+    build:
+      context: .
+      dockerfile: apps/flowark-api-service/Dockerfile
+      args:
+        JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
+        JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
+    image: flowark-api:${FLOWARK_VERSION:-local}
+    profiles: ["sqlite"]
     environment:
-      - SPRING_PROFILES_ACTIVE=dev
+      FLOWARK_SEED_ENABLED: ${FLOWARK_SEED_ENABLED:-true}
+      # Encrypts stored secrets. Set your own value outside local trials.
+      FLOWARK_SECURITY_SECRET: ${FLOWARK_SECURITY_SECRET:-change-me-local-development-only}
+      # The address people open in the browser, for the API's CORS check.
+      FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
+      # Extra vendor dialects (YAML files) mounted below; an empty folder adds none.
+      FLOWARK_DIALECTS_DIR: /dialects
+    volumes:
+      - flowark-data:/data
+      - ./dialects:/dialects:ro
+    ports:
+      # Host port only; override if 8080 is already taken on this machine. Remove this mapping to reach the
+      # API only through the web app.
+      - "${FLOWARK_API_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: apps/flowark-web
+      args:
+        NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
+        NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
+    image: flowark-web:${FLOWARK_VERSION:-local}
+    profiles: ["sqlite"]
+    environment:
+      FLOWARK_API_URL: http://api:8080
+    ports:
+      - "${FLOWARK_WEB_HOST_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: ${FLOWARK_POSTGRES_IMAGE:-postgres:17-alpine}
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: flowark
+      POSTGRES_USER: flowark
+      POSTGRES_PASSWORD: ${FLOWARK_PG_PASSWORD:-flowark}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Host port only (the api-postgres container always reaches it at db:5432); override if 5432 is already
+      # taken on this machine, for example by another project's own Postgres.
+      - "${FLOWARK_PG_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowark -d flowark"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api-postgres:
+    build:
+      context: .
+      dockerfile: apps/flowark-api-service/Dockerfile
+      args:
+        JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
+        JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
+    image: flowark-api:${FLOWARK_VERSION:-local}
+    profiles: ["postgres"]
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      FLOWARK_PG_HOST: db
+      FLOWARK_PG_PORT: "5432"
+      FLOWARK_PG_DB: flowark
+      FLOWARK_PG_USER: flowark
+      FLOWARK_PG_PASSWORD: ${FLOWARK_PG_PASSWORD:-flowark}
+      # A persisted database starts empty: no demo organization or products.
+      FLOWARK_SEED_ENABLED: "false"
+      FLOWARK_SECURITY_SECRET: ${FLOWARK_SECURITY_SECRET:-change-me-local-development-only}
+      FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
+      FLOWARK_DIALECTS_DIR: /dialects
+    volumes:
+      - ./dialects:/dialects:ro
+    ports:
+      # Host port only; override if 8080 is already taken on this machine.
+      - "${FLOWARK_API_HOST_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+
+  web-postgres:
+    build:
+      context: apps/flowark-web
+      args:
+        NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
+        NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
+    image: flowark-web:${FLOWARK_VERSION:-local}
+    profiles: ["postgres"]
+    environment:
+      FLOWARK_API_URL: http://api-postgres:8080
+    ports:
+      - "${FLOWARK_WEB_HOST_PORT:-5173}:8080"
+    depends_on:
+      api-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  flowark-data:
+  pgdata:

@@ -1,0 +1,10 @@
+[
+  {
+    "id": "shipping-worker message customer.address-changed",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "Customer 360 (outside the product)"
+    ]
+  }
+]

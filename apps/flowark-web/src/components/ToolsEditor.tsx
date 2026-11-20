@@ -1,15 +1,21 @@
 import type { DialectInfo, EnvironmentDto } from '../api/types';
+import { IconButton } from './ui';
 import {
-  AddressMode, TOKENS, ToolRow, VENDORS, isProd, previewTemplate, purposeOf, purposesFor,
+  AddressMode, KIND_LABELS, PURPOSES, Purpose, TOKENS, ToolRow, VENDORS, defaultTemplate, dialectOf, exampleUrl,
+  isEditable, isGeneratedTemplate, isProd, previewTemplate, purposeOf, purposesFor,
 } from './toolsEditorModel';
+
+const CUSTOM_VENDOR = 'custom';
+const titleCase = (vendor: string) => (vendor === CUSTOM_VENDOR ? '' : vendor.charAt(0).toUpperCase() + vendor.slice(1));
 
 /**
  * The tool table ("Connect your tools") and the "Configure a tool" card: purpose, address mode (same / split /
- * per-environment), link template with a live preview. Shared by the Setup wizard's Tools step and the
+ * per-environment), link template with a live preview. The radio button in front of a row picks the tool the card
+ * below configures. Shared by the Setup wizard's Tools step and the
  * Organization's Tools tab; the caller owns the rows, saving and deleting.
  */
 export function ToolsEditor({
-  rows, selected, onSelect, onPatch, onAddRow, onDelete, envs, dialects, onCheck, lead, scopeNote,
+  rows, selected, onSelect, onPatch, onAddRow, onDelete, onEdit, envs, dialects, onCheck, lead, scopeNote,
 }: {
   rows: ToolRow[];
   selected: number;
@@ -18,6 +24,8 @@ export function ToolsEditor({
   onAddRow: () => void;
   /** When given, a delete icon appears per saved row (the organization's own Tools tab, not the Setup wizard). */
   onDelete?: (i: number) => void;
+  /** When given, a saved row is read only and an Edit icon (next to delete) makes it editable. */
+  onEdit?: (i: number) => void;
   envs: EnvironmentDto[];
   dialects: DialectInfo[] | undefined;
   /** When given, a "Check" button next to the default address calls back with the row index. */
@@ -26,11 +34,49 @@ export function ToolsEditor({
   /** Short note shown under the table, e.g. how many products use this tool. */
   scopeNote?: string;
 }) {
-  const row = rows[Math.min(selected, rows.length - 1)];
-  const idx = rows.indexOf(row);
+  // A new organization has no tools yet: show the empty table and the add button, and no "Configure a tool" card.
+  const row: ToolRow | undefined = rows[Math.min(selected, rows.length - 1)];
+  const idx = row ? rows.indexOf(row) : -1;
   const prodEnvs = envs.filter(isProd);
   const otherEnvs = envs.filter((e) => !isProd(e));
-  const vendorKnown = dialects?.find((d) => d.vendor === row.vendor || (d.aliases ?? []).includes(row.vendor));
+  const vendorKnown = row && dialectOf(row.vendor, dialects);
+  const canEdit = !row || isEditable(row);
+  const purpose = row ? purposeOf(row.category, row.links) : PURPOSES[0];
+  const examples = (vendorKnown?.examples ?? []).filter((e) => purpose.links.includes(e.kind));
+  // A built-in vendor shows its dialect's example links; with none to show the section is left out. A custom vendor needs its template.
+  const showLink = vendorKnown ? examples.length > 0 : true;
+  const vendorKeys = dialects?.length ? dialects.map((d) => ({ key: d.vendor, label: d.label })) : VENDORS.map((v) => ({ key: v, label: titleCase(v) }));
+  if (row && row.vendor !== CUSTOM_VENDOR && !vendorKeys.some((v) => v.key === row.vendor)) vendorKeys.push({ key: row.vendor, label: titleCase(row.vendor) });
+
+  /** The purposes offered for a row: what its vendor supports, plus the one it already has so the select never shows a blank. */
+  const offered = (r: ToolRow): Purpose[] => {
+    const list = purposesFor(r.vendor, dialects);
+    const current = purposeOf(r.category, r.links);
+    return list.some((x) => x.id === current.id) ? list : [...list, current];
+  };
+
+  const changePurpose = (i: number, r: ToolRow, x: Purpose) => {
+    // A vendor Flowark has no dialect for needs a template to make a link: start from one that fits the purpose
+    // (never over one the user typed).
+    const template = !dialectOf(r.vendor, dialects) && isGeneratedTemplate(r.template) ? defaultTemplate(x.id) : r.template;
+    onPatch(i, { category: x.category, links: x.links, template, status: 'Not saved' });
+  };
+
+  const changeVendor = (i: number, r: ToolRow, vendor: string) => {
+    const choices = purposesFor(vendor, dialects);
+    const current = purposeOf(r.category, r.links);
+    const next = choices.find((x) => x.id === current.id) ?? choices[0] ?? PURPOSES[0];
+    const known = dialectOf(vendor, dialects);
+    onPatch(i, {
+      vendor,
+      category: next.category,
+      links: next.links,
+      template: isGeneratedTemplate(r.template) ? (known ? '' : defaultTemplate(next.id)) : r.template,
+      // the name follows the vendor until the user types their own
+      name: !r.name.trim() || r.name === titleCase(r.vendor) ? titleCase(vendor) : r.name,
+      status: 'Not saved',
+    });
+  };
 
   return (
     <>
@@ -38,24 +84,26 @@ export function ToolsEditor({
         <h2 className="big">Connect your tools</h2>
         <p className="lead">{lead}</p>
         <table>
-          <thead><tr><th style={{ width: 36 }} /><th>Tool</th><th>What it is for</th><th>Default address</th><th>Environments</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th style={{ width: 36 }}><span className="sr-only">Configure</span></th><th>Tool</th><th>What it is for</th><th>Default address</th><th>Environments</th><th>Status</th><th /></tr></thead>
           <tbody>
+            {rows.length === 0 && (
+              <tr><td colSpan={7} className="muted">No tools yet. Add the logging, APM or metrics tools your teams use.</td></tr>
+            )}
             {rows.map((r, i) => (
-              <tr key={r.key}>
-                <td><input type="checkbox" aria-label={`Use ${r.name}`} checked={r.enabled} onChange={(e) => { onPatch(i, { enabled: e.target.checked, status: e.target.checked ? 'Not saved' : 'Off' }); onSelect(i); }} /></td>
+              <tr key={r.key} className={i === idx ? 'selected' : undefined}>
+                <td><input type="radio" name="tool-to-configure" aria-label={`Configure ${r.name || 'new tool'}`} checked={i === idx} onChange={() => onSelect(i)} /></td>
                 <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  {r.id ? r.name : <input aria-label={`Name of ${r.vendor} tool`} value={r.name} onChange={(e) => onPatch(i, { name: e.target.value })} style={{ minWidth: 130 }} />}
+                  {isEditable(r) ? <input aria-label={`Name of ${r.vendor} tool`} placeholder="Tool name" value={r.name} onChange={(e) => onPatch(i, { name: e.target.value, status: 'Not saved' })} style={{ minWidth: 130 }} /> : r.name}
                 </td>
                 <td>
-                  <select aria-label={`${r.name} is for`} value={purposeOf(r.category, r.links).id}
-                    onChange={(e) => { const x = purposesFor(r.vendor, dialects).find((p) => p.id === e.target.value) ?? purposeOf(r.category, r.links); onPatch(i, { category: x.category, links: x.links, status: 'Not saved' }); }}>
-                    {purposeOf(r.category, r.links).id === 'custom' && <option value="custom">{purposeOf(r.category, r.links).label}</option>}
-                    {purposesFor(r.vendor, dialects).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                  <select aria-label={`${r.name || 'New tool'} is for`} value={purposeOf(r.category, r.links).id} disabled={!isEditable(r)}
+                    onChange={(e) => changePurpose(i, r, offered(r).find((p) => p.id === e.target.value) ?? purposeOf(r.category, r.links))}>
+                    {offered(r).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                   </select>
                 </td>
                 <td>
                   <div className="row" style={{ flexWrap: 'nowrap' }}>
-                    <input className="mono" aria-label={`${r.name} default address`} placeholder="https://…" value={r.baseUrl} onChange={(e) => onPatch(i, { baseUrl: e.target.value, status: 'Not saved' })} style={{ minWidth: 170 }} />
+                    <input className="mono" aria-label={`${r.name} default address`} placeholder="https://…" value={r.baseUrl} readOnly={!isEditable(r)} onChange={(e) => onPatch(i, { baseUrl: e.target.value, status: 'Not saved' })} style={{ minWidth: 170 }} />
                     {onCheck && <button className="small" disabled={!r.baseUrl.trim()} onClick={() => onCheck(i)}>Check</button>}
                   </div>
                 </td>
@@ -65,7 +113,12 @@ export function ToolsEditor({
                   </button>
                 </td>
                 <td><span className={`badge ${r.status === 'Saved' || r.status === 'Format OK' ? 'ok' : r.status === 'Off' || r.status === 'Not saved' ? '' : 'err'}`}>{r.status}</span></td>
-                <td>{onDelete && r.id && <button className="icon-btn danger" title={`Delete ${r.name}`} onClick={() => onDelete(i)}>🗑</button>}</td>
+                <td>
+                  <span className="row-actions">
+                    {onEdit && r.id && !r.editing && <IconButton icon="edit" label={`Edit ${r.name}`} onClick={() => onEdit(i)} />}
+                    {onDelete && <IconButton icon="trash" label={`Delete ${r.name || 'new tool'}`} danger onClick={() => onDelete(i)} />}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -76,22 +129,29 @@ export function ToolsEditor({
         </div>
       </div>
 
+      {row && (
       <div className="card" aria-label="Configure a tool">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 style={{ margin: 0 }}>Configure a tool</h2>
-          <label className="inline-check">Tool
-            <select aria-label="Tool to configure" value={idx} onChange={(e) => onSelect(Number(e.target.value))} style={{ width: 'auto' }}>
-              {rows.map((r, i) => <option key={r.key} value={i}>{r.name || '(new tool)'}</option>)}
-            </select>
+          <span className="badge info" data-testid="configured-tool">{row.name || '(new tool)'}</span>
+        </div>
+        <p className="mon-sec-help" style={{ marginTop: 6 }}>
+          Everything below applies to the selected tool only.
+          {!canEdit && ' It is read only: press Edit on the tool\u2019s row to change it.'}
+        </p>
+        <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <div className="grid-2" style={{ marginBottom: 12 }}>
+          <label className="field">Vendor
+            {!canEdit ? (
+              <input aria-label="Vendor" value={vendorKnown?.label ?? row.vendor} readOnly />
+            ) : (
+              <select aria-label="Vendor" value={row.vendor} onChange={(e) => changeVendor(idx, row, e.target.value)}>
+                {vendorKeys.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                <option value={CUSTOM_VENDOR}>Other (custom link template)</option>
+              </select>
+            )}
           </label>
         </div>
-        <p className="mon-sec-help" style={{ marginTop: 6 }}>Everything below applies to the selected tool only.</p>
-        {row.vendor === 'custom' && !row.id && (
-          <div className="grid-2" style={{ marginBottom: 12 }}>
-            <label className="field">Vendor key<input list="vendors" aria-label="Vendor key" value={row.vendor} onChange={(e) => onPatch(idx, { vendor: e.target.value.toLowerCase() })} /></label>
-          </div>
-        )}
-        <datalist id="vendors">{(dialects?.length ? dialects.map((d) => d.vendor) : VENDORS).map((v) => <option key={v} value={v} />)}</datalist>
 
         <div className="mon-sec" style={{ borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
           <div className="mon-sec-title">1. Where each environment lives <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></div>
@@ -128,31 +188,46 @@ export function ToolsEditor({
           <div className="mon-sec-help" style={{ marginTop: 6 }}>An environment with no address of its own uses the default address.</div>
         </div>
 
+        {showLink && (
         <div className="mon-sec">
-          <div className="mon-sec-title">2. Link template</div>
-          <p className="mon-sec-help">
-            {vendorKnown
-              ? `${row.vendor} already has a built-in search link for its supported kinds (${vendorKnown.links.join(', ')}). Leave this empty to use it.`
-              : `${row.vendor} is not a built-in vendor, so a template is needed for it to produce a link.`}
-          </p>
-          <input aria-label="Link template" className="mono" placeholder="{{base_url}}/search?{{filters}}q={{correlation_id}}" value={row.template} onChange={(e) => onPatch(idx, { template: e.target.value })} />
-          <div style={{ margin: '8px 0' }}>{TOKENS.map((t) => <span className="chip" key={t}>{t}</span>)}</div>
-          {row.template.trim() && (
+          <div className="mon-sec-title">{vendorKnown ? '2. Example link' : '2. Link template'}</div>
+          {vendorKnown ? (
+            <div data-testid="builtin-link">
+              <p className="mon-sec-help">Examples of the links Flowark builds for this tool, shown on {row.baseUrl.trim() || 'its default address'}.</p>
+              {examples.map((e) => (
+                <div key={e.kind} data-testid="dialect-example" style={{ marginBottom: 10 }}>
+                  <span className="wiz-label">{KIND_LABELS[e.kind]}: {e.name}</span>
+                  {e.query && <div className="sample mono" data-testid="dialect-example-query">{e.query}</div>}
+                  <div className="sample mono" data-testid="dialect-example-url">{exampleUrl(e, row.baseUrl)}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
             <>
-              <span className="wiz-label">Preview: identifier PAY-20261027-4829, system payment-svc, last 30 min</span>
-              <div className="sample" data-testid="template-preview">{previewTemplate(row.template.trim(), row.baseUrl.trim() || 'https://tool.example.com')}</div>
+              <p className="mon-sec-help">{row.vendor} is not a built-in vendor, so a template is needed for it to produce a link. It starts from a template that fits &ldquo;{purpose.label}&rdquo;; change it to match your tool.</p>
+              <input aria-label="Link template" className="mono" placeholder="{{base_url}}/search?q={{correlation_id}}" value={row.template} onChange={(e) => onPatch(idx, { template: e.target.value })} />
+              <div style={{ margin: '8px 0' }}>{TOKENS.map((t) => <span className="chip" key={t}>{t}</span>)}</div>
+              {row.template.trim() && (
+                <>
+                  <span className="wiz-label">Preview: identifier PAY-20261027-4829, system payment-svc, last 30 min</span>
+                  <div className="sample" data-testid="template-preview">{previewTemplate(row.template.trim(), row.baseUrl.trim() || 'https://tool.example.com')}</div>
+                </>
+              )}
             </>
           )}
         </div>
+        )}
 
         <div className="mon-sec">
-          <div className="mon-sec-title">3. How time ranges are passed to this tool</div>
+          <div className="mon-sec-title">{showLink ? '3.' : '2.'} How time ranges are passed to this tool</div>
           <p className="mon-sec-help">The presets on Investigate (last 15 minutes to custom) are turned into this tool&apos;s own format by Flowark, so each link opens on the right window. This is built in per vendor and cannot be edited yet.</p>
         </div>
+        </fieldset>
         <div style={{ marginTop: 12 }}>
           <button className="small" disabled={!row.baseUrl.trim()} onClick={() => window.open(row.baseUrl.trim(), '_blank', 'noopener')}>Open test link</button>
         </div>
       </div>
+      )}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { ApiError } from './api/client';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useProducts } from './api/hooks';
 import type { ProductDto } from './api/types';
@@ -50,7 +51,17 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   }, [products, selected]);
 
   if (isLoading) return <div className="empty">Loading…</div>;
-  if (error) return <div className="alert err">The API is not reachable: {(error as Error).message}</div>;
+  if (error) {
+    // Only a call that got no answer at all means "not reachable"; an error answer is the API's own message.
+    const answered = error instanceof ApiError && error.status > 0;
+    return (
+      <div className="alert err" role="alert">
+        {answered ? `The API returned an error (${(error as ApiError).status}): ` : 'The API is not reachable: '}
+        {(error as Error).message}
+        {answered && (error as ApiError).requestId && <> (request {(error as ApiError).requestId}, see the backend log)</>}
+      </div>
+    );
+  }
   if (!value) return <div className="empty">No products yet. Create one through the API to get started.</div>;
   return <ProductContext.Provider value={value}>{children}</ProductContext.Provider>;
 }

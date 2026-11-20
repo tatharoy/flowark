@@ -47,6 +47,25 @@ Set `FLOWARK_API_URL` to proxy to another API address.
   saves step 6. The API rejects Finish when the saved step is below 6.
 - The log-sample helper (`utils/suggest.ts`) only proposes attribute layers; nothing is saved without confirmation.
 
+## Tools editor and environments (organization screens)
+
+- `ToolsEditor` (Organizations > Tools): the radio button in front of a row picks the tool the "Configure a tool" card shows and
+  that **Save tool** saves; there is no checkbox and no "Tool to configure" dropdown. A new tool picks its **Vendor** from a select
+  (dialect vendors plus "Other (custom link template)"); a built-in vendor fills the name and clears the template, a custom one gets
+  a starting template from its purpose (`defaultTemplate`) that is never written over a template the user typed.
+- The purpose select always has the six choices of `PURPOSES` (Log aggregator, Monitoring (APM) only, APM and traces, Traces only,
+  Metrics / dashboards, Other); `purposeOf` never returns a "Custom: ..." entry, and a save that did not touch the purpose keeps the
+  tool's stored links. A built-in vendor offers only the purposes its dialect has links for; a custom vendor offers all six.
+- A saved tool is **read only** (name, purpose, default address, vendor, address mode, template) until **Edit** (pencil, next to delete)
+  is pressed on its row; then everything is editable, including the vendor, and **Save tool** returns it to read only (**Cancel edit**
+  restores the stored values). `ToolRow.editing` carries that; a tool that is not saved yet is always editable.
+- For a vendor with a built-in dialect the "link" section does not ask for a template: it shows the dialect's own example links for the
+  chosen purpose (`DialectInfo.examples`, from `GET /catalog/dialects`, which reads each dialect's `v1.examples.yaml`), rebuilt on the
+  tool's address; a custom template is an optional override under "Use my own link template instead".
+- An environment form has one **Save**, which closes the form (Edit on the row reopens it, "+ Add environment" starts a new one).
+- `api/client.ts` logs every failed call to the console (`[flowark] POST /path -> 500: message (request id)`) and `ApiError.requestId`
+  is the `X-Request-Id` the API returned, shown by `ErrorAlert`; the same id is in the backend log line.
+
 ## Tests
 
 `npm test` runs unit and component tests with the global `fetch` replaced by `mockApi` (`src/test/helpers.tsx`); no server

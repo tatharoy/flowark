@@ -48,6 +48,38 @@ final class EngineTestSupport {
                 url: { pattern: "{{base_url}}/t?q={{query}}&unknown={{nope}}", encoding: query }
             """;
 
+    /** A stream selector in the query prefix, line filters as clauses, and a URL that keeps the query inside JSON. */
+    static final String PREFIXED = """
+            formatVersion: 1
+            vendor: prefixed
+            version: 1.0.0
+            variables: { label: app, services: ".+" }
+            links:
+              log_search:
+                identifierRoles: [correlation_id, object_id]
+                fieldRoles: [message]
+                queryPrefix: '{{{var.label}}=~"{{services}}"} '
+                clause: { format: "|= {value}", quote: '"', escape: { '"': '\\"', '\\': '\\\\' } }
+                join: " "
+                list: { join: "|" }
+                url: { pattern: "{{base_url}}/x?j=%22{{query}}%22", encoding: json }
+            """;
+
+    /** A query wrapped in braces: text before the clauses (queryPrefix) and after them (querySuffix). */
+    static final String BRACED = """
+            formatVersion: 1
+            vendor: braced
+            version: 1.0.0
+            links:
+              trace:
+                identifierRoles: [correlation_id, object_id]
+                fieldRoles: [message]
+                queryPrefix: "{ "
+                querySuffix: " }"
+                clause: { format: "span.{field} = {value}", quote: '"' }
+                url: { pattern: "{{base_url}}/t?q={{query}}", encoding: query }
+            """;
+
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
     private EngineTestSupport() {
@@ -62,6 +94,6 @@ final class EngineTestSupport {
     }
 
     static DialectRegistry registry() {
-        return DialectRegistry.of(List.of(dialect(GENERIC), dialect(DEMO)));
+        return DialectRegistry.of(List.of(dialect(GENERIC), dialect(DEMO), dialect(PREFIXED), dialect(BRACED)));
     }
 }

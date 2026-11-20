@@ -1,0 +1,83 @@
+formatVersion: 1
+dialect: jaeger@1
+examples:
+  - name: A trace search for one service with the correlation id as a span tag
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: correlation_id, value: c-1 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: '{"correlationId":"c-1"}'
+      url: "https://jaeger.example.com/search?service=order-gateway&tags=%7B%22correlationId%22%3A%22c-1%22%7D&lookback=custom&start=1794218400000000&end=1794222000000000"
+
+  - name: An object id is searched as the span tag objectId
+    kind: trace
+    tool: { address: "https://jaeger.example.com/" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: object_id, value: RFD-1 }
+    expect:
+      query: '{"objectId":"RFD-1"}'
+
+  - name: A workflow searches the service it enters through
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    services: [order-gateway, product-api, notification-service]
+    identifier: { role: correlation_id, value: c-1 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: '{"correlationId":"c-1"}'
+      url: "https://jaeger.example.com/search?service=order-gateway&tags=%7B%22correlationId%22%3A%22c-1%22%7D&lookback=custom&start=1794218400000000&end=1794222000000000"
+
+  - name: The identifier field of the product is used as the tag name
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+      - { name: orderRef, role: correlation_id, value: "{identifier}" }
+    identifier: { role: correlation_id, field: orderRef, value: o-7 }
+    expect:
+      query: '{"orderRef":"o-7"}'
+
+  - name: Quotes and backslashes in an identifier are escaped for the JSON tag filter
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: correlation_id, value: 'a"b\c' }
+    expect:
+      query: '{"correlationId":"a\"b\\c"}'
+
+  - name: A trace search needs a service, Jaeger cannot search every service at once
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      missing: needs_attributes
+
+  - name: A trace follows one request, so an identifier is needed
+    kind: trace
+    tool: { address: "https://jaeger.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      missing: identifier_required
+
+  - name: The recent traces of a service (health view, no identifier)
+    kind: service
+    tool: { address: "https://jaeger.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://jaeger.example.com/search?service=order-gateway&lookback=custom&start=1794218400000000&end=1794222000000000"
+
+  - name: No address in the environment
+    kind: trace
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      missing: no_address_in_environment

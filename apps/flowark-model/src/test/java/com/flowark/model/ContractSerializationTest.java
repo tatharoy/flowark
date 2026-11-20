@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.flowark.model.catalog.DialectInfo;
 import com.flowark.model.common.ErrorResponse;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.EntryType;
@@ -51,6 +52,16 @@ class ContractSerializationTest {
         Object value = mapper.treeToValue(expected, type);
         JsonNode actual = mapper.readTree(mapper.writeValueAsString(value));
         assertThat(actual.equals(expected)).as("round trip of %s", fixtureName).isTrue();
+    }
+
+    @Test
+    void shouldRoundTripADialectWithItsExampleLinks() throws IOException {
+        assertRoundTrip("dialect-info.json", DialectInfo.class);
+        DialectInfo info = mapper.treeToValue(fixture("dialect-info.json"), DialectInfo.class);
+        assertThat(info.examples()).singleElement().satisfies(e -> {
+            assertThat(e.kind().name()).isEqualTo("LOG_SEARCH");
+            assertThat(e.url()).startsWith(e.address());
+        });
     }
 
     @Test

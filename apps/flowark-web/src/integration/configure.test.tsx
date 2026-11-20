@@ -70,22 +70,33 @@ describe('Configure (integration)', () => {
     expect(within(splunk).getByRole('option', { name: 'Log aggregator' })).toBeInTheDocument();
     const apm = await screen.findByLabelText('Datadog APM is for');
     expect(within(apm).getByRole('option', { name: 'APM and traces' })).toBeInTheDocument();
+    // a saved tool is read only until Edit is pressed on its row
+    expect(apm).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Datadog APM' }));
+    expect(apm).toBeEnabled();
     await userEvent.selectOptions(apm, within(apm).getByRole('option', { name: 'Monitoring (APM) only' }).getAttribute('value')!);
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // the radio button in front of the row picks the tool that "Save tool" saves
+    await userEvent.click(screen.getByRole('radio', { name: 'Configure Datadog APM' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save tool' }));
     await waitFor(() => expect(puts(/\/tools\/\d+$/).length).toBeGreaterThan(0));
     const saved = puts(/\/tools\/\d+$/).map((s) => s.body as { name: string; links?: string[] });
-    expect(saved.find((t) => t.name === 'Datadog APM')?.links).toEqual(['service', 'problems']);
-    expect(saved.find((t) => t.name === 'Splunk')?.links).toEqual(['log_search']);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].name).toBe('Datadog APM');
+    expect(saved[0].links).toEqual(['service', 'problems']);
   });
 
-  it('shouldKeepALinkCombinationTheChoicesDoNotNameWhenSavingTheToolsStep', async () => {
+  it('shouldNeverOfferACustomPurposeAndKeepTheLinksOfAToolThatWasNotTouched', async () => {
     await openApp('/organizations');
     await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
     await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
-    // Datadog is an APM entry that is also used for logs: its links must survive a save that did not touch it
+    // Datadog is an APM entry that is also used for logs: the select shows one of the six choices, never "Custom: ..."
     const datadog = await screen.findByLabelText('Datadog is for');
-    expect(within(datadog).getByRole('option', { name: 'Custom: logs' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(within(datadog).queryByRole('option', { name: /Custom/ })).not.toBeInTheDocument();
+    expect(within(datadog).getAllByRole('option').map((o) => o.textContent)).toEqual(
+      expect.arrayContaining(['Log aggregator', 'Monitoring (APM) only']));
+    // ...and a save that did not touch it must not rewrite its links
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Datadog' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save tool' }));
     await waitFor(() => expect(puts(/\/tools\/\d+$/).length).toBeGreaterThan(0));
     const saved = puts(/\/tools\/\d+$/).map((s) => s.body as { name: string; links?: string[] });
     expect(saved.find((t) => t.name === 'Datadog')?.links).toEqual(['log_search']);

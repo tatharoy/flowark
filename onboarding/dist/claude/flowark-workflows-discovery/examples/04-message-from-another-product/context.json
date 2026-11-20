@@ -1,0 +1,24 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "shipping-worker",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL ful-pg",
+      "type": "database"
+    },
+    {
+      "name": "Redis ful-cache",
+      "type": "cache"
+    },
+    {
+      "name": "Kafka ful-msk",
+      "type": "messaging"
+    }
+  ]
+}

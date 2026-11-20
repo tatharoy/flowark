@@ -9,6 +9,7 @@ export function ErrorAlert({ error }: { error: unknown }) {
   return (
     <div className="alert err" role="alert">
       {message}
+      {error instanceof ApiError && error.requestId && <span className="muted small"> (request {error.requestId})</span>}
       {details.length > 0 && (
         <ul>
           {details.map((d, i) => (

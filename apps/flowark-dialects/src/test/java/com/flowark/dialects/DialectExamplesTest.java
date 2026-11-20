@@ -35,7 +35,7 @@ class DialectExamplesTest {
         assertThat(files).isNotEmpty();
         assertThat(registry.allVersions()).hasSize(files.size());
         assertThat(registry.all()).extracting(Dialect::vendor).contains("splunk", "datadog", "dynatrace", "elastic",
-                "aws-cloudwatch", "grafana-loki");
+                "aws-cloudwatch", "grafana-loki", "tempo", "jaeger");
     }
 
     @Test
@@ -44,6 +44,7 @@ class DialectExamplesTest {
         assertThat(registry.find("kibana").vendor()).isEqualTo("elastic");
         assertThat(registry.find("cloudwatch").vendor()).isEqualTo("aws-cloudwatch");
         assertThat(registry.find("grafana").vendor()).isEqualTo("grafana-loki");
+        assertThat(registry.find("grafana-tempo").vendor()).isEqualTo("tempo");
         assertThat(registry.find("custom").vendor()).isEqualTo("generic");
         assertThat(registry.find("acme-unknown").vendor()).isEqualTo("generic");
     }
@@ -67,5 +68,7 @@ class DialectExamplesTest {
         assertThat(registry.find("datadog").kinds()).extracting(Enum::name)
                 .containsExactlyInAnyOrder("LOG_SEARCH", "SERVICE", "TRACE", "PROBLEMS");
         assertThat(registry.find("dynatrace").kinds()).hasSize(4);
+        assertThat(registry.find("tempo").kinds()).extracting(Enum::name).containsExactly("TRACE");
+        assertThat(registry.find("jaeger").kinds()).extracting(Enum::name).containsExactlyInAnyOrder("TRACE", "SERVICE");
     }
 }

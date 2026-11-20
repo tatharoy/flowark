@@ -794,12 +794,22 @@ export interface WorkflowLink {
   detail?: string;
 }
 
+/** One real link a vendor dialect builds (from its golden examples), shown so a user sees what the built-in link looks like. */
+export interface DialectExample {
+  kind: LinkKind;
+  name: string;
+  address: string;
+  query?: string;
+  url: string;
+}
+
 export interface DialectInfo {
   vendor: string;
   label: string;
   version: string;
   aliases?: string[];
   links: LinkKind[];
+  examples?: DialectExample[];
 }
 
 export interface LayerOwner { layer: string; ownerId: number; ownerName: string }

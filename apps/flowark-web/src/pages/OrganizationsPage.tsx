@@ -111,18 +111,20 @@ function OrgEnvironments({ organizationId }: { organizationId: number }) {
   const [name, setName] = useState('');
   const [label, setLabel] = useState('');
   const [multi, setMulti] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [justSaved, setJustSaved] = useState<string | null>(null);
   const open = (e: EnvironmentDto | 'new') => {
     setEditing(e);
-    setSaved(false);
+    setJustSaved(null);
+    save.reset();
     setId(e === 'new' ? undefined : e.id);
     setName(e === 'new' ? '' : e.name);
     setLabel(e === 'new' ? '' : e.label ?? '');
     setMulti(e === 'new' ? false : !!e.multiRegion);
   };
-  const submit = (close: boolean) =>
+  // Saving closes the form: to change an environment again, pick Edit on its row; to add another, "+ Add environment".
+  const submit = () =>
     save.mutate({ id, body: { name: name.trim(), label, multiRegion: multi } }, {
-      onSuccess: (r) => { setId(r.id); setSaved(true); if (close) setEditing(null); },
+      onSuccess: () => { setEditing(null); setJustSaved(name.trim()); },
     });
   return (
     <div className="stack">
@@ -130,16 +132,17 @@ function OrgEnvironments({ organizationId }: { organizationId: number }) {
       {editing && (
         <div className="card stack" aria-label="Environment form">
           <div className="grid">
-            <Field label="Name"><input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
-            <Field label="Label"><input value={label} onChange={(e) => { setLabel(e.target.value); setSaved(false); }} /></Field>
+            <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Label"><input value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
           </div>
           <label className="inline-check">
-            <input type="checkbox" checked={multi} onChange={(e) => { setMulti(e.target.checked); setSaved(false); }} /> Multi-region
+            <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> Multi-region
           </label>
           <ErrorAlert error={save.error} />
-          <StepActions onBack={() => setEditing(null)} onSave={() => submit(false)} onContinue={() => submit(true)} continueLabel="Save and close" saving={save.isPending} saved={saved} disabled={!name.trim()} />
+          <StepActions onBack={() => setEditing(null)} onSave={submit} saving={save.isPending} disabled={!name.trim()} />
         </div>
       )}
+      {justSaved && <div className="alert ok" role="status">Saved environment {justSaved}.</div>}
       <ErrorAlert error={remove.error} />
       <div className="card">
         {(envs.data ?? []).length === 0 ? <Empty>No environments.</Empty> : (
@@ -265,27 +268,24 @@ function OrgTools({ organizationId }: { organizationId: number }) {
 
   const patch = (i: number, p: Partial<ToolRow>) => { setSavedAt(0); setRows(rows.map((r, x) => (x === i ? { ...r, ...p } : r))); };
 
+  /** Saves the tool chosen with the radio button; the other rows keep whatever is typed in them. */
   const save2 = async () => {
     setError(null);
-    const enabled = rows.filter((r) => r.enabled);
-    const missing = enabled.find((r) => !r.name.trim() || !r.baseUrl.trim());
-    if (missing) { setError(new Error(`${missing.name || 'A tool'} needs a name and a default address.`)); return; }
+    const r = rows[Math.min(selected, rows.length - 1)];
+    if (!r) return;
+    if (!r.name.trim() || !r.baseUrl.trim()) { setError(new Error(`${r.name || 'The tool'} needs a name and a default address.`)); return; }
     setBusy(true);
     try {
-      const next = [...rows];
-      for (const r of enabled) {
-        const saved = await save.mutateAsync({
-          id: r.id,
-          body: {
-            name: r.name.trim(), vendor: r.vendor, category: r.category, links: purposeOf(r.category, r.links).links, baseUrl: r.baseUrl.trim(),
-            ...(r.template.trim() ? { searchUrlTemplate: r.template.trim() } : {}),
-            environments: environmentUrls(r, envs),
-            metadata: { ...(r.metadata ?? {}), addressMode: r.mode },
-          },
-        });
-        next[rows.indexOf(r)] = { ...r, id: saved.id, status: 'Saved' };
-      }
-      setRows(next);
+      const saved = await save.mutateAsync({
+        id: r.id,
+        body: {
+          name: r.name.trim(), vendor: r.vendor, category: r.category, links: r.links?.length ? r.links : purposeOf(r.category, r.links).links, baseUrl: r.baseUrl.trim(),
+          ...(r.template.trim() ? { searchUrlTemplate: r.template.trim() } : {}),
+          environments: environmentUrls(r, envs),
+          metadata: { ...(r.metadata ?? {}), addressMode: r.mode },
+        },
+      });
+      setRows(rows.map((x) => (x === r ? { ...r, id: saved.id, status: 'Saved', editing: false } : x)));
       setSavedAt(Date.now());
     } catch (e) {
       setError(e);
@@ -294,11 +294,23 @@ function OrgTools({ organizationId }: { organizationId: number }) {
     }
   };
 
+  const edit = (i: number) => { setSelected(i); setSavedAt(0); patch(i, { editing: true }); };
+
+  /** Drops what was typed in the selected saved tool and shows it as it is stored. */
+  const cancelEdit = () => {
+    const r = rows[Math.min(selected, rows.length - 1)];
+    const stored = r?.id ? toolsQuery.data?.find((t) => t.id === r.id) : undefined;
+    if (!r || !stored) return;
+    setRows(rows.map((x) => (x === r ? buildExistingRows([stored], envs)[0] : x)));
+    setError(null);
+  };
+  const current = rows[Math.min(selected, rows.length - 1)];
+
   const onDelete = async (i: number) => {
     const r = rows[i];
-    if (!r.id) return;
+    if (!r.id) { setRows(rows.filter((_, x) => x !== i)); setSelected(0); return; } // not saved yet: just drop the row
     if (!(await confirm({ title: `Delete ${r.name}?`, body: 'The tool is removed from the organization. It cannot be deleted while a product uses it.', confirmLabel: 'Delete tool', danger: true }))) return;
-    remove.mutate(r.id, { onSuccess: () => setRows(rows.filter((_, x) => x !== i)) });
+    remove.mutate(r.id, { onSuccess: () => { setRows(rows.filter((_, x) => x !== i)); setSelected(0); } });
   };
 
   return (
@@ -308,8 +320,9 @@ function OrgTools({ organizationId }: { organizationId: number }) {
         selected={selected}
         onSelect={setSelected}
         onPatch={patch}
-        onAddRow={() => { setRows([...rows, blankRow(`custom-${rows.length}`)]); setSelected(rows.length); }}
+        onAddRow={() => { setRows([...rows, blankRow(`new-${Date.now()}`)]); setSelected(rows.length); setSavedAt(0); }}
         onDelete={onDelete}
+        onEdit={edit}
         envs={envs}
         dialects={dialects.data}
         lead="Pick the tools your support teams already use and say what each one is for. Every product in this organization shares this list; a product can still add its own attribute entries for one (its own Splunk index, for example)."
@@ -318,7 +331,9 @@ function OrgTools({ organizationId }: { organizationId: number }) {
       <div className="card soft">
         <ErrorAlert error={error} />
         <ErrorAlert error={remove.error} />
-        <StepActions onSave={save2} saving={busy} saved={savedAt > 0 && !error} />
+        <StepActions onSave={save2} saving={busy} saved={savedAt > 0 && !error} saveLabel="Save tool"
+          disabled={!!current?.id && !current.editing}
+          extra={current?.id && current.editing ? <button onClick={cancelEdit}>Cancel edit</button> : undefined} />
       </div>
     </div>
   );

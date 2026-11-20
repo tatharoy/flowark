@@ -19,5 +19,8 @@ public record DialectInfo(
         @Schema(description = "Other vendor keys that map to this dialect.")
         List<String> aliases,
         @Schema(description = "Link kinds the vendor offers.")
-        List<LinkKind> links) {
+        List<LinkKind> links,
+        @Schema(description = "Example links the dialect builds, one per link kind where it has one. Empty for a "
+                + "vendor without published examples.")
+        List<DialectExample> examples) {
 }

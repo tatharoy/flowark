@@ -93,6 +93,20 @@ the workflow layer on. Investigate, the Attributes & Tools tab and the workflow 
 A dialect file describes per link kind: clause format, quoting and escaping, join, identifier clause, role field
 names, time format, URL pattern, encoding, plus golden examples.
 
+Grafana Loki is the example of a query that is not a list of `field=value` clauses. Its dialect writes the LogQL
+stream selector in `queryPrefix` from placeholders (`{{{var.label}}=~"{{services}}"} `, where `services` is the service of
+the system, of the workflow, or the default `.+`), turns the identifier and the error value into line filters
+(`|= "text"`, no field name) and uses `fieldRoles` that match nothing so attributes stay out of the query. The Explore
+URL keeps the query inside JSON, so `url.encoding: json` escapes it for a JSON string before percent-encoding.
+Grafana Tempo (`tempo`, trace links only) works the same way with `queryPrefix: "{ "`, `querySuffix: " }"` and the clause
+`span.{field} = {value}`, giving the TraceQL query `{ span.correlationId = "id" }`; the apps must set the identifier as a
+span attribute with that name.
+Jaeger (`jaeger`, trace and service links) uses `queryPrefix: "{"`, `querySuffix: "}"` and the clause `"{field}":{value}`
+for the JSON tag filter of its search URL (`search?service=<service>&tags={"correlationId":"id"}`, times in microseconds).
+Jaeger always searches one service, so the trace kind requires the `service` role: a system's link uses its own service, a
+workflow-wide link the first service of the workflow, and an identifier-only (mode B) search has none and reports
+`needs_attributes`.
+
 ## 7. Modules
 
 | Module | Holds | Depends on |

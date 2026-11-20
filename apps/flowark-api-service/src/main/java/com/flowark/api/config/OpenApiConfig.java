@@ -107,7 +107,9 @@ public class OpenApiConfig {
                                 + "definition document."),
                         tag("Onboarding", "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a "
                                 + "product's systems, platforms and workflows from its repositories and write the "
-                                + "JSON to upload.")));
+                                + "JSON to upload."),
+                        tag("Export", "One portable SQL file of the whole database, to carry a configuration tried "
+                                + "on the in-memory database over to a persisted relational database.")));
     }
 
     private static Tag tag(String name, String description) {

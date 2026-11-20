@@ -88,6 +88,10 @@ class AttributesIT extends AbstractApiIT {
         JsonNode elastic = dialects.stream().filter(d -> "elastic".equals(d.get("vendor").asText())).findFirst().orElseThrow();
         assertThat(list(elastic.get("aliases"))).extracting(JsonNode::asText).contains("elk", "kibana");
         assertThat(dialects).extracting(d -> d.get("vendor").asText()).doesNotContain("generic");
+        // each vendor also carries a real example link, so the Tools screen can show what the built-in link looks like
+        JsonNode example = list(splunk.get("examples")).get(0);
+        assertThat(example.get("kind").asText()).isEqualTo("log_search");
+        assertThat(example.get("url").asText()).startsWith(example.get("address").asText());
     }
 
     // ---------------------------------------------------------------------------------------------------- views

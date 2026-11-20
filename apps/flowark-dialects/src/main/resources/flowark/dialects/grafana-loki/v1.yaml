@@ -1,15 +1,31 @@
 formatVersion: 1
 vendor: grafana-loki
-version: 1.0.0
+version: 1.1.0
 label: Grafana (Explore, Loki)
 aliases: [grafana]
+# The error filter is a line filter on the word, not a label: only the name is needed so the engine writes it.
+roleFields:
+  level: level
+errorValues: [ERROR]
+# label: the Loki stream label that holds the service name (tool variable `label` overrides it).
+# services: used when no system is in scope (an identifier alone): every stream.
+variables:
+  label: app
+  services: ".+"
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
-    clause: { format: "{field}={value}", quote: '"' }
+    # LogQL: {<label>=~"<services>"} then one line filter per clause. The stream selector comes from the service(s) of
+    # the system or workflow; no attribute becomes a line filter (these two lines say "no field roles").
+    fieldRoles: [message]
+    queryPrefix: '{{{var.label}}=~"{{services}}"} '
+    # |= "text" matches the text anywhere in the line, so it works for JSON logs and plain-text logs alike.
+    clause: { format: "|= {value}", quote: '"', escape: { '"': '\"', '\': '\\' } }
     join: " "
-    time: { style: iso8601 }
+    list: { join: "|" }
+    time: { style: epoch_millis }
     url:
-      # The datasource is a tool variable; the expression carries the identifier only (fields are not added).
-      pattern: "{{base_url}}/explore?left=%5B%5B%22{{time_from}}%22,%22{{time_to}}%22,%22{{datasource}}%22,%7B%22expr%22:%22{{identifier_field}}%3D{{correlation_id}}%22%7D%5D%5D"
-      encoding: query
+      # Grafana 10+ Explore keeps its state as JSON in `panes`; the query sits in a JSON string (encoding json).
+      # The datasource is a tool variable (its uid or name).
+      pattern: "{{base_url}}/explore?schemaVersion=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22{{datasource}}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22expr%22%3A%22{{query}}%22%2C%22queryType%22%3A%22range%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22{{from}}%22%2C%22to%22%3A%22{{to}}%22%7D%7D%7D"
+      encoding: json

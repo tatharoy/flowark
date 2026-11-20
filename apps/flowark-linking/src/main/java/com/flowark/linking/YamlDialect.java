@@ -92,7 +92,7 @@ public final class YamlDialect implements Dialect {
             throw new IllegalArgumentException(kindName + ": unknown time style or url encoding (" + e.getMessage() + ")");
         }
         return new KindSpec(roles(n.path("identifierRoles")), roles(n.path("requiredRoles")), roles(n.path("fieldRoles")),
-                roles(n.path("omitRoles")), n.path("queryPrefix").asText(""),
+                roles(n.path("omitRoles")), n.path("queryPrefix").asText(""), n.path("querySuffix").asText(""),
                 clause.path("format").asText("{field}={value}"), clause.path("quote").asText(""),
                 Collections.unmodifiableMap(escape), n.path("join").asText(" "),
                 n.path("anyOf").path("format").asText("({clauses})"), n.path("anyOf").path("join").asText(" OR "),

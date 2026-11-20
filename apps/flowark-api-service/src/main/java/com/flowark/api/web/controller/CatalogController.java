@@ -1,6 +1,7 @@
 package com.flowark.api.web.controller;
 
 import com.flowark.api.config.doc.Errors;
+import com.flowark.api.service.DialectExamples;
 import com.flowark.linking.Dialect;
 import com.flowark.linking.DialectRegistry;
 import com.flowark.model.catalog.DialectInfo;
@@ -18,21 +19,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class CatalogController {
 
     private final DialectRegistry registry;
+    private final DialectExamples examples;
 
-    public CatalogController(DialectRegistry registry) {
+    public CatalogController(DialectRegistry registry, DialectExamples examples) {
         this.registry = registry;
+        this.examples = examples;
     }
 
     @GetMapping("/dialects")
     @Operation(operationId = "listDialects", summary = "List the tool vendors Flowark builds links for",
             description = "Returns every vendor dialect the link engine knows, with the link kinds it offers "
-                    + "(`log_search`, `service`, `trace`, `problems`). The Tools step uses it to offer only the "
-                    + "'What it is for' options a vendor supports. A vendor that is not listed still works through "
+                    + "(`log_search`, `service`, `trace`, `problems`) and one real example link per kind. The Tools "
+                    + "step uses it to offer only the 'What it is for' options a vendor supports and to show what "
+                    + "the built-in link looks like. A vendor that is not listed still works through "
                     + "the generic dialect: the link opens the tool and the query is shown to copy.\n\n"
                     + "Example: `GET /api/v1/catalog/dialects`")
     @Errors({})
     public List<DialectInfo> dialects() {
         return registry.all().stream().sorted(Comparator.comparing(Dialect::vendor)).map(d -> new DialectInfo(d.vendor(),
-                d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()))).toList();
+                d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()), examples.of(d.vendor()))).toList();
     }
 }

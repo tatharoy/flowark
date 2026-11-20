@@ -4,7 +4,7 @@ import {
   useCompleteSetup, useEnvironments, useEssentialSettings, usePlatforms, useSaveSetupStep, useSetupState, useSystems, useTools,
   useWorkflows,
 } from '../api/hooks';
-import type { SetupData } from '../api/types';
+import type { SetupData, ToolDto } from '../api/types';
 import { ErrorAlert, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useProduct } from '../product';
@@ -151,6 +151,13 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
   );
 }
 
+/** The wizard's own copy of the tools: name, vendor, category and an address (the default, or the first environment's). */
+function toolSelections(list: ToolDto[]): SetupData['tools'] {
+  return list
+    .map((t) => ({ name: t.name, vendor: t.vendor, category: t.category, baseUrl: t.baseUrl ?? t.environments?.[0]?.baseUrl ?? '' }))
+    .filter((t) => t.baseUrl);
+}
+
 export function SetupPage() {
   const { productId, product } = useProduct();
   const state = useSetupState(productId);
@@ -173,13 +180,7 @@ export function SetupPage() {
   // After a product definition was applied, the wizard shows what it contains.
   useEffect(() => {
     if (loaded && data && tools.data && !tools.isFetching) {
-      setData({
-        ...data,
-        productName: product.name,
-        tools: tools.data.map((t) => ({
-          name: t.name, vendor: t.vendor, category: t.category, baseUrl: t.baseUrl ?? t.environments?.[0]?.baseUrl ?? '',
-        })).filter((t) => t.baseUrl),
-      });
+      setData({ ...data, productName: product.name, tools: toolSelections(tools.data) });
       setLoaded(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,7 +234,15 @@ export function SetupPage() {
         <StepTools
           onBack={() => go(3)}
           saving={save.isPending}
-          onSaved={(advance) => persist(advance ? 5 : null)}
+          // The tools are ticked on the organization's list, so the wizard sends the ones the product uses now (fresh
+          // from the server), not the list it opened with: a product set up by hand starts with none.
+          onSaved={(advance) => {
+            void tools.refetch().then((r) => {
+              const d = { ...data, tools: toolSelections(r.data ?? []) };
+              setData(d);
+              persist(advance ? 5 : null, d);
+            });
+          }}
         />
       )}
       {step === 5 && <StepSummary data={data} onEdit={go} onBack={() => go(4)} />}

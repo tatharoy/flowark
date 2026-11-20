@@ -1,0 +1,6 @@
+[
+  { "application": "pay-settlement", "resource": "Oracle PAYDB", "detail": "table", "name": "PAY.SETTLEMENT", "access": "read_write", "evidence": "pay-settlement-ear:src/main/java/com/acme/pay/SettlementDao.java" },
+  { "application": "pay-settlement", "resource": "Oracle PAYDB", "detail": "table", "name": "PAY.LEDGER_ENTRY", "access": "write", "evidence": "pay-settlement-ear:src/main/java/com/acme/pay/SettlementDao.java" },
+  { "application": "pay-settlement", "resource": "IBM MQ QM_PAY01", "detail": "queue", "name": "PAY.SETTLE.IN", "access": "consume", "evidence": "pay-settlement-ear:src/main/resources/mq.properties#queue.settle.in" },
+  { "application": "pay-settlement", "resource": "IBM MQ QM_PAY01", "detail": "queue", "name": "PAY.SETTLE.OUT", "access": "produce", "evidence": "pay-settlement-ear:src/main/resources/mq.properties#queue.settle.out" }
+]

@@ -1,0 +1,59 @@
+[
+  {
+    "name": "Get Order",
+    "description": "Returns one order by id.",
+    "tags": [
+      "orders",
+      "simple",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "order-gateway",
+      "type": "http",
+      "method": "GET",
+      "endpoint": "/api/orders/{id}"
+    },
+    "systems": [
+      "order-gateway",
+      "order-api",
+      "PostgreSQL orders-db"
+    ],
+    "connections": [
+      {
+        "from": "order-gateway",
+        "to": "order-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "GET /orders/{id}",
+        "request": {
+          "identifierField": "id"
+        },
+        "response": {
+          "successCodes": [
+            200
+          ],
+          "errorCodes": [
+            404
+          ]
+        }
+      },
+      {
+        "from": "order-api",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "sales.orders",
+        "request": {
+          "identifierField": "id"
+        }
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "calledFrom": [
+        "shop-web"
+      ],
+      "entryId": "order-gateway http GET /api/orders/{id}"
+    }
+  }
+]

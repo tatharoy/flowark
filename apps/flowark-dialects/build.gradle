@@ -29,3 +29,21 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// Checks a folder of your own dialects (what FLOWARK_DIALECTS_DIR points at) without rebuilding Flowark:
+//   ./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=dialects
+// The path is relative to the repository root. Every *.yaml needs a *.examples.yaml whose examples pass.
+tasks.register('checkDialects', Test) {
+    description = 'Runs the golden examples of the dialect files in -PdialectsDir (default: dialects/).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching 'com.flowark.dialects.ExtraDialectsTest' }
+    systemProperty 'flowark.dialects.dir', rootProject.file(project.findProperty('dialectsDir') ?: 'dialects').absolutePath
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed'
+        exceptionFormat = 'full'
+    }
+}

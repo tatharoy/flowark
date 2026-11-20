@@ -23,11 +23,17 @@ Organizations own environments and tools; each product belongs to one organizati
 - `importing` — `TabularReader` (CSV/XLSX/JSON/YAML into rows); each service validates rows, reports a summary, and commits in a separate call
 - `support` — `JsonSupport`, `TextSanitizer`, `SecretCipher`
 - `web` — thin controllers, `DtoMapper`, `GlobalExceptionHandler` (404/409/400/500 to model `ErrorResponse`)
+- `SqlExportService` + `ExportController` (`GET /api/v1/export/sql?include=all|ddl|dml`) — the whole database as one
+  ANSI SQL file (`CREATE TABLE` + `INSERT`, in foreign-key dependency order), to carry a configuration tried on the
+  in-memory database over to a persisted relational database
 - Flyway SQL in `src/main/resources/db/migration/{h2,sqlite}/` (keep the two in step)
 
 Implementation decisions that differ from or extend the architecture doc are in `docs/decisions.md`.
 
-Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
+Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`, `postgres` (Flyway migrations in `db/migration/postgresql/`,
+`flowark.seed.enabled` defaults to `false`). `docker-compose.persistent.yml` at the repo root runs the `postgres`
+profile with the demo data seeded once and the database persisted in a named volume, for ongoing local or shared
+development; `docker-compose.yml`'s `postgres` profile is the same database with no demo data, for real use.
 
 ## Gotchas (learned the hard way)
 
@@ -47,6 +53,16 @@ Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`.
 - **Jackson tests:** `IntNode(1)` is not equal to `LongNode(1)`; compare a round trip through JSON text, not `valueToTree`.
 - **Instants in links** are truncated to seconds so deep links stay readable.
 - JSON columns are plain TEXT handled by `JsonSupport`; keep `db/migration/h2` and `db/migration/sqlite` in step.
+
+## Logging
+
+- `RequestLoggingFilter` writes one line per `/api/**` call to the `flowark.api.request` logger: INFO for success, WARN for 4xx, ERROR
+  for 5xx or an exception that escaped. Never the query string or body (identifiers, addresses and secrets). Control characters are
+  stripped from the path (log forging).
+- Each call gets a request id: `X-Request-Id` response header (exposed to the browser through CORS) and `[%X{requestId}]` in the log
+  pattern, so an error seen in the UI can be found in the log.
+- `GlobalExceptionHandler`: unexpected errors are ERROR with the full stack trace and a generic 500 body; rejected requests
+  (400/404/409/...) are one WARN line with the reason, the stack trace at DEBUG. Tests: `RequestLoggingIT`, `GlobalExceptionHandlerTest`.
 
 ## Business rules
 

@@ -36,13 +36,13 @@ test.describe('Organizations: create, view, update, delete', () => {
     await page.getByRole('button', { name: '+ Add environment' }).click();
     const envForm = page.getByLabel('Environment form');
     await envForm.getByRole('textbox', { name: 'Name', exact: true }).fill('qa');
-    await envForm.getByRole('button', { name: 'Save and close' }).click();
+    await envForm.getByRole('button', { name: 'Save', exact: true }).click();
     const envRow = page.getByRole('row', { name: /qa/ });
     await expect(envRow).toBeVisible();
     expect((await list(request, `/organizations/${created.id}/environments`)).map((e) => e.name)).toEqual(['qa']);
     await envRow.getByRole('button', { name: 'Edit' }).click();
     await envForm.getByRole('textbox', { name: 'Label', exact: true }).fill('Quality');
-    await envForm.getByRole('button', { name: 'Save and close' }).click();
+    await envForm.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('row', { name: /Quality/ })).toBeVisible();
     await page.getByRole('row', { name: /qa/ }).getByRole('button', { name: 'Remove' }).click();
     await confirmDialog(page, 'Delete environment');

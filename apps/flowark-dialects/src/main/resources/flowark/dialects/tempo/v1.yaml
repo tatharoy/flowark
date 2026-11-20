@@ -1,0 +1,19 @@
+formatVersion: 1
+vendor: tempo
+version: 1.0.0
+label: Grafana Tempo (Explore, TraceQL)
+aliases: [grafana-tempo]
+links:
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    # TraceQL: { span.<identifier field> = "<id>" }. The apps set the identifier as a span attribute; no other attribute
+    # becomes part of the query (the "no field roles" line below).
+    fieldRoles: [message]
+    queryPrefix: "{ "
+    querySuffix: " }"
+    clause: { format: "span.{field} = {value}", quote: '"', escape: { '"': '\"', '\': '\\' } }
+    time: { style: epoch_millis }
+    url:
+      # Grafana 10+ Explore keeps its state as JSON in `panes`; the datasource is a tool variable (its uid or name).
+      pattern: "{{base_url}}/explore?schemaVersion=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22{{datasource}}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22{{query}}%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22{{from}}%22%2C%22to%22%3A%22{{to}}%22%7D%7D%7D"
+      encoding: json

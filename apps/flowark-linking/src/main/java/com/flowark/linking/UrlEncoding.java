@@ -13,7 +13,9 @@ public enum UrlEncoding {
     /** Kibana keeps its state as rison in the URL: strings are single-quoted with ! escapes, then percent-encoded. */
     RISON,
     /** The AWS console writes % as * in its URL state. */
-    AWS_CONSOLE;
+    AWS_CONSOLE,
+    /** The value sits inside a JSON string that is part of the URL (Grafana Explore): JSON escapes, then percent-encoding. */
+    JSON;
 
     public String encode(String value) {
         return switch (this) {
@@ -21,6 +23,7 @@ public enum UrlEncoding {
             case QUERY -> percent(value);
             case RISON -> rison(value);
             case AWS_CONSOLE -> percent(value).replace("%", "*");
+            case JSON -> percent(jsonString(value));
         };
     }
 
@@ -33,6 +36,27 @@ public enum UrlEncoding {
 
     private static String percent(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static String jsonString(String value) {
+        StringBuilder out = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.toString();
     }
 
     private static String rison(String value) {

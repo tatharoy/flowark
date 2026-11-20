@@ -13,7 +13,9 @@
     "build:mock": "python ../../docs/wireframes/src/build-mocks.py && tsc --noEmit && vite build --mode mock --outDir dist-mock --emptyOutDir && node scripts/inline-mock.mjs",
     "record:mock": "node scripts/record-mock-data.mjs",
     "e2e": "playwright test",
-    "test:integration": "vitest run src/integration"
+    "test:integration": "vitest run src/integration",
+    "docs:capture": "playwright test -c playwright.docs.config.ts",
+    "docs:build": "python ../../docs/site-src/build.py --check"
   },
   "dependencies": {
     "@tanstack/react-query": "5.62.7",
