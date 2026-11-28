@@ -24,4 +24,12 @@
         <Class name="com.flowark.api.ExportIT"/>
         <Bug pattern="SQL_INJECTION_SPRING_JDBC"/>
     </Match>
+    <!--
+      The export reads every table of the database it runs on. Table and column names come from the database's own
+      JDBC metadata, never from a request, so the statements it builds cannot be steered by a caller.
+    -->
+    <Match>
+        <Class name="com.flowark.api.export.ExportService"/>
+        <Bug pattern="SQL_INJECTION_JDBC,SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
+    </Match>
 </FindBugsFilter>

@@ -92,6 +92,22 @@ test('investigate: the form and the three modes on the demo product', async ({ p
   await shot(page, 'investigate-mode-c');
 });
 
+test('Data export: where the data is, the script preview and the loading steps', async ({ page }) => {
+  await open(page, '/export');
+  await expect(page.getByRole('heading', { name: 'Where your data is now' })).toBeVisible();
+  await expect(page.getByText(/stored in memory/i).first()).toBeVisible();
+  await shot(page, 'export-page');
+  await page.getByRole('radio', { name: /MySQL and variants/ }).check();
+  await page.getByRole('radio', { name: /Schema and data/ }).check();
+  await page.getByRole('button', { name: 'Preview script' }).click();
+  await expect(page.getByRole('heading', { name: 'Rows per table' })).toBeVisible();
+  await expect(page.getByLabel('Script preview')).toContainText('-- Flowark data export');
+  await shot(page, 'export-preview');
+  await page.getByRole('button', { name: 'How do I load it?' }).click();
+  await expect(page.getByTestId('loading-title')).toContainText('MySQL');
+  await shot(page, 'export-loading');
+});
+
 test('organization: create it, its environments, a tool and a shared platform', async ({ page }) => {
   await open(page, '/organizations');
   await shot(page, 'org-list');
@@ -107,7 +123,7 @@ test('organization: create it, its environments, a tool and a shared platform', 
     await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
     await form.getByRole('textbox', { name: 'Label', exact: true }).fill(label);
     if (name === 'prod') await shot(page, 'org-environment-form', form);
-    await form.getByRole('button', { name: 'Save and close' }).click();
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('row', { name: new RegExp(label) })).toBeVisible();
   }
   await shot(page, 'org-environments');
@@ -116,8 +132,7 @@ test('organization: create it, its environments, a tool and a shared platform', 
   await expect(page.getByText(/No tools yet/)).toBeVisible();
   await shot(page, 'org-tools-empty');
   await page.getByRole('button', { name: /Add another tool/ }).click();
-  await page.getByRole('textbox', { name: 'Name of custom tool', exact: true }).fill('Splunk');
-  await page.getByRole('combobox', { name: 'Vendor key' }).fill('splunk');
+  await page.getByRole('combobox', { name: 'Vendor', exact: true }).selectOption('splunk');
   await page.getByRole('textbox', { name: 'Splunk default address', exact: true }).fill('https://splunk.acme.example');
   const configure = page.getByLabel('Configure a tool');
   await configure.getByText('Production and non-production', { exact: true }).click();
@@ -125,7 +140,7 @@ test('organization: create it, its environments, a tool and a shared platform', 
   await configure.getByRole('textbox', { name: 'Non-production address', exact: true }).fill('https://splunk-np.acme.example');
   await shot(page, 'org-tools');
   await shot(page, 'org-tool-configure', configure);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save tool', exact: true }).click();
   await expect(page.getByText('Saved').first()).toBeVisible();
 
   await page.getByRole('tab', { name: 'Platforms' }).click();

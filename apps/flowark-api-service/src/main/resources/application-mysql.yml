@@ -1,0 +1,26 @@
+# MySQL 8 and its variants (MariaDB 10.6 or later, Amazon Aurora MySQL, Percona Server).
+#
+# FLOWARK_MYSQL_HOST / _PORT / _DB / _USER / _PASSWORD describe a MySQL server. For MariaDB or any other address
+# (a failover list, TLS options) set FLOWARK_DB_URL to the whole JDBC URL instead, for example
+#   jdbc:mariadb://db.acme.internal:3306/flowark
+# The database must exist and be empty: Flyway creates the tables on the first start.
+spring:
+  datasource:
+    url: ${FLOWARK_DB_URL:jdbc:mysql://${FLOWARK_MYSQL_HOST:localhost}:${FLOWARK_MYSQL_PORT:3306}/${FLOWARK_MYSQL_DB:flowark}?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${FLOWARK_MYSQL_USER:flowark}
+    password: ${FLOWARK_MYSQL_PASSWORD:flowark}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    properties:
+      hibernate:
+        # the tables are created with quoted lower-case names, so every statement quotes them the same way
+        globally_quoted_identifiers: true
+  flyway:
+    locations: classpath:db/migration/mysql
+
+flowark:
+  # A production database starts empty; load real data instead of the in-memory demo.
+  seed:
+    enabled: false

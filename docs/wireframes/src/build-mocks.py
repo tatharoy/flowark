@@ -43,3 +43,4 @@ if __name__ == '__main__':
     build('investigate-results.template.html', 'flowark-investigate-results.html')
     build('organization-setup.template.html', 'flowark-organization-setup.html')
     build('organization-platforms.template.html', 'flowark-organization-platforms.html')
+    build('export-database.template.html', 'flowark-export-database.html')

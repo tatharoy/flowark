@@ -38,6 +38,19 @@ for (const prompt of out.gets['/onboarding/prompts']) {
   out.gets[`/onboarding/prompts/${prompt.name}/claude`] = Buffer.from(await skill.arrayBuffer()).toString('base64');
 }
 
+// Data export (PR-18): the status, and for every target and content the preview and the script itself, so the page and its
+// downloads work offline. The mock reports an in-memory H2 database, so the warning of the page shows.
+out.gets['/export/status'] = await get('/export/status');
+out.exports = {};
+for (const target of ['postgresql', 'mysql', 'oracle']) {
+  for (const content of ['data', 'full']) {
+    const query = `?target=${target}&content=${content}`;
+    const script = await fetch(`${API}/export/script${query}`);
+    if (!script.ok) throw new Error(`GET export script ${query} -> ${script.status}`);
+    out.exports[`${target}|${content}`] = { preview: await get(`/export/preview${query}`), script: await script.text() };
+  }
+}
+
 for (const product of out.gets['/products']) {
   const p = `/products/${product.id}`;
   for (const part of ['environments', 'tools', 'platforms', 'setup/state', 'settings/essential', 'configuration', 'workflows/ai-prompt-template']) {

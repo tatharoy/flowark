@@ -131,3 +131,17 @@ so the mock always matches the app. Share or open it with no backend.
   The old "Extract a workflow with AI" card is gone; `useOnboardingPrompts` lists the prompts.
 - The mock records the files (`record-mock-data.mjs`, zips as base64) and serves them from `mock/install.ts`.
 
+## Data export (PR-18)
+
+- `pages/ExportPage.tsx` at `/export`, sidebar item "Data export" under Account (not in the bootstrap shell). Three screens kept in page
+  state: choose (where your data is now, target PostgreSQL / MySQL and variants / Oracle, content data only / schema and data, a
+  sticky summary bar with Preview, Copy, Download), preview (head, "…", tail, rows per table, size, checksum) and the loading guide
+  (steps per target; psql without `-1`, `mysql`/`mariadb`, `sqlplus`; the UTC note on every variant).
+- Hooks `useExportStatus` and `useExportPreview(target, content)` (keeps the previous preview while the next loads). Copy and download
+  fetch `/export/script?target=&content=` on click through `api.text`/`api.blob` and `saveFile`; the file name comes from the preview.
+- **The in-memory/trial-database warning lives on this page only** (`TrialWarning`, shown when `status.trialDatabase`): never on
+  Investigate or any other screen (`shouldShowNoExportWarningOnTheInvestigatePage`, `e2e/export.spec.ts`).
+- Tests: `pages/exportPage.test.tsx`, `e2e/export.spec.ts`. The mock records the status and a preview and script per target and
+  content (`record-mock-data.mjs`, `recorded.json` `exports`) and serves them from `mock/install.ts`, so the page and its downloads
+  work offline; the recorded database is in-memory H2, so the warning shows. Record from a fresh demo API, not one holding test data.
+

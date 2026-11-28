@@ -1,0 +1,27 @@
+# Oracle Database 19c or later (including Autonomous Database).
+#
+# FLOWARK_ORACLE_HOST / _PORT / _SERVICE / _USER / _PASSWORD describe the database. For a wallet, TNS alias or any
+# other address set FLOWARK_DB_URL to the whole JDBC URL instead, for example
+#   jdbc:oracle:thin:@mydb_high?TNS_ADMIN=/wallet
+# The user's schema must be empty: Flyway creates the tables on the first start.
+spring:
+  datasource:
+    url: ${FLOWARK_DB_URL:jdbc:oracle:thin:@//${FLOWARK_ORACLE_HOST:localhost}:${FLOWARK_ORACLE_PORT:1521}/${FLOWARK_ORACLE_SERVICE:FREEPDB1}}
+    username: ${FLOWARK_ORACLE_USER:flowark}
+    password: ${FLOWARK_ORACLE_PASSWORD:flowark}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    properties:
+      hibernate:
+        # the tables are created with quoted lower-case names (Oracle would otherwise upper-case them and refuse
+        # reserved words such as MODE), so every statement quotes them the same way
+        globally_quoted_identifiers: true
+  flyway:
+    locations: classpath:db/migration/oracle
+
+flowark:
+  # A production database starts empty; load real data instead of the in-memory demo.
+  seed:
+    enabled: false

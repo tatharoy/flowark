@@ -922,3 +922,47 @@ export interface OnboardingPromptDto {
   copilotBytes: number;
 }
 
+
+// ---- Data export (PR-18) ----------------------------------------------------------------------------------------
+
+export type ExportTarget = 'postgresql' | 'mysql' | 'oracle';
+export type ExportContent = 'data' | 'full';
+
+/** A table of Flowark's database and its row count. */
+export interface ExportTableDto {
+  name: string;
+  rows: number;
+}
+
+/** GET /export/status: where the data is now and what it holds. */
+export interface ExportStatusDto {
+  databaseProduct: string;
+  databaseVersion: string;
+  /** memory (lost when Flowark stops), file or server. */
+  persistence: 'memory' | 'file' | 'server';
+  /** True for H2 and SQLite, which are only for trying Flowark. */
+  trialDatabase: boolean;
+  location: string;
+  profiles: string;
+  schemaVersion: string;
+  flowarkVersion: string;
+  demoData: boolean;
+  tables: ExportTableDto[];
+  totalRows: number;
+  totalTables: number;
+}
+
+/** GET /export/preview: the first and last lines of a script, its size and checksum, and rows per table. */
+export interface ExportPreviewDto {
+  target: ExportTarget;
+  content: ExportContent;
+  fileName: string;
+  rows: number;
+  tables: number;
+  bytes: number;
+  checksum: string;
+  head: string;
+  tail: string;
+  truncated: boolean;
+  tableCounts: ExportTableDto[];
+}

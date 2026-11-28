@@ -17,10 +17,11 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
 - `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`).
 - Docker: `apps/flowark-api-service/Dockerfile` (context: repo root) and `apps/flowark-web/Dockerfile` (nginx, proxies `/api`); `docker compose --profile sqlite up --build` serves the app on 5173 with SQLite in a volume, `docker compose --profile postgres up --build` instead with a persisted PostgreSQL (no demo data) — never both profiles at once, they bind the same ports. `docker-compose.persistent.yml` is a separate, self-contained stack with a persisted PostgreSQL seeded with the demo data, for ongoing local or shared development where restarts must not lose work. Shared IDE configurations: `.run/` (IntelliJ) and `.vscode/launch.json`.
+- Data export (PR-18): the **Data export** page and `GET /api/v1/export/{status,preview,script}` write everything in the database as a SQL script for PostgreSQL, MySQL (and MariaDB) or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) to a production one. Never a secret; the new Flowark must run in UTC. Checked against real databases by `scripts/export-verify/verify.sh` (Docker).
 - Product documentation: a static site built from `docs/site-src` into `docs/site` (`python docs/site-src/build.py --check`); screenshots by `npm run docs:capture`, commands verified by `docs/site-src/verify.py`. To refresh it after changes, use the `update-docs` skill (`.claude/skills/update-docs`).
 - The API models an **organization** that owns environments, tools and (shared) platforms, shared by the organization's **products**; each product chooses the ones it uses (optionally overriding their attributes for itself) and owns its platforms, systems and workflows with typed `attributes`, embedded `dashboards` and `metadata`. A product can be exported/validated/applied as one JSON document (`/configuration`); the document still carries full environment and tool definitions, which now live in the organization (see "Organization scope" in `docs/decisions.md`).
 - `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
-- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, MySQL/Azure SQL (PostgreSQL is supported — see `apps/flowark-api-service/CLAUDE.md`).
+- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
 
 ## Product principles that constrain code
 
@@ -33,7 +34,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 | App | Stack | Notes |
 |---|---|---|
 | `apps/flowark-model` | Java 21 library, produces `flowark-model.jar` | Contracts only: DTO records, enums, topology/log-hints POJOs, Bean Validation, error envelope. No logic, no Spring/JPA/Lombok. |
-| `apps/flowark-api-service` | Spring Boot 3.5, Java 21, JPA, Flyway, Lombok | Depends on the model JAR. H2 (default, tests), SQLite and PostgreSQL. |
+| `apps/flowark-api-service` | Spring Boot 3.5, Java 21, JPA, Flyway, Lombok | Depends on the model JAR. H2 (default, tests), SQLite, PostgreSQL, MySQL/MariaDB and Oracle. |
 | `apps/flowark-web` | React 18 + Vite | Independent npm project; mirrors model DTOs as TypeScript types. |
 
 ## Conventions

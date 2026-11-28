@@ -29,12 +29,12 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The six-step onboarding wizard: progress is saved server-side and applied on completion. */
+/** The five-step onboarding wizard (Load, Product, Mode, Tools, Summary): progress is saved server-side and applied on completion. */
 @Service
 @Transactional
 public class SetupService {
 
-    static final int LAST_STEP = 6;
+    static final int LAST_STEP = 5;
     private static final String LINKS_ONLY = "links_only";
     private static final String DEFAULT_ENVIRONMENT = "default";
 
@@ -80,7 +80,7 @@ public class SetupService {
         Product product = products.require(productId);
         SetupStateDto saved = json.read(product.getSetupState(), SetupStateDto.class);
         if (saved == null || saved.currentStep() < LAST_STEP || saved.data() == null) {
-            throw new BadRequestException("Complete all six wizard steps before finishing");
+            throw new BadRequestException("Complete all five wizard steps before finishing");
         }
         SetupData data = saved.data();
         for (int step = 1; step <= LAST_STEP; step++) {
@@ -183,7 +183,7 @@ public class SetupService {
                 }
             }
             case 4 -> validateTools(data, problems);
-            default -> { } // steps 5 (attributes are saved on the objects) and 6 (review) collect nothing
+            default -> { } // step 5 (summary and review) collects nothing; attributes are saved on the objects
         }
         if (!problems.isEmpty()) {
             throw new BadRequestException("Wizard step " + step + " is incomplete", problems);

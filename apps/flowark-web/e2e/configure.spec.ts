@@ -81,7 +81,8 @@ test.describe('Configure', () => {
       await button.click();
       // the step saves its rows one after the other and ignores clicks meanwhile
       await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible();
-      await expect(button).toBeEnabled();
+      // the saved tool is read only again
+      await expect(button).toBeDisabled();
     };
     // a saved tool is read only until Edit is pressed on its row
     await expect(apm).toBeDisabled();

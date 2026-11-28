@@ -2,6 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from './client';
 import type {
   OnboardingPromptDto,
+  ExportContent,
+  ExportPreviewDto,
+  ExportStatusDto,
+  ExportTarget,
   DefinitionPreview,
   DefinitionRequest,
   AttributeChange,
@@ -497,6 +501,19 @@ export const useOnboardingPrompts = () =>
     queryKey: ['onboarding', 'prompts'],
     queryFn: () => api.get<OnboardingPromptDto[]>('/onboarding/prompts'),
     staleTime: Infinity,
+  });
+
+/** Where the data is now and what it holds (Data export page). */
+export const useExportStatus = () =>
+  useQuery({ queryKey: ['export', 'status'], queryFn: () => api.get<ExportStatusDto>('/export/status') });
+
+/** The first and last lines of the script for a database and content; the previous one stays while the next loads. */
+export const useExportPreview = (target: ExportTarget, content: ExportContent) =>
+  useQuery({
+    queryKey: ['export', 'preview', target, content],
+    queryFn: () => api.get<ExportPreviewDto>('/export/preview', { target, content }),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
   });
 
 export function usePreviewWorkflowImport(productId: number) {

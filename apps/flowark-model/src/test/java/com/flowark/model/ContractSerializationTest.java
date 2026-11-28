@@ -13,9 +13,13 @@ import com.flowark.model.catalog.DialectInfo;
 import com.flowark.model.common.ErrorResponse;
 import com.flowark.model.enums.DeploymentModel;
 import com.flowark.model.enums.EntryType;
+import com.flowark.model.enums.ExportContent;
+import com.flowark.model.enums.ExportTarget;
 import com.flowark.model.enums.HttpMethod;
 import com.flowark.model.enums.PlatformType;
 import com.flowark.model.enums.Protocol;
+import com.flowark.model.export.ExportPreviewDto;
+import com.flowark.model.export.ExportStatusDto;
 import com.flowark.model.investigation.InvestigationResult;
 import com.flowark.model.definition.DefinitionPreview;
 import com.flowark.model.definition.DefinitionRequest;
@@ -122,6 +126,26 @@ class ContractSerializationTest {
         OnboardingPromptDto prompt = mapper.treeToValue(fixture("onboarding-prompt-dto.json"), OnboardingPromptDto.class);
         assertThat(prompt.runAfter()).isEqualTo("systems-discovery");
         assertThat(prompt.order()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldRoundTripTheExportStatusAndPreview() throws IOException {
+        assertRoundTrip("export-status-dto.json", ExportStatusDto.class);
+        assertRoundTrip("export-preview-dto.json", ExportPreviewDto.class);
+        ExportPreviewDto preview = mapper.treeToValue(fixture("export-preview-dto.json"), ExportPreviewDto.class);
+        assertThat(preview.target()).isEqualTo(ExportTarget.POSTGRESQL);
+        assertThat(preview.content()).isEqualTo(ExportContent.DATA);
+        assertThat(preview.tableCounts()).hasSize(3);
+    }
+
+    @Test
+    void shouldReadExportTargetsAndContentByTheirLowercaseWireValue() {
+        assertThat(ExportTarget.parse("MySQL")).isEqualTo(ExportTarget.MYSQL);
+        assertThat(ExportTarget.parse(" oracle ")).isEqualTo(ExportTarget.ORACLE);
+        assertThat(ExportContent.parse("full")).isEqualTo(ExportContent.FULL);
+        assertThat(ExportTarget.fromValue(null)).isNull();
+        assertThatThrownBy(() -> ExportTarget.parse("sqlite")).hasMessageContaining("postgresql").hasMessageContaining("sqlite");
+        assertThatThrownBy(() -> ExportContent.parse("all")).hasMessageContaining("data").hasMessageContaining("full");
     }
 
     @Test

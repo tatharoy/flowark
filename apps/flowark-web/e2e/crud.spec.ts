@@ -123,12 +123,15 @@ test.describe('Organization tools: create, view, update, delete', () => {
     await page.getByRole('button', { name: /Add another tool/ }).click();
     await page.getByRole('textbox', { name: 'Name of custom tool', exact: true }).fill(name);
     await page.getByRole('textbox', { name: `${name} default address`, exact: true }).fill('https://logs.example.com');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save tool', exact: true }).click();
     await expect.poll(async () => (await list<Named & { baseUrl: string }>(request, `/organizations/${org}/tools`)).find((t) => t.name === name)?.baseUrl).toBe('https://logs.example.com');
     const created = (await list(request, `/organizations/${org}/tools`)).find((t) => t.name === name)!;
 
+    // a saved tool is read only until Edit is pressed on its row
+    await expect(page.getByRole('button', { name: 'Save tool', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
     await page.getByRole('textbox', { name: `${name} default address`, exact: true }).fill('https://logs2.example.com');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save tool', exact: true }).click();
     await expect.poll(async () => (await get<{ baseUrl: string }>(request, `/organizations/${org}/tools/${created.id}`)).baseUrl).toBe('https://logs2.example.com');
 
     await page.getByTitle(`Delete ${name}`).click();

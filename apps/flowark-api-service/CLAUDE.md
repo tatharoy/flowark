@@ -1,6 +1,6 @@
 # CLAUDE.md — flowark-api-service
 
-Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...` and `/api/v1/organizations/{organizationId}/...`. Depends on `flowark-model` for all request/response types. Runs on H2 (default, tests) and SQLite.
+Spring Boot 3.5 / Java 21 REST API under `/api/v1/products/{productId}/...` and `/api/v1/organizations/{organizationId}/...`. Depends on `flowark-model` for all request/response types. Runs on H2 (default, tests), SQLite, PostgreSQL, MySQL (and MariaDB) and Oracle.
 
 Organizations own environments and tools; each product belongs to one organization and uses some of its environments and tools (optionally overriding their attributes for itself). The product-scoped environment/tool endpoints and `EnvironmentService`/`ToolService` kept their shape and names so nothing outside them had to change; see "Organization scope" in `docs/decisions.md` for the full model and `OrganizationService`/`ProductScopeService`/`ToolCatalog` for the new pieces.
 
@@ -23,14 +23,18 @@ Organizations own environments and tools; each product belongs to one organizati
 - `importing` — `TabularReader` (CSV/XLSX/JSON/YAML into rows); each service validates rows, reports a summary, and commits in a separate call
 - `support` — `JsonSupport`, `TextSanitizer`, `SecretCipher`
 - `web` — thin controllers, `DtoMapper`, `GlobalExceptionHandler` (404/409/400/500 to model `ErrorResponse`)
-- `SqlExportService` + `ExportController` (`GET /api/v1/export/sql?include=all|ddl|dml`) — the whole database as one
-  ANSI SQL file (`CREATE TABLE` + `INSERT`, in foreign-key dependency order), to carry a configuration tried on the
-  in-memory database over to a persisted relational database
-- Flyway SQL in `src/main/resources/db/migration/{h2,sqlite}/` (keep the two in step)
+- `export` — the data export (PR-18): `ExportService` writes the whole database as a SQL script for PostgreSQL, MySQL or
+  Oracle (`SchemaReader` reads tables, columns, keys and `idx_` indexes from JDBC metadata, `SqlDialect` + one class per
+  target writes them); `ExportController`: `GET /api/v1/export/status|preview|script`. See "Data export" in
+  `docs/decisions.md` (v0.12) for the rules (never a secret, UTC times, Oracle newlines as `CHR(10)`, the baseline row).
+- Flyway SQL in `src/main/resources/db/migration/{h2,sqlite,postgresql}/` (keep them in step). `mysql/` and `oracle/` hold one
+  generated `V13__baseline.sql` each (`BaselineMigrationIT`); a new migration is added to every folder, and the baselines
+  are regenerated with `./gradlew :apps:flowark-api-service:integrationTest --tests "*BaselineMigrationIT" -Dflowark.updateBaselines=true`
 
 Implementation decisions that differ from or extend the architecture doc are in `docs/decisions.md`.
 
-Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`, `postgres` (Flyway migrations in `db/migration/postgresql/`,
+Profiles: `default` (H2 in-memory), `h2-file`, `sqlite`, `mysql` (also MariaDB, via `FLOWARK_DB_URL`), `oracle` (both with
+`flowark.seed.enabled=false`, quoted lower-case identifiers) and `postgres` (Flyway migrations in `db/migration/postgresql/`,
 `flowark.seed.enabled` defaults to `false`). `docker-compose.persistent.yml` at the repo root runs the `postgres`
 profile with the demo data seeded once and the database persisted in a named volume, for ongoing local or shared
 development; `docker-compose.yml`'s `postgres` profile is the same database with no demo data, for real use.
@@ -117,3 +121,8 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 `GET /api/v1/onboarding/prompts`, `/{name}/copilot`, `/{name}/claude` (a zip built in memory). Run `python onboarding/build.py`
 after changing the prompt rules, before building the API. `OnboardingIT` unzips the skill and checks its files.
 
+## Data export checks
+
+`ExportIT` and `SqlDialectTest` run on H2. The real databases are checked by `scripts/export-verify/verify.sh` (needs Docker; it
+loads each script with `psql`, `mysql`, `mariadb` and `sqlplus` and compares the result through Flowark's own API). Run it after
+changing anything in `com.flowark.api.export` or adding a migration.
