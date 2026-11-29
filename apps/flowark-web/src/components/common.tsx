@@ -24,10 +24,13 @@ export function ErrorAlert({ error }: { error: unknown }) {
   );
 }
 
-export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHead({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
   return (
     <div className="page-head">
-      <h1>{title}</h1>
+      <div>
+        <h1>{title}</h1>
+        {description && <p className="page-desc">{description}</p>}
+      </div>
       <span className="spacer" />
       {children}
     </div>
@@ -69,6 +72,13 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+/** An empty list: what is missing, what it is for (hint) and the one action that fills it. */
+export function Empty({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <strong>{children}</strong>
+      {hint && <p>{hint}</p>}
+      {action && <div className="empty-action">{action}</div>}
+    </div>
+  );
 }

@@ -97,34 +97,34 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
           form or JSON. A whole product, all of these included, can also be loaded as one JSON in step 1.
         </p>
       </div>
-      <div className="grid-2">
-        <div className="card">
+      <div className="card sheet">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Product</h2><button className="link-btn" onClick={() => onEdit(2)}>Edit</button></div>
           <Row label="Name">{data.productName}</Row>
                     <Row label="Environments">{envs.map((e) => e.label || e.name).join(', ') || 'None'}</Row>
           <Row label="Teams">{teams.join(', ') || 'None'}</Row>
         </div>
-        <div className="card">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Mode</h2><button className="link-btn" onClick={() => onEdit(3)}>Edit</button></div>
           <Row label="Mode"><span className="badge ok">Links-Only</span></Row>
           <Row label="Data read by Flowark">None</Row>
           <Row label="AI model">Not used</Row>
         </div>
-        <div className="card">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Tools</h2><button className="link-btn" onClick={() => onEdit(4)}>Edit</button></div>
           {tools.length === 0 && <div className="muted">No tools yet.</div>}
           {tools.map((t) => <Row key={t.id} label={t.name}><span className="mono">{t.baseUrl ?? (t.environments ?? [])[0]?.baseUrl ?? ''}</span></Row>)}
         </div>
-        <div className="card">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Attributes</h2><Link className="link-btn" to="/attributes">Open</Link></div>
           <Row label="Product fields">{fieldCount}</Row>
         </div>
-        <div className="card">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Next: platforms and systems</h2><Link className="link-btn" to="/platforms">Open</Link></div>
           <Row label="Platforms">{platforms.length} ({platforms.filter((x) => x.ownerProductId != null).length} private)</Row>
           <Row label="Systems">{systems?.totalElements ?? 0}</Row>
         </div>
-        <div className="card">
+        <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Next: workflows <span className="badge">optional</span></h2><Link className="link-btn" to="/workflows">Open</Link></div>
           <Row label="Workflows">{workflows}</Row>
         </div>
@@ -203,7 +203,7 @@ export function SetupPage() {
       <p className="muted">Done once for the whole product. Reopen any time to change it.</p>
       <div className="stepper">
         {STEPS.map((s, i) => (
-          <button key={s} className={`step${step === i + 1 ? ' active' : step > i + 1 ? ' done' : ''}`} style={{ textAlign: 'left', border: 'none' }} onClick={() => go(i + 1)}>
+          <button key={s} className={`step${step === i + 1 ? ' active' : step > i + 1 ? ' done' : ''}`} onClick={() => go(i + 1)}>
             {i + 1}. {s}
           </button>
         ))}

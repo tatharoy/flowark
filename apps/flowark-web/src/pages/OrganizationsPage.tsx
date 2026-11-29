@@ -9,7 +9,7 @@ import { PlatformForm } from '../components/PlatformForm';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useConfirm } from '../components/ConfirmDialog';
-import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { AddChoice, Ico, IconButton, RowActions } from '../components/ui';
 import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { ToolsEditor } from '../components/ToolsEditor';
 import { blankRow, buildExistingRows, environmentUrls, purposeOf, ToolRow } from '../components/toolsEditorModel';
@@ -22,32 +22,40 @@ export function OrganizationsPage() {
   const confirm = useConfirm();
   const [name, setName] = useState('');
   const [openId, setOpenId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  // a deployment with no organization yet opens the form by itself: there is nothing else to do here
+  const noOrganizations = !orgs.isLoading && (orgs.data ?? []).length === 0;
+  const formOpen = creating || noOrganizations;
 
-  const create = () => save.mutate({ body: { name: name.trim() } }, { onSuccess: (o) => { setName(''); setOpenId(o.id); } });
+  const create = () => save.mutate({ body: { name: name.trim() } }, { onSuccess: (o) => { setName(''); setCreating(false); setOpenId(o.id); } });
+  const cancel = () => { setName(''); setCreating(false); save.reset(); };
 
   if (openId) return <OrganizationDetail id={openId} onBack={() => setOpenId(null)} />;
 
   return (
     <div className="stack">
-      <PageHead title="Organizations" />
-      <p className="muted">
-        An organization owns the environments and tools shared by its products. Most deployments need only one.
-      </p>
-      <div className="card stack">
-        <div className="grid">
+      <PageHead title="Organizations" description="An organization owns the environments and tools shared by its products. Most deployments need only one.">
+        {!formOpen && <button className="primary" onClick={() => setCreating(true)}><Ico name="plus" /> New organization</button>}
+      </PageHead>
+      {formOpen && (
+        <div className="card stack form-card" aria-label="New organization">
+          <h2>New organization</h2>
           <Field label="New organization name">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Corp" />
+            <input value={name} autoFocus={creating} onChange={(e) => setName(e.target.value)} placeholder="e.g. Retail Banking" />
           </Field>
+          <ErrorAlert error={save.error} />
+          <div className="actions">
+            {!noOrganizations && <button onClick={cancel}>Cancel</button>}
+            <button className="primary" onClick={create} disabled={save.isPending || !name.trim()}>Create organization</button>
+          </div>
         </div>
-        <ErrorAlert error={save.error} />
-        <StepActions onSave={create} saving={save.isPending} disabled={!name.trim()} />
-      </div>
+      )}
       <ErrorAlert error={remove.error} />
       <div className="card">
         {orgs.isLoading ? (
           <Empty>Loading…</Empty>
         ) : (orgs.data ?? []).length === 0 ? (
-          <Empty>No organizations yet.</Empty>
+          <Empty hint="Create the first organization above. It owns the environments and tools that its products share.">No organizations yet.</Empty>
         ) : (
           <table>
             <thead><tr><th>Name</th><th>Products</th><th>Environments</th><th>Tools</th><th /></tr></thead>
@@ -223,7 +231,7 @@ function OrgPlatforms({ organizationId }: { organizationId: number }) {
               {platforms.data!.map((p) => (
                 <tr key={p.id}>
                   <td style={{ fontWeight: 600 }}>{p.name}</td>
-                  <td>{p.deploymentModel}{p.provider ? ` · ${p.provider}` : ''}</td>
+                  <td>{p.deploymentModel}{p.provider ? `, ${p.provider}` : ''}</td>
                   <td>{p.type ? platformTypeLabel(p.type) : '—'}</td>
                   <td>{(p.locations ?? []).map((l) => <span key={l.name} className={`badge${l.default ? ' info' : ''}`} style={{ marginRight: 4 }}>{l.name}</span>)}</td>
                   <td>{(p.environmentIds ?? []).length === 0 ? <span className="muted">all</span> : p.environmentIds!.map(envName).join(', ')}</td>
@@ -326,7 +334,7 @@ function OrgTools({ organizationId }: { organizationId: number }) {
         envs={envs}
         dialects={dialects.data}
         lead="Pick the tools your support teams already use and say what each one is for. Every product in this organization shares this list; a product can still add its own attribute entries for one (its own Splunk index, for example)."
-        scopeNote={`Used by ${toolsQuery.data?.length ? new Set(toolsQuery.data.flatMap((t) => t.productIds ?? [])).size : 0} product(s) · ${rows.filter((r) => r.id).length} tool(s) in this organization`}
+        scopeNote={`Used by ${toolsQuery.data?.length ? new Set(toolsQuery.data.flatMap((t) => t.productIds ?? [])).size : 0} product(s), ${rows.filter((r) => r.id).length} tool(s) in this organization`}
       />
       <div className="card soft">
         <ErrorAlert error={error} />

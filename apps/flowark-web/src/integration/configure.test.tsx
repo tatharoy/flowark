@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, selectOption, sent, useBackend } from './harness';
+import { rowAction } from '../test/helpers';
 
 const puts = (re: RegExp) => sent.filter((s) => s.method === 'PUT' && re.test(s.path));
 const creates = (re: RegExp) => sent.filter((s) => s.method === 'POST' && re.test(s.path));
@@ -49,7 +50,7 @@ describe('Configure (integration)', () => {
   it('shouldLimitACallToAnEnvironmentInTheWorkflowEditor', async () => {
     await openApp('/workflows');
     const card = (await screen.findByText('Create Payment')).closest('.wf-card') as HTMLElement;
-    await userEvent.click(within(card).getByRole('button', { name: /^Edit$/ }));
+    await rowAction(card, 'Edit');
     const only = await screen.findByLabelText('Connection 1 only in Production');
     await userEvent.click(only);
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));

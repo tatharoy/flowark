@@ -2,13 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, sent, useBackend } from './harness';
+import { rowAction } from '../test/helpers';
 
 const puts = (re: RegExp) => sent.filter((s) => s.method === 'PUT' && re.test(s.path));
 
 async function openItemJson(path: string, rowName: string, rowSelector: string) {
   await openApp(path);
   const row = (await screen.findByText(rowName)).closest(rowSelector) as HTMLElement;
-  await userEvent.click(within(row).getByRole('button', { name: 'Edit as JSON' }));
+  await rowAction(row, 'Edit as JSON');
   const card = await screen.findByRole('generic', { name: /^Edit \w+ JSON$/ });
   const box = within(card).getByRole('textbox') as HTMLTextAreaElement;
   await waitFor(() => expect(box.value).toContain('"name"'));

@@ -29,7 +29,7 @@ export function DefinitionPreviewView({ preview, applyLabel = 'Apply' }: { previ
               <tr key={`${it.name}-${i}`}>
                 <td style={{ fontWeight: 600 }}>{it.name}</td>
                 <td><span className={`badge ${ACTION_TONE[it.action]}`}>{it.action}</span></td>
-                <td className="small">{it.changes.length ? it.changes.join(' · ') : <span className="muted">{it.action === 'create' ? 'new' : 'none'}</span>}</td>
+                <td className="small">{it.changes.length ? it.changes.join(', ') : <span className="muted">{it.action === 'create' ? 'new' : 'none'}</span>}</td>
               </tr>
             ))}
           </tbody>

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConfigurationPlan, TopologyView } from '../api/types';
 import { entryLabel, protocolFamily } from '../api/types';
 import { PlanViewer } from '../components/PlanViewer';
-import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage } from '../test/helpers';
+import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage, rowAction } from '../test/helpers';
 import { InvestigatePage } from './InvestigatePage';
 import { OrganizationsPage } from './OrganizationsPage';
 import { PlatformsPage } from './PlatformsPage';
@@ -274,7 +274,7 @@ describe('SystemsPage', () => {
     const { calls } = base([['DELETE', /\/systems\/100$/, undefined]]);
     renderPage(<SystemsPage />);
     const row = (await screen.findByText('payment-svc')).closest('tr')!;
-    await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    await rowAction(row, 'Delete');
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /^Delete/ }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));

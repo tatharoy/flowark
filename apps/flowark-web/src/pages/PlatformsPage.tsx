@@ -40,9 +40,9 @@ function OwnValues({ platform, scopeId, onDone }: { platform: PlatformDto; scope
       <div className="editor">
         <div className="editor-title">Organization values (read-only)</div>
         <div className="small">
-          {platform.deploymentModel}{platform.provider ? ` · ${platform.provider}` : ''}
-          {' · '}locations: {(platform.locations ?? []).map((l) => l.name).join(', ') || '—'}
-          {' · '}environments: {(platform.environmentIds ?? []).length === 0 ? 'all' : platform.environmentIds!.map(envName).join(', ')}
+          {platform.deploymentModel}{platform.provider ? `, ${platform.provider}` : ''}
+          {'. '}Locations: {(platform.locations ?? []).map((l) => l.name).join(', ') || '—'}
+          {'. '}Environments: {(platform.environmentIds ?? []).length === 0 ? 'all' : platform.environmentIds!.map(envName).join(', ')}
         </div>
         {(platform.attributes ?? []).map((a, i) => (
           <div key={i} className="small">{a.tool ?? a.type ?? 'any tool'}: {(a.fields ?? []).length} field(s)</div>

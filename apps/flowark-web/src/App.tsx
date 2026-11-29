@@ -41,7 +41,7 @@ function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Main">
       <div className="brand">
-        Flowark <small>MVP</small>
+        <span className="brand-mark" aria-hidden="true">F</span>Flowark <small>MVP</small>
       </div>
       <div className="product-picker">
         <select aria-label="Product" value={product.id} onChange={(e) => select(Number(e.target.value))}>
@@ -59,11 +59,7 @@ function Sidebar() {
         </select>
         <NavLink to="/products/new" className="small" style={{ display: 'block', marginTop: 6 }}>+ New product</NavLink>
       </div>
-      <div className="nav-section">Investigate</div>
       <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
-      <div className="nav-section">Monitor</div>
-      <span className="nav-link disabled"><NavIcon name="dashboard" />Dashboard</span>
-      <span className="nav-link disabled"><NavIcon name="pulse" />Flow Pulse</span>
       <div className="nav-section">Configure</div>
       <NavLink to="/setup" className={link}><NavIcon name="setup" />Setup</NavLink>
       <NavLink to="/platforms" className={link}><NavIcon name="platforms" />Platforms</NavLink>
@@ -71,9 +67,10 @@ function Sidebar() {
       <NavLink to="/workflows" className={link}><NavIcon name="workflows" />Workflows</NavLink>
       <NavLink to="/attributes" className={link}><NavIcon name="attributes" />Attributes &amp; Tools</NavLink>
       <NavLink to="/settings" className={link}><NavIcon name="settings" />Settings</NavLink>
-      <div className="nav-section">Account</div>
+      <div className="nav-section">Organization</div>
       <NavLink to="/organizations" className={link}><NavIcon name="organizations" />Organizations</NavLink>
       <NavLink to="/export" className={link}><NavIcon name="export" />Data export</NavLink>
+      <div className="nav-later">Coming later: Dashboard, Flow Pulse</div>
     </nav>
   );
 }
@@ -83,8 +80,8 @@ function BootstrapShell() {
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
-        <div className="brand">Flowark <small>MVP</small></div>
-        <div className="nav-section">Account</div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">F</span>Flowark <small>MVP</small></div>
+        <div className="nav-section">Organization</div>
         <span className="nav-link active"><NavIcon name="organizations" />Organizations</span>
       </nav>
       <main className="main">
@@ -107,7 +104,7 @@ function AppBody() {
       <div className="shell">
         <Sidebar />
         <main className="main">
-          {MOCK && <div className="mock-ribbon">Mock of the Flowark app · demo data in your browser · changes are not saved</div>}
+          {MOCK && <div className="mock-ribbon">Mock of the Flowark app. Demo data in your browser; changes are not saved.</div>}
           <Routes>
             <Route path="/" element={<Navigate to="/investigate" replace />} />
             <Route path="/investigate" element={<InvestigatePage />} />

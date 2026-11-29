@@ -112,8 +112,9 @@ test('organization: create it, its environments, a tool and a shared platform', 
   await open(page, '/organizations');
   await shot(page, 'org-list');
 
+  await page.getByRole('button', { name: 'New organization' }).click();
   await page.getByRole('textbox', { name: 'New organization name', exact: true }).fill(ORG);
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Create organization' }).click();
   await expect(page.getByRole('heading', { name: ORG })).toBeVisible();
 
   const envs: Array<[string, string]> = [['dev', 'Development'], ['test', 'Test'], ['prod', 'Production']];

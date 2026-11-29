@@ -242,7 +242,7 @@ function AttributeTable({ view, rows, onSave, saving, filters }: {
                     </select>
                   ) : (r.role ? <span className="badge info">{ROLE_LABEL[r.role]}</span> : <span className="muted small">other</span>)}</td>
                   <td>{r.binding === 'tool' ? <span className="badge info">{tools.find((t) => t.id === r.toolId)?.name ?? 'One tool'} only</span> : <span className="badge">{bindingText(r)}</span>}</td>
-                  <td>{r.environmentId || r.region ? <span className="badge warn">{[r.environmentId ? 'environment' : '', r.region].filter(Boolean).join(' · ')}</span> : <span className="muted small">all envs</span>}</td>
+                  <td>{r.environmentId || r.region ? <span className="badge warn">{[r.environmentId ? 'environment' : '', r.region].filter(Boolean).join(', ')}</span> : <span className="muted small">all envs</span>}</td>
                   <td><span className={`badge${r.status === 'used' ? ' ok' : ''}`}>{r.status.replace('_', ' ')}</span></td>
                   <td>
                     <span className="row-actions">

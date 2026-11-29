@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, API, decoded, environmentId, get, investigate, open, option, systemId } from './helpers';
+import { DEMO, API, decoded, environmentId, get, investigate, open, option, rowAction, systemId } from './helpers';
 
 const unique = () => `e2e-${Date.now().toString(36)}`;
 
@@ -48,7 +48,7 @@ test.describe('Configure', () => {
     await open(page, '/systems');
     await page.getByPlaceholder('Search systems').fill(name).catch(() => undefined);
     const row = page.getByRole('row', { name: new RegExp(name) });
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await rowAction(row, 'Edit');
     await page.getByRole('checkbox', { name: 'Splunk does not apply', exact: true }).check();
     await page.getByRole('button', { name: 'Save and continue' }).click();
     await investigate(page, { role: 'None', system: name });
