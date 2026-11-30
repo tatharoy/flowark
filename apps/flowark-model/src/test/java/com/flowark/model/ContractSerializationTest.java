@@ -66,6 +66,9 @@ class ContractSerializationTest {
             assertThat(e.kind().name()).isEqualTo("LOG_SEARCH");
             assertThat(e.url()).startsWith(e.address());
         });
+        assertThat(info.hostings()).extracting(h -> h.kind().value()).containsExactly("saas", "self_hosted");
+        assertThat(info.hostings()).filteredOn(h -> h.defaultHosting()).singleElement()
+                .satisfies(h -> assertThat(h.addressPatterns()).isEmpty());
     }
 
     @Test

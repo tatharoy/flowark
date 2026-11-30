@@ -60,8 +60,13 @@ Set `FLOWARK_API_URL` to proxy to another API address.
   is pressed on its row; then everything is editable, including the vendor, and **Save tool** returns it to read only (**Cancel edit**
   restores the stored values). `ToolRow.editing` carries that; a tool that is not saved yet is always editable.
 - For a vendor with a built-in dialect the "link" section does not ask for a template: it shows the dialect's own example links for the
-  chosen purpose (`DialectInfo.examples`, from `GET /catalog/dialects`, which reads each dialect's `v1.examples.yaml`), rebuilt on the
+  chosen purpose (from `GET /catalog/dialects`, which reads each dialect file's `v<major>.examples.yaml`; the examples of the hosting
+  detected from the address, see below), rebuilt on the
   tool's address; a custom template is an optional override under "Use my own link template instead".
+- **Hosting** (SaaS or self-hosted) is detected from the address, never chosen: `detectHosting` applies the catalog's
+  `DialectInfo.hostings` patterns with the API's rule (first match, newest dialect file first, else the default hosting). The form
+  shows the label ("Dynatrace SaaS", "Dynatrace Managed (self-hosted)"), its note, the link kinds it cannot build, and a label per
+  environment whose own address is hosted differently. No dialect version is ever shown.
 - An environment form has one **Save**, which closes the form (Edit on the row reopens it, "+ Add environment" starts a new one).
 - `api/client.ts` logs every failed call to the console (`[flowark] POST /path -> 500: message (request id)`) and `ApiError.requestId`
   is the `X-Request-Id` the API returned, shown by `ErrorAlert`; the same id is in the backend log line.

@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads the golden examples shipped with a vendor dialect ({@code flowark/dialects/<vendor>/v1.examples.yaml}) and
+ * Reads the golden examples shipped with a vendor dialect file ({@code flowark/dialects/<vendor>/v<major>.examples.yaml}) and
  * offers one link per kind, so the Tools screen can show a user what a built-in link looks like. Only examples that
  * have an expected URL qualify, and the first one of each kind wins. Dialect files added through
  * {@code FLOWARK_DIALECTS_DIR} have no examples here.
@@ -31,16 +31,16 @@ public class DialectExamples {
 
     private final Map<String, List<DialectExample>> cache = new ConcurrentHashMap<>();
 
-    /** One example per link kind for the vendor, in the order the file lists them; empty when it has none. */
-    public List<DialectExample> of(String vendor) {
-        return cache.computeIfAbsent(vendor, this::load);
+    /** One example per link kind for one dialect file of the vendor, in file order; empty when it has none. */
+    public List<DialectExample> of(String vendor, int major) {
+        return cache.computeIfAbsent(vendor + "@" + major, key -> load(vendor, major));
     }
 
-    private List<DialectExample> load(String vendor) {
+    private List<DialectExample> load(String vendor, int major) {
         if (!vendor.matches("[a-z0-9-]+")) {
             return List.of();
         }
-        String resource = "flowark/dialects/" + vendor + "/v1.examples.yaml";
+        String resource = "flowark/dialects/" + vendor + "/v" + major + ".examples.yaml";
         try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(resource)) {
             if (in == null) {
                 return List.of();

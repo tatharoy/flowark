@@ -1,7 +1,15 @@
 formatVersion: 1
 vendor: datadog
-version: 1.0.0
+version: 1.1.0
 label: Datadog (Logs, APM)
+# Datadog is SaaS only; the address names the site, which the label shows.
+hostings:
+  - { id: us3, kind: saas, label: Datadog SaaS (US3), addresses: ['//us3\.datadoghq\.com(/|$)'] }
+  - { id: us5, kind: saas, label: Datadog SaaS (US5), addresses: ['//us5\.datadoghq\.com(/|$)'] }
+  - { id: ap1, kind: saas, label: Datadog SaaS (AP1), addresses: ['//ap1\.datadoghq\.com(/|$)'] }
+  - { id: eu, kind: saas, label: Datadog SaaS (EU), addresses: ['\.datadoghq\.eu(/|$)'] }
+  - { id: gov, kind: saas, label: Datadog SaaS (US1-FED), addresses: ['\.ddog-gov\.com(/|$)'] }
+  - { id: us1, kind: saas, label: Datadog SaaS (US1), default: true }
 roleFields:
   service: service
   environment_tag: env

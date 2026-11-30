@@ -1,11 +1,27 @@
-import type { DialectInfo, EnvironmentDto } from '../api/types';
+import type { DialectInfo, EnvironmentDto, HostingInfo } from '../api/types';
 import { IconButton } from './ui';
 import {
-  AddressMode, KIND_LABELS, PURPOSES, Purpose, TOKENS, ToolRow, VENDORS, defaultTemplate, dialectOf, exampleUrl,
+  AddressMode, KIND_LABELS, PURPOSES, Purpose, TOKENS, ToolRow, VENDORS, defaultTemplate, detectHosting, dialectOf, exampleUrl, examplesFor,
   isEditable, isGeneratedTemplate, isProd, previewTemplate, purposeOf, purposesFor,
 } from './toolsEditorModel';
 
 const CUSTOM_VENDOR = 'custom';
+
+/**
+ * How the tool at an address is hosted, in the user's words (Dynatrace SaaS, Dynatrace Managed...). Flowark picks the
+ * matching links itself; nobody chooses a dialect version.
+ */
+function HostingLabel({ hosting, address, testId }: { hosting: HostingInfo; address: string; testId?: string }) {
+  const text = address.trim();
+  const detected = !!text && hosting.addressPatterns.some((p) => { try { return new RegExp(p, 'i').test(text); } catch { return false; } });
+  return (
+    <span data-testid={testId} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
+      <span className={`badge ${hosting.kind === 'saas' ? 'info' : ''}`}>{hosting.label}</span>
+      <small className="muted">{detected ? 'detected from the address' : text ? 'the address matches no other hosting' : 'until an address is entered'}</small>
+      {hosting.note && <small className="badge err" data-testid="hosting-note">{hosting.note}</small>}
+    </span>
+  );
+}
 const titleCase = (vendor: string) => (vendor === CUSTOM_VENDOR ? '' : vendor.charAt(0).toUpperCase() + vendor.slice(1));
 
 /**
@@ -42,7 +58,15 @@ export function ToolsEditor({
   const vendorKnown = row && dialectOf(row.vendor, dialects);
   const canEdit = !row || isEditable(row);
   const purpose = row ? purposeOf(row.category, row.links) : PURPOSES[0];
-  const examples = (vendorKnown?.examples ?? []).filter((e) => purpose.links.includes(e.kind));
+  // the address tells how the tool is hosted (SaaS or self-hosted), and so which links Flowark builds for it
+  const hosting = row ? detectHosting(row.vendor, row.baseUrl, dialects) : undefined;
+  const examples = (row ? examplesFor(row.vendor, row.baseUrl, dialects) : []).filter((e) => purpose.links.includes(e.kind));
+  const notOffered = hosting ? purpose.links.filter((k) => !hosting.links.includes(k)) : [];
+  /** An environment's own address can be hosted differently from the default one (SaaS production, Managed test). */
+  const EnvHosting = ({ address }: { address?: string }) => {
+    const own = row && address?.trim() ? detectHosting(row.vendor, address, dialects) : undefined;
+    return own && own.id !== hosting?.id ? <HostingLabel hosting={own} address={address ?? ''} testId="env-hosting" /> : null;
+  };
   // A built-in vendor shows its dialect's example links; with none to show the section is left out. A custom vendor needs its template.
   const showLink = vendorKnown ? examples.length > 0 : true;
   const vendorKeys = dialects?.length ? dialects.map((d) => ({ key: d.vendor, label: d.label })) : VENDORS.map((v) => ({ key: v, label: titleCase(v) }));
@@ -151,6 +175,16 @@ export function ToolsEditor({
               </select>
             )}
           </label>
+          {hosting && (
+            <div className="field" aria-label="Hosting">Hosting
+              <HostingLabel hosting={hosting} address={row.baseUrl} testId="detected-hosting" />
+              {notOffered.length > 0 && (
+                <small className="muted" data-testid="hosting-not-offered">
+                  {hosting.label} has no {notOffered.map((k) => KIND_LABELS[k].toLowerCase()).join(', ')} links in Flowark.
+                </small>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mon-sec" style={{ borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
@@ -173,9 +207,11 @@ export function ToolsEditor({
             <div className="grid-2">
               <label className="field">Production{prodEnvs.length ? ` (${prodEnvs.map((e) => e.name).join(', ')})` : ' (no environment named prod)'}
                 <input aria-label="Production address" className="mono" placeholder={row.baseUrl || 'https://…'} value={row.urls.prod ?? ''} onChange={(e) => onPatch(idx, { urls: { ...row.urls, prod: e.target.value } })} />
+                <EnvHosting address={row.urls.prod} />
               </label>
               <label className="field">Non-production{otherEnvs.length ? ` (${otherEnvs.map((e) => e.name).join(', ')})` : ''}
                 <input aria-label="Non-production address" className="mono" placeholder={row.baseUrl || 'https://…'} value={row.urls.nonprod ?? ''} onChange={(e) => onPatch(idx, { urls: { ...row.urls, nonprod: e.target.value } })} />
+                <EnvHosting address={row.urls.nonprod} />
               </label>
             </div>
           )}
@@ -183,6 +219,7 @@ export function ToolsEditor({
             <div className="row" key={e.id} style={{ marginBottom: 6 }}>
               <span style={{ width: 110 }}>{e.name}</span>
               <input aria-label={`Address for ${e.name}`} className="mono" placeholder={row.baseUrl || 'https://…'} value={row.urls[String(e.id)] ?? ''} onChange={(ev) => onPatch(idx, { urls: { ...row.urls, [String(e.id)]: ev.target.value } })} />
+              <EnvHosting address={row.urls[String(e.id)]} />
             </div>
           ))}
           <div className="mon-sec-help" style={{ marginTop: 6 }}>An environment with no address of its own uses the default address.</div>

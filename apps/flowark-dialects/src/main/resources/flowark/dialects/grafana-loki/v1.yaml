@@ -1,8 +1,12 @@
 formatVersion: 1
 vendor: grafana-loki
-version: 1.1.0
+version: 1.2.0
 label: Grafana (Explore, Loki)
 aliases: [grafana]
+# Hosting only changes the label: Grafana Cloud and a self-hosted Grafana share these links.
+hostings:
+  - { id: cloud, kind: saas, label: Grafana Cloud, addresses: ['\.grafana\.net(:\d+)?(/|$)'] }
+  - { id: self-hosted, kind: self_hosted, label: Grafana (self-hosted), default: true }
 # The error filter is a line filter on the word, not a label: only the name is needed so the engine writes it.
 roleFields:
   level: level

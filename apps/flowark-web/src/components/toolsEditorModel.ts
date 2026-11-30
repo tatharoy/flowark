@@ -1,6 +1,6 @@
 // Pure data shaping for the tool editor (table + per-tool configuration), shared by the Setup wizard's Tools step
 // and the Organization's Tools tab. No JSX and no API calls here, so both callers can reuse it without a cycle.
-import type { DialectExample, DialectInfo, EnvironmentDto, LinkKind, ToolCategory, ToolDto } from '../api/types';
+import type { DialectExample, DialectInfo, EnvironmentDto, HostingInfo, LinkKind, ToolCategory, ToolDto } from '../api/types';
 
 /** Used only while the vendor list from the dialects is not loaded. */
 export const VENDORS = ['splunk', 'datadog', 'elk', 'dynatrace', 'grafana', 'cloudwatch'];
@@ -31,6 +31,29 @@ export function purposeOf(category: ToolCategory, links: LinkKind[] = []): Purpo
 /** The built-in dialect of a vendor key (or alias), when there is one. */
 export function dialectOf(vendor: string, dialects: DialectInfo[] | undefined): DialectInfo | undefined {
   return dialects?.find((d) => d.vendor === vendor || (d.aliases ?? []).includes(vendor));
+}
+
+/**
+ * How a tool is hosted, recognised from its address with the same rule the API uses to pick its links: the first
+ * hosting (newest dialect file first) with a pattern found in the address, else the vendor's default hosting. Undefined
+ * for a vendor whose links do not depend on hosting. A pattern the browser cannot compile is skipped.
+ */
+export function detectHosting(vendor: string, address: string, dialects: DialectInfo[] | undefined): HostingInfo | undefined {
+  const hostings = dialectOf(vendor, dialects)?.hostings ?? [];
+  const text = address.trim();
+  const matches = (pattern: string) => {
+    try {
+      return new RegExp(pattern, 'i').test(text);
+    } catch {
+      return false;
+    }
+  };
+  return (text ? hostings.find((h) => h.addressPatterns.some(matches)) : undefined) ?? hostings.find((h) => h.defaultHosting);
+}
+
+/** The example links to show for a tool: those of its detected hosting, else the vendor's own. */
+export function examplesFor(vendor: string, address: string, dialects: DialectInfo[] | undefined): DialectExample[] {
+  return detectHosting(vendor, address, dialects)?.examples ?? dialectOf(vendor, dialects)?.examples ?? [];
 }
 
 /**

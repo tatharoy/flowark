@@ -29,7 +29,10 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The five-step onboarding wizard (Load, Product, Mode, Tools, Summary): progress is saved server-side and applied on completion. */
+/**
+ * The five-step onboarding wizard (Load, Product, Mode, Tools, Summary): progress is saved server-side and applied on
+ * completion.
+ */
 @Service
 @Transactional
 public class SetupService {

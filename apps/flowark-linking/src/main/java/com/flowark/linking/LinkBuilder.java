@@ -36,7 +36,8 @@ public final class LinkBuilder {
     }
 
     public Built build(BuildRequest r) {
-        Dialect dialect = registry.find(r.vendor());
+        // the tool's address picks the hosting (SaaS or self-hosted) and so the dialect file
+        Dialect dialect = registry.resolve(r.vendor(), r.address()).dialect();
         boolean ownPattern = r.kind() == LinkKind.LOG_SEARCH && r.toolPattern() != null && !r.toolPattern().isBlank();
         Optional<KindSpec> found = dialect.kind(r.kind());
         if (found.isEmpty() && ownPattern) {

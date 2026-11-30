@@ -134,6 +134,28 @@ documentation when its dialect is written and locked by golden examples.
 
 Next wave: Sumo Logic, Graylog, Zipkin, Splunk Observability, AppDynamics, Honeycomb, SigNoz.
 
+### Hosting: SaaS or self-hosted, detected from the address (implemented)
+
+A vendor's tool can be hosted by the vendor (SaaS) or by the organization (self-hosted), and the two may need
+different links: Dynatrace SaaS has the platform apps (`/ui/apps/...`), Dynatrace Managed the classic UI under
+`/e/<environment-id>`. Users never choose a dialect version; Flowark recognises the hosting from the tool's address.
+
+- A dialect file may declare `hostings`: `{id, kind: saas|self_hosted, label, note?, addresses: [regex], default?}`.
+  Patterns are case-insensitive and found anywhere in the address; at most one hosting per file is the default.
+- `DialectRegistry.resolve(vendor, address)`: a pin (`dynatrace@3`) wins; else the first file, newest first, with a
+  hosting whose pattern matches the address in that environment; else the file holding the vendor's default hosting
+  (else the newest file). `find(vendor)` and `all()` use the same default, so a newer file for a narrower hosting (the
+  Managed file is `dynatrace@3`) does not become every tool's default.
+- Vendors whose links are the same either way still declare hostings, for the label only: Splunk Cloud /
+  Enterprise, Elastic Cloud / self-managed, Grafana Cloud / self-hosted (Loki and Tempo), Datadog's SaaS sites.
+- `GET /catalog/dialects` lists each vendor's `hostings` with their patterns, link kinds and examples (from that file's
+  `v<major>.examples.yaml`); the Tools screen detects the hosting as the user types and shows its label (per
+  environment when an environment has its own address), the hosting's example links and its note.
+- Dynatrace Managed (`dynatrace/v3.yaml`) offers log search only, through the classic Log Monitoring page, and says
+  "Links not verified against a Managed server yet": it was only checked through Dynatrace SaaS, which redirects that
+  page into the new Logs app with the filter kept; the classic absolute timeframe could not be checked. Services,
+  traces and problems open by entity id in the classic UI, which Flowark does not know.
+
 ## 9. Changing things without breaking older versions
 
 - **File format**: `formatVersion` in every file; the engine reads every version it ever supported and upgrades old

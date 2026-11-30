@@ -12,5 +12,25 @@
       "query": "search index=\"payments\" correlationId=\"corr-abc-123\"",
       "url": "https://splunk.example.com/en-US/app/search/search?q=search%20index%3D%22payments%22"
     }
+  ],
+  "hostings": [
+    {
+      "id": "cloud",
+      "kind": "saas",
+      "label": "Splunk Cloud",
+      "addressPatterns": ["\\.splunkcloud\\.com(:\\d+)?(/|$)"],
+      "defaultHosting": false,
+      "links": ["log_search"],
+      "examples": []
+    },
+    {
+      "id": "enterprise",
+      "kind": "self_hosted",
+      "label": "Splunk Enterprise (self-hosted)",
+      "addressPatterns": [],
+      "defaultHosting": true,
+      "links": ["log_search"],
+      "examples": []
+    }
   ]
 }

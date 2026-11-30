@@ -34,6 +34,7 @@
 | Paging | Only systems and workflows are paged (optional `page`, `size`, `sort`; size at most 200; sort fields whitelisted). Everything else is a plain list. Paging parameters use springdoc's `@ParameterObject` so Swagger UI shows them as separate optional parameters. |
 | Migrations | Applied Flyway migrations are never edited. A schema change is a new `V<n>` script for both `h2` and `sqlite` (see V2), so existing H2-file and SQLite databases upgrade in place. |
 | API documentation | Every endpoint, model type and field is documented in the OpenAPI spec (summary, usage description, errors, examples). `OpenApiDocsIT` fails when something is missing; Swagger UI is the reference for clients. |
+| Tool hosting | Whether a tool is SaaS or self-hosted is detected from its address in each environment, never chosen: dialect files declare `hostings` (label, kind, address patterns, one default) and the link engine picks the file whose hosting matches (a pin such as `dynatrace@3` still wins). Users see "Dynatrace SaaS" or "Dynatrace Managed (self-hosted)", never a dialect version. Dynatrace SaaS uses `dynatrace@2` (platform apps, verified on a live tenant); Managed uses `dynatrace@3` (classic Log Monitoring, log search only, marked not verified). Details in `docs/design/linking-engine.md` §8. |
 | Gradle DSL | Groovy (`build.gradle`, `settings.gradle`), not Kotlin DSL, so the build works where Kotlin DSL is not approved. The Kotlin snippet in the architecture doc (section 6.6) is illustrative only. |
 
 ## Product definition model (v0.2)

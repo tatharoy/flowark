@@ -63,6 +63,32 @@ class DialectExamplesTest {
     }
 
     @Test
+    void shouldRecogniseHowEachToolIsHostedFromItsAddress() {
+        assertThat(registry.resolve("dynatrace", "https://abc123.apps.dynatrace.com").hosting().label())
+                .isEqualTo("Dynatrace SaaS");
+        assertThat(registry.resolve("dynatrace", "https://abc123.live.dynatrace.com/").dialect().major()).isEqualTo(2);
+        DialectRegistry.Resolved managed = registry.resolve("dynatrace", "https://dynatrace.corp.example/e/abc-123");
+        assertThat(managed.dialect().major()).isEqualTo(3);
+        assertThat(managed.hosting().note()).contains("not verified");
+        assertThat(registry.resolve("dynatrace", "https://dynatrace.corp.example").dialect().major()).isEqualTo(2);
+        assertThat(registry.find("dynatrace").major()).isEqualTo(2);
+        assertThat(registry.resolve("splunk", "https://acme.splunkcloud.com:8000").hosting().label())
+                .isEqualTo("Splunk Cloud");
+        assertThat(registry.resolve("splunk", "https://splunk.corp.example:8000").hosting().label())
+                .isEqualTo("Splunk Enterprise (self-hosted)");
+        assertThat(registry.resolve("datadog", "https://app.datadoghq.eu").hosting().label()).isEqualTo("Datadog SaaS (EU)");
+        assertThat(registry.resolve("datadog", "https://us5.datadoghq.com").hosting().label())
+                .isEqualTo("Datadog SaaS (US5)");
+        assertThat(registry.resolve("datadog", "https://app.datadoghq.com").hosting().label())
+                .isEqualTo("Datadog SaaS (US1)");
+        assertThat(registry.resolve("elastic", "https://x.kb.us-east-1.aws.elastic-cloud.com").hosting().label())
+                .isEqualTo("Elastic Cloud");
+        assertThat(registry.resolve("grafana", "https://acme.grafana.net").hosting().label()).isEqualTo("Grafana Cloud");
+        assertThat(registry.resolve("tempo", "http://localhost:3200").hosting().label()).isEqualTo("Grafana (self-hosted)");
+        assertThat(registry.resolve("jaeger", "http://localhost:16686").hosting()).isNull();
+    }
+
+    @Test
     void shouldOfferTheLinkKindsTheVendorsSupport() {
         assertThat(registry.find("splunk").kinds()).extracting(Enum::name).containsExactly("LOG_SEARCH");
         assertThat(registry.find("datadog").kinds()).extracting(Enum::name)

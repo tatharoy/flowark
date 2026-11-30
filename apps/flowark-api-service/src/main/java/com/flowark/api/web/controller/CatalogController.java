@@ -5,6 +5,7 @@ import com.flowark.api.service.DialectExamples;
 import com.flowark.linking.Dialect;
 import com.flowark.linking.DialectRegistry;
 import com.flowark.model.catalog.DialectInfo;
+import com.flowark.model.catalog.HostingInfo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Comparator;
@@ -33,10 +34,21 @@ public class CatalogController {
                     + "step uses it to offer only the 'What it is for' options a vendor supports and to show what "
                     + "the built-in link looks like. A vendor that is not listed still works through "
                     + "the generic dialect: the link opens the tool and the query is shown to copy.\n\n"
+                    + "`hostings` lists how a vendor's tool can be hosted (SaaS or self-hosted), each with the address "
+                    + "patterns that recognise it, its link kinds and its example links. Flowark detects the hosting "
+                    + "from the tool's address in each environment and builds that hosting's links; the Tools step "
+                    + "shows the detected label (for example 'Dynatrace SaaS'). Nobody picks a dialect version.\n\n"
                     + "Example: `GET /api/v1/catalog/dialects`")
     @Errors({})
     public List<DialectInfo> dialects() {
         return registry.all().stream().sorted(Comparator.comparing(Dialect::vendor)).map(d -> new DialectInfo(d.vendor(),
-                d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()), examples.of(d.vendor()))).toList();
+                d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()), examples.of(d.vendor(), d.major()),
+                hostings(d.vendor()))).toList();
+    }
+
+    private List<HostingInfo> hostings(String vendor) {
+        return registry.hostings(vendor).stream().map(r -> new HostingInfo(r.hosting().id(), r.hosting().kind(),
+                r.hosting().label(), r.hosting().note(), r.hosting().addressPatterns(), r.hosting().byDefault(),
+                List.copyOf(r.dialect().kinds()), examples.of(vendor, r.dialect().major()))).toList();
     }
 }

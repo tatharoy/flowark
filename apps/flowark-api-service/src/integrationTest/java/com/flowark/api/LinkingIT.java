@@ -161,7 +161,8 @@ class LinkingIT extends AbstractApiIT {
                 .endsWith("correlationId=\"corr-1\"");
         assertThat(linksOf(result, "Payment API", "service")).hasSize(1);
         assertThat(linksOf(result, "Payment API", "service").get(0).get("url").asText())
-                .startsWith("https://dt.example.com/ui/apps/dynatrace.services/explorer?filter=PaymentApi");
+                .startsWith("https://dt.example.com/ui/apps/dynatrace.services/explorer/services?perspective=performance&tf=")
+                .endsWith("#filtering=dt.service.name%20%3D%20%22PaymentApi%22");
         assertThat(linksOf(result, "Payment API", "trace")).hasSize(1);
         assertThat(linksOf(result, "Payment API", "problems")).hasSize(1);
     }

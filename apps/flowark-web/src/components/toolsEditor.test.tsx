@@ -6,7 +6,7 @@ import type { DialectInfo } from '../api/types';
 import { ENVS } from '../test/helpers';
 import { ToolsEditor } from './ToolsEditor';
 import {
-  PURPOSES, ToolRow, blankRow, defaultTemplate, isGeneratedTemplate, purposeOf, purposesFor,
+  PURPOSES, ToolRow, blankRow, defaultTemplate, detectHosting, examplesFor, isGeneratedTemplate, purposeOf, purposesFor,
 } from './toolsEditorModel';
 
 const DIALECTS: DialectInfo[] = [
@@ -24,6 +24,28 @@ const DIALECTS: DialectInfo[] = [
       kind: 'service', name: 'service health page', address: 'https://app.datadoghq.eu',
       url: 'https://app.datadoghq.eu/apm/services/payment-svc',
     }],
+  },
+  {
+    vendor: 'dynatrace', label: 'Dynatrace (Logs, Services, Distributed Tracing, Problems)', version: '2.1.0',
+    links: ['log_search', 'service', 'trace', 'problems'],
+    hostings: [
+      {
+        id: 'managed', kind: 'self_hosted', label: 'Dynatrace Managed (self-hosted)', note: 'Links not verified against a Managed server yet',
+        addressPatterns: ['^https?://[^/]+/e/[^/?#]+/?$'], defaultHosting: false, links: ['log_search'],
+        examples: [{
+          kind: 'log_search', name: 'classic log search', address: 'https://dynatrace.example.com/e/abc-123',
+          url: 'https://dynatrace.example.com/e/abc-123/ui/log-monitoring?query=x',
+        }],
+      },
+      {
+        id: 'saas', kind: 'saas', label: 'Dynatrace SaaS', addressPatterns: ['^https?://[^/]+\.(apps|live)\.dynatrace\.com(:\d+)?(/|$)'],
+        defaultHosting: true, links: ['log_search', 'service', 'trace', 'problems'],
+        examples: [{
+          kind: 'log_search', name: 'DQL log search', address: 'https://abc123.apps.dynatrace.com',
+          url: 'https://abc123.apps.dynatrace.com/ui/apps/dynatrace.logs/intent/view_query#x',
+        }],
+      },
+    ],
   },
 ];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,6 +76,17 @@ describe('tool purposes', () => {
     expect(purposesFor('custom', DIALECTS)).toHaveLength(6);
     expect(purposesFor('splunk', DIALECTS).map((p) => p.id)).toEqual(['logs', 'metrics', 'other']);
     expect(purposesFor('datadog', DIALECTS)).toHaveLength(6);
+  });
+
+  it('shouldRecogniseHowAToolIsHostedFromItsAddressLikeTheApi', () => {
+    expect(detectHosting('dynatrace', 'https://dt.corp.example/e/abc-123', DIALECTS)?.label).toBe('Dynatrace Managed (self-hosted)');
+    expect(detectHosting('dynatrace', 'https://ABC123.apps.dynatrace.com/', DIALECTS)?.label).toBe('Dynatrace SaaS');
+    // nothing matches: the default hosting, as the API does
+    expect(detectHosting('dynatrace', 'https://dt.corp.example', DIALECTS)?.id).toBe('saas');
+    expect(detectHosting('dynatrace', '', DIALECTS)?.id).toBe('saas');
+    expect(detectHosting('splunk', 'https://splunk.example', DIALECTS)).toBeUndefined();
+    expect(examplesFor('dynatrace', 'https://dt.corp.example/e/abc-123', DIALECTS)[0].url).toContain('/ui/log-monitoring');
+    expect(examplesFor('splunk', '', DIALECTS)[0].kind).toBe('log_search');
   });
 
   it('shouldKnowWhichTemplatesItGeneratedSoItNeverOverwritesTheUsersOwn', () => {
@@ -98,7 +131,7 @@ describe('ToolsEditor', () => {
     render(<Harness initial={[]} />);
     await userEvent.click(screen.getByRole('button', { name: /Add another tool/ }));
     const vendor = screen.getByRole('combobox', { name: 'Vendor' });
-    expect(within(vendor).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['splunk', 'datadog', 'custom']);
+    expect(within(vendor).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['splunk', 'datadog', 'dynatrace', 'custom']);
     expect(vendor).toHaveValue('custom');
   });
 
@@ -191,5 +224,34 @@ describe('ToolsEditor', () => {
     expect(screen.queryByTestId('builtin-link')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Link template')).toHaveValue('https://mine/{{correlation_id}}');
     expect(screen.getByText(/is not a built-in vendor/)).toBeInTheDocument();
+  });
+
+  it('shouldShowWhetherTheToolIsSaasOrSelfHostedFromItsAddressNotADialectVersion', async () => {
+    render(<Harness initial={[saved({ name: 'Dynatrace', vendor: 'dynatrace', category: 'logging', links: ['log_search'], baseUrl: 'https://abc123.apps.dynatrace.com' })]} />);
+    expect(screen.getByTestId('detected-hosting')).toHaveTextContent('Dynatrace SaaS');
+    expect(screen.getByTestId('detected-hosting')).toHaveTextContent('detected from the address');
+    expect(screen.queryByText(/v2|version/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('dialect-example-url')).toHaveTextContent('/ui/apps/dynatrace.logs/');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Dynatrace' }));
+    const address = screen.getByRole('textbox', { name: 'Dynatrace default address' });
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://dt.corp.example/e/abc-123');
+    expect(screen.getByTestId('detected-hosting')).toHaveTextContent('Dynatrace Managed (self-hosted)');
+    expect(screen.getByTestId('hosting-note')).toHaveTextContent('not verified');
+    expect(screen.getByTestId('dialect-example-url')).toHaveTextContent('https://dt.corp.example/e/abc-123/ui/log-monitoring');
+  });
+
+  it('shouldSayWhichLinksASelfHostedToolCannotGetAndShowAnEnvironmentHostedDifferently', async () => {
+    render(<Harness initial={[saved({
+      name: 'Dynatrace', vendor: 'dynatrace', category: 'apm', links: ['service', 'trace', 'problems'],
+      baseUrl: 'https://dt.corp.example/e/abc-123', mode: 'split', urls: { prod: 'https://abc123.apps.dynatrace.com' },
+    })]} />);
+    expect(screen.getByTestId('hosting-not-offered')).toHaveTextContent('has no service health, trace, problems links');
+    expect(screen.getByTestId('env-hosting')).toHaveTextContent('Dynatrace SaaS');
+  });
+
+  it('shouldShowNoHostingForAVendorWhoseLinksDoNotDependOnIt', () => {
+    render(<Harness initial={[saved({})]} />);
+    expect(screen.queryByTestId('detected-hosting')).not.toBeInTheDocument();
   });
 });

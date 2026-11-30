@@ -1,8 +1,12 @@
 formatVersion: 1
 vendor: tempo
-version: 1.0.0
+version: 1.1.0
 label: Grafana Tempo (Explore, TraceQL)
 aliases: [grafana-tempo]
+# Hosting only changes the label: Grafana Cloud and a self-hosted Grafana share these links.
+hostings:
+  - { id: cloud, kind: saas, label: Grafana Cloud, addresses: ['\.grafana\.net(:\d+)?(/|$)'] }
+  - { id: self-hosted, kind: self_hosted, label: Grafana (self-hosted), default: true }
 links:
   trace:
     identifierRoles: [correlation_id, object_id]

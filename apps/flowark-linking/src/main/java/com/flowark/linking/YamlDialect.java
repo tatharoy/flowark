@@ -2,6 +2,7 @@ package com.flowark.linking;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.flowark.model.enums.AttributeRole;
+import com.flowark.model.enums.HostingKind;
 import com.flowark.model.enums.LinkKind;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,6 +14,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /** A dialect read from a YAML file (see {@code flowark-dialects}). Immutable. */
 public final class YamlDialect implements Dialect {
@@ -29,10 +32,11 @@ public final class YamlDialect implements Dialect {
     private final List<String> errorValues;
     private final Map<String, String> variables;
     private final Map<LinkKind, KindSpec> kinds;
+    private final List<Hosting> hostings;
 
     private YamlDialect(String vendor, String label, String version, List<String> aliases,
                         Map<AttributeRole, String> roleFields, Set<AttributeRole> sourceRoles, List<String> errorValues,
-                        Map<String, String> variables, Map<LinkKind, KindSpec> kinds) {
+                        Map<String, String> variables, Map<LinkKind, KindSpec> kinds, List<Hosting> hostings) {
         this.vendor = vendor;
         this.label = label;
         this.version = version;
@@ -43,6 +47,7 @@ public final class YamlDialect implements Dialect {
         this.errorValues = errorValues;
         this.variables = variables;
         this.kinds = kinds;
+        this.hostings = hostings;
     }
 
     /** Reads one dialect; {@code origin} names the file in error messages. */
@@ -67,10 +72,43 @@ public final class YamlDialect implements Dialect {
                 throw new IllegalArgumentException("a dialect needs at least one link kind under links");
             }
             return new YamlDialect(vendor, root.path("label").asText(vendor), version, strings(root.path("aliases")),
-                    roleFields, roles(root.path("sourceRoles")), strings(root.path("errorValues")), variables, kinds);
+                    roleFields, roles(root.path("sourceRoles")), strings(root.path("errorValues")), variables, kinds,
+                    hostings(root.path("hostings")));
         } catch (IllegalArgumentException e) {
             throw new DialectException(origin + ": " + e.getMessage(), e);
         }
+    }
+
+    /** The hostings of a file: each needs an id, a kind and a label; at most one is the default. */
+    private static List<Hosting> hostings(JsonNode node) {
+        List<Hosting> out = new ArrayList<>();
+        for (JsonNode h : node) {
+            String id = required(h, "id");
+            HostingKind kind;
+            try {
+                kind = HostingKind.valueOf(required(h, "kind").trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("hosting " + id + ": kind must be saas or self_hosted", e);
+            }
+            List<String> patterns = strings(h.path("addresses"));
+            for (String pattern : patterns) {
+                try {
+                    Pattern.compile(pattern);
+                } catch (PatternSyntaxException e) {
+                    throw new IllegalArgumentException("hosting " + id + ": invalid address pattern " + pattern, e);
+                }
+            }
+            boolean byDefault = h.path("default").asBoolean(false);
+            if (patterns.isEmpty() && !byDefault) {
+                throw new IllegalArgumentException("hosting " + id + ": needs addresses or default: true");
+            }
+            String note = h.path("note").asText("");
+            out.add(new Hosting(id, kind, required(h, "label"), note.isBlank() ? null : note, patterns, byDefault));
+        }
+        if (out.stream().filter(Hosting::byDefault).count() > 1) {
+            throw new IllegalArgumentException("only one hosting can be the default");
+        }
+        return List.copyOf(out);
     }
 
     private static KindSpec spec(JsonNode n, String kindName) {
@@ -184,6 +222,11 @@ public final class YamlDialect implements Dialect {
     @Override
     public List<String> errorValues() {
         return errorValues;
+    }
+
+    @Override
+    public List<Hosting> hostings() {
+        return hostings;
     }
 
     @Override

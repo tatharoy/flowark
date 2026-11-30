@@ -103,7 +103,7 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 - **Investigation input**: shouldRejectWhenNoIdentifierWorkflowOrSystem, shouldRejectMissingEnvironment
 - **PR-15 wizard**: shouldValidateEachStep, shouldPersistProgress, shouldAllowBackAndRerun, shouldProduceUsableConfiguration
 - **PR-16 settings**: shouldGroupSettingsIntoThreeTiers, shouldValidateUrlsAndKeys, shouldNotBreakExistingWorkflows
-- **Linking engine units** (`apps/flowark-linking`, `apps/flowark-dialects`): `LinkBuilderTest`, `UrlEncodingAndDialectTest`, and each dialect's `v1.examples.yaml` golden examples
+- **Linking engine units** (`apps/flowark-linking`, `apps/flowark-dialects`): `LinkBuilderTest`, `UrlEncodingAndDialectTest`, `HostingTest`, and each dialect file's `v<major>.examples.yaml` golden examples
 - **Organizations**: `OrganizationIT` (CRUD, two products sharing one environment/tool, an attribute override, delete guards, cross-organization isolation, implicit/required `organizationId` on create)
 
 ## Commands

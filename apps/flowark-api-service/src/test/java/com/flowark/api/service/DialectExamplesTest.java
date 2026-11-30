@@ -13,7 +13,7 @@ class DialectExamplesTest {
 
     @Test
     void shouldOfferTheFirstExampleWithAUrlForSplunkLogSearch() {
-        List<DialectExample> splunk = examples.of("splunk");
+        List<DialectExample> splunk = examples.of("splunk", 1);
 
         assertThat(splunk).singleElement().satisfies(e -> {
             assertThat(e.kind()).isEqualTo(LinkKind.LOG_SEARCH);
@@ -25,13 +25,22 @@ class DialectExamplesTest {
 
     @Test
     void shouldOfferOneExamplePerKindForAVendorWithSeveralKinds() {
-        assertThat(examples.of("datadog")).extracting(DialectExample::kind)
+        assertThat(examples.of("datadog", 1)).extracting(DialectExample::kind)
                 .containsExactlyInAnyOrder(LinkKind.LOG_SEARCH, LinkKind.SERVICE, LinkKind.TRACE, LinkKind.PROBLEMS);
     }
 
     @Test
+    void shouldReadTheExamplesOfTheRequestedDialectFile() {
+        assertThat(examples.of("dynatrace", 2)).filteredOn(e -> e.kind() == LinkKind.LOG_SEARCH).singleElement()
+                .satisfies(e -> assertThat(e.url()).contains("/ui/apps/dynatrace.logs/intent/view_query"));
+        assertThat(examples.of("dynatrace", 3)).singleElement()
+                .satisfies(e -> assertThat(e.url()).contains("/e/abc-123/ui/log-monitoring"));
+        assertThat(examples.of("dynatrace", 9)).isEmpty();
+    }
+
+    @Test
     void shouldReturnNothingForAnUnknownVendorOrAnUnsafeName() {
-        assertThat(examples.of("loki-custom")).isEmpty();
-        assertThat(examples.of("../application")).isEmpty();
+        assertThat(examples.of("loki-custom", 1)).isEmpty();
+        assertThat(examples.of("../application", 1)).isEmpty();
     }
 }

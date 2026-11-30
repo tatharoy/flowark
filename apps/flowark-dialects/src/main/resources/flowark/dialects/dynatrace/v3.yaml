@@ -1,0 +1,28 @@
+formatVersion: 1
+vendor: dynatrace
+version: 3.0.0
+label: Dynatrace Managed (self-hosted)
+# Dynatrace Managed runs the classic UI on the organization's own server: https://<server>/e/<environment-id>. Its log
+# search is the classic Log Monitoring page. Only checked through Dynatrace SaaS, which redirects that page into the
+# new Logs app with the filter kept; the absolute timeframe could not be checked there. Services, traces and problems
+# open by entity id in the classic UI, which Flowark does not know, so this file offers log search only.
+hostings:
+  - id: managed
+    kind: self_hosted
+    label: Dynatrace Managed (self-hosted)
+    note: Links not verified against a Managed server yet
+    addresses: ['^https?://[^/]+/e/[^/?#]+/?$']
+roleFields:
+  level: loglevel
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: '{field}={value}', quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/log-monitoring?query={{query}}&gtf={{from}}to{{to}}"
+      encoding: query

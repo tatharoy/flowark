@@ -1,0 +1,59 @@
+formatVersion: 1
+vendor: dynatrace
+version: 2.1.0
+label: Dynatrace (Logs, Services, Distributed Tracing, Problems)
+# The Dynatrace platform apps (Gen3, https://<id>.apps.dynatrace.com), checked against a live tenant. v1 linked to the
+# classic log viewer (#loganalysis) and passed service names where the apps want entity ids; pin dynatrace@1 to keep it.
+# Two tool entries use this file: "Dynatrace Logs" (links: [log_search]) and "Dynatrace APM" (links: [service, trace,
+# problems]). Name the fields as Dynatrace stores them: service.name, k8s.namespace.name, correlationId...
+# Classic SaaS addresses (.live.) redirect into the same apps, so they use this file too. Dynatrace Managed is v3.
+hostings:
+  - id: saas
+    kind: saas
+    label: Dynatrace SaaS
+    default: true
+    addresses: ['^https?://[^/]+\.(apps|live)\.dynatrace\.com(:\d+)?(/|$)']
+roleFields:
+  level: loglevel
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    # DQL, opened through the Logs app's documented view_query intent: the query and the timeframe travel as JSON in the
+    # URL fragment (encoding json escapes the query for the JSON string, then percent-encodes it).
+    queryPrefix: "fetch logs | filter "
+    clause: { format: "{field} == {value}", quote: '"', escape: { '"': '\"', '\': '\\' } }
+    join: " and "
+    anyOf: { format: "({clauses})", join: " or " }
+    group: { format: "({clauses})" }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.logs/intent/view_query#%7B%22dt.query%22%3A%22{{query}}%22%2C%22dt.timeframe%22%3A%7B%22from%22%3A%22{{from}}%22%2C%22to%22%3A%22{{to}}%22%7D%7D"
+      encoding: json
+  service:
+    requiredRoles: [service]
+    # The Services explorer keeps its timeframe in tf and its filter in the fragment (a ?filter= parameter is ignored).
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.services/explorer/services?perspective=performance&tf={{from}}%3B{{to}}#filtering=dt.service.name%20%3D%20%22{{role.service}}%22"
+      encoding: query
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service]
+    # The Distributed Tracing explorer's own filter syntax (key = "value", a space between conditions). Spans carry the
+    # request attributes the apps set, so the correlation id finds the transactions of one request. The app ignores a DQL
+    # view_query payload, so this is not DQL.
+    clause: { format: "{field} = {value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.distributedtracing/explorer?v=transactions&filter={{query}}&tf={{from}}%3B{{to}}"
+      encoding: query
+  problems:
+    requiredRoles: [service]
+    # Problems filter by the names of the affected entities; several services are ORed.
+    list: { format: '"Affected entities" = "{items}"', join: '" OR "Affected entities" = "' }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.davis.problems/?from={{from}}&to={{to}}&filters={{services}}"
+      encoding: query

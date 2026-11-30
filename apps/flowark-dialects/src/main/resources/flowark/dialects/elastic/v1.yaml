@@ -1,8 +1,15 @@
 formatVersion: 1
 vendor: elastic
-version: 1.0.0
+version: 1.1.0
 label: Elastic (Kibana Discover, Elastic APM)
 aliases: [elk, kibana]
+# Hosting only changes the label: Elastic Cloud and a self-managed Kibana share these links.
+hostings:
+  - id: cloud
+    kind: saas
+    label: Elastic Cloud
+    addresses: ['\.elastic-cloud\.com(:\d+)?(/|$)', '\.cloud\.es\.io(:\d+)?(/|$)', '\.elastic\.cloud(:\d+)?(/|$)']
+  - { id: self-managed, kind: self_hosted, label: Elastic (self-managed), default: true }
 roleFields:
   service: service.name
   environment_tag: service.environment
