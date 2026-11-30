@@ -1,0 +1,10 @@
+[
+  {
+    "id": "settlement-job schedule 0 2 * * *",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "Kubernetes CronJob"
+    ]
+  }
+]

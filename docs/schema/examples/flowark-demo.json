@@ -1,0 +1,284 @@
+{
+  "version": "flowark/v1",
+  "id": 1,
+  "product": "FlowArk Demo",
+  "description": "This is a sample product definition for FlowArk.",
+  "investigationModeDefault": "links_only",
+  "setupCompleted": true,
+  "defaultToolId": 1,
+  "metadata": { "owner": "Product Owner Name" },
+  "environments": [
+    {
+      "id": 1,
+      "name": "dev",
+      "label": "Development",
+      "multiRegion": false,
+      "attributes": null,
+      "metadata": { "owner": "sre" }
+    },
+    {
+      "id": 2,
+      "name": "prod",
+      "label": "Production",
+      "multiRegion": true,
+      "attributes": null,
+      "metadata": { "owner": "sre" }
+    }
+  ],
+  "tools": [
+    {
+      "id": 1,
+      "name": "Splunk",
+      "vendor": "splunk",
+      "category": "logging",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://splunk-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://splunk.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
+    },
+    {
+      "id": 2,
+      "name": "Datadog",
+      "vendor": "datadog",
+      "category": "apm",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://app.datadoghq.com" }
+      ],
+      "metadata": { "owner": "Product Owner Name" }
+    },
+    {
+      "id": 3,
+      "name": "Dynatrace",
+      "vendor": "dynatrace",
+      "category": "apm",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://dynatrace-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://dynatrace.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
+    },
+    {
+      "id": 4,
+      "name": "Kafka",
+      "vendor": "confluent",
+      "category": "other",
+      "attributes": null,
+      "urls": [
+        { "environmentId": 1, "environment": "dev", "baseUrl": "https://kafka-dev.example.com" },
+        { "environmentId": 2, "environment": "prod", "baseUrl": "https://kafka.example.com" }
+      ],
+      "metadata": { "owner": "SRE" }
+    }
+  ],
+  "platforms": [
+    {
+      "id": 1,
+      "name": "Azure Greenfield AKS cluster",
+      "description": "This is a sample platform definition for FlowArk.",
+      "deploymentModel": "cloud",
+      "provider": "azure",
+      "locations": [
+        { "name": "eastus", "label": "East US", "default": true },
+        { "name": "northcentralus", "label": "North Central US" }
+      ],
+      "type": "kubernetes",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster" },
+            { "environmentId": 2, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod-cluster" },
+            { "environmentId": 2, "region": "northcentralus", "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" },
+            { "environmentId": 1, "name": "env", "value": "dev" },
+            { "environmentId": 2, "name": "env", "value": "prod" },
+            { "name": "abc", "value": "aks" }
+          ]
+        },
+        {
+          "type": "apm",
+          "toolId": 2,
+          "fields": [
+            { "environmentId": 1, "name": "kubernetes.cluster", "value": "aks-dev-cluster" },
+            { "environmentId": 2, "region": "eastus", "name": "kubernetes.cluster", "value": "aks-prod-cluster" },
+            { "environmentId": 2, "region": "northcentralus", "name": "kubernetes.cluster", "value": "aks-prod-nc-cluster" },
+            { "environmentId": 1, "name": "env", "value": "dev" },
+            { "environmentId": 2, "name": "env", "value": "prod" }
+          ]
+        }
+      ],
+      "metadata": { "owner": "SRE" },
+      "dashboards": [
+        { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", "toolId": 3 }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Azure cloud hosted Kafka",
+      "description": "Self hosted Kafka on Azure.",
+      "deploymentModel": "cloud",
+      "provider": "azure",
+      "locations": [ { "name": "centralus", "label": "Central US", "default": true } ],
+      "type": "event_streaming",
+      "attributes": [
+        { "type": "apm", "toolId": 2, "fields": [ { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" } ] },
+        { "type": "other", "toolId": 4, "fields": [ { "environmentId": 1, "name": "cluster", "value": "kafka-dev-cluster" } ] }
+      ],
+      "dashboards": [
+        { "name": "Kafka replication Overview", "url": "https://dynatrace.example.com/d/kafka-replication", "toolId": 3 },
+        { "name": "Kafka lag Overview", "url": "https://dynatrace.example.com/d/kafka-lag", "toolId": 3 },
+        { "name": "Kafka consumer Overview", "url": "https://dynatrace.example.com/d/kafka-consumer", "toolId": 3 },
+        { "name": "Kafka Broker Health", "url": "https://kafka.example.com/d/broker-health", "toolId": 4 }
+      ],
+      "metadata": { "owner": "SRE" }
+    },
+    {
+      "id": 3,
+      "name": "Salesforce SaaS",
+      "description": "Salesforce SaaS platform.",
+      "deploymentModel": "saas",
+      "type": "crm",
+      "locations": [ { "name": "uscentral", "default": true } ],
+      "dashboards": [
+        { "name": "SaaS Health", "url": "https://salesforce.example.com/d/health", "region": "uscentral" }
+      ],
+      "metadata": { "owner": "SRE", "host": "salesforce.example.com" }
+    },
+    {
+      "id": 4,
+      "name": "On premise database",
+      "description": "On premise database platform.",
+      "deploymentModel": "on-prem",
+      "type": "relational_database",
+      "locations": [ { "name": "local-region", "default": true } ],
+      "environments": [ 1, 2 ],
+      "dashboards": [
+        { "name": "Database Host Health", "url": "https://dynatrace.example.com/d/onprem-db-hosts", "toolId": 3 }
+      ],
+      "metadata": { "owner": "SRE" }
+    }
+  ],
+  "systems": [
+    {
+      "id": 1,
+      "name": "Payment API",
+      "description": "This is a sample Payment Service.",
+      "platformId": 1,
+      "type": "application",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "k8s.deployment.name", "value": "payments-api-deploy" }
+          ]
+        }
+      ],
+      "metadata": {
+        "owner": "Payment Team",
+        "language": "java",
+        "framework": "Spring Boot",
+        "version": "1.0.0",
+        "repository": "https://github.com/payment-team/payments-api",
+        "icon": "https://example.com/payment-api-icon.png",
+        "identifierField": "orderId",
+        "logIndex": "payments"
+      },
+      "dashboards": [
+        { "name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks-cluster-overview", "toolId": 3 }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Payment DB2 Database",
+      "description": "The payments database.",
+      "platformId": 4,
+      "type": "database",
+      "attributes": [
+        {
+          "type": "logging",
+          "toolId": 1,
+          "fields": [
+            { "environmentId": 1, "name": "db.instance", "value": "payments-db2-dev" }
+          ]
+        }
+      ],
+      "metadata": {
+        "owner": "SRE",
+        "databasetype": "DB2",
+        "host": "163.98.1.100",
+        "port": 5000,
+        "dbName": "payments",
+        "schema": "public"
+      },
+      "dashboards": [
+        { "name": "Payment DB2 Database", "url": "https://dynatrace.example.com/d/payment-db2-database", "toolId": 3 }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Payment Kafka",
+      "description": "The payments topic.",
+      "platformId": 2,
+      "type": "messaging",
+      "attributes": [
+        { "toolId": 1, "fields": [ { "name": "topic.name", "value": "payments" } ] }
+      ],
+      "metadata": { "owner": "SRE", "topic": "payments" },
+      "dashboards": [
+        { "name": "Payment Kafka", "url": "https://dynatrace.example.com/d/payment-kafka", "toolId": 3 }
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": 1,
+      "name": "Create Payment",
+      "description": "A payment request through the API to the database and the payments topic.",
+      "favorite": true,
+      "tags": ["payments", "critical"],
+      "entryPoint": { "system": "Payment API", "method": "POST", "endpoint": "/api/v1/payments" },
+      "systems": ["Payment API", "Payment DB2 Database", "Payment Kafka"],
+      "connections": [
+        {
+          "from": "Payment API",
+          "to": "Payment DB2 Database",
+          "protocol": "database_write",
+          "mode": "sync",
+          "label": "INSERT payment"
+        },
+        {
+          "from": "Payment API",
+          "to": "Payment Kafka",
+          "protocol": "kafka",
+          "mode": "async",
+          "label": "payments.completed",
+          "correlationMapping": { "upstreamField": "paymentId", "downstreamField": "messageKey" }
+        }
+      ],
+      "attributes": [
+        { "toolId": 1, "fields": [ { "name": "workflow", "value": "create-payment" } ] }
+      ],
+      "dashboards": [
+        { "name": "Create Payment overview", "url": "https://dynatrace.example.com/d/create-payment", "toolId": 3, "environmentId": 2 }
+      ],
+      "metadata": { "owner": "Payment Team" }
+    },
+    {
+      "id": 2,
+      "name": "Nightly Payment Reconciliation",
+      "description": "A scheduled job that reads the day's payments and publishes the reconciliation summary.",
+      "tags": ["payments", "batch"],
+      "entryPoint": { "system": "Payment API", "type": "schedule", "endpoint": "0 2 * * *" },
+      "systems": ["Payment API", "Payment DB2 Database", "Payment Kafka"],
+      "connections": [
+        { "from": "Payment API", "to": "Payment DB2 Database", "protocol": "database_read", "label": "SELECT payments" },
+        { "from": "Payment API", "to": "Payment Kafka", "protocol": "kafka", "mode": "async", "label": "payments.reconciled" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Create Payment",
+  "description": "POST /payments",
+  "entryPoint": {"systemId": 1, "method": "POST", "endpoint": "/payments", "type": "http"},
+  "favorite": true,
+  "tags": ["critical"],
+  "systemIds": [1, 2],
+  "connections": [
+    {
+      "fromSystemId": 1,
+      "toSystemId": 2,
+      "protocol": "http",
+      "mode": "sync",
+      "label": "POST /charge",
+      "request": {"identifierField": "orderId", "fields": ["amount"]},
+      "response": {"successCodes": [200], "errorCodes": [500], "responseFields": ["status"]},
+      "correlationMapping": {"upstreamField": "orderId", "downstreamField": "paymentRef"}
+    }
+  ],
+  "topology": {
+    "nodes": [{"systemId": 1, "x": 10.0, "y": 20.0}],
+    "viewport": {"x": 0.0, "y": 0.0, "zoom": 1.0}
+  }
+}

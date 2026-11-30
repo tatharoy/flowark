@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: Organization platforms (design review)</title>
+<style>
+/*APP_STYLES*/
+/* ---- mock-only additions ---- */
+.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f5f3ff; border: 1px dashed #a78bfa; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: #5b21b6; }
+.review-banner button { font-size: 12px; padding: 4px 10px; border-color: #c4b5fd; background: none; }
+.review-banner button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+@media (prefers-color-scheme: dark) { .review-banner { background: #2e1065; color: #ddd6fe; border-color: #6d28d9; } }
+.panel { display: none; }
+.panel.on { display: block; }
+.design-note { font-size: 12px; color: var(--fg-secondary); background: var(--surface-alt); border-left: 3px solid #a78bfa; padding: 8px 12px; margin: 0 0 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.check-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.check-row:last-child { border-bottom: none; }
+.check-row .name { font-weight: 600; min-width: 180px; }
+.scope-badge { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--accent-light); color: var(--accent); }
+.scope-badge.private { background: var(--warning-light); color: var(--warning); }
+.substeps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.substeps button { font-size: 12px; padding: 4px 10px; }
+.substeps button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sub { display: none; }
+.sub.on { display: block; }
+.flow { display: grid; grid-template-columns: 220px 1fr; gap: 14px; }
+@media (max-width: 860px) { .flow { grid-template-columns: 1fr; } }
+.palette .sys { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; margin-bottom: 6px; background: var(--surface); cursor: grab; font-size: 13px; }
+.palette .sys.dragging { opacity: .45; border-style: dashed; }
+.canvas { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+.canvas svg { display: block; min-width: 760px; }
+.callpanel { border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); padding: 14px; margin-top: 12px; }
+.callpanel h3 { margin: 0 0 8px; font-size: 14px; }
+.callpanel .grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.picker-mock { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); width: 220px; font-size: 13px; }
+.picker-mock .grp { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-tertiary); padding: 8px 10px 2px; }
+.picker-mock .opt { padding: 5px 10px; }
+.picker-mock .opt.sel { background: var(--accent); color: #fff; }
+.picker-mock .new { border-top: 1px solid var(--border); color: var(--accent); padding: 7px 10px; }
+.dialog-mock { max-width: 520px; margin: 4px auto 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 18px 20px; }
+.dialog-mock h3 { margin: 0 0 8px; font-size: 15px; }
+.dialog-mock p { margin: 0 0 10px; font-size: 13px; color: var(--fg-secondary); line-height: 1.55; }
+.danger-btn { background: var(--error); border-color: var(--error); color: #fff; }
+.env-all { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.env-all .check-row .name { min-width: 120px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">Flowark <small>MVP</small></div>
+    <div class="product-picker"><select aria-label="Product"><option>Flowark Demo</option></select></div>
+    <div class="nav-section">Investigate</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="investigate"></svg>Investigate</a>
+    <div class="nav-section">Configure</div>
+    <a class="nav-link" data-nav="setup"><svg class="nav-ico" data-n="setup"></svg>Setup</a>
+    <a class="nav-link" data-nav="platforms"><svg class="nav-ico" data-n="platforms"></svg>Platforms</a>
+    <a class="nav-link" data-nav="systems"><svg class="nav-ico" data-n="systems"></svg>Systems</a>
+    <a class="nav-link" data-nav="workflows"><svg class="nav-ico" data-n="workflows"></svg>Workflows</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="attributes"></svg>Attributes &amp; Tools</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="settings"></svg>Settings</a>
+    <div class="nav-section">Account</div>
+    <a class="nav-link" data-nav="organizations"><svg class="nav-ico" data-n="organizations"></svg>Organizations</a>
+  </nav>
+  <main class="main">
+    <div class="review-banner" id="review">
+      <strong>Design review, pick a screen:</strong>
+      <button data-panel="org-platforms" class="on">1 · Organization → Platforms</button>
+      <button data-panel="setup-product">2 · Setup → Product</button>
+      <button data-panel="product-platforms">3 · Platforms (product)</button>
+      <button data-panel="system-platform">4 · Systems → platform</button>
+      <button data-panel="new-product">5 · New product</button>
+    </div>
+
+    <!-- ============================================================ 1. ORGANIZATION PLATFORMS ============================================================ -->
+    <section class="panel on" id="org-platforms" data-nav="organizations">
+      <div class="page-head"><h1>Default organization</h1><span class="spacer"></span><button>&larr; All organizations</button></div>
+      <div class="tabs">
+        <button class="tab">Environments</button>
+        <button class="tab">Tools</button>
+        <button class="tab active">Platforms</button>
+        <button class="tab">Products</button>
+      </div>
+      <p class="design-note">The organization's approved platforms. Same editor as today's Platforms page (deployment model, provider, type, locations, environments, attributes, dashboards). Products pick from this list; a product's own private platforms are not listed here.</p>
+      <div class="row" style="margin-bottom:12px"><button class="primary">+ Add platform</button></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Name</th><th>Deployment</th><th>Type</th><th>Locations</th><th>Environments</th><th>Used by</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>Azure AKS cluster</strong></td><td>cloud · azure</td><td>aks</td><td>eastus <span class="badge info">default</span>, westus</td><td>dev, staging, production</td><td>2 products</td><td><span class="row-actions"><button class="icon-btn" title="Edit"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" disabled title="Used by 2 products"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>AWS EKS cluster</strong></td><td>cloud · aws</td><td>eks</td><td>us-east-1 <span class="badge info">default</span>, eu-west-1</td><td>all</td><td>1 product</td><td><span class="row-actions"><button class="icon-btn" title="Edit"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" disabled title="In use"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>AWS Lambda</strong></td><td>cloud · aws</td><td>lambda</td><td>us-east-1</td><td>staging, production</td><td>1 product</td><td><span class="row-actions"><button class="icon-btn" title="Edit"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" disabled title="In use"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>Azure SQL managed instance</strong></td><td>cloud · azure</td><td>other</td><td>eastus</td><td>production</td><td>1 product</td><td><span class="row-actions"><button class="icon-btn" title="Edit"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" disabled title="In use"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>On-prem WebLogic</strong></td><td>on-prem</td><td>weblogic</td><td>&mdash;</td><td>all</td><td><span class="muted">no product yet</span></td><td><span class="row-actions"><button class="icon-btn" title="Edit"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" title="Delete"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:8px 0 0">Delete is off while a product uses the platform. Every delete asks first, the same dialog as on the product's Platforms page.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ 2. SETUP PRODUCT ============================================================ -->
+    <section class="panel" id="setup-product" data-nav="setup">
+      <div class="page-head"><h1>Setup</h1></div>
+      <div class="stepper">
+        <div class="step done">1. Load</div><div class="step active">2. Product</div><div class="step">3. Mode</div><div class="step">4. Tools</div><div class="step">5. Summary</div>
+      </div>
+      <p class="design-note">Unchanged from what is built today, apart from showing the organization read-only. Platforms are not chosen here: the Platforms page does that (screen 3), so Setup keeps to name, environments and teams.</p>
+      <div class="card">
+        <h2 class="big">Name your product</h2>
+        <div class="grid" style="margin-bottom:14px">
+          <label class="field">Product name<input value="Flowark Demo"></label>
+          <label class="field">Organization<input value="Default organization" readonly></label>
+        </div>
+        <strong class="small">Environments <span class="muted">(from the organization)</span></strong>
+        <div class="stack" style="margin-top:6px;max-width:420px">
+          <label class="check-row"><input type="checkbox" checked><span class="name">dev</span></label>
+          <label class="check-row"><input type="checkbox" checked><span class="name">staging</span></label>
+          <label class="check-row"><input type="checkbox" checked><span class="name">production</span></label>
+        </div>
+        <div class="note" style="margin-top:14px">Platforms (Kubernetes clusters, VMs, cloud services) are chosen on the <a href="#">Platforms</a> page. This product uses 4 platform(s).</div>
+        <div class="actions"><button>Back</button><button>Save</button><button class="primary">Save and continue</button></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ 3. PRODUCT PLATFORMS ============================================================ -->
+    <section class="panel" id="product-platforms" data-nav="platforms">
+      <div class="page-head"><h1>Platforms</h1><span class="spacer"></span><button>Use an organization platform</button><button class="primary">+ Add a private platform</button></div>
+      <p class="design-note">The platforms this product runs on. Each row has the usual edit and delete icons. Edit: for an organization platform, only this product's own attribute values (for example its namespace); for a private one, everything. Delete: an organization platform is only removed from this product (the organization keeps it); a private one is deleted. Every delete asks first. A platform meant for several products is created on the Organization page, so there is no "share" action here.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>Name</th><th>Owner</th><th>Deployment</th><th>This product's own values</th><th>Systems</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><strong>Azure AKS cluster</strong></td><td><span class="scope-badge">Organization</span></td><td>cloud · aks</td><td><span class="chip">kubernetes.namespace = payments</span></td><td>4</td><td><span class="row-actions"><button class="icon-btn" title="Edit this product's values for Azure AKS cluster"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" title="Remove Azure AKS cluster from this product"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>AWS EKS cluster</strong></td><td><span class="scope-badge">Organization</span></td><td>cloud · eks</td><td><span class="muted">none</span></td><td>3</td><td><span class="row-actions"><button class="icon-btn" title="Edit this product's values for AWS EKS cluster"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" title="Remove AWS EKS cluster from this product"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>AWS Lambda</strong></td><td><span class="scope-badge">Organization</span></td><td>cloud · lambda</td><td><span class="muted">none</span></td><td>0</td><td><span class="row-actions"><button class="icon-btn" title="Edit this product's values for AWS Lambda"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" title="Remove AWS Lambda from this product"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+            <tr><td><strong>Stripe sandbox</strong></td><td><span class="scope-badge private">This product only</span></td><td>saas</td><td><span class="muted">all values are its own</span></td><td>0</td><td><span class="row-actions"><button class="icon-btn" title="Edit Stripe sandbox"><svg class="ui-ico" data-i="edit"></svg></button><button class="icon-btn danger" title="Delete Stripe sandbox"><svg class="ui-ico" data-i="trash"></svg></button></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="substeps" id="platsteps">
+        <button data-sub="p1" class="on">a · Edit own values</button>
+        <button data-sub="p2">b · Remove an organization platform</button>
+        <button data-sub="p3">c · Delete a private platform</button>
+        <button data-sub="p4">d · Still in use</button>
+        <button data-sub="p5">e · Use an organization platform</button>
+      </div>
+
+      <div class="sub" id="p2">
+        <div class="dialog-mock" role="dialog" aria-label="Remove AWS Lambda from this product">
+          <h3>Remove AWS Lambda from Flowark Demo?</h3>
+          <p>No system of this product runs on it. The platform stays in the organization, so other products keep it and you can add it back with "Use an organization platform". This product's own values for it are deleted.</p>
+          <div class="actions"><button>Cancel</button><button class="danger-btn">Remove from this product</button></div>
+        </div>
+      </div>
+      <div class="sub" id="p3">
+        <div class="dialog-mock" role="dialog" aria-label="Delete Stripe sandbox">
+          <h3>Delete Stripe sandbox?</h3>
+          <p>This platform belongs to Flowark Demo only, so it is deleted for good, with its locations, attributes and dashboards. No system runs on it.</p>
+          <div class="actions"><button>Cancel</button><button class="danger-btn">Delete platform</button></div>
+        </div>
+      </div>
+      <div class="sub" id="p4">
+        <div class="dialog-mock" role="dialog" aria-label="Azure AKS cluster is still in use">
+          <h3>Azure AKS cluster is still in use</h3>
+          <p>4 systems of Flowark Demo run on it: <span class="chip">API Gateway</span><span class="chip">Payment API</span><span class="chip">Order Service</span><span class="chip">Notification Service</span></p>
+          <p>Move them to another platform on the Systems page first.</p>
+          <div class="actions"><button class="primary">OK</button></div>
+        </div>
+      </div>
+      <div class="sub" id="p5">
+        <div class="dialog-mock" role="dialog" aria-label="Use an organization platform">
+          <h3>Use an organization platform</h3>
+          <p>Organization platforms this product does not use yet.</p>
+          <label class="check-row"><input type="checkbox"><span class="name">On-prem WebLogic</span><span class="muted small">on-prem · weblogic</span></label>
+          <label class="check-row"><input type="checkbox"><span class="name">Azure SQL managed instance</span><span class="muted small">cloud · azure</span></label>
+          <p class="small muted">Not listed? Platforms for several products are added on the <a href="#">Organization page</a>; "+ Add a private platform" makes one for this product only.</p>
+          <div class="actions"><button>Cancel</button><button class="primary">Use selected</button></div>
+        </div>
+      </div>
+
+      <div class="sub on card stack" id="p1">
+        <h2>Edit own values: Azure AKS cluster</h2>
+        <p class="small muted" style="margin:0">Location, environments, dashboards and the organization's own attributes are set in <a href="#">Organizations &rarr; Platforms</a>. Values added here apply to this product only and win over the organization's by field name.</p>
+        <table>
+          <thead><tr><th>Field</th><th>Organization value</th><th>This product</th><th>Environment</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">kubernetes.cluster</td><td class="mono">aks-prod-eus</td><td class="muted">&mdash;</td><td>production</td></tr>
+            <tr><td class="mono">kubernetes.namespace</td><td class="muted">&mdash;</td><td><input class="mono" value="payments"></td><td>all</td></tr>
+          </tbody>
+        </table>
+        <div class="actions"><button>Cancel</button><button class="primary">Save</button></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ 4. SYSTEMS PLATFORM ============================================================ -->
+    <section class="panel" id="system-platform" data-nav="systems">
+      <div class="page-head"><h1>Systems</h1></div>
+      <p class="design-note">The platform choice lists what this product uses, grouped by owner. Right under it, <strong>Deployed in</strong> (today's field, moved next to the platform) starts on "All": every environment where the platform runs and this product is used. Untick All to pick some; only those environments are offered. The API is unchanged: All sends an empty list.</p>
+      <div class="card">
+        <h2>Add system</h2>
+        <div class="grid">
+          <label class="field">Name<input value="ledger-svc"></label>
+          <label class="field">Type<select><option>application</option></select></label>
+          <div>
+            <span class="wiz-label">Platform</span>
+            <div class="picker-mock">
+              <div class="grp">Organization</div>
+              <div class="opt sel">Azure AKS cluster</div>
+              <div class="opt">AWS EKS cluster</div>
+              <div class="opt">AWS Lambda</div>
+              <div class="grp">This product only</div>
+              <div class="opt">Stripe sandbox</div>
+              <div class="new">+ Use another organization platform</div>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:14px">
+          <div>
+            <span class="wiz-label">Deployed in</span>
+            <div class="env-all">
+              <label class="check-row"><input type="checkbox" checked><span class="name">All</span><span class="muted small">dev, staging, production (where Azure AKS cluster runs)</span></label>
+              <label class="check-row" style="opacity:.5"><input type="checkbox" checked disabled><span class="name">dev</span></label>
+              <label class="check-row" style="opacity:.5"><input type="checkbox" checked disabled><span class="name">staging</span></label>
+              <label class="check-row" style="opacity:.5"><input type="checkbox" checked disabled><span class="name">production</span></label>
+            </div>
+          </div>
+          <div>
+            <span class="wiz-label">Deployed in, All unticked</span>
+            <div class="env-all">
+              <label class="check-row"><input type="checkbox"><span class="name">All</span></label>
+              <label class="check-row"><input type="checkbox"><span class="name">dev</span></label>
+              <label class="check-row"><input type="checkbox" checked><span class="name">staging</span></label>
+              <label class="check-row"><input type="checkbox" checked><span class="name">production</span></label>
+            </div>
+            <p class="small muted" style="margin:6px 0 0">Switching platform resets to All, since the new platform may run in other environments.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ 5. NEW PRODUCT ============================================================ -->
+    <section class="panel" id="new-product" data-nav="organizations">
+      <div class="page-head"><h1>New product</h1></div>
+      <p class="design-note">Opened from an organization's Products tab (organization pre-selected) or from "+ New product" at the bottom of the sidebar picker. The Organization field is hidden when there is only one organization. No API change.</p>
+      <div class="grid-2">
+        <div class="card stack">
+          <h2>New product</h2>
+          <label class="field">Product name<input placeholder="Payments Platform"></label>
+          <label class="field">Organization<select><option>Default organization</option><option>Acme Retail</option></select></label>
+          <label class="field">Description<input placeholder="What it covers"></label>
+          <p class="small muted" style="margin:0">Next: Setup picks which of the organization's environments and tools it uses; platforms are picked on the Platforms page.</p>
+          <div class="actions"><button>Cancel</button><button class="primary">Create and open Setup</button></div>
+        </div>
+        <div class="card">
+          <h2>Sidebar product picker (two organizations)</h2>
+          <div class="picker-mock" style="background:var(--surface)">
+            <div class="grp">Default organization</div>
+            <div class="opt sel">Flowark Demo</div>
+            <div class="opt">Logistics Platform</div>
+            <div class="grp">Acme Retail</div>
+            <div class="opt">Storefront</div>
+            <div class="new">+ New product</div>
+          </div>
+          <p class="small muted">With one organization the picker stays a plain list, plus "+ New product".</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script>
+const P = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const NAV = {
+  investigate:`<circle cx="7" cy="7" r="4.5" ${P}/><path d="M10.5 10.5L14 14" ${P}/>`,
+  setup:`<path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" ${P}/><circle cx="8" cy="8" r="2.5" ${P}/>`,
+  platforms:`<path d="M8 2l6 3-6 3-6-3z" ${P}/><path d="M2 8l6 3 6-3" ${P}/><path d="M2 11l6 3 6-3" ${P}/>`,
+  systems:`<rect x="2" y="2" width="12" height="5" rx="1.5" ${P}/><rect x="2" y="9" width="12" height="5" rx="1.5" ${P}/>`,
+  workflows:`<circle cx="3" cy="8" r="2" ${P}/><circle cx="13" cy="4" r="2" ${P}/><circle cx="13" cy="12" r="2" ${P}/><path d="M5 7.5l6-3M5 8.5l6 3" ${P}/>`,
+  attributes:`<path d="M2 3h6l6 6-5 5-6-6V3z" ${P}/><circle cx="5.2" cy="6.2" r="1" fill="currentColor"/>`,
+  settings:`<path d="M2 4h12M2 8h12M2 12h12" ${P}/>`,
+  organizations:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><circle cx="12" cy="4" r="3" ${P}/><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" ${P}/>`,
+};
+document.querySelectorAll('.nav-ico').forEach(s => { s.setAttribute('width',16); s.setAttribute('height',16); s.setAttribute('viewBox','0 0 16 16'); s.style.marginRight='10px'; s.style.verticalAlign='-3px'; s.innerHTML = NAV[s.dataset.n]; });
+const show = (id) => {
+  document.querySelectorAll('#review button[data-panel]').forEach(x => x.classList.toggle('on', x.dataset.panel === id));
+  document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === id));
+  const nav = document.getElementById(id).dataset.nav;
+  document.querySelectorAll('.nav-link[data-nav]').forEach(x => x.classList.toggle('active', x.dataset.nav === nav));
+};
+document.querySelectorAll('#review button[data-panel]').forEach(b => b.addEventListener('click', () => show(b.dataset.panel)));
+const UI = {
+  edit: 'M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 7.5l3 3',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12.5a1 1 0 0 0 1 .9h8a1 1 0 0 0 1-.9L18 7M9 7V4h6v3',
+};
+document.querySelectorAll('.ui-ico').forEach(s => { s.setAttribute('width',15); s.setAttribute('height',15); s.setAttribute('viewBox','0 0 24 24'); s.setAttribute('fill','none'); s.setAttribute('stroke','currentColor'); s.setAttribute('stroke-width','1.8'); s.setAttribute('stroke-linecap','round'); s.setAttribute('stroke-linejoin','round'); s.innerHTML = `<path d="${UI[s.dataset.i]}"/>`; });
+// each row of sub-step buttons switches only its own sub-panels
+['#flowsteps', '#platsteps'].forEach(group => {
+  const buttons = [...document.querySelectorAll(`${group} button`)];
+  const ids = buttons.map(b => b.dataset.sub);
+  buttons.forEach(b => b.addEventListener('click', () => {
+    buttons.forEach(x => x.classList.toggle('on', x === b));
+    ids.forEach(id => document.getElementById(id).classList.toggle('on', id === b.dataset.sub));
+  }));
+});
+show('org-platforms');
+</script>
+</body>
+</html>

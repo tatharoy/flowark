@@ -1,0 +1,88 @@
+[
+  {
+    "name": "AWS EKS cluster",
+    "description": "Acme's shared EKS cluster, one per environment (acme-eks-dev, acme-eks-prd).",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "kubernetes",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          {
+            "name": "k8s.cluster.name",
+            "value": "acme-eks-dev",
+            "environment": "dev",
+            "role": "cluster"
+          },
+          {
+            "name": "k8s.cluster.name",
+            "value": "acme-eks-prd",
+            "environment": "prod",
+            "role": "cluster"
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "technology": "eks"
+    }
+  },
+  {
+    "name": "AWS MSK eu-west-1",
+    "description": "Amazon MSK Kafka clusters in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "event_streaming",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "msk"
+    }
+  },
+  {
+    "name": "AWS RDS eu-west-1",
+    "description": "Amazon RDS database instances in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "relational_database",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "rds"
+    }
+  },
+  {
+    "name": "Stripe",
+    "description": "Stripe payments SaaS.",
+    "deploymentModel": "saas",
+    "type": "payments",
+    "metadata": {
+      "technology": "stripe"
+    }
+  },
+  {
+    "name": "Other Acme products",
+    "description": "APIs of other Acme products; Flowark does not build links into them.",
+    "deploymentModel": "other",
+    "type": "external_api"
+  }
+]

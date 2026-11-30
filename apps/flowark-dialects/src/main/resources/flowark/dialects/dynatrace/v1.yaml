@@ -1,0 +1,42 @@
+formatVersion: 1
+vendor: dynatrace
+version: 1.0.0
+label: Dynatrace (Logs, Services, Distributed traces, Problems)
+# Two tool entries use this file: "Dynatrace Logs" (links: [log_search]) and "Dynatrace APM" (links: [service, trace, problems]).
+roleFields:
+  service: dt.entity.service
+  level: loglevel
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field} = {value}", quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/#loganalysis;query={{query}}"
+      encoding: query
+  service:
+    requiredRoles: [service]
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.services/explorer?filter={{role.service}}&gtf={{from}}to{{to}}"
+      encoding: query
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service]
+    clause: { format: "{field} = {value}", quote: '"' }
+    join: " AND "
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.distributedtracing/explorer?filter={{query}}&gtf={{from}}to{{to}}"
+      encoding: query
+  problems:
+    requiredRoles: [service]
+    list: { format: "{items}", join: "," }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/apps/dynatrace.davis.problems/?entities={{services}}&gtf={{from}}to{{to}}"
+      encoding: query

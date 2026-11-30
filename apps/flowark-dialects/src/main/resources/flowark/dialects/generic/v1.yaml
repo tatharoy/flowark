@@ -1,0 +1,18 @@
+formatVersion: 1
+vendor: generic
+version: 1.0.0
+label: Any tool (query to copy)
+aliases: [custom]
+# Level 0: used for unknown vendors. The link opens the tool address and the screen shows the query with a Copy button.
+# Level 1: a tool entry with its own searchUrlTemplate uses that pattern with these clause rules.
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}={value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}"
+      encoding: none

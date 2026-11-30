@@ -1,0 +1,122 @@
+[
+  {
+    "name": "order-intake",
+    "description": "Receives orders for fulfilment.",
+    "type": "application",
+    "platform": "AWS EKS cluster",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "k8s.deployment.name", "value": "order-intake", "role": "application" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-dev", "environment": "dev", "role": "namespace" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-prod", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "java",
+      "framework": "Spring Boot",
+      "repository": "https://github.com/acme/ful-order-intake"
+    }
+  },
+  {
+    "name": "shipping-worker",
+    "description": "Creates shipments for received orders.",
+    "type": "application",
+    "platform": "AWS EKS cluster",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "k8s.deployment.name", "value": "shipping-worker", "role": "application" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-dev", "environment": "dev", "role": "namespace" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-prod", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "worker",
+      "boundary": "internal",
+      "language": "java",
+      "framework": "Spring Boot",
+      "repository": "https://github.com/acme/ful-shipping-worker"
+    }
+  },
+  {
+    "name": "ful-reporting",
+    "description": "Fulfilment reporting API.",
+    "type": "application",
+    "platform": "AWS EKS cluster",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "k8s.deployment.name", "value": "ful-reporting", "role": "application" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-dev", "environment": "dev", "role": "namespace" },
+          { "name": "k8s.namespace.name", "value": "fulfilment-prod", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "python",
+      "framework": "FastAPI",
+      "repository": "https://github.com/acme/ful-reporting"
+    }
+  },
+  {
+    "name": "PostgreSQL ful-pg",
+    "description": "Aurora PostgreSQL cluster shared by order-intake and shipping-worker.",
+    "type": "database",
+    "platform": "AWS RDS eu-west-1",
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "postgresql",
+      "boundary": "internal",
+      "endpoints": {
+        "dev": "ful-pg-dev.cluster-c1a2b3.eu-west-1.rds.amazonaws.com:5432",
+        "prod": "ful-pg.cluster-d4e5f6.eu-west-1.rds.amazonaws.com:5432"
+      }
+    }
+  },
+  {
+    "name": "PostgreSQL ful-reporting-pg",
+    "description": "Aurora PostgreSQL cluster of the reporting API.",
+    "type": "database",
+    "platform": "AWS RDS eu-west-1",
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "postgresql",
+      "boundary": "internal",
+      "endpoints": {
+        "dev": "ful-reporting-pg-dev.cluster-j1k2l3.eu-west-1.rds.amazonaws.com:5432",
+        "prod": "ful-reporting-pg.cluster-g7h8i9.eu-west-1.rds.amazonaws.com:5432"
+      }
+    }
+  },
+  {
+    "name": "Kafka ful-msk",
+    "description": "Amazon MSK cluster of the Fulfilment product.",
+    "type": "messaging",
+    "platform": "AWS MSK eu-west-1",
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "kind": "kafka",
+      "boundary": "internal",
+      "endpoints": {
+        "dev": "b-1.ful-msk-dev.x8y7z6.c1.kafka.eu-west-1.amazonaws.com:9094,b-2.ful-msk-dev.x8y7z6.c1.kafka.eu-west-1.amazonaws.com:9094",
+        "prod": "b-1.ful-msk.q1w2e3.c4.kafka.eu-west-1.amazonaws.com:9094,b-2.ful-msk.q1w2e3.c4.kafka.eu-west-1.amazonaws.com:9094"
+      }
+    }
+  }
+]

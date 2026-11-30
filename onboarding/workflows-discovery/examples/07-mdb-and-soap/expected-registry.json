@@ -1,0 +1,10 @@
+[
+  {
+    "id": "pay-settlement message PAY.SETTLE.IN",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "mainframe (outside the product)"
+    ]
+  }
+]

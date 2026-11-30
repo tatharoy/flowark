@@ -1,0 +1,6 @@
+{
+  "environments": ["dev", "prod"],
+  "tools": [{ "name": "Kibana", "category": "logging" }],
+  "existingPlatforms": ["Azure AKS westeurope"],
+  "knownSystems": ["order-api", "catalog-api"]
+}

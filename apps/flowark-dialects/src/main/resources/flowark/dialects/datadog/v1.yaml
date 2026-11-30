@@ -1,0 +1,42 @@
+formatVersion: 1
+vendor: datadog
+version: 1.1.0
+label: Datadog (Logs, APM)
+roleFields:
+  service: service
+  environment_tag: env
+  level: status
+errorValues: [error]
+links:
+  log_search:                   # tool entry "Datadog Logs"
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/logs?query={{query}}&from_ts={{from}}&to_ts={{to}}"
+      encoding: query
+  service:                      # tool entry "Datadog APM": the service page
+    requiredRoles: [service]
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/services/{{role.service}}?env={{environment}}&start={{from}}&end={{to}}"
+      encoding: query
+  trace:                        # "APM and traces": span search by the identifier
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service, environment_tag]
+    clause: { format: "{field}:{value}", quote: '"' }
+    join: " "
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/traces?query={{query}}&start={{from}}&end={{to}}"
+      encoding: query
+  problems:                     # monitors in alert for the services
+    requiredRoles: [service]
+    list: { format: "service:({items})", join: " OR " }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/monitors/manage?q=status%3Aalert%20{{services}}"
+      encoding: query

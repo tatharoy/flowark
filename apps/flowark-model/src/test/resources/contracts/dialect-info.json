@@ -1,0 +1,36 @@
+{
+  "vendor": "splunk",
+  "label": "Splunk Enterprise / Splunk Cloud",
+  "version": "1.0.0",
+  "aliases": [],
+  "links": ["log_search"],
+  "examples": [
+    {
+      "kind": "log_search",
+      "name": "log search by correlation id",
+      "address": "https://splunk.example.com",
+      "query": "search index=\"payments\" correlationId=\"corr-abc-123\"",
+      "url": "https://splunk.example.com/en-US/app/search/search?q=search%20index%3D%22payments%22"
+    }
+  ],
+  "hostings": [
+    {
+      "id": "cloud",
+      "kind": "saas",
+      "label": "Splunk Cloud",
+      "addressPatterns": ["\\.splunkcloud\\.com(:\\d+)?(/|$)"],
+      "defaultHosting": false,
+      "links": ["log_search"],
+      "examples": []
+    },
+    {
+      "id": "enterprise",
+      "kind": "self_hosted",
+      "label": "Splunk Enterprise (self-hosted)",
+      "addressPatterns": [],
+      "defaultHosting": true,
+      "links": ["log_search"],
+      "examples": []
+    }
+  ]
+}

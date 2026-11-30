@@ -1,0 +1,3 @@
+[
+  { "application": "claims-api", "resource": "Oracle CLMDB", "detail": "table", "name": "CLAIMS.CLAIM", "access": "read_write", "evidence": "clm-claims-api:ClaimRepository" }
+]

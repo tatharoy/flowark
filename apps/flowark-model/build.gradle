@@ -1,0 +1,64 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'com.flowark'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api libs.jackson.annotations
+    api libs.jakarta.validation.api
+    // Annotations only (no runtime behaviour): they document the contracts in the OpenAPI spec.
+    api libs.swagger.annotations
+
+    testImplementation platform(libs.junit.bom)
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation libs.assertj
+    testImplementation libs.jackson.databind
+    testImplementation libs.jackson.jsr310
+    testImplementation libs.hibernate.validator
+    testImplementation libs.json.schema.validator
+    testRuntimeOnly 'org.glassfish.expressly:expressly:5.0.0'
+}
+
+// The JSON Schema lives in docs/schema (single source) and is packaged into the jar so clients and the API can serve it.
+tasks.named('processResources') {
+    from(rootProject.file('docs/schema')) {
+        include '*.schema.json'
+        into 'schema'
+    }
+}
+
+// The example document is test data for the schema tests.
+sourceSets {
+    test {
+        resources {
+            srcDir rootProject.file('docs/schema/examples')
+        }
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            artifactId = 'flowark-model'
+            from components.java
+        }
+    }
+}

@@ -1,0 +1,30 @@
+formatVersion: 1
+vendor: splunk
+version: 1.1.0
+label: Splunk Enterprise / Splunk Cloud
+# Hosting only changes the label: Splunk Cloud and Splunk Enterprise share these links.
+hostings:
+  - { id: cloud, kind: saas, label: Splunk Cloud, addresses: ['\.splunkcloud\.com(:\d+)?(/|$)'] }
+  - { id: enterprise, kind: self_hosted, label: Splunk Enterprise (self-hosted), default: true }
+roleFields:
+  index: index
+  level: level
+sourceRoles: [index]            # several indexes are searched together in identifier-only searches
+errorValues: [ERROR]
+variables:
+  app: search
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    queryPrefix: "search "
+    clause:
+      format: "{field}={value}"
+      quote: '"'
+      escape: { '"': '\"', '\': '\\' }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/en-US/app/{{var.app}}/search?q={{query}}&earliest={{from}}&latest={{to}}"
+      encoding: query

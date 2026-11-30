@@ -1,0 +1,12 @@
+{
+  "valid": false,
+  "errors": ["[0].platform: unknown platform 'Nowhere'"],
+  "items": [
+    {"name": "Payment API", "action": "update", "changes": ["description"]},
+    {"name": "Old API", "action": "delete", "changes": ["not in the document"]}
+  ],
+  "missingSystems": ["refund-svc"],
+  "mode": "sync",
+  "dryRun": true,
+  "applied": false
+}

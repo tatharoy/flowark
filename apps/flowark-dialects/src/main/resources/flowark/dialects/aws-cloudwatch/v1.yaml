@@ -1,0 +1,22 @@
+formatVersion: 1
+vendor: aws-cloudwatch
+version: 1.0.0
+label: AWS CloudWatch Logs Insights
+aliases: [cloudwatch]
+sourceRoles: [log_group]
+roleFields:
+  level: level
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    omitRoles: [log_group]        # the log group is where to search, not a filter
+    queryPrefix: "fields @timestamp, @message | filter "
+    clause: { format: "{field} = {value}", quote: '"', escape: { '"': '\"' } }
+    join: " and "
+    anyOf: { format: "({clauses})", join: " or " }
+    group: { format: "({clauses})" }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/cloudwatch/home?region={{region}}#logsV2:logs-insights$3FqueryDetail$3D~(end~'{{to}}~start~'{{from}}~timeType~'ABSOLUTE~editorString~'{{query}})"
+      encoding: aws_console       # the console encodes the URL state its own way

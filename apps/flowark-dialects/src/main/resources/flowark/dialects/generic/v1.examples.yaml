@@ -1,0 +1,25 @@
+formatVersion: 1
+dialect: generic@1
+examples:
+  - name: unknown vendor opens the tool address and shows the query to copy (LE-40)
+    kind: log_search
+    tool: { address: "https://acme.example.com" }
+    fields: [ { name: kubernetes.namespace, value: payments } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'kubernetes.namespace="payments" correlationId="corr-abc-123"'
+      url: "https://acme.example.com"
+
+  - name: a tool with its own URL pattern uses it with the generic clause rules (LE-41)
+    kind: log_search
+    tool: { address: "https://portal.example.com", pattern: "{{base_url}}/search?q={{identifier}}&from={{time_from}}" }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://portal.example.com/search?q=corr-abc-123&from=2026-11-09T10%3A00%3A00Z"
+
+  - name: the generic dialect offers no health page
+    kind: service
+    tool: { address: "https://acme.example.com" }
+    expect: { missing: KIND_NOT_SUPPORTED }

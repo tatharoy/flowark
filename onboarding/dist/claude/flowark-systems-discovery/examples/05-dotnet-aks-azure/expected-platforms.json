@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Azure Service Bus westeurope",
+    "description": "Azure Service Bus namespaces in westeurope.",
+    "deploymentModel": "cloud",
+    "provider": "azure",
+    "type": "message_queue",
+    "locations": [
+      {
+        "name": "westeurope",
+        "label": "West Europe",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "service-bus"
+    }
+  },
+  {
+    "name": "Azure Cosmos DB westeurope",
+    "description": "Azure Cosmos DB accounts in westeurope.",
+    "deploymentModel": "cloud",
+    "provider": "azure",
+    "type": "document_database",
+    "locations": [
+      {
+        "name": "westeurope",
+        "label": "West Europe",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "cosmosdb"
+    }
+  },
+  {
+    "name": "Azure Cache for Redis westeurope",
+    "description": "Azure Cache for Redis in westeurope.",
+    "deploymentModel": "cloud",
+    "provider": "azure",
+    "type": "cache",
+    "locations": [
+      {
+        "name": "westeurope",
+        "label": "West Europe",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "azure-redis"
+    }
+  },
+  {
+    "name": "TaxCalc",
+    "description": "TaxCalc Inc. tax rate SaaS.",
+    "deploymentModel": "saas",
+    "type": "external_api",
+    "metadata": {
+      "technology": "taxcalc"
+    }
+  }
+]

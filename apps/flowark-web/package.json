@@ -1,0 +1,45 @@
+{
+  "name": "flowark-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build:mock": "python ../../docs/wireframes/src/build-mocks.py && tsc --noEmit && vite build --mode mock --outDir dist-mock --emptyOutDir && node scripts/inline-mock.mjs",
+    "record:mock": "node scripts/record-mock-data.mjs",
+    "e2e": "playwright test",
+    "test:integration": "vitest run src/integration",
+    "docs:capture": "playwright test -c playwright.docs.config.ts",
+    "docs:build": "python ../../docs/site-src/build.py --check"
+  },
+  "dependencies": {
+    "@fontsource/familjen-grotesk": "5.1.1",
+    "@fontsource/ibm-plex-sans": "5.1.1",
+    "@fontsource/jetbrains-mono": "5.1.2",
+    "@tanstack/react-query": "5.62.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0",
+    "simple-icons": "13.21.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.1.0",
+    "@testing-library/user-event": "14.5.2",
+    "@types/node": "22.10.2",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "jsdom": "25.0.1",
+    "msw": "^2.7.0",
+    "typescript": "5.7.2",
+    "vite": "6.0.3",
+    "vitest": "3.0.5"
+  }
+}

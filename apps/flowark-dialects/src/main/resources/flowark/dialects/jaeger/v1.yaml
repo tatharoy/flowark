@@ -1,0 +1,26 @@
+formatVersion: 1
+vendor: jaeger
+version: 1.0.0
+label: Jaeger (trace search)
+links:
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    # Jaeger always searches one service: the system's, or the first service of the workflow (the one it enters through).
+    requiredRoles: [service]
+    # Tags filter: {"<identifier field>":"<id>"}; the apps set the identifier as a span tag. No other attribute is a tag.
+    fieldRoles: [message]
+    queryPrefix: "{"
+    querySuffix: "}"
+    clause: { format: '"{field}":{value}', quote: '"', escape: { '"': '\"', '\': '\\' } }
+    join: ","
+    time: { style: epoch_millis }
+    url:
+      # start and end are microseconds, hence the three zeros after the millisecond placeholders.
+      pattern: "{{base_url}}/search?service={{role.service}}&tags={{query}}&lookback=custom&start={{from}}000&end={{to}}000"
+      encoding: query
+  service:
+    requiredRoles: [service]
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/search?service={{role.service}}&lookback=custom&start={{from}}000&end={{to}}000"
+      encoding: query

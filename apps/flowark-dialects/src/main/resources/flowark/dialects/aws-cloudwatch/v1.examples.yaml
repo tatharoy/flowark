@@ -1,0 +1,15 @@
+formatVersion: 1
+dialect: aws-cloudwatch@1
+examples:
+  - name: Logs Insights query in the console encoding, the log group is not a filter
+    kind: log_search
+    region: eu-west-1
+    tool: { address: "https://console.aws.amazon.com" }
+    fields:
+      - { name: kubernetes.namespace, value: payments }
+      - { name: logGroup, value: /aws/eks/payments, role: log_group }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'fields @timestamp, @message | filter kubernetes.namespace = "payments" and correlationId = "corr-abc-123"'
+      url: "https://console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:logs-insights$3FqueryDetail$3D~(end~'2026-11-09T11*3A00*3A00Z~start~'2026-11-09T10*3A00*3A00Z~timeType~'ABSOLUTE~editorString~'fields*20*40timestamp*2C*20*40message*20*7C*20filter*20kubernetes.namespace*20*3D*20*22payments*22*20and*20correlationId*20*3D*20*22corr-abc-123*22)"

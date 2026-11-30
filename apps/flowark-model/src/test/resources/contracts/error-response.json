@@ -1,0 +1,7 @@
+{
+  "timestamp": "2026-11-01T10:15:30Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "details": [{"field": "name", "message": "must not be blank"}]
+}

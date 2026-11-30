@@ -1,0 +1,122 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.dependency.management)
+}
+
+group = 'com.flowark'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':apps:flowark-model')
+    implementation project(':apps:flowark-linking')
+    runtimeOnly project(':apps:flowark-dialects')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.flywaydb:flyway-mysql'
+    implementation 'org.flywaydb:flyway-database-oracle'
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv'
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
+    implementation libs.poi.ooxml
+    implementation libs.springdoc.openapi
+    implementation libs.json.schema.validator
+    implementation 'org.hibernate.orm:hibernate-community-dialects'
+
+    runtimeOnly 'com.h2database:h2'
+    runtimeOnly libs.sqlite.jdbc
+    runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
+    runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// The onboarding prompts (built from /onboarding by build.py) are served by the API, so users get the prompts that
+// match the Flowark version they run. Copied onto the classpath like the model's JSON Schema.
+tasks.named('processResources') {
+    from(rootProject.file('onboarding/dist')) {
+        into 'onboarding'
+    }
+}
+
+sourceSets {
+    integrationTest {
+        compileClasspath += sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+def integrationTest = tasks.register('integrationTest', Test) {
+    description = 'Runs the Spring Boot integration tests (*IT).'
+    group = 'verification'
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    useJUnitPlatform()
+    shouldRunAfter tasks.named('test')
+    // -Dflowark.updateBaselines=true regenerates the MySQL and Oracle baseline migrations (BaselineMigrationIT)
+    systemProperty 'flowark.updateBaselines', System.getProperty('flowark.updateBaselines', 'false')
+}
+
+tasks.named('check') {
+    dependsOn integrationTest
+}
+
+tasks.named('jacocoTestReport') {
+    reports {
+        csv.required = true
+    }
+    dependsOn tasks.named('test'), integrationTest
+    executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')).include('*.exec'))
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn tasks.named('test'), integrationTest
+    executionData.setFrom(fileTree(layout.buildDirectory.dir('jacoco')).include('*.exec'))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            includes = [
+                'com.flowark.api.service.*',
+                'com.flowark.api.importing.*'
+            ]
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}

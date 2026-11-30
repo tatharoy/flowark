@@ -1,0 +1,19 @@
+[
+  {
+    "name": "AWS S3 eu-west-1",
+    "description": "Amazon S3 in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "object_storage",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "s3"
+    }
+  }
+]

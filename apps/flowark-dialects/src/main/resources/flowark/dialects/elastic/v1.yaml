@@ -1,0 +1,43 @@
+formatVersion: 1
+vendor: elastic
+version: 1.1.0
+label: Elastic (Kibana Discover, Elastic APM)
+aliases: [elk, kibana]
+# Hosting only changes the label: Elastic Cloud and a self-managed Kibana share these links.
+hostings:
+  - id: cloud
+    kind: saas
+    label: Elastic Cloud
+    addresses: ['\.elastic-cloud\.com(:\d+)?(/|$)', '\.cloud\.es\.io(:\d+)?(/|$)', '\.elastic\.cloud(:\d+)?(/|$)']
+  - { id: self-managed, kind: self_hosted, label: Elastic (self-managed), default: true }
+roleFields:
+  service: service.name
+  environment_tag: service.environment
+  level: log.level
+errorValues: [error]
+sourceRoles: [data_view]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/discover#/?_g=(time:(from:{{from}},to:{{to}}))&_a=(query:(language:kuery,query:{{query}}))"
+      encoding: rison           # Kibana keeps its state as rison in the URL fragment
+  service:
+    requiredRoles: [service]
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/apm/services/{{role.service}}/overview?environment={{environment}}&rangeFrom={{from}}&rangeTo={{to}}"
+      encoding: query
+  trace:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"' }
+    join: " AND "
+    time: { style: iso8601 }
+    url:
+      pattern: "{{base_url}}/app/apm/traces?kuery={{query}}&rangeFrom={{from}}&rangeTo={{to}}"
+      encoding: query

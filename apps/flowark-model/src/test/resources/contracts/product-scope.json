@@ -1,0 +1,16 @@
+{
+  "productId": 1,
+  "organizationId": 1,
+  "environments": [
+    {"id": 1, "name": "dev", "used": true, "attributes": [], "productCount": 2, "privateToProduct": false},
+    {"id": 3, "name": "production", "used": true, "attributes": [{"type": "logging", "fields": [{"name": "index", "value": "payments"}]}], "productCount": 4, "privateToProduct": false}
+  ],
+  "tools": [
+    {"id": 1, "name": "Splunk", "used": true, "attributes": [], "productCount": 4, "privateToProduct": false},
+    {"id": 2, "name": "Kibana", "used": false, "attributes": [], "productCount": 1, "privateToProduct": false}
+  ],
+  "platforms": [
+    {"id": 1, "name": "AWS EKS cluster", "used": true, "attributes": [], "productCount": 2, "privateToProduct": false},
+    {"id": 2, "name": "Stripe", "used": true, "attributes": [], "productCount": 1, "privateToProduct": true}
+  ]
+}

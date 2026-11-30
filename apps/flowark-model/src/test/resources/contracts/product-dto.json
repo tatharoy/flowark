@@ -1,0 +1,16 @@
+{
+  "id": 1,
+  "name": "Payments Platform",
+  "defaultEnvironmentId": 3,
+  "defaultToolId": 1,
+  "investigationModeDefault": "links_only",
+  "setupCompleted": true,
+  "attributes": [],
+  "dashboards": [],
+  "metadata": {},
+  "createdAt": "2026-11-10T10:15:30Z",
+  "updatedAt": "2026-11-10T10:15:30Z",
+  "organizationId": 1,
+  "environmentIds": [1, 2, 3],
+  "toolIds": [1, 4]
+}

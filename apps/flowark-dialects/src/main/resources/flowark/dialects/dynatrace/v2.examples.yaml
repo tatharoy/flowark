@@ -1,0 +1,79 @@
+formatVersion: 1
+dialect: dynatrace@2
+examples:
+  - name: Log search for one system is DQL opened through the Logs app intent
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+      - { name: k8s.namespace.name, value: shopflark, role: namespace }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and k8s.namespace.name == "shopflark" and correlationId == "corr-abc-123"'
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.logs/intent/view_query#%7B%22dt.query%22%3A%22fetch%20logs%20%7C%20filter%20service.name%20%3D%3D%20%5C%22order-gateway%5C%22%20and%20k8s.namespace.name%20%3D%3D%20%5C%22shopflark%5C%22%20and%20correlationId%20%3D%3D%20%5C%22corr-abc-123%5C%22%22%2C%22dt.timeframe%22%3A%7B%22from%22%3A%222026-11-09T10%3A00%3A00Z%22%2C%22to%22%3A%222026-11-09T11%3A00%3A00Z%22%7D%7D"
+
+  - name: An identifier alone searches every log
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    identifier: { role: object_id, value: RFD-1 }
+    expect:
+      query: 'fetch logs | filter objectId == "RFD-1"'
+
+  - name: Errors only adds the log level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: product-api, role: service }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      query: 'fetch logs | filter service.name == "product-api" and loglevel == "ERROR" and correlationId == "c-1"'
+
+  - name: Quotes and backslashes are escaped for DQL and again for the JSON in the URL
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    identifier: { role: correlation_id, value: 'a"b\c' }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'fetch logs | filter correlationId == "a\"b\\c"'
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.logs/intent/view_query#%7B%22dt.query%22%3A%22fetch%20logs%20%7C%20filter%20correlationId%20%3D%3D%20%5C%22a%5C%5C%5C%22b%5C%5C%5C%5Cc%5C%22%22%2C%22dt.timeframe%22%3A%7B%22from%22%3A%222026-11-09T10%3A00%3A00Z%22%2C%22to%22%3A%222026-11-09T11%3A00%3A00Z%22%7D%7D"
+
+  - name: Service explorer filtered by the service name
+    kind: service
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: service.name, value: order-gateway, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.services/explorer/services?perspective=performance&tf=2026-11-09T10%3A00%3A00Z%3B2026-11-09T11%3A00%3A00Z#filtering=dt.service.name%20%3D%20%22order-gateway%22"
+
+  - name: Trace search by service and correlation id
+    kind: trace
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: service.name, value: order-gateway, role: service }, { name: k8s.namespace.name, value: shopflark, role: namespace } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service.name = "order-gateway" correlationId = "corr-abc-123"'
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.distributedtracing/explorer?v=transactions&filter=service.name%20%3D%20%22order-gateway%22%20correlationId%20%3D%20%22corr-abc-123%22&tf=2026-11-09T10%3A00%3A00Z%3B2026-11-09T11%3A00%3A00Z"
+
+  - name: A trace needs an identifier
+    kind: trace
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: service.name, value: order-gateway, role: service } ]
+    expect:
+      missing: identifier_required
+
+  - name: Problems for two services
+    kind: problems
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    services: [order-gateway, product-api]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.davis.problems/?from=2026-11-09T10%3A00%3A00Z&to=2026-11-09T11%3A00%3A00Z&filters=%22Affected%20entities%22%20%3D%20%22order-gateway%22%20OR%20%22Affected%20entities%22%20%3D%20%22product-api%22"
+
+  - name: Problems need a service
+    kind: problems
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    expect:
+      missing: needs_attributes

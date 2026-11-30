@@ -1,0 +1,32 @@
+[
+  {
+    "id": "order-gateway http POST /api/orders",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "shop-web"
+    ]
+  },
+  {
+    "id": "order-api http POST /orders",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "order-gateway route orders"
+    ],
+    "inlinedIn": [
+      "Create Order"
+    ]
+  },
+  {
+    "id": "shipping-worker message orders.created",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "order-api produces orders.created"
+    ],
+    "inlinedIn": [
+      "Create Order"
+    ]
+  }
+]

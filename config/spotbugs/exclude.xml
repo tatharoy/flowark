@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!--
+      DTO records and JPA entities intentionally hand out the collections they hold; copying every list on
+      each accessor would add cost without protecting anything in a request/response pipeline.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Spring beans are proxied and instantiated reflectively; constructor-injected fields are fine. -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+    <!--
+      SqlExportService builds SQL from its own fixed table/column list (TABLE_ORDER, DDL), never from request
+      input, to read and render the whole database as a portable .sql file.
+    -->
+    <Match>
+        <Class name="com.flowark.api.service.SqlExportService"/>
+        <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_INJECTION_SPRING_JDBC"/>
+    </Match>
+    <!-- ExportIT replays SQL it just got back from the export endpoint (its own escaped literals), not user input. -->
+    <Match>
+        <Class name="com.flowark.api.ExportIT"/>
+        <Bug pattern="SQL_INJECTION_SPRING_JDBC"/>
+    </Match>
+    <!--
+      The export reads every table of the database it runs on. Table and column names come from the database's own
+      JDBC metadata, never from a request, so the statements it builds cannot be steered by a caller.
+    -->
+    <Match>
+        <Class name="com.flowark.api.export.ExportService"/>
+        <Bug pattern="SQL_INJECTION_JDBC,SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
+    </Match>
+</FindBugsFilter>

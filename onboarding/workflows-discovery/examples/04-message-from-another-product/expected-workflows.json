@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Update Shipment Address",
+    "description": "Applies a customer's new address to their open shipments (consumes customer.address-changed).",
+    "tags": [
+      "shipping",
+      "complex",
+      "message"
+    ],
+    "entryPoint": {
+      "system": "shipping-worker",
+      "type": "message",
+      "endpoint": "customer.address-changed"
+    },
+    "systems": [
+      "shipping-worker",
+      "PostgreSQL ful-pg",
+      "Redis ful-cache"
+    ],
+    "connections": [
+      {
+        "from": "shipping-worker",
+        "to": "PostgreSQL ful-pg",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "shipping.shipment",
+        "request": {
+          "identifierField": "customer_id"
+        }
+      },
+      {
+        "from": "shipping-worker",
+        "to": "Redis ful-cache",
+        "protocol": "cache_write",
+        "mode": "sync",
+        "label": "customer-address:{customerId}"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/fulfilment-team",
+      "entryId": "shipping-worker message customer.address-changed"
+    }
+  }
+]

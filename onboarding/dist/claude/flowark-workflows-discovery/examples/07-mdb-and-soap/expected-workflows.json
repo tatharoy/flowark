@@ -1,0 +1,59 @@
+[
+  {
+    "name": "Settle Payment",
+    "description": "Records a settlement from the mainframe, clears it with the clearing house and returns the result.",
+    "tags": [
+      "payments",
+      "complex",
+      "message"
+    ],
+    "entryPoint": {
+      "system": "pay-settlement",
+      "type": "message",
+      "endpoint": "PAY.SETTLE.IN"
+    },
+    "systems": [
+      "pay-settlement",
+      "Oracle PAYDB",
+      "ClearingHouse SOAP",
+      "IBM MQ QM_PAY01"
+    ],
+    "connections": [
+      {
+        "from": "pay-settlement",
+        "to": "Oracle PAYDB",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "PAY.SETTLEMENT",
+        "request": {
+          "identifierField": "txnId"
+        }
+      },
+      {
+        "from": "pay-settlement",
+        "to": "ClearingHouse SOAP",
+        "protocol": "soap",
+        "mode": "sync",
+        "label": "SubmitClearing",
+        "request": {
+          "identifierField": "settlementRef"
+        },
+        "correlationMapping": {
+          "upstreamField": "txnId",
+          "downstreamField": "settlementRef"
+        }
+      },
+      {
+        "from": "pay-settlement",
+        "to": "IBM MQ QM_PAY01",
+        "protocol": "ibm_mq",
+        "mode": "async",
+        "label": "PAY.SETTLE.OUT"
+      }
+    ],
+    "metadata": {
+      "owner": "Payments Legacy team",
+      "entryId": "pay-settlement message PAY.SETTLE.IN"
+    }
+  }
+]

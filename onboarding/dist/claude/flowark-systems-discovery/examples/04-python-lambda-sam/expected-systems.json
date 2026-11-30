@@ -1,0 +1,76 @@
+[
+  {
+    "name": "ntf-notifier",
+    "description": "Sends customer notifications from queued requests.",
+    "type": "application",
+    "platform": "AWS Lambda eu-west-1",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "CloudWatch",
+        "fields": [
+          { "name": "log_group", "value": "/aws/lambda/ntf-notifier-dev", "environment": "dev", "role": "log_group" },
+          { "name": "log_group", "value": "/aws/lambda/ntf-notifier-prod", "environment": "prod", "role": "log_group" },
+          { "name": "service", "value": "ntf-notifier", "role": "service" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "kind": "function",
+      "boundary": "internal",
+      "language": "python",
+      "framework": "AWS Lambda Powertools 2",
+      "repository": "https://github.com/acme/ntf-notifier",
+      "identifierField": "correlation_id"
+    }
+  },
+  {
+    "name": "SQS ntf (eu-west-1)",
+    "description": "Amazon SQS in the Notifications accounts.",
+    "type": "messaging",
+    "platform": "AWS SQS eu-west-1",
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "kind": "sqs",
+      "boundary": "internal",
+      "endpoints": { "dev": "sqs eu-west-1 111111111111", "prod": "sqs eu-west-1 222222222222" }
+    }
+  },
+  {
+    "name": "SNS ntf (eu-west-1)",
+    "description": "Amazon SNS in the Notifications accounts.",
+    "type": "messaging",
+    "platform": "AWS SNS eu-west-1",
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "kind": "sns",
+      "boundary": "internal",
+      "endpoints": { "dev": "sns eu-west-1 111111111111", "prod": "sns eu-west-1 222222222222" }
+    }
+  },
+  {
+    "name": "DynamoDB ntf (eu-west-1)",
+    "description": "Amazon DynamoDB in the Notifications accounts.",
+    "type": "database",
+    "platform": "AWS DynamoDB eu-west-1",
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "kind": "dynamodb",
+      "boundary": "internal",
+      "endpoints": { "dev": "dynamodb eu-west-1 111111111111", "prod": "dynamodb eu-west-1 222222222222" }
+    }
+  },
+  {
+    "name": "S3 ntf (eu-west-1)",
+    "description": "Amazon S3 in the Notifications accounts.",
+    "type": "storage",
+    "platform": "AWS S3 eu-west-1",
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "kind": "s3",
+      "boundary": "internal",
+      "endpoints": { "dev": "s3 eu-west-1 111111111111", "prod": "s3 eu-west-1 222222222222" }
+    }
+  }
+]

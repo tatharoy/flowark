@@ -1,0 +1,20 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "ntf-notifier",
+      "type": "application"
+    },
+    {
+      "name": "DynamoDB ntf (eu-west-1)",
+      "type": "database"
+    },
+    {
+      "name": "SNS ntf (eu-west-1)",
+      "type": "messaging"
+    }
+  ]
+}

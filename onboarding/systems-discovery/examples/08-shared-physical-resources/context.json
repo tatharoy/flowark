@@ -1,0 +1,6 @@
+{
+  "environments": ["dev", "prod"],
+  "tools": [{ "name": "Splunk", "category": "logging" }],
+  "existingPlatforms": ["AWS EKS cluster", "AWS MSK eu-west-1", "AWS RDS eu-west-1"],
+  "knownSystems": []
+}

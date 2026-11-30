@@ -1,0 +1,33 @@
+{
+  "mode": "A",
+  "identifier": "ord-1",
+  "environmentId": 3,
+  "environmentName": "production",
+  "workflowId": 7,
+  "regionUsed": "eastus",
+  "timeFrom": "2026-11-01T10:00:00Z",
+  "timeTo": "2026-11-01T11:00:00Z",
+  "links": [
+    {
+      "systemId": 1,
+      "systemName": "Payment Service",
+      "systemType": "application",
+      "toolName": "Splunk",
+      "toolCategory": "logging",
+      "region": "eastus",
+      "url": "https://splunk.example.com/search",
+      "loginUrl": "https://splunk.example.com",
+      "filters": "kubernetes.cluster=\"aks-prod-cluster\" ",
+      "context": [
+        {"fieldName": "kubernetes.cluster", "value": "aks-prod-cluster", "type": "logging", "source": "platform", "region": "eastus", "usedInQuery": true}
+      ],
+      "unresolvedVariables": [],
+      "warnings": []
+    }
+  ],
+  "healthRows": [],
+  "dashboards": [
+    {"name": "AKS Cluster Overview", "url": "https://dynatrace.example.com/d/aks", "toolName": "Dynatrace", "ownerType": "platform", "ownerName": "Azure AKS", "environment": "production", "region": "eastus"}
+  ],
+  "missingLinks": [{"systemId": 2, "systemName": "Fraud Lambda", "reason": "No tool configured for this system"}]
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "claims-api",
+    "description": "Main Claims API.",
+    "type": "application",
+    "platform": "OpenShift ocp-dc2",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "kubernetes.container_name", "value": "claims-api", "role": "application" },
+          { "name": "kubernetes.namespace_name", "value": "clm-sit", "environment": "test", "role": "namespace" },
+          { "name": "kubernetes.namespace_name", "value": "clm-prd", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "Claims Core",
+      "kind": "service",
+      "boundary": "internal",
+      "appId": "APM-20417",
+      "language": "kotlin",
+      "framework": "Spring Boot 3.3",
+      "repository": "https://github.com/acme-insurance/clm-claims-api",
+      "endpoints": {
+        "test": "https://claims-api-clm-sit.apps.ocp-dc2.acme-insurance.local",
+        "prod": "https://claims-api-clm-prd.apps.ocp-dc2.acme-insurance.local"
+      }
+    }
+  },
+  {
+    "name": "Oracle CLMDB",
+    "description": "Oracle database of the Claims product (service CLMSVC).",
+    "type": "database",
+    "platform": "On-prem Oracle DC2",
+    "metadata": {
+      "owner": "Claims Core",
+      "kind": "oracle",
+      "boundary": "internal",
+      "endpoints": {
+        "test": "clmdb-sit.dc2.acme-insurance.local:1521",
+        "prod": "clmdb.dc2.acme-insurance.local:1521"
+      }
+    }
+  }
+]

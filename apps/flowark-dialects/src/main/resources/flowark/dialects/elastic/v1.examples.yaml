@@ -1,0 +1,29 @@
+formatVersion: 1
+dialect: elastic@1
+examples:
+  - name: Kibana Discover with the query as rison
+    kind: log_search
+    tool: { address: "https://kibana.example.com" }
+    fields: [ { name: kubernetes.namespace, value: payments } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'kubernetes.namespace:"payments" AND correlationId:"corr-abc-123"'
+      url: "https://kibana.example.com/app/discover#/?_g=(time:(from:'2026-11-09T10:00:00Z',to:'2026-11-09T11:00:00Z'))&_a=(query:(language:kuery,query:'kubernetes.namespace:%22payments%22%20AND%20correlationId:%22corr-abc-123%22'))"
+
+  - name: the old vendor key elk still works (LE-43)
+    kind: log_search
+    tool: { address: "https://kibana.example.com" }
+    identifier: { role: correlation_id, field: correlationId, value: c-1 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'correlationId:"c-1"'
+
+  - name: APM service page
+    kind: service
+    environment: prod
+    tool: { address: "https://kibana.example.com" }
+    fields: [ { name: service, value: payment-service, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://kibana.example.com/app/apm/services/payment-service/overview?environment=prod&rangeFrom=2026-11-09T10%3A00%3A00Z&rangeTo=2026-11-09T11%3A00%3A00Z"

@@ -1,0 +1,18 @@
+{
+  "id": 7,
+  "name": "Azure AKS",
+  "description": "Shared cluster",
+  "deploymentModel": "cloud",
+  "provider": "azure",
+  "locations": [{"name": "eastus", "label": "East US", "default": true}],
+  "type": "kubernetes",
+  "environmentIds": [1, 2],
+  "attributes": [],
+  "dashboards": [],
+  "metadata": {"owner": "platform-team"},
+  "createdAt": "2026-11-05T10:15:30Z",
+  "organizationId": 1,
+  "ownerProductId": 3,
+  "productIds": [3],
+  "productAttributes": []
+}

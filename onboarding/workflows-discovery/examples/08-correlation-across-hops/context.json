@@ -1,0 +1,25 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "order-api",
+      "type": "application"
+    },
+    {
+      "name": "payment-api",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL pay-db",
+      "type": "database"
+    },
+    {
+      "name": "Stripe API",
+      "type": "application",
+      "boundary": "external"
+    }
+  ]
+}

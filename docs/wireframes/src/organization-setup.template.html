@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: Organization setup (design review)</title>
+<style>
+/*APP_STYLES*/
+/* ---- mock-only additions ---- */
+.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f5f3ff; border: 1px dashed #a78bfa; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: #5b21b6; }
+.review-banner button { font-size: 12px; padding: 4px 10px; border-color: #c4b5fd; background: none; }
+.review-banner button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+@media (prefers-color-scheme: dark) { .review-banner { background: #2e1065; color: #ddd6fe; border-color: #6d28d9; } }
+.panel { display: none; }
+.panel.on { display: block; }
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.before-after .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.before-after .lbl.was { color: var(--fg-tertiary); }
+.before-after .lbl.now { color: var(--success); }
+@media (max-width: 760px) { .before-after { grid-template-columns: 1fr; } }
+.purpose-select { min-width: 180px; }
+.addr-mode { color: var(--accent); background: none; border: none; padding: 0; font-size: 12px; }
+.addr-mode:hover { text-decoration: underline; background: none; }
+.tmpl-ref { font-family: var(--font-mono); font-size: 11px; background: var(--nav-bg); color: #a3e635; padding: 8px 10px; border-radius: var(--radius-sm); overflow-x: auto; white-space: nowrap; }
+.env-check-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.env-check-row:last-child { border-bottom: none; }
+.env-check-row .name { font-weight: 600; min-width: 110px; }
+.env-check-row .skip-reason { font-size: 11px; color: var(--fg-tertiary); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">Flowark <small>MVP</small></div>
+    <div class="product-picker"><select aria-label="Product"><option>Flowark Demo</option></select></div>
+    <div class="nav-section">Investigate</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="investigate"></svg>Investigate</a>
+    <div class="nav-section">Monitor</div>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="dashboard"></svg>Dashboard</span>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="pulse"></svg>Flow Pulse</span>
+    <div class="nav-section">Configure</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="setup"></svg>Setup</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="platforms"></svg>Platforms</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="systems"></svg>Systems</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="workflows"></svg>Workflows</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="attributes"></svg>Attributes &amp; Tools</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="settings"></svg>Settings</a>
+    <div class="nav-section">Account</div>
+    <a class="nav-link active"><svg class="nav-ico" data-n="organizations"></svg>Organizations</a>
+  </nav>
+  <main class="main">
+    <div class="review-banner" id="review">
+      <strong>Design review, pick a screen:</strong>
+      <button data-panel="org-tools" class="on">1 · Organization → Tools</button>
+      <button data-panel="setup-product">2 · Setup → Product step</button>
+      <button data-panel="settings">3 · Settings</button>
+    </div>
+
+    <!-- ============================================================ 1. ORGANIZATION TOOLS ============================================================ -->
+    <section class="panel on" id="org-tools">
+      <div class="page-head"><h1>Default organization</h1><span class="spacer"></span><button>&larr; All organizations</button></div>
+      <div class="tabs">
+        <button class="tab">Environments</button>
+        <button class="tab active">Tools</button>
+        <button class="tab">Products</button>
+      </div>
+
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between">
+          <strong>Connect your tools</strong>
+          <button class="primary">+ Add tool</button>
+        </div>
+        <p class="muted small" style="margin:0">Pick the tools your support teams already use and say what each one is for. Environments are optional: if a tool uses one address everywhere, there is nothing more to set. Every product in this organization shares this list.</p>
+
+        <table>
+          <thead><tr><th></th><th>Tool</th><th>What it is for</th><th>Default address</th><th></th><th>Environments</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Splunk</strong></td>
+              <td><select class="purpose-select"><option>Log aggregator</option></select></td>
+              <td><input value="https://splunk-dev.example.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Per environment &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn" title="Edit">&#9998;</button></td>
+            </tr>
+            <tr>
+              <td colspan="8" style="padding:0">
+                <div class="note" style="margin:0 10px 10px;border-radius:var(--radius-sm)">
+                  <div class="grid">
+                    <label class="field">dev<input value="https://splunk-dev.example.com"></label>
+                    <label class="field">staging<input value="https://splunk-stg.example.com"></label>
+                    <label class="field">production<input value="https://splunk.example.com"></label>
+                  </div>
+                  <p class="small muted" style="margin:10px 0 2px">Built-in link for <strong>splunk</strong> (from the dialect, read-only):</p>
+                  <div class="tmpl-ref">{{base_url}}/app/search/search?q=search {{index}} {{filters}} {{correlation_id}} {{time_from}}&#8211;{{time_to}}</div>
+                  <label class="field" style="margin-top:8px">Custom link template <span class="muted">(optional &mdash; overrides the built-in one above)</span>
+                    <input placeholder="leave empty to use the built-in template">
+                  </label>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Datadog</strong></td>
+              <td><select class="purpose-select"><option>Custom: logs</option></select></td>
+              <td><input value="https://app.datadoghq.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Same address &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn">&#9998;</button></td>
+            </tr>
+            <tr>
+              <td><input type="checkbox" checked></td>
+              <td><strong>Grafana</strong></td>
+              <td><select class="purpose-select"><option>Custom: logs</option></select></td>
+              <td><input value="https://grafana-dev.example.com" readonly></td>
+              <td><button class="small">Check</button></td>
+              <td><button class="addr-mode">Per environment &#9662;</button></td>
+              <td><span class="badge ok">Saved</span></td>
+              <td class="row-actions"><button class="icon-btn">&#9998;</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:4px 0 0">Used by 2 products &middot; 8 tools in this organization</p>
+      </div>
+
+      <div class="card stack">
+        <h2>Per-product override</h2>
+        <p class="small muted" style="margin:0">A product can still give one of these tools its own attribute entries (for example its own Splunk index) from <span class="mono">Products &rarr; Attributes &amp; Tools</span>. Addresses, link kinds and the template above stay the organization's for every product.</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ 2. SETUP PRODUCT STEP ============================================================ -->
+    <section class="panel" id="setup-product">
+      <div class="page-head"><h1>Setup</h1></div>
+      <div class="stepper">
+        <div class="step done">1. Load</div>
+        <div class="step active">2. Product</div>
+        <div class="step">3. Mode</div>
+        <div class="step">4. Tools</div>
+        <div class="step">5. Summary</div>
+      </div>
+      <div class="before-after">
+        <div>
+          <div class="lbl was">Before</div>
+          <div class="card">
+            <strong class="small">Environments</strong>
+            <div class="row" style="margin-top:8px">
+              <span class="tag">Development &times;</span><span class="tag">Staging &times;</span><span class="tag">Production <small>multi-region</small> &times;</span>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <input style="max-width:160px" placeholder="New environment">
+              <label class="small"><input type="checkbox"> multi-region</label>
+              <button class="primary small">Add</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl now">Now</div>
+          <div class="card">
+            <strong class="small">Environments <span class="muted">(from Default organization)</span></strong>
+            <div class="stack" style="margin-top:8px">
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">dev</span><span class="muted small">Development</span></div>
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">staging</span><span class="muted small">Staging</span></div>
+              <div class="env-check-row"><input type="checkbox" checked><span class="name">production</span><span class="muted small">Production &middot; multi-region</span></div>
+              <div class="env-check-row"><input type="checkbox"><span class="name">qa</span><span class="skip-reason">not used by this product</span></div>
+            </div>
+            <p class="small muted" style="margin:10px 0 0">All organization environments are used by default; untick the ones this product skips. <a href="#">Manage the organization's environments &rarr;</a></p>
+          </div>
+        </div>
+      </div>
+      <div class="note">Nothing is created here any more &mdash; a genuinely new environment (for example a <span class="mono">qa</span> stage no product has yet) is added once, at the organization, and then every product that needs it ticks it on.</div>
+    </section>
+
+    <!-- ============================================================ 3. SETTINGS ============================================================ -->
+    <section class="panel" id="settings">
+      <div class="page-head"><h1>Settings</h1></div>
+      <div class="before-after">
+        <div>
+          <div class="lbl was">Before</div>
+          <div class="card">
+            <div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-tertiary);margin-bottom:6px">Essential</div>
+            <div class="stack"><div>Product</div><div style="color:var(--accent);font-weight:600">Environments</div><div>Teams</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="lbl now">Now</div>
+          <div class="card">
+            <div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-tertiary);margin-bottom:6px">Essential</div>
+            <div class="stack"><div>Product</div><div>Teams</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">The Product tab's default-environment and default-tool pickers are unchanged &mdash; they still list whatever this product uses.</div>
+    </section>
+  </main>
+</div>
+<script>
+const P = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const NAV = {
+  investigate:`<circle cx="7" cy="7" r="4.5" ${P}/><path d="M10.5 10.5L14 14" ${P}/>`,
+  dashboard:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><rect x="9" y="1" width="6" height="6" rx="1" ${P}/><rect x="1" y="9" width="6" height="6" rx="1" ${P}/><rect x="9" y="9" width="6" height="6" rx="1" ${P}/>`,
+  pulse:`<path d="M1 8a7 7 0 1114 0" ${P}/><path d="M8 8l2-3" ${P}/><circle cx="8" cy="8" r="1" fill="currentColor"/>`,
+  setup:`<path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" ${P}/><circle cx="8" cy="8" r="2.5" ${P}/>`,
+  platforms:`<path d="M8 2l6 3-6 3-6-3z" ${P}/><path d="M2 8l6 3 6-3" ${P}/><path d="M2 11l6 3 6-3" ${P}/>`,
+  systems:`<rect x="2" y="2" width="12" height="5" rx="1.5" ${P}/><rect x="2" y="9" width="12" height="5" rx="1.5" ${P}/><circle cx="5" cy="4.5" r=".8" fill="currentColor"/><circle cx="5" cy="11.5" r=".8" fill="currentColor"/>`,
+  workflows:`<circle cx="3" cy="8" r="2" ${P}/><circle cx="13" cy="4" r="2" ${P}/><circle cx="13" cy="12" r="2" ${P}/><path d="M5 7.5l6-3M5 8.5l6 3" ${P}/>`,
+  attributes:`<path d="M2 3h6l6 6-5 5-6-6V3z" ${P}/><circle cx="5.2" cy="6.2" r="1" fill="currentColor"/>`,
+  settings:`<path d="M2 4h12M2 8h12M2 12h12" ${P}/><circle cx="5" cy="4" r="1.5" ${P} fill="#111827"/><circle cx="10" cy="8" r="1.5" ${P} fill="#111827"/><circle cx="7" cy="12" r="1.5" ${P} fill="#111827"/>`,
+  organizations:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><circle cx="12" cy="4" r="3" ${P}/><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" ${P}/>`,
+};
+document.querySelectorAll('.nav-ico').forEach(s => { s.setAttribute('width',16); s.setAttribute('height',16); s.setAttribute('viewBox','0 0 16 16'); s.style.marginRight='10px'; s.style.verticalAlign='-3px'; s.innerHTML = NAV[s.dataset.n]; });
+document.querySelectorAll('#review button[data-panel]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#review button[data-panel]').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  document.getElementById(b.dataset.panel).classList.add('on');
+}));
+</script>
+</body>
+</html>

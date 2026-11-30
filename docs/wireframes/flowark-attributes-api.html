@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark API: Attributes (Swagger mock)</title>
+<style>
+/* Mimics springdoc's Swagger UI so the review looks like /swagger-ui.html */
+body { margin: 0; font-family: sans-serif; background: #fafafa; color: #3b4151; font-size: 14px; }
+.topbar { background: #1b1b1b; padding: 10px 0; }
+.topbar .wrap { display: flex; align-items: center; gap: 16px; }
+.logo { color: #fff; font-weight: 700; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.logo i { display: inline-block; width: 28px; height: 28px; border-radius: 50%; background: #85ea2d; }
+.topbar input { flex: 1; padding: 6px 10px; border: 2px solid #62a03f; border-radius: 4px 0 0 4px; font-size: 13px; }
+.topbar button { background: #62a03f; color: #fff; border: none; padding: 8px 16px; border-radius: 0 4px 4px 0; font-weight: 700; }
+.wrap { max-width: 1460px; margin: 0 auto; padding: 0 20px; }
+.info { margin: 30px 0 20px; }
+.info h1 { font-size: 36px; margin: 0; display: flex; align-items: center; gap: 10px; }
+.info h1 small { font-size: 10px; background: #7d8492; color: #fff; padding: 2px 6px; border-radius: 57px; vertical-align: super; }
+.info h1 small.oas { background: #89bf04; }
+.info .url { color: #4990e2; font-size: 12px; }
+.info p { max-width: 1000px; line-height: 1.6; }
+.review { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 4px; padding: 10px 14px; margin: 14px 0; font-size: 13px; }
+.servers { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15); padding: 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+.servers select { padding: 6px 30px 6px 10px; border: 2px solid #41444e; border-radius: 4px; font-weight: 700; }
+.tag { border-bottom: 1px solid rgba(59,65,81,.3); padding: 10px 20px 10px 10px; margin: 0 0 5px; display: flex; align-items: baseline; gap: 12px; cursor: pointer; }
+.tag h3 { font-size: 24px; margin: 0; }
+.tag span { font-size: 14px; color: #3b4151; }
+.op { border-radius: 4px; margin: 0 0 15px; border: 1px solid; box-shadow: 0 0 3px rgba(0,0,0,.19); }
+.op .summary { display: flex; align-items: center; padding: 5px; cursor: pointer; gap: 10px; }
+.method { min-width: 80px; padding: 6px 0; text-align: center; color: #fff; font-weight: 700; font-size: 14px; border-radius: 3px; text-shadow: 0 1px 0 rgba(0,0,0,.1); }
+.path { font-family: monospace; font-weight: 600; font-size: 16px; color: #3b4151; word-break: break-all; }
+.desc { font-size: 13px; color: #3b4151; flex: 1; }
+.flag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; color: #fff; }
+.flag.new { background: #49cc90; } .flag.changed { background: #fca130; }
+.get { background: rgba(97,175,254,.1); border-color: #61affe; } .get .method { background: #61affe; }
+.post { background: rgba(73,204,144,.1); border-color: #49cc90; } .post .method { background: #49cc90; }
+.put { background: rgba(252,161,48,.1); border-color: #fca130; } .put .method { background: #fca130; }
+.body { display: none; border-top: 1px solid rgba(0,0,0,.1); background: #fff; }
+.op.open .body { display: block; }
+.section-h { background: hsla(0,0%,100%,.8); box-shadow: 0 1px 2px rgba(0,0,0,.1); padding: 8px 20px; display: flex; align-items: center; justify-content: space-between; }
+.section-h h4 { margin: 0; font-size: 14px; }
+.tryout { border: 2px solid #888; background: transparent; border-radius: 4px; padding: 5px 23px; font-weight: 700; color: #3b4151; }
+.content { padding: 14px 20px; }
+.opdesc { margin: 0 0 6px; line-height: 1.6; }
+.opid { font-family: monospace; font-size: 12px; color: #7d8492; }
+table.params { width: 100%; border-collapse: collapse; }
+table.params th { text-align: left; font-size: 12px; padding: 12px 0; border-bottom: 1px solid rgba(59,65,81,.2); }
+table.params td { padding: 10px 10px 10px 0; vertical-align: top; border-bottom: 1px solid rgba(59,65,81,.08); }
+.pname { font-weight: 700; font-size: 16px; font-family: sans-serif; }
+.pname .req { color: red; font-size: 10px; vertical-align: super; padding-left: 3px; }
+.ptype { font-family: monospace; font-size: 12px; font-weight: 600; } .pin { font-family: monospace; font-size: 12px; color: gray; font-style: italic; }
+.example { background: #333; color: #fff; border-radius: 4px; padding: 10px; font-family: monospace; font-size: 12px; white-space: pre; overflow: auto; max-height: 520px; line-height: 1.5; }
+.example .k { color: #a0c4ff; } .example .s { color: #a2fca2; } .example .n { color: #d36363; }
+.ctype { font-size: 12px; margin: 8px 0; display: flex; gap: 8px; align-items: center; }
+.ctype select { font-size: 12px; padding: 3px 6px; border: 1px solid #41444e; border-radius: 4px; }
+.tabs-mini span { font-size: 12px; margin-right: 10px; } .tabs-mini span.on { font-weight: 700; border-bottom: 1px solid; }
+table.resp { width: 100%; border-collapse: collapse; }
+table.resp td { padding: 10px 10px 10px 0; vertical-align: top; border-bottom: 1px solid rgba(59,65,81,.08); }
+.code { font-weight: 700; font-size: 14px; }
+.models { border: 1px solid rgba(59,65,81,.3); border-radius: 4px; margin: 30px 0 60px; }
+.models h4 { margin: 0; padding: 10px 20px; font-size: 16px; border-bottom: 1px solid rgba(59,65,81,.3); }
+.model { padding: 10px 20px; border-bottom: 1px solid rgba(59,65,81,.1); }
+.model .mh { cursor: pointer; font-family: monospace; font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.model .mb { display: none; margin-top: 8px; }
+.model.open .mb { display: block; }
+.model table { border-collapse: collapse; font-size: 12px; }
+.model td { padding: 3px 14px 3px 0; vertical-align: top; }
+.model td.f { font-family: monospace; font-weight: 600; } .model td.t { font-family: monospace; color: #55a; } .model td.d { color: #555; max-width: 760px; }
+.req-star { color: red; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap"><div class="logo"><i></i>Swagger</div><input value="/v3/api-docs"><button>Explore</button></div></div>
+<div class="wrap">
+  <div class="info">
+    <h1>Flowark API <small>0.5.0</small><small class="oas">OAS 3.1</small></h1>
+    <div class="url">/v3/api-docs</div>
+    <p>Builds deep links into your monitoring tools. This page is a <b>mock</b> of how Swagger UI would show the
+    <b>Attributes</b> endpoints proposed for the Attributes &amp; Tools tab. <span class="flag new">NEW</span> marks new
+    operations and models, <span class="flag changed">CHANGED</span> marks additive changes to existing ones. Every
+    endpoint follows the existing conventions: <code>/api/v1/products/{productId}/...</code>, camelCase JSON, lowercase
+    enum values, the shared error envelope, and Flowark never calls the tools.</p>
+    <div class="review">Review notes: four new operations cover the two screens; tools and investigations change additively for link kinds. <b>Learn from logs</b> uses
+    <code>detectAttributes</code> (paste) and, for <b>Pull from product</b>, <code>getProductAttributes</code> (no system) or <code>getSystemAttributes</code> (system chosen), then
+    <code>saveAttributeChanges</code>. <b>System attributes &amp; query</b> uses <code>getSystemAttributes</code> to list,
+    the matrix and the final queries, and <code>saveAttributeChanges</code> for add, edit and remove. Click an operation to
+    expand it; click a model at the bottom to see its fields.</div>
+  </div>
+  <div class="servers"><b>Servers</b><select><option>http://localhost:8080 - Generated server url</option></select></div>
+  <div id="ops"></div>
+  <div class="models"><h4>Schemas</h4><div id="models"></div></div>
+</div>
+<script>
+const OPS = [
+ { tag: 'Attributes', tagDesc: 'Where each tool finds a system\'s logs: attributes on every layer, what wins, and the final query', ops: [
+  { m: 'get', path: '/api/v1/products/{productId}/systems/{systemId}/attributes', id: 'getSystemAttributes', flag: 'new',
+    summary: 'Attributes of a system, with what wins and the final query per tool',
+    desc: 'Everything that reaches one system from the tool, environment, platform, product, system and workflow layers (including legacy fields still kept in system metadata, such as `logIndex`), the effective value of each field per tool, and the final query and link per tool. Used by **Pull from system** and by **System attributes & query**. Omit `toolId` to get every covering tool. Read only; no tool is called.',
+    params: [
+      ['productId', 'path', 'integer', true, 'Product id.', '1'], ['systemId', 'path', 'integer', true, 'System id.', '12'],
+      ['environmentId', 'query', 'integer', true, 'Environment the query is built for.', '3'],
+      ['region', 'query', 'string', false, 'Region of a multi-region environment; defaults to the platform\'s default location.', 'us-east-1'],
+      ['toolId', 'query', 'integer', false, 'Only this tool. Omit for every tool that covers the system.', '1'],
+      ['workflowId', 'query', 'integer', false, 'Adds the workflow layer (for example a flow name or the workflow\'s object id).', '5'],
+      ['identifierRole', 'query', 'string', false, '`correlation_id` (default) or `object_id`: which identifier field is searched.', 'correlation_id'],
+      ['identifier', 'query', 'string', false, 'Value typed by support; replaces `{identifier}` in the rendered query.', 'corr-abc-123'] ],
+    responses: [ ['200', 'The attributes, effective values and final queries.', 'SystemAttributeView'],
+      ['400', 'The region is not a location of the system\'s platform, or the system is not available in the environment.', 'ErrorResponse'],
+      ['404', 'Product, system, environment, tool or workflow not found.', 'ErrorResponse'] ],
+    example: {
+      systemId: 12, systemName: 'Payment API', environmentId: 3, environmentName: 'production', region: 'us-east-1', workflowId: 5, workflowName: 'Create Payment',
+      layers: [ { layer: 'tool', ownerKind: 'tool', ownerId: 1, ownerName: 'Splunk' }, { layer: 'environment', ownerKind: 'environment', ownerId: 3, ownerName: 'production' },
+        { layer: 'platform', ownerKind: 'platform', ownerId: 2, ownerName: 'AWS EKS cluster' }, { layer: 'product', ownerKind: 'product', ownerId: 1, ownerName: 'Flowark Demo' },
+        { layer: 'system', ownerKind: 'system', ownerId: 12, ownerName: 'Payment API' }, { layer: 'workflow', ownerKind: 'workflow', ownerId: 5, ownerName: 'Create Payment' } ],
+      entries: [
+        { layer: 'platform', ownerKind: 'platform', ownerId: 2, ownerName: 'AWS EKS cluster', field: 'kubernetes.cluster', value: 'eks-prod-use1', role: 'cluster', binding: { kind: 'type', type: 'logging' }, environmentId: 3, region: 'us-east-1', source: 'attributes' },
+        { layer: 'system', ownerKind: 'system', ownerId: 12, ownerName: 'Payment API', field: 'index', value: 'payments', role: 'index', binding: { kind: 'tool', toolId: 1, toolName: 'Splunk' }, source: 'metadata' },
+        { layer: 'product', ownerKind: 'product', ownerId: 1, ownerName: 'Flowark Demo', field: 'correlationId', value: '{identifier}', role: 'correlation_id', binding: { kind: 'any' }, source: 'attributes' } ],
+      tools: [ { toolId: 1, toolName: 'Splunk', vendor: 'splunk', status: 'ready',
+        rows: [ { field: 'kubernetes.cluster', role: 'cluster', cells: { platform: { value: 'eks-prod-use1', binding: 'type', environmentId: 3, region: 'us-east-1', overridden: false } }, effective: 'eks-prod-use1', source: 'platform', usedInQuery: true, reason: null },
+                { field: 'index', role: 'index', cells: { system: { value: 'payments', binding: 'tool', overridden: false } }, effective: 'payments', source: 'system', usedInQuery: true, reason: null } ],
+        query: 'sourcetype="kube:container" env="prod" kubernetes.cluster="eks-prod-use1" kubernetes.namespace="payments" index="payments" correlationId="corr-abc-123"',
+        clauses: [ { text: 'env="prod"', layer: 'environment' }, { text: 'index="payments"', layer: 'system' } ],
+        url: 'https://splunk.example.com/en-US/app/search/search?q=search%20sourcetype%3D%22kube%3Acontainer%22...', unresolvedTokens: [], warnings: [] } ] } },
+  { m: 'get', path: '/api/v1/products/{productId}/attributes', id: 'getProductAttributes', flag: 'new',
+    summary: 'Attributes common to every system of the product',
+    desc: 'Used by **Pull from product** when no system is chosen: the entries stored on tools (layer 0), environments, platforms and the product, which every system inherits. System and workflow entries (application names, object ids) are left out; use `getSystemAttributes` for them. All filters are optional; without them every tool and environment is returned. Read only.',
+    params: [ ['productId', 'path', 'integer', true, 'Product id.', '1'],
+      ['toolId', 'query', 'integer', false, 'Only entries this tool uses (its own, its category and untyped). Omit for all tools.', ''],
+      ['environmentId', 'query', 'integer', false, 'Only entries for this environment or for all environments. Omit for all.', ''],
+      ['region', 'query', 'string', false, 'Only entries for this region or without a region.', ''] ],
+    responses: [ ['200', 'The common entries, ordered by layer and object.', 'ProductAttributeView'], ['404', 'Product, tool or environment not found.', 'ErrorResponse'] ],
+    example: { productId: 1, productName: 'Flowark Demo', entries: [
+      { layer: 'tool', ownerKind: 'tool', ownerId: 1, ownerName: 'Splunk', field: 'sourcetype', value: 'kube:container', role: 'stream', binding: { kind: 'tool', toolId: 1, toolName: 'Splunk' }, source: 'attributes' },
+      { layer: 'environment', ownerKind: 'environment', ownerId: 3, ownerName: 'production', field: 'env', value: 'prod', role: 'environment_tag', binding: { kind: 'any' }, environmentId: 3, source: 'attributes' },
+      { layer: 'platform', ownerKind: 'platform', ownerId: 2, ownerName: 'AWS EKS cluster', field: 'kubernetes.cluster', value: 'eks-prod-euw1', role: 'cluster', binding: { kind: 'type', type: 'logging' }, environmentId: 3, region: 'eu-west-1', source: 'attributes' },
+      { layer: 'product', ownerKind: 'product', ownerId: 1, ownerName: 'Flowark Demo', field: 'correlationId', value: '{identifier}', role: 'correlation_id', binding: { kind: 'any' }, source: 'attributes' } ] } },
+  { m: 'post', path: '/api/v1/products/{productId}/attributes/detect', id: 'detectAttributes', flag: 'new',
+    summary: 'Suggest attributes from a pasted log sample',
+    desc: 'Parses pasted log lines, an access log or a search query and suggests, for every field, what it means (role), which object it belongs to, whether it is generic or tool-only, and its scope. Formats: `auto`, `key_value`, `logfmt`, `json`, `access_log`, `kubernetes_prefix`, `splunk_query`, `datadog_query`, `kql`. Pure parsing: **nothing is stored and no tool is called**. Text up to 64 KB.',
+    params: [ ['productId', 'path', 'integer', true, 'Product id.', '1'] ],
+    request: 'LogSampleRequest', requestExample: { text: '10.0.4.12 - - [27/Oct/2026:14:23:01 +0000] "POST /api/v1/payments/PAY-20261027-4829/settle HTTP/1.1" 201 512 "-" "okhttp/4.12" x_correlation_id=corr-abc-123 upstream=payment-api cluster=eks-prod-use1 env=prod', format: 'auto', toolId: 1, environmentId: 3, region: 'us-east-1', systemId: 12, workflowId: 6 },
+    responses: [ ['200', 'The detected format and one suggestion per field.', 'LogSampleResult'], ['400', 'The text is empty, longer than 64 KB, or no field could be read.', 'ErrorResponse'], ['404', 'Product, tool, environment, system or workflow not found.', 'ErrorResponse'] ],
+    example: { format: 'access_log', fields: [
+      { source: 'path_id', name: 'paymentId', values: ['PAY-20261027-4829'], role: 'object_id', target: { kind: 'workflow', id: 6, name: 'Settle Payment' }, binding: { kind: 'any' }, scope: 'all', value: '{identifier}', confidence: 'auto', reason: 'Id-like segment of the workflow entry path POST /api/v1/settlements' },
+      { source: 'x_correlation_id', name: 'correlationId', values: ['corr-abc-123'], role: 'correlation_id', target: { kind: 'product', id: 1, name: 'Flowark Demo' }, binding: { kind: 'any' }, scope: 'all', value: '{identifier}', confidence: 'auto', reason: 'Correlation header' },
+      { source: 'cluster', name: 'kubernetes.cluster', values: ['eks-prod-use1'], role: 'cluster', target: { kind: 'platform', id: 2, name: 'AWS EKS cluster' }, binding: { kind: 'type', type: 'logging' }, scope: 'environment_region', value: 'eks-prod-use1', confidence: 'auto', reason: 'Describes where the system runs' },
+      { source: 'upstream', name: 'service', values: ['payment-api'], role: 'application', target: { kind: 'system', id: 12, name: 'Payment API' }, binding: { kind: 'tool', toolId: 1 }, scope: 'all', value: 'payment-api', confidence: 'confirm', reason: 'Application name of the chosen system' },
+      { source: 'status', name: 'status', values: ['201'], role: 'other', target: null, binding: null, scope: null, value: null, confidence: 'ignored', reason: 'Changes per request; not useful in a link' } ] } },
+  { m: 'post', path: '/api/v1/products/{productId}/attributes/changes', id: 'saveAttributeChanges', flag: 'new',
+    summary: 'Add, change or remove attributes on several objects in one transaction',
+    desc: 'Applies a list of attribute edits to tools, environments, platforms, the product, systems and workflows **in one transaction**, and returns the plan. With `dryRun=true` (the default) nothing is written. Fields are matched by name, binding, environment and region; an `upsert` creates or updates, `remove` deletes. Fields that still live in system metadata (`logIndex`, `identifierField`) are moved into attributes when changed. Validation is the same as the object endpoints; an invalid set returns `valid: false` and writes nothing.',
+    params: [ ['productId', 'path', 'integer', true, 'Product id.', '1'], ['dryRun', 'query', 'boolean', false, 'Plan only (default true). Set false to save.', 'false'] ],
+    request: 'AttributeChangeSet', requestExample: { changes: [
+      { action: 'upsert', target: { kind: 'platform', id: 2 }, binding: { kind: 'type', type: 'logging' }, field: { name: 'kubernetes.cluster', value: 'eks-prod-use1', role: 'cluster', environmentId: 3, region: 'us-east-1' } },
+      { action: 'upsert', target: { kind: 'workflow', id: 6 }, binding: { kind: 'any' }, field: { name: 'paymentId', value: '{identifier}', role: 'object_id' } },
+      { action: 'remove', target: { kind: 'system', id: 12 }, binding: { kind: 'tool', toolId: 2 }, field: { name: 'service' } } ] },
+    responses: [ ['200', 'The plan; `applied` is true when it was saved.', 'AttributeChangePlan'], ['404', 'Product not found.', 'ErrorResponse'] ],
+    example: { valid: true, dryRun: false, applied: true, items: [
+      { target: { kind: 'platform', id: 2, name: 'AWS EKS cluster' }, action: 'unchanged', field: 'kubernetes.cluster', scope: 'production · us-east-1', before: 'eks-prod-use1', after: 'eks-prod-use1' },
+      { target: { kind: 'workflow', id: 6, name: 'Settle Payment' }, action: 'create', field: 'paymentId', scope: 'all', before: null, after: '{identifier}' },
+      { target: { kind: 'system', id: 12, name: 'Payment API' }, action: 'remove', field: 'service', scope: 'all', before: 'payment-api', after: null } ], errors: [] } },
+ ] },
+ { tag: 'Tools', tagDesc: 'Monitoring tools of a product', ops: [
+  { m: 'post', path: '/api/v1/products/{productId}/tools', id: 'createTool', flag: 'changed',
+    summary: 'Create a tool',
+    desc: 'Unchanged, plus one optional field: `links`, the kinds of link this tool entry produces (`log_search`, `service`, `trace`). Omit it to use the category default (logging: log search, apm: service health, tracing: trace). The UI offers: Log aggregator, APM only, APM and traces, Traces only. A vendor used for logs and APM is two entries, for example **Dynatrace Logs** and **Dynatrace APM**. Only kinds the vendor\'s dialect supports are accepted.',
+    params: [ ['productId', 'path', 'integer', true, 'Product id.', '1'] ],
+    request: 'ToolRequest', requestExample: { name: 'Dynatrace APM', vendor: 'dynatrace', category: 'apm', links: ['service', 'trace'], baseUrl: 'https://abc12345.live.dynatrace.com', environments: [ { environmentId: 1, baseUrl: 'https://xyz98765.live.dynatrace.com' } ], metadata: { addressMode: 'split' } },
+    responses: [ ['201', 'The tool.', 'ToolDto'], ['400', 'Validation failed, for example a link kind the vendor does not support.', 'ErrorResponse'], ['404', 'Product not found.', 'ErrorResponse'], ['409', 'A tool with this name exists.', 'ErrorResponse'] ],
+    example: { id: 8, name: 'Dynatrace APM', vendor: 'dynatrace', category: 'apm', links: ['service', 'trace'], baseUrl: 'https://abc12345.live.dynatrace.com', environments: [ { environmentId: 1, baseUrl: 'https://xyz98765.live.dynatrace.com' } ] } },
+ ] },
+ { tag: 'Investigations', tagDesc: 'Find a transaction across systems', ops: [
+  { m: 'post', path: '/api/v1/products/{productId}/investigations', id: 'investigate', flag: 'changed',
+    summary: 'Investigate a transaction or workflow',
+    desc: 'Links-Only. Changes are additive: the request gains `identifierRole` (`correlation_id` by default, or `object_id`); every link and missing link gains `kind` (`log_search`, `service`, `trace`), so the page groups them as Logs, Health and Trace per system; an optional link with no system is the trace of the whole transaction. Static dashboards stay in `dashboards`.',
+    params: [ ['productId', 'path', 'integer', true, 'Product id.', '1'] ],
+    request: 'InvestigationRequest', requestExample: { identifier: 'PAY-20261027-4829', identifierRole: 'object_id', workflowId: 6, environmentId: 3, region: 'us-east-1', timeRange: 'last_30m' },
+    responses: [ ['200', 'Links, missing links and dashboards (unchanged).', 'InvestigationResult'], ['400', 'Validation failed.', 'ErrorResponse'], ['404', 'Not found.', 'ErrorResponse'] ],
+    example: { mode: 'A', links: [
+      { systemId: null, systemName: null, toolName: 'Dynatrace APM', kind: 'trace', url: 'https://abc12345.live.dynatrace.com/...distributed-traces...', filters: 'paymentId = "PAY-20261027-4829"' },
+      { systemId: 12, systemName: 'Payment API', toolName: 'Splunk', kind: 'log_search', filters: 'env="prod" kubernetes.cluster="eks-prod-use1" index="payments" paymentId="PAY-20261027-4829"', url: 'https://splunk.example.com/...' },
+      { systemId: 12, systemName: 'Payment API', toolName: 'Dynatrace APM', kind: 'service', filters: 'service = "payment-api"', url: 'https://abc12345.live.dynatrace.com/...services...' },
+      { systemId: 12, systemName: 'Payment API', toolName: 'Dynatrace APM', kind: 'trace', filters: 'service = "payment-api" AND paymentId = "PAY-20261027-4829"', url: 'https://abc12345.live.dynatrace.com/...' } ],
+      missingLinks: [ { systemId: 14, systemName: 'Payments DB', kind: 'service', reason: 'No service name for Dynatrace APM' } ],
+      dashboards: [ { name: 'Payments overview', url: 'https://grafana.example.com/d/abc' } ] } },
+ ] },
+];
+const MODELS = [
+ ['LinkKind', 'new', 'string enum', 'Kind of link a tool entry produces.', [['', 'log_search | service | trace', 'log_search: filters + identifier + time range; service: the system\'s service health page; trace: span search by identifier.']]],
+ ['ToolRequest / ToolDto', 'changed', 'object', 'Unchanged, plus links.', [['links', 'LinkKind[]', '**New.** Optional; defaults from the category.']]],
+ ['SystemLink / MissingLink', 'changed', 'object', 'Investigation links, unchanged, plus kind.', [['kind', 'LinkKind', '**New.** systemId is null for the workflow-level trace link.']]],
+ ['AttributeRole', 'new', 'string enum', 'What a field means. Drives the UI, detection and which field receives the identifier.', [['', 'correlation_id | object_id | service | environment_tag | cluster | namespace | region | account | application | index | logger | stream | log_group | level | message | timestamp | other', '']]],
+ ['AttributeField', 'changed', 'object', 'A field on an attribute entry (unchanged), plus an optional role.', [['name*', 'string', 'Field name as the tool knows it.'], ['value*', 'string', 'Value, or {identifier} for the value support types.'], ['environmentId', 'integer', 'Limits the field to one environment.'], ['region', 'string', 'Limits it to a region of a multi-region environment.'], ['role', 'AttributeRole', '**New.** What the field means.']]],
+ ['Binding', 'new', 'object', 'Which tools use an entry.', [['kind*', 'any | type | tool', 'any = every tool; type = every tool of a category; tool = one tool.'], ['type', 'ToolCategory', 'With kind type (logging, apm, metrics, tracing, other).'], ['toolId', 'integer', 'With kind tool.'], ['toolName', 'string', 'Read only.']]],
+ ['ProductAttributeView', 'new', 'object', 'Response of getProductAttributes.', [['productId, productName', 'integer, string', ''], ['entries', 'AttributeEntryView[]', 'Tool, environment, platform and product entries.']]],
+ ['SystemAttributeView', 'new', 'object', 'Response of getSystemAttributes.', [['systemId, systemName', 'integer, string', ''], ['environmentId, environmentName, region', '', 'Scope used.'], ['workflowId, workflowName', '', 'Present when a workflow was given.'], ['layers', 'LayerOwner[]', 'The six layers and the object that owns each one for this scope.'], ['entries', 'AttributeEntryView[]', 'Every entry that reaches the system, all environments included, for editing.'], ['tools', 'ToolQuery[]', 'One per tool: effective rows and final query.']]],
+ ['LayerOwner', 'new', 'object', '', [['layer', 'tool | environment | platform | product | system | workflow', ''], ['ownerKind, ownerId, ownerName', '', 'Object that stores this layer.']]],
+ ['AttributeEntryView', 'new', 'object', 'One stored field with its owner.', [['layer, ownerKind, ownerId, ownerName', '', ''], ['field, value, role', '', ''], ['binding', 'Binding', ''], ['environmentId, region', '', 'Scope.'], ['source', 'attributes | metadata', 'metadata = still kept in legacy system metadata (logIndex, identifierField).']]],
+ ['ToolQuery', 'new', 'object', 'Final query of one tool.', [['toolId, toolName, vendor', '', ''], ['status', 'ready | needs_attributes | not_available | no_address', ''], ['rows', 'EffectiveRow[]', 'One per field.'], ['query', 'string', 'Rendered filter in the tool\'s syntax.'], ['clauses', '{text, layer}[]', 'Each clause with the layer it came from (for colouring).'], ['url', 'string', 'Deep link.'], ['unresolvedTokens, warnings', 'string[]', '']]],
+ ['EffectiveRow', 'new', 'object', '', [['field, role', '', ''], ['cells', 'map layer → {value, binding, environmentId, region, overridden}', 'What each layer holds.'], ['effective', 'string', 'Winning value (identifier substituted).'], ['source', 'layer', 'Layer of the winning value.'], ['usedInQuery', 'boolean', ''], ['reason', 'string', 'Why a field is not used (other identifier, replaced by a tool-only field).']]],
+ ['LogSampleRequest', 'new', 'object', 'Request of detectAttributes.', [['text*', 'string', 'Up to 64 KB.'], ['format', 'string', 'auto (default) or one of the formats.'], ['toolId*', 'integer', 'Tool the sample came from.'], ['environmentId*', 'integer', ''], ['region', 'string', ''], ['systemId', 'integer', 'System the sample came from (improves suggestions).'], ['workflowId', 'integer', 'Workflow the sample belongs to (for object ids).']]],
+ ['LogSampleResult', 'new', 'object', '', [['format', 'string', 'Detected format.'], ['fields', 'DetectedField[]', '']]],
+ ['DetectedField', 'new', 'object', 'One suggestion.', [['source', 'string', 'Name in the sample.'], ['name', 'string', 'Suggested field name (may be normalised).'], ['values', 'string[]', 'Sample values.'], ['role', 'AttributeRole', ''], ['target', '{kind, id, name}', 'Object to save on; null when ignored.'], ['binding', 'Binding', ''], ['scope', 'all | environment | environment_region', ''], ['value', 'string', 'Value to save ({identifier} for identifiers).'], ['confidence', 'auto | confirm | ignored', ''], ['reason', 'string', '']]],
+ ['AttributeChangeSet', 'new', 'object', 'Request of saveAttributeChanges.', [['changes*', 'AttributeChange[]', 'Up to 500.']]],
+ ['AttributeChange', 'new', 'object', '', [['action*', 'upsert | remove', ''], ['target*', '{kind, id}', 'kind: tool, environment, platform, product, system, workflow.'], ['binding*', 'Binding', ''], ['field*', 'AttributeField', 'For remove only name, environmentId and region are read.']]],
+ ['AttributeChangePlan', 'new', 'object', 'Response of saveAttributeChanges.', [['valid', 'boolean', ''], ['dryRun, applied', 'boolean', ''], ['items', '{target, action, field, scope, before, after}[]', 'action: create | update | unchanged | remove.'], ['errors', '{pointer, message, suggestion}[]', 'JSON pointers into the request.']]],
+ ['InvestigationRequest', 'changed', 'object', 'Unchanged, plus one optional field.', [['identifierRole', 'correlation_id | object_id', '**New.** Which identifier field is searched.']]],
+ ['ErrorResponse', '', 'object', 'Existing error envelope.', [['timestamp, status, error, message', '', ''], ['details', '{field, message}[]', '']]],
+];
+const hl = json => JSON.stringify(json, null, 2).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  .replace(/"([^"]+)":/g, '<span class="k">"$1"</span>:').replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>').replace(/: (-?\d+|true|false|null)/g, ': <span class="n">$1</span>');
+document.getElementById('ops').innerHTML = OPS.map(g => `<div class="tag"><h3>${g.tag}</h3><span>${g.tagDesc}</span></div>` + g.ops.map(o => `
+  <div class="op ${o.m}${o.id === 'getSystemAttributes' ? ' open' : ''}">
+    <div class="summary"><span class="method">${o.m.toUpperCase()}</span><span class="path">${o.path}</span><span class="desc">${o.summary}</span>${o.flag ? `<span class="flag ${o.flag}">${o.flag.toUpperCase()}</span>` : ''}</div>
+    <div class="body">
+      <div class="content"><p class="opdesc">${o.desc.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')}</p><div class="opid">operationId: ${o.id}</div></div>
+      <div class="section-h"><h4>Parameters</h4><button class="tryout">Try it out</button></div>
+      <div class="content"><table class="params"><tr><th style="width:240px">Name</th><th>Description</th></tr>${o.params.map(p => `<tr><td><div class="pname">${p[0]}${p[3] ? '<span class="req">* required</span>' : ''}</div><div class="ptype">${p[2]}</div><div class="pin">(${p[1]})</div></td><td>${p[4]}<div style="margin-top:6px"><input value="${p[5]}" style="padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;width:240px"></div></td></tr>`).join('')}</table></div>
+      ${o.request ? `<div class="section-h"><h4>Request body <span style="color:red;font-size:10px">required</span></h4><select style="font-size:12px"><option>application/json</option></select></div>
+        <div class="content"><div class="tabs-mini"><span class="on">Example Value</span><span>Schema: ${o.request}</span></div><div class="example">${hl(o.requestExample)}</div></div>` : ''}
+      <div class="section-h"><h4>Responses</h4></div>
+      <div class="content"><table class="resp"><tr><td style="width:80px"><b>Code</b></td><td><b>Description</b></td></tr>${o.responses.map((r, i) => `<tr><td class="code">${r[0]}</td><td>${r[1]}${i === 0 ? `<div class="ctype">Media type <select><option>application/json</option></select></div><div class="tabs-mini"><span class="on">Example Value</span><span>Schema: ${r[2]}</span></div><div class="example">${hl(o.example)}</div>` : `<div class="ctype">Schema: <b>${r[2]}</b></div>`}</td></tr>`).join('')}</table></div>
+    </div></div>`).join('')).join('');
+document.querySelectorAll('.op .summary').forEach(s => s.onclick = () => s.parentElement.classList.toggle('open'));
+document.getElementById('models').innerHTML = MODELS.map(([name, flag, type, desc, fields]) => `<div class="model">
+  <div class="mh">${name} <span style="color:#999;font-weight:400">${type}</span>${flag ? `<span class="flag ${flag}">${flag.toUpperCase()}</span>` : ''}</div>
+  <div class="mb"><div style="color:#555;margin-bottom:6px">${desc}</div><table>${fields.map(f => `<tr><td class="f">${f[0].replace('*', '<span class="req-star">*</span>')}</td><td class="t">${f[1]}</td><td class="d">${f[2].replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</td></tr>`).join('')}</table></div></div>`).join('');
+document.querySelectorAll('.model .mh').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "content": "[{\"name\":\"Azure AKS\",\"deploymentModel\":\"cloud\",\"provider\":\"azure\"}]",
+  "mode": "sync",
+  "dryRun": true,
+  "prune": true,
+  "createMissingSystems": true,
+  "platformId": 4
+}

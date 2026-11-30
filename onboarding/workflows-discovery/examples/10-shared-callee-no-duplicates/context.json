@@ -1,0 +1,24 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "abc-order-api",
+      "type": "application"
+    },
+    {
+      "name": "def-payment-api",
+      "type": "application"
+    },
+    {
+      "name": "xyz-refund-api",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL pay-db",
+      "type": "database"
+    }
+  ]
+}

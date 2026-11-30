@@ -1,0 +1,21 @@
+[
+  {
+    "id": "order-api http POST /orders/{orderId}/pay",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "ingress"
+    ]
+  },
+  {
+    "id": "payment-api http POST /payments",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "order-api http POST /orders/{orderId}/pay"
+    ],
+    "inlinedIn": [
+      "Pay Order"
+    ]
+  }
+]

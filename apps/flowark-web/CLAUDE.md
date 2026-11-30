@@ -1,0 +1,152 @@
+# CLAUDE.md — flowark-web
+
+React 18 + Vite + TypeScript single-page app for the Flowark API. It is built from the MVP wireframes (v7) with the
+product definition model applied (platforms, typed attributes, regions, embedded dashboards, configuration document).
+
+## Run
+
+```bash
+cd apps/flowark-web
+npm install
+npm run dev        # http://localhost:5173, proxies /api to http://localhost:8080
+npm test           # Vitest + Testing Library (unit, component and MSW integration tests)
+npm run e2e        # Playwright against the real API (starts API on 8081 and the app on 5174 unless running)
+npm run build      # type-check and production build into dist/
+npm run build:mock # one-file app mock: docs/wireframes/flowark-app-mock.html (no backend needed)
+```
+
+Start the API first (`./gradlew :apps:flowark-api-service:bootRun`); the seeded demo products appear in the product picker.
+Set `FLOWARK_API_URL` to proxy to another API address.
+
+## Rules
+
+- **Port 5173 on purpose**: the API's CORS allow-list is `flowark.cors.allowed-origins` (default `http://localhost:5173`). Another
+  port makes POST/PUT/DELETE fail with a bare 403. Change both together.
+- All server calls go through `src/api/client.ts` (`ApiError` carries the error envelope) and the TanStack Query hooks in
+  `src/api/hooks.ts`. Mutations invalidate the related query keys (`['product', id, name]`).
+- `src/api/types.ts` mirrors the `flowark-model` DTOs (camelCase, lowercase enum values). Update it when the model changes.
+- Pages: `Investigate`, `Setup` (5 steps: Load, Product, Mode, Tools, Summary), `Platforms`, `Systems`, `Workflows` (definitions + topology), `Settings`
+  (Essential: Product, Environments, Teams with e-mail; Analysis and Advanced greyed as post-MVP), `Organizations`
+  (`OrganizationsPage`: create an organization, manage the environments and tools it owns, and create products in it —
+  the only place products are created). There is no Dashboard Links page: dashboards are embedded and edited on
+  platforms, systems and workflows.
+- Environments and tools belong to an organization, shared by its products; `/products/{id}/environments` and `/tools`
+  (`useEnvironments`/`useTools` etc.) are unchanged and still return the ones this product uses, so Setup, Settings and
+  every other page needed no change. `useProductScope`/`useUseEnvironment`/`useUseTool`/`useStopUsingEnvironment`/
+  `useStopUsingTool` back the Organizations page and any future per-product "which ones do I use" screen.
+- `App.tsx` shows a bootstrap shell with only `OrganizationsPage` when `useProducts()` loads zero products (a fresh
+  deployment with no organization or product yet); otherwise the normal `ProductProvider` + `Sidebar` + routes.
+- Buttons: steps and editors use `StepActions` (Back, Save, Save and continue); table rows use `RowActions` icon buttons.
+- Setup steps live in `src/pages/setup/` (`StepLoad`: product JSON with the readable/raw schema view; `StepProduct`: environments and teams as tags; `StepTools`: tool table, address modes same / prod+non-prod / per environment, link template preview; `StepAttributes`: sample paste or template library, layer review, environment-specific field table saved as product attributes). Tools and environments are saved through their own APIs; the wizard state only mirrors name, vendor, default address and category.
+- Tool rows keep the address mode in `metadata.addressMode` and are built only from fresh (not cached) data, so a saved mode reopens as saved.
+- Product JSON load/validate/apply is `components/ConfigurationApply` (Setup step 1); `SchemaDrawer` explains the format from `GET /api/v1/schemas/product-definition` (needs `Accept: application/schema+json`).
+- Workflows: definition cards, `AiPromptCard` + `ImportWorkflowCard` (preview, optional creation of missing systems), `TopologyGraph` (layered left to right, scrolls horizontally).
+- Reusable editors: `AttributesEditor`, `DashboardsEditor`, `MetadataEditor` (and `PlanViewer` for configuration plans).
+  Use the `clean*` helpers before sending, they drop empty rows.
+- Wizard progress is the furthest step reached (`SetupPage.persist`); steps 5 and 6 collect nothing, so moving to the summary
+  saves step 6. The API rejects Finish when the saved step is below 6.
+- The log-sample helper (`utils/suggest.ts`) only proposes attribute layers; nothing is saved without confirmation.
+
+## Tools editor and environments (organization screens)
+
+- `ToolsEditor` (Organizations > Tools): the radio button in front of a row picks the tool the "Configure a tool" card shows and
+  that **Save tool** saves; there is no checkbox and no "Tool to configure" dropdown. A new tool picks its **Vendor** from a select
+  (dialect vendors plus "Other (custom link template)"); a built-in vendor fills the name and clears the template, a custom one gets
+  a starting template from its purpose (`defaultTemplate`) that is never written over a template the user typed.
+- The purpose select always has the six choices of `PURPOSES` (Log aggregator, Monitoring (APM) only, APM and traces, Traces only,
+  Metrics / dashboards, Other); `purposeOf` never returns a "Custom: ..." entry, and a save that did not touch the purpose keeps the
+  tool's stored links. A built-in vendor offers only the purposes its dialect has links for; a custom vendor offers all six.
+- A saved tool is **read only** (name, purpose, default address, vendor, address mode, template) until **Edit** (pencil, next to delete)
+  is pressed on its row; then everything is editable, including the vendor, and **Save tool** returns it to read only (**Cancel edit**
+  restores the stored values). `ToolRow.editing` carries that; a tool that is not saved yet is always editable.
+- For a vendor with a built-in dialect the "link" section does not ask for a template: it shows the dialect's own example links for the
+  chosen purpose (from `GET /catalog/dialects`, which reads each dialect file's `v<major>.examples.yaml`; the examples of the hosting
+  detected from the address, see below), rebuilt on the
+  tool's address; a custom template is an optional override under "Use my own link template instead".
+- **Hosting** (SaaS or self-hosted) is detected from the address, never chosen: `detectHosting` applies the catalog's
+  `DialectInfo.hostings` patterns with the API's rule (first match, newest dialect file first, else the default hosting). The form
+  shows the label ("Dynatrace SaaS", "Dynatrace Managed (self-hosted)"), its note, the link kinds it cannot build, and a label per
+  environment whose own address is hosted differently. No dialect version is ever shown.
+- An environment form has one **Save**, which closes the form (Edit on the row reopens it, "+ Add environment" starts a new one).
+- `api/client.ts` logs every failed call to the console (`[flowark] POST /path -> 500: message (request id)`) and `ApiError.requestId`
+  is the `X-Request-Id` the API returned, shown by `ErrorAlert`; the same id is in the backend log line.
+
+## Tests
+
+`npm test` runs unit and component tests with the global `fetch` replaced by `mockApi` (`src/test/helpers.tsx`); no server
+is needed. Names use `shouldXxx`. Add a test for every new page behaviour and every bug fixed.
+
+## Mock build (`npm run build:mock`)
+
+One self-contained HTML file, `docs/wireframes/flowark-app-mock.html`, that is the real app running on recorded demo data,
+so the mock always matches the app. Share or open it with no backend.
+
+- `vite build --mode mock` sets `MOCK` (`src/design/mode.ts`): a hash router, the in-browser API (`src/mock/install.ts`,
+  answers every call from `src/mock/recorded.json`, keeps edits in memory until reload) and a ribbon saying it is a mock.
+- Every screen, including Attributes & Tools and the Investigate results, is now the real page; the mock only replaces the API.
+  Variants (Errors only, Show anyway, topology per environment, attribute views, detection of the starter samples) are
+  recorded by `scripts/record-mock-data.mjs`; attribute changes are accepted but not kept.
+- Refresh the data after API or seed changes: start a fresh API with the demo seed, then
+  `npm run record:mock -- http://localhost:8080` (writes `src/mock/recorded.json`), then `npm run build:mock`.
+- `npm run build:mock` also regenerates the static design pages via `docs/wireframes/src/build-mocks.py`.
+
+## Integration and end-to-end tests
+
+- `src/integration/*.test.tsx`: the whole app (`App`) against a fake backend that answers from `src/mock/recorded.json` (real API
+  answers). MSW (`src/test/server.ts`) intercepts the requests at the network layer, so the fetch client, query cache and routing
+  run as in the browser; `sent` records what the page asked. Re-record after API or seed changes (see Mock build). Run with
+  `npm run test:integration`.
+- `e2e/*.spec.ts`: Playwright (Chromium) against the real API with the seeded demo (`npm run e2e`; needs Playwright 1.56 or newer on
+  Node 24, older versions hang). Tests create their own data with unique names and clean up. Selectors use roles and exact label
+  names (`getByRole('combobox', { name: 'Workflow', exact: true })`): `getByLabel` text includes the options of a wrapped select.
+  If Playwright's own `webServer` spawn fails on Windows (`'.' is not recognized...`), start the API (8081, with
+  `--flowark.cors.allowed-origins=http://localhost:5174`) and the web app (`npm run dev -- --port 5174 --strictPort`)
+  yourself first; Playwright then reuses them.
+- `src/integration/organizations.test.tsx`: the Organizations page, including that the mock's single synthetic
+  "Default organization" merges the recorded demo products' environments and tools by name, the same way the real V9
+  migration would. `mock/install.ts` has no recorded organization data (it predates organizations), so it synthesises
+  one from each product's own `/environments`/`/tools`; an item added straight to the organization (not through a
+  product) is kept in `extraDefaultEnvironments`/`extraDefaultTools` since no product's list can hold it. Query a
+  possibly-ambiguous name (it can appear in both the sidebar's product picker and a table) with `within(table)`.
+
+## JSON definitions and platforms (v0.7)
+
+- Platforms, Systems, Workflows and the organization's Platforms tab each offer `Add: Manual | Upload JSON` and, per row, `{ }`
+  Edit as JSON (`components/JsonDefinition.tsx`: `JsonUploadCard` laid out like the product definition, `JsonItemEditor`; hooks
+  `useAllDefinitions`, `useItemDefinition`, `useValidateDefinition`, `useApplyDefinition`). A product page offers JSON only for
+  private platforms. Platform ownership shows as an owner badge; delete means "remove from product" for a shared platform.
+- `e2e/crud.spec.ts` covers create, view, update and delete of organizations, environments, tools, platforms, systems,
+  workflows and products from the UI against the real API. Keys of item JSON follow the product schema (`environments`, `platform`).
+- The `key` of a settings section is the product id: a form that outlives a product switch would send the old product's defaults.
+
+## Entry types and protocols (v0.9)
+
+- A workflow entry point has a `type` (`ENTRY_TYPES` in `api/types.ts`: http, grpc, soap, graphql, websocket, message,
+  schedule, event, file, database_trigger, manual). The workflow form shows the method only for http, and the endpoint
+  label and placeholder follow the type. Show entries with `entryLabel()` (`POST /payments`, `schedule 0 2 * * *`).
+- Protocols are grouped (`PROTOCOL_GROUPS`) and classified by `protocolFamily()` (api, messaging, database, cache, storage,
+  file, other). Topology wording (`unitOf`, `detailOf`) and Investigate use the family, never a hard-coded list.
+
+## Discover with AI (v0.10)
+
+- `components/DiscoverWithAi.tsx`: `DiscoverWithAi` (one card per onboarding prompt, or `only="<name>"`, optionally `collapsed`) and
+  `saveFile`. Copy and download fetch the files on click through `api.text` / `api.blob` (no query cache). "Download context" is the
+  product's configuration export saved as `flowark-context.json`.
+- Placement: Systems and Platforms pages (systems prompt, collapsed), Workflows page (workflows prompt), Setup step 1 (both).
+  The old "Extract a workflow with AI" card is gone; `useOnboardingPrompts` lists the prompts.
+- The mock records the files (`record-mock-data.mjs`, zips as base64) and serves them from `mock/install.ts`.
+
+## Data export (PR-18)
+
+- `pages/ExportPage.tsx` at `/export`, sidebar item "Data export" under Account (not in the bootstrap shell). Three screens kept in page
+  state: choose (where your data is now, target PostgreSQL / MySQL and variants / Oracle, content data only / schema and data, a
+  sticky summary bar with Preview, Copy, Download), preview (head, "…", tail, rows per table, size, checksum) and the loading guide
+  (steps per target; psql without `-1`, `mysql`/`mariadb`, `sqlplus`; the UTC note on every variant).
+- Hooks `useExportStatus` and `useExportPreview(target, content)` (keeps the previous preview while the next loads). Copy and download
+  fetch `/export/script?target=&content=` on click through `api.text`/`api.blob` and `saveFile`; the file name comes from the preview.
+- **The in-memory/trial-database warning lives on this page only** (`TrialWarning`, shown when `status.trialDatabase`): never on
+  Investigate or any other screen (`shouldShowNoExportWarningOnTheInvestigatePage`, `e2e/export.spec.ts`).
+- Tests: `pages/exportPage.test.tsx`, `e2e/export.spec.ts`. The mock records the status and a preview and script per target and
+  content (`record-mock-data.mjs`, `recorded.json` `exports`) and serves them from `mock/install.ts`, so the page and its downloads
+  work offline; the recorded database is in-memory H2, so the warning shows. Record from a fresh demo API, not one holding test data.
+

@@ -1,0 +1,37 @@
+formatVersion: 1
+dialect: dynatrace@1
+examples:
+  - name: log search joins clauses with AND
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: kubernetes.namespace, value: payments } ]
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'kubernetes.namespace = "payments" AND correlationId = "corr-abc-123"'
+      url: "https://abc123.apps.dynatrace.com/#loganalysis;query=kubernetes.namespace%20%3D%20%22payments%22%20AND%20correlationId%20%3D%20%22corr-abc-123%22"
+
+  - name: service page
+    kind: service
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: service, value: SERVICE-1234, role: service } ]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.services/explorer?filter=SERVICE-1234&gtf=1794218400000to1794222000000"
+
+  - name: trace search
+    kind: trace
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields: [ { name: service, value: SERVICE-1234, role: service }, { name: index, value: payments, role: index } ]
+    identifier: { role: object_id, field: paymentId, value: PAY-42 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service = "SERVICE-1234" AND paymentId = "PAY-42"'
+
+  - name: problems for two services
+    kind: problems
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    services: [SERVICE-1, SERVICE-2]
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.davis.problems/?entities=SERVICE-1%2CSERVICE-2&gtf=1794218400000to1794222000000"

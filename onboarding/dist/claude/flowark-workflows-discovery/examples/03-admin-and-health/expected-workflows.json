@@ -1,0 +1,106 @@
+[
+  {
+    "name": "Get Order Status",
+    "description": "Returns the status of one order.",
+    "tags": [
+      "orders",
+      "simple",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "order-gateway",
+      "type": "http",
+      "method": "GET",
+      "endpoint": "/api/orders/{id}/status"
+    },
+    "systems": [
+      "order-gateway",
+      "order-api",
+      "PostgreSQL orders-db"
+    ],
+    "connections": [
+      {
+        "from": "order-gateway",
+        "to": "order-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "GET /orders/{id}/status"
+      },
+      {
+        "from": "order-api",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "sales.orders"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "calledFrom": [
+        "shop-web"
+      ],
+      "entryId": "order-gateway http GET /api/orders/{id}/status"
+    }
+  },
+  {
+    "name": "Replay Order",
+    "description": "Support tool that publishes an order's created event again (POST /admin/orders/{id}/replay).",
+    "tags": [
+      "orders",
+      "complex",
+      "admin"
+    ],
+    "entryPoint": {
+      "system": "order-api",
+      "type": "http",
+      "method": "POST",
+      "endpoint": "/admin/orders/{id}/replay"
+    },
+    "systems": [
+      "order-api",
+      "PostgreSQL orders-db",
+      "Kafka ord-msk",
+      "shipping-worker"
+    ],
+    "connections": [
+      {
+        "from": "order-api",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "sales.orders"
+      },
+      {
+        "from": "order-api",
+        "to": "Kafka ord-msk",
+        "protocol": "kafka",
+        "mode": "async",
+        "label": "orders.created"
+      },
+      {
+        "from": "Kafka ord-msk",
+        "to": "shipping-worker",
+        "protocol": "kafka",
+        "mode": "async",
+        "label": "orders.created",
+        "logHints": {
+          "request": {
+            "topic": "orders.created",
+            "consumerGroup": "shipping-worker"
+          }
+        }
+      },
+      {
+        "from": "shipping-worker",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "sales.shipments"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "entryId": "order-api http POST /admin/orders/{id}/replay"
+    }
+  }
+]

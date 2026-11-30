@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'flowark'
+
+include ':apps:flowark-model', ':apps:flowark-linking', ':apps:flowark-dialects', ':apps:flowark-api-service'

@@ -1,0 +1,6 @@
+[
+  { "application": "order-api", "resource": "PostgreSQL orders-db", "detail": "table", "name": "sales.orders", "access": "read_write", "environments": ["dev", "prod"], "evidence": "ord-order-api:src/main/java/com/acme/orders/OrderEntity.java#@Table" },
+  { "application": "order-api", "resource": "Kafka ord-msk", "detail": "topic", "name": "orders.v1", "access": "produce", "environments": ["dev", "prod"], "evidence": "ord-order-api:src/main/resources/application.yml#app.topics.orders" },
+  { "application": "order-api", "resource": "Customer API (Customer 360)", "detail": "endpoint", "name": "GET /customers/{id}", "access": "call", "environments": ["dev", "prod"], "evidence": "ord-order-api:src/main/java/com/acme/orders/CustomerClient.java#get" },
+  { "application": "order-api", "resource": "Stripe API", "detail": "endpoint", "name": "POST /v1/payment_intents", "access": "call", "environments": ["dev", "prod"], "evidence": "ord-order-api:src/main/java/com/acme/orders/StripeClient.java" }
+]

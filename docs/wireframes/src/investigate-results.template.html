@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: Investigate results (mock)</title>
+<style>
+/*APP_STYLES*/
+/* ---- mock-only additions ---- */
+.scenario { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #f5f3ff; border: 1px dashed #a78bfa; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: #5b21b6; }
+.scenario button { font-size: 12px; padding: 4px 10px; border-color: #c4b5fd; }
+.scenario button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+@media (prefers-color-scheme: dark) { .scenario { background: #2e1065; color: #ddd6fe; border-color: #6d28d9; } }
+.idrow { display: flex; gap: 6px; } .idrow select { width: 130px; flex: none; }
+.sum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.sum .spacer { flex: 1; }
+.topo { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; margin: 4px 0 6px; }
+.topo-legend { font-size: 11px; color: var(--fg-tertiary); margin: 0 0 14px; }
+.hc { position: fixed; z-index: 50; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 10px 12px; font-size: 12px; display: none; pointer-events: none; }
+.hc h4 { margin: 0 0 4px; font-size: 12px; }
+.hc .sec + .sec { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
+.hc .code { margin: 4px 0 0; }
+.proto { font-family: var(--font-mono); font-size: 11px; background: var(--accent-light); color: var(--accent); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.io { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.io h4 { margin: 0 0 4px; font-size: 12px; }
+.io table { width: 100%; font-size: 12px; border-collapse: collapse; background: var(--surface); }
+.io th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-tertiary); padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.io td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.io .none { font-size: 12px; color: var(--fg-tertiary); }
+.lk { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 12px; background: var(--surface); color: var(--fg); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.lk:hover { border-color: var(--accent); color: var(--accent); }
+.lk.err { border-color: #fca5a5; }
+.miss { font-size: 12px; color: var(--fg-tertiary); }
+.miss b { font-weight: 600; color: var(--warning); }
+.ptr { font-size: 12px; color: var(--fg-secondary); }
+.ptr a { cursor: pointer; }
+table.res { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.res th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-tertiary); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+table.res td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.res tr.off td { opacity: .5; }
+table.res tr.off td.keep { opacity: 1; }
+table.res tr.detail td { background: var(--surface-alt); padding: 10px 14px; }
+.sysname { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sysmeta { font-size: 11px; color: var(--fg-tertiary); font-weight: 400; }
+.num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-alt); font-size: 11px; color: var(--fg-secondary); }
+.code { background: var(--nav-bg); color: #e5e7eb; border-radius: var(--radius-sm); padding: 10px 12px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
+.code .u { color: #9ca3af; }
+.fchip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); margin: 2px 4px 2px 0; }
+.ld { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+.L-Tool { background: #8b5cf6; } .L-Environment { background: #f59e0b; } .L-Platform { background: #14b8a6; } .L-Product { background: #3b82f6; } .L-System { background: #22c55e; } .L-Workflow { background: #ec4899; }
+.kind-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.kind-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--surface); }
+.kind-card h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.prop { display: inline-block; font-size: 10px; font-weight: 700; color: #7c3aed; border: 1px solid #c4b5fd; border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+.post { opacity: .55; border-style: dashed !important; }
+.post .badge { opacity: 1; }
+.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.dash { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.dash:last-child { border-bottom: none; }
+.dash .owner { font-size: 11px; color: var(--fg-tertiary); }
+.toast { position: fixed; right: 24px; bottom: 24px; background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; display: none; max-width: 520px; word-break: break-all; }
+.mock-note { font-size: 11px; color: var(--fg-tertiary); margin-top: 24px; }
+.wfchips button { margin: 0 6px 6px 0; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">Flowark <small>MVP</small></div>
+    <div class="product-picker"><select aria-label="Product"><option>Flowark Demo</option></select></div>
+    <div class="nav-section">Investigate</div>
+    <a class="nav-link active"><svg class="nav-ico" data-n="investigate"></svg>Investigate</a>
+    <div class="nav-section">Monitor</div>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="dashboard"></svg>Dashboard</span>
+    <span class="nav-link disabled"><svg class="nav-ico" data-n="pulse"></svg>Flow Pulse</span>
+    <div class="nav-section">Configure</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="setup"></svg>Setup</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="platforms"></svg>Platforms</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="systems"></svg>Systems</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="workflows"></svg>Workflows</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="attributes"></svg>Attributes &amp; Tools</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="settings"></svg>Settings</a>
+  </nav>
+  <main class="main">
+    <div class="scenario" id="scenario"><strong>Mock, pick a case:</strong></div>
+    <div class="page-head"><h1>Investigate</h1></div>
+
+    <div class="card stack">
+      <p class="muted small" style="margin:0">Choose an environment and any of identifier, workflow, system. Links only: Flowark builds links into your tools and never reads your logs.</p>
+      <div class="grid">
+        <label class="field">Identifier
+          <span class="idrow"><select id="f-role"><option value="none">None</option><option value="correlation_id">Correlation id</option><option value="object_id">Object id</option></select><input id="f-id" placeholder="e.g. corr-abc-123"></span>
+        </label>
+        <label class="field">Workflow<select id="f-wf"><option value="">none</option><option>Settle Payment</option><option>Create Payment</option></select></label>
+        <label class="field">System<select id="f-sys"><option value="">none</option></select></label>
+        <label class="field">Environment<select id="f-env"><option value="production">production</option><option value="staging">staging</option></select></label>
+        <label class="field" id="f-reg-wrap">Region<select id="f-reg"><option value="">platform default</option><option>eu-west-1</option><option>us-east-1</option></select></label>
+        <label class="field">Time range<select id="f-time"><option value="60">Last 1 hour</option><option value="240">Last 4 hours</option><option value="1440">Last 24 hours</option></select></label>
+      </div>
+      <div class="row"><button class="primary" id="go">Investigate</button><span class="muted small" id="modehint"></span></div>
+    </div>
+
+    <div id="results"></div>
+    <p class="mock-note">Mock built from the web app's stylesheet. Sample data: Flowark Demo, workflow Settle Payment. Errors only, the workflow-wide log search and the Problems links are MVP (decisions.md LE-47 to LE-58); dashed, faded cards are post-MVP. Buttons that open a tool only show the URL here.</p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="hc" id="hc"></div>
+
+<script>
+const BRAND = /*ICONS*/;
+const UI = { copy:'M8 8h11v11H8zM5 16V5h11', open:'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5', down:'M6 9l6 6 6-6', right:'M9 6l6 6-6 6', warn:'M12 4l9 16H3zM12 10v4M12 17v.5', link:'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1' };
+const P = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const NAV = {
+  investigate:`<circle cx="7" cy="7" r="4.5" ${P}/><path d="M10.5 10.5L14 14" ${P}/>`,
+  dashboard:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><rect x="9" y="1" width="6" height="6" rx="1" ${P}/><rect x="1" y="9" width="6" height="6" rx="1" ${P}/><rect x="9" y="9" width="6" height="6" rx="1" ${P}/>`,
+  pulse:`<path d="M1 8a7 7 0 1114 0" ${P}/><path d="M8 8l2-3" ${P}/><circle cx="8" cy="8" r="1" fill="currentColor"/>`,
+  setup:`<path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" ${P}/><circle cx="8" cy="8" r="2.5" ${P}/>`,
+  platforms:`<path d="M8 2l6 3-6 3-6-3z" ${P}/><path d="M2 8l6 3 6-3" ${P}/><path d="M2 11l6 3 6-3" ${P}/>`,
+  systems:`<rect x="2" y="2" width="12" height="5" rx="1.5" ${P}/><rect x="2" y="9" width="12" height="5" rx="1.5" ${P}/><circle cx="5" cy="4.5" r=".8" fill="currentColor"/><circle cx="5" cy="11.5" r=".8" fill="currentColor"/>`,
+  workflows:`<circle cx="3" cy="8" r="2" ${P}/><circle cx="13" cy="4" r="2" ${P}/><circle cx="13" cy="12" r="2" ${P}/><path d="M5 7.5l6-3M5 8.5l6 3" ${P}/>`,
+  attributes:`<path d="M2 3h6l6 6-5 5-6-6V3z" ${P}/><circle cx="5.2" cy="6.2" r="1" fill="currentColor"/>`,
+  settings:`<path d="M2 4h12M2 8h12M2 12h12" ${P}/><circle cx="5" cy="4" r="1.5" ${P} fill="#111827"/><circle cx="10" cy="8" r="1.5" ${P} fill="#111827"/><circle cx="7" cy="12" r="1.5" ${P} fill="#111827"/>`,
+};
+document.querySelectorAll('.nav-ico').forEach(s => { s.setAttribute('width',16); s.setAttribute('height',16); s.setAttribute('viewBox','0 0 16 16'); s.style.marginRight='10px'; s.style.verticalAlign='-3px'; s.innerHTML = NAV[s.dataset.n]; });
+const ico = (n, size=13) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="${UI[n]}"/></svg>`;
+const GENERIC = { database:'M12 3c4.4 0 8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3V6c0-1.7 3.6-3 8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3', external:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18' };
+const brand = (k, size=16) => BRAND[k] ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="${BRAND[k].p}" fill="#${BRAND[k].h}"/></svg>`
+  : GENERIC[k] ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="flex:none"><path d="${GENERIC[k]}"/></svg>` : '';
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const $ = id => document.getElementById(id);
+
+/* ---------------- sample product ---------------- */
+const TOOLS = {
+  'Splunk':        { icon:'splunk',    base:'https://splunk.example.com' },
+  'Dynatrace APM': { icon:'dynatrace', base:'https://abc123.apps.dynatrace.com' },
+  'Grafana':       { icon:'grafana',   base:'https://grafana.example.com' },
+};
+const ENVF = { production: { index:'prod_payments', region:'eu-west-1', cluster:'aks-prod-weu' }, staging: { index:'stg_payments', region:'', cluster:'aks-stg-weu' } };
+// logs: logging tool entry; apm: APM entry covers it; service: field with role service; callers: for systems without own logs
+const SYSTEMS = [
+  { id:'gw',   name:'API Gateway',          icon:'k8s',    type:'application', platform:'AKS',              app:'api-gateway',   logs:'Splunk', apm:true, service:'ApiGateway' },
+  { id:'papi', name:'Payment API',          icon:'spring', type:'application', platform:'AKS',              app:'payment-api',   logs:'Splunk', apm:true, service:'PaymentApi', workflows:['Settle Payment','Create Payment'] },
+  { id:'fraud',name:'Fraud Check',          icon:'lambda', type:'application', platform:'AWS Lambda',       app:'fraud-check',   logs:'Splunk', apm:true, service:'FraudCheck', envs:['staging'] },
+  { id:'psvc', name:'Payment Service',      icon:'spring', type:'application', platform:'AKS',              app:'payment-service', logs:'Splunk', apm:true, service:'PaymentService', workflows:['Settle Payment','Create Payment'],
+    dashboards:[{ name:'Payment Service: JVM and HTTP', tool:'Grafana', owner:'System' }] },
+  { id:'db',   name:'Payments DB',          icon:'pg',     type:'database',    platform:'Azure PostgreSQL', excluded:['Splunk'], apm:true, service:'payments-db', callers:[{ from:'psvc', what:'writes payments' }],
+    dashboards:[{ name:'Payments DB: CPU and connections', tool:'Grafana', owner:'System' }] },
+  { id:'kafka',name:'Order Events',         icon:'kafka',  type:'messaging',   platform:'Confluent Cloud',  callers:[{ from:'psvc', what:'publishes order-events' }],
+    dashboards:[{ name:'Kafka: consumer lag (order-events)', tool:'Grafana', owner:'System' }] },
+  { id:'notif',name:'Notification Service', icon:'node',   type:'application', platform:'AKS',              app:'notification-service', logs:'Splunk', apm:true },
+  { id:'card', name:'Card Network',         icon:'external', type:'application', platform:'External',       external:true,
+    dashboards:[{ name:'Card network status page', tool:null, owner:'System' }] },
+];
+const S = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
+const WF_DASH = [ { name:'Settle Payment: SLO and error budget', tool:'Grafana', owner:'Workflow' }, { name:'AKS production cluster', tool:'Grafana', owner:'Platform AKS' } ];
+const WF_FIELDS = [ { n:'business.flow', v:'settle-payment', L:'Workflow' } ];
+// Workflow connections (as stored on the workflow): parallel calls, several tables, async topics
+const CONN = [
+  { from:'gw',    to:'papi',  protocol:'http', mode:'sync', method:'POST', endpoint:'/payments/settle', req:{ fields:['paymentId','amount','currency','merchantId'], headers:['X-Correlation-Id','Authorization'] }, res:{ codes:['200','400','409'], fields:['status','settlementId'] } },
+  { from:'papi',  to:'fraud', protocol:'http', mode:'sync', method:'POST', endpoint:'/fraud/check', req:{ fields:['paymentId','amount','cardToken'], headers:['X-Correlation-Id'] }, res:{ codes:['200'], fields:['riskScore','decision'] } },
+  { from:'papi',  to:'psvc',  protocol:'http', mode:'sync', method:'POST', endpoint:'/settlements', req:{ fields:['paymentId','amount','currency'], headers:['X-Correlation-Id'] }, res:{ codes:['201','422'], fields:['settlementId','status'] } },
+  { from:'psvc',  to:'db',    protocol:'database_read',  mode:'sync', label:'accounts', req:{ fields:['account_id'] }, res:{ fields:['balance','status'] } },
+  { from:'psvc',  to:'db',    protocol:'database_write', mode:'sync', label:'payments', req:{ fields:['payment_id','status','settled_at'] } },
+  { from:'psvc',  to:'db',    protocol:'database_write', mode:'sync', label:'ledger', req:{ fields:['entry_id','payment_id','amount'] } },
+  { from:'psvc',  to:'card',  protocol:'http', mode:'sync', method:'POST', endpoint:'/v1/authorize', req:{ fields:['cardToken','amount','currency'] }, res:{ codes:['200','402'], fields:['authCode'] } },
+  { from:'psvc',  to:'kafka', protocol:'kafka', mode:'async', label:'order-events', req:{ fields:['paymentId','status','correlationId'] } },
+  { from:'kafka', to:'notif', protocol:'kafka', mode:'async', label:'order-events', req:{ fields:['paymentId','status'] } },
+];
+const DEPTH = { gw:0, papi:1, fraud:2, psvc:2, db:3, kafka:3, card:3, notif:4 };
+const verb = k => k.protocol === 'http' ? `${k.method} ${k.endpoint}` : k.protocol === 'database_write' ? `writes ${k.label}` : k.protocol === 'database_read' ? `reads ${k.label}` : k.label;
+const protoName = k => k.protocol.startsWith('database') ? 'database' : k.protocol;
+const list = a => a && a.length ? a.map(x => `<span class="fchip">${esc(x)}</span>`).join('') : '<span class="none">—</span>';
+function connCard(k) {
+  return `<div class="sec"><h4>${esc(S[k.from].name)} → ${esc(S[k.to].name)}</h4><span class="proto">${protoName(k)} · ${k.mode}</span> ${esc(verb(k))}
+    <div style="margin-top:6px"><b>Sends</b> ${list(k.req && k.req.fields)}</div>
+    ${k.req && k.req.headers ? `<div><b>Headers</b> ${list(k.req.headers)}</div>` : ''}
+    ${k.res ? `<div><b>Gets back</b> ${k.res.codes ? list(k.res.codes) : ''}${list(k.res.fields)}</div>` : ''}</div>`;
+}
+
+/* ---------------- link building (what the engine would return) ---------------- */
+let state = { mode:'a', errors:false, shown:{}, open:{} };
+const ctx = () => ({ id: $('f-role').value === 'none' ? '' : $('f-id').value.trim(), role: $('f-role').value, wf: $('f-wf').value, sys: $('f-sys').value, env: $('f-env').value, reg: $('f-reg').value, mins: +$('f-time').value });
+const deployed = (s, env) => !s.envs || s.envs.includes(env);
+const idField = c => c.role === 'object_id' ? { n:'paymentId', L:'Workflow' } : { n:'correlationId', L:'Product' };
+function fieldsFor(s, c, withWf) {
+  const e = ENVF[c.env], f = [ { n:'index', v:e.index, L:'Environment' } ];
+  if (s.platform === 'AKS') f.push({ n:'kubernetes.cluster', v:e.cluster, L:'Platform' });
+  if (s.app) f.push({ n:'app', v:s.app, L:'System' });
+  if (withWf) WF_FIELDS.forEach(x => f.push(x));
+  return f;
+}
+const q = v => `"${v}"`;
+function splunk(fields, c, extraOr) {
+  let parts = fields.map(f => `${f.n}=${q(f.v)}`);
+  if (extraOr) parts.push(extraOr);
+  if (state.errors) parts.push('level="ERROR"');
+  if (c.id) parts.push(`${idField(c).n}=${q(c.id)}`);
+  const query = 'search ' + parts.join(' ');
+  return { query, url: `${TOOLS.Splunk.base}/en-US/app/search/search?q=${encodeURIComponent(query)}&earliest=-${c.mins}m&latest=now` };
+}
+function dtHealth(s, c) { return { query: `service ${s.service}`, url: `${TOOLS['Dynatrace APM'].base}/ui/apps/dynatrace.services/explorer?filter=${encodeURIComponent(s.service)}&gtf=-${c.mins}m` }; }
+function dtTrace(c, services) {
+  const query = `${idField(c).n} = ${q(c.id)}` + (services ? ` AND service IN (${services.join(', ')})` : '');
+  return { query, url: `${TOOLS['Dynatrace APM'].base}/ui/apps/dynatrace.distributedtracing/explorer?filter=${encodeURIComponent(query)}&gtf=-${c.mins}m` };
+}
+const linkBtn = (tool, label, l, err) => `<a class="lk${err ? ' err' : ''}" data-url="${esc(l.url)}" data-q="${esc(l.query)}">${brand(TOOLS[tool].icon, 13)}${label} ${ico('open', 11)}</a>`;
+const miss = (code, text) => `<span class="miss"><b>${code}</b><br>${text}</span>`;
+const fchips = fs => fs.map(f => `<span class="fchip"><span class="ld L-${f.L}" title="${f.L}"></span>${esc(f.n)}=${esc(f.v)}</span>`).join('');
+
+function systemLinks(s, c, withWf) {
+  if (s.external) return { external: true };
+  const out = {}, fields = fieldsFor(s, c, withWf);
+  out.fields = fields;
+  if (s.logs) out.logs = { tool: s.logs, l: splunk(fields, c) };
+  else if (s.callers && withWf) out.logsPtr = s.callers;
+  else out.logsMiss = s.excluded ? null : 'no logging tool';
+  if (s.apm) out.health = s.service ? { l: dtHealth(s, c) } : { miss: true };
+  if (s.apm) out.trace = c.id ? { l: dtTrace(c, s.service ? [s.service] : null) } : { miss: true };
+  return out;
+}
+function logsCell(r, c) {
+  if (r.logs) return linkBtn(r.logs.tool, state.errors ? 'Splunk · errors' : 'Splunk', r.logs.l, state.errors) + (c.id ? '' : '<div class="miss">fields + time window</div>');
+  if (r.logsPtr) return r.logsPtr.map(p => `<span class="ptr">No own logs. See <a data-jump="${p.from}">${S[p.from].name}</a> (${p.what})</span>`).join('<br>');
+  return '<span class="miss">—</span>';
+}
+const healthCell = r => !r.health ? '<span class="miss">—</span>' : r.health.miss ? miss('Needs attributes', 'Dynatrace APM has no <i>service</i> field for this system') : linkBtn('Dynatrace APM', 'Dynatrace', r.health.l);
+const traceCell = (r, c) => !r.trace ? '<span class="miss">—</span>' : r.trace.miss ? miss('Needs an identifier', 'Add a correlation or object id') : linkBtn('Dynatrace APM', 'Dynatrace', r.trace.l);
+const dashList = ds => (ds || []).map(d => `<a class="lk" data-url="${TOOLS.Grafana.base}/d/${encodeURIComponent(d.name)}">${d.tool ? brand(TOOLS[d.tool].icon, 13) : ico('link', 12)}${esc(d.name)} ${ico('open', 11)}</a>`).join(' ');
+
+/* ---------------- views ---------------- */
+function summary(c) {
+  const b = [];
+  b.push(`<span class="badge">${c.env}</span>`);
+  if (c.env === 'production') b.push(`<span class="badge info">region ${c.reg || 'eu-west-1 (platform default)'}</span>`);
+  b.push(`<span class="badge">last ${c.mins >= 60 ? c.mins / 60 + ' h' : c.mins + ' min'}</span>`);
+  if (c.wf) b.push(`<span class="badge info">${esc(c.wf)}</span>`);
+  if (c.sys) b.push(`<span class="badge info">${esc(S[c.sys].name)}</span>`);
+  if (c.id) b.push(`<span class="badge">${c.role === 'object_id' ? 'object id' : 'correlation id'}</span><span class="mono">${esc(c.id)}</span>`);
+  return `<div class="sum">${b.join('')}<span class="spacer"></span>
+    <label class="inline-check" title="Adds level=ERROR to every log search">${'<input type="checkbox" id="errs"' + (state.errors ? ' checked' : '') + '>'} Errors only</label>
+    <button class="small" id="copyall">${ico('copy')} Copy all links</button></div>`;
+}
+function topology(c) {
+  const cols = {}; SYSTEMS.forEach(x => (cols[DEPTH[x.id]] = cols[DEPTH[x.id]] || []).push(x.id));
+  const W = 168, H = 46, GX = 300, GY = 76;
+  const rows = Math.max(...Object.values(cols).map(a => a.length)), height = rows * GY + 16, width = (Object.keys(cols).length - 1) * GX + W + 24;
+  const pos = {};
+  Object.entries(cols).forEach(([d, ids]) => ids.forEach((id, i) => { pos[id] = { x: 12 + d * GX, y: 8 + (rows - ids.length) * GY / 2 + i * GY + (GY - H) / 2 }; }));
+  const pairs = {}; CONN.forEach((k, i) => (pairs[k.from + '>' + k.to] = pairs[k.from + '>' + k.to] || []).push(i));
+  const edges = Object.values(pairs).map(idx => {
+    const k = CONN[idx[0]], a = pos[k.from], b = pos[k.to];
+    const off = !deployed(S[k.from], c.env) || !deployed(S[k.to], c.env);
+    const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x - 4, y2 = b.y + H / 2, mx = (x1 + x2) / 2;
+    const label = idx.length > 1 ? `${protoName(k)} · ${idx.length} ${k.protocol.startsWith('database') ? 'tables' : 'calls'}` : verb(k);
+    const d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+    return `<g data-conn="${idx.join(',')}" style="cursor:help;opacity:${off ? .35 : 1}">
+      <path d="${d}" fill="none" stroke="var(--fg-tertiary)" stroke-width="1.4" ${k.mode === 'async' ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#ah)"/>
+      <path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>
+      <text x="${mx}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle" font-size="11" fill="var(--fg-secondary)" stroke="var(--surface)" stroke-width="4" paint-order="stroke">${esc(label)}</text></g>`;
+  }).join('');
+  const nodes = SYSTEMS.map(x => {
+    const p = pos[x.id], off = !deployed(x, c.env);
+    return `<g data-node="${x.id}" transform="translate(${p.x},${p.y})" style="cursor:pointer;opacity:${off ? .55 : 1}">
+      <rect width="${W}" height="${H}" rx="8" fill="${x.external ? 'var(--surface-alt)' : 'var(--surface)'}" stroke="${off ? 'var(--fg-tertiary)' : 'var(--border)'}" stroke-width="1.3" ${off ? 'stroke-dasharray="4 3"' : ''}/>
+      <g transform="translate(10,${(H - 18) / 2})">${brand(x.icon, 18)}</g>
+      <text x="36" y="${off ? 20 : 27}" font-size="12.5" font-weight="600" fill="var(--fg)">${esc(x.name)}</text>
+      ${off ? `<text x="36" y="35" font-size="10" fill="var(--warning)">not in ${c.env}</text>` : ''}</g>`;
+  }).join('');
+  return `<div class="topo"><svg width="${width}" height="${height}" role="img" aria-label="Settle Payment topology">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--fg-tertiary)"/></marker></defs>${edges}${nodes}</svg></div>
+    <p class="topo-legend">Solid arrow = sync call, dashed = async (topic or queue). Hover an arrow for what is sent and returned; hover a system for its details; click a system to jump to its row.</p>`;
+}
+function workflowCard(c) {
+  const live = SYSTEMS.filter(s => deployed(s, c.env) && !s.external);
+  const covered = live.filter(s => s.logs);
+  const per = covered.map(s => fieldsFor(s, c, true));
+  const key = f => f.n + '=' + f.v;
+  const shared = per[0].filter(f => per.every(fs => fs.some(g => key(g) === key(f))));
+  const groups = per.map(fs => fs.filter(f => !shared.some(g => key(g) === key(f))).map(f => `${f.n}=${q(f.v)}`))
+    .map(g => g.length > 1 ? `(${g.join(' ')})` : g[0]);
+  const all = splunk(shared, c, `(${groups.join(' OR ')})`);
+  const services = live.filter(s => s.service).map(s => s.service);
+  const problems = { query:`open problems for ${services.length} services`, url:`${TOOLS['Dynatrace APM'].base}/ui/apps/dynatrace.davis.problems/?filter=${encodeURIComponent(services.join(','))}&gtf=-${c.mins}m` };
+  const leftOut = SYSTEMS.filter(s => !covered.includes(s)).map(s => s.name).join(', ');
+  return `<div class="wide" style="margin-bottom:12px">
+    <div class="kind-card"><h3>Trace: the whole transaction</h3>
+      ${c.id ? linkBtn('Dynatrace APM', 'One trace through every system', dtTrace(c, null)) + '<div class="code"><span class="u">query </span>' + esc(dtTrace(c, null).query) + '</div>'
+              : miss('Needs an identifier', 'A trace follows one request. Add a correlation or object id to get it.')}</div>
+    <div class="kind-card"><h3>Logs: every system of the workflow</h3>
+      ${linkBtn('Splunk', state.errors ? 'All errors in Settle Payment' : 'All Settle Payment logs', all, state.errors)}
+      <div class="code"><span class="u">query </span>${esc(all.query)}</div>
+      <div class="miss">Shared fields once, one group per system. Left out: ${esc(leftOut)} (not deployed, excluded, no own logs or external).</div></div>
+    <div class="kind-card"><h3>Problems in APM</h3>
+      ${linkBtn('Dynatrace APM', `Open problems for ${services.length} services`, problems)}
+      <div class="miss" style="margin-top:6px">Dynatrace's problems page filtered to the services of this workflow's deployed systems. A link: Flowark does not read it.</div></div>
+    <div class="kind-card post"><h3>Flow Pulse <span class="badge">Post-MVP</span></h3>
+      <div class="small muted">Status per system read from the tools: error count in the window, open problems and alerts, SLO burn. Shown as a coloured dot on each row and on the flow above.</div></div>
+  </div>`;
+}
+function table(c, ids, withWf) {
+  const rows = ids.map((id, i) => {
+    const s = S[id], off = !deployed(s, c.env) && !state.shown[id], r = systemLinks(s, c, withWf);
+    const name = `<div class="sysname"><span class="num">${i + 1}</span>${brand(s.icon, 18)}<span>${esc(s.name)}<div class="sysmeta">${s.type} · ${s.platform}</div></span></div>`;
+    let cells;
+    if (s.external) cells = `<td colspan="3"><span class="miss"><b>External system</b><br>No links: Flowark has no tools inside it. Its status page is under Dashboards.</span></td>`;
+    else if (off) cells = `<td colspan="3" class="keep"><span class="badge warn">${ico('warn', 11)} Not deployed in ${c.env}</span> <span class="small muted">Its environments: ${s.envs.join(', ')}.</span> <button class="small" data-show="${id}">Show anyway</button></td>`;
+    else cells = `<td>${logsCell(r, c)}</td><td>${healthCell(r)}</td><td>${traceCell(r, c)}</td>`;
+    const detail = withWf && !off && state.open[id] ? `<tr class="detail"><td colspan="5">${io(id, c, false)}</td></tr>` : '';
+    const toggle = withWf && !off ? `<button class="link small" data-open="${id}">${ico(state.open[id] ? 'down' : 'right', 12)} receives and sends</button>` : '';
+    return `<tr id="row-${id}" class="${off ? 'off' : ''}"><td class="keep">${name}${toggle}</td>${cells}<td>${dashList(s.dashboards) || '<span class="miss">—</span>'}</td></tr>${detail}`;
+  }).join('');
+  return `<div class="card" style="padding:0;overflow-x:auto"><table class="res"><thead><tr><th style="width:24%">System</th><th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function io(id, c, withLinks) {
+  const ins = CONN.filter(k => k.to === id), outs = CONN.filter(k => k.from === id);
+  const other = (k, dir) => { const o = S[dir === 'in' ? k.from : k.to]; let links = '';
+    if (withLinks) { const r = systemLinks(o, c, true); links = (r.logs ? ' ' + linkBtn('Splunk', 'logs', r.logs.l) : '') + (r.health && !r.health.miss ? ' ' + linkBtn('Dynatrace APM', 'health', r.health.l) : ''); }
+    return `<span class="sys-cell" style="display:inline-flex;gap:6px;align-items:center">${brand(o.icon, 14)}${esc(o.name)}</span>${links}`; };
+  const tbl = (arr, dir) => arr.length ? `<table><thead><tr><th>${dir === 'in' ? 'From' : 'To'}</th><th>Call</th><th>${dir === 'in' ? 'Takes in' : 'Sends'}</th><th>${dir === 'in' ? 'Returns' : 'Gets back'}</th></tr></thead><tbody>${arr.map(k => `<tr>
+      <td>${other(k, dir)}</td><td><span class="proto">${protoName(k)}${k.mode === 'async' ? ' · async' : ''}</span><br>${esc(verb(k))}</td>
+      <td>${list(k.req && k.req.fields)}${k.req && k.req.headers ? '<div class="small muted" style="margin-top:2px">headers</div>' + list(k.req.headers) : ''}</td>
+      <td>${k.res ? (k.res.codes ? list(k.res.codes) : '') + (k.res.fields ? list(k.res.fields) : '') : '<span class="none">—</span>'}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="none">${dir === 'in' ? 'Nothing calls it in this workflow (entry point).' : 'Calls nothing further in this workflow.'}</div>`;
+  return `<div class="io"><div><h4>Receives</h4>${tbl(ins, 'in')}</div><div><h4>Sends</h4>${tbl(outs, 'out')}</div></div>`;
+}
+function dashboards(c, withWf) {
+  if (!withWf) return '';
+  return `<div class="card"><h2>Dashboards for the workflow</h2>${WF_DASH.map(d => `<div class="dash">${brand(TOOLS[d.tool].icon, 15)}<span>${esc(d.name)}</span><span class="owner">${d.owner}</span><span class="spacer" style="flex:1"></span><a class="lk" data-url="${TOOLS.Grafana.base}/d/x">Open ${ico('open', 11)}</a></div>`).join('')}
+    <p class="small muted" style="margin:6px 0 0">System dashboards are in each row. Filtered to ${c.env}${c.env === 'production' ? ' and the region' : ''}.</p></div>`;
+}
+function systemDetail(c, withWf) {
+  const s = S[c.sys], r = systemLinks(s, c, withWf);
+  if (!deployed(s, c.env) && !state.shown[s.id]) return `<div class="alert warn">${esc(s.name)} is not deployed in ${c.env} (its environments: ${s.envs.join(', ')}). <button class="small" data-show="${s.id}">Show anyway</button></div>`;
+  const kind = (title, body) => `<div class="kind-card"><h3>${title}</h3>${body}</div>`;
+  const logs = r.logs ? linkBtn('Splunk', state.errors ? 'Splunk · errors' : 'Open in Splunk', r.logs.l, state.errors) + `<div class="code"><span class="u">query </span>${esc(r.logs.l.query)}</div>` + (c.id ? '' : '<div class="miss">No identifier: fields and time window only.</div>')
+    : r.logsPtr ? r.logsPtr.map(p => `<span class="ptr">No own logs. See ${S[p.from].name} (${p.what})</span>`).join('<br>') : '<span class="miss">No logging tool for this system.</span>';
+  const health = r.health ? (r.health.miss ? miss('Needs attributes', 'No <i>service</i> field for Dynatrace APM') : linkBtn('Dynatrace APM', 'Service page in Dynatrace', r.health.l) + '<div class="miss" style="margin-top:6px">Response time and failure rate of ' + esc(s.service) + ' in the window.</div><div style="margin-top:8px">' + linkBtn('Dynatrace APM', 'Open problems for ' + esc(s.service), { query:'problems ' + s.service, url:TOOLS['Dynatrace APM'].base + '/ui/apps/dynatrace.davis.problems/?entities=' + encodeURIComponent(s.service) }) + '</div>') : '<span class="miss">No APM tool for this system.</span>';
+  const trace = r.trace ? (r.trace.miss ? miss('Needs an identifier', 'Add a correlation or object id.') : linkBtn('Dynatrace APM', 'Traces in Dynatrace', r.trace.l) + `<div class="code"><span class="u">query </span>${esc(r.trace.l.query)}</div>`) : '<span class="miss">No trace tool.</span>';
+  const wfs = (s.workflows || []);
+  let extra = '';
+  if (withWf) {
+    extra = `<div class="card"><h2>In Settle Payment: what ${esc(s.name)} receives and sends</h2>${io(s.id, c, true)}
+      <p class="small muted" style="margin:8px 0 0">Workflow fields used in its queries: ${fchips(WF_FIELDS)}</p></div>`;
+  } else if (wfs.length) {
+    extra = `<div class="card"><h2>Workflows this system is in</h2><div class="wfchips">${wfs.map(w => `<button class="small" data-addwf="${w}">${esc(w)} ${ico('right', 11)}</button>`).join('')}</div><p class="small muted" style="margin:0">Adds the workflow: its fields, its dashboards and the systems before and after this one.</p></div>`;
+  }
+  return `<div class="card"><div class="sysname" style="margin-bottom:10px">${brand(s.icon, 22)}<span style="font-size:16px">${esc(s.name)}<div class="sysmeta">${s.type} · ${s.platform}</div></span></div>
+      <div class="kind-grid">${kind('Logs', logs)}${kind('Health', health)}${kind('Trace', trace)}</div>
+      <div class="small" style="margin-top:10px"><strong>Fields used</strong> ${fchips(r.fields)}${c.id ? `<span class="fchip"><span class="ld L-${idField(c).L}"></span>${idField(c).n}=${esc(c.id)}</span>` : ''}
+      <span class="muted">· colour = layer: <span class="ld L-Environment"></span> environment <span class="ld L-Platform"></span> platform <span class="ld L-Product"></span> product <span class="ld L-System"></span> system <span class="ld L-Workflow"></span> workflow</span></div>
+    </div>${extra}
+    <div class="card"><h2>Dashboards</h2>${[...(s.dashboards || []), ...(withWf ? WF_DASH : [WF_DASH[1]])].map(d => `<div class="dash">${d.tool ? brand(TOOLS[d.tool].icon, 15) : ico('link', 14)}<span>${esc(d.name)}</span><span class="owner">${d.owner}</span><span style="flex:1"></span><a class="lk" data-url="${TOOLS.Grafana.base}/d/x">Open ${ico('open', 11)}</a></div>`).join('')}</div>`;
+}
+function neighbour(id, what, c) {
+  const s = S[id], r = systemLinks(s, c, true);
+  const l = r.logs ? linkBtn('Splunk', 'logs', r.logs.l) : '';
+  const h = r.health && !r.health.miss ? linkBtn('Dynatrace APM', 'health', r.health.l) : '';
+  return `<div class="dash">${brand(s.icon, 15)}<span>${esc(s.name)}</span><span class="owner">${what}</span><span style="flex:1"></span>${l}${h}</div>`;
+}
+function identifierOnly(c) {
+  const idx = ENVF[c.env].index;
+  const logs = splunk([{ n:'index', v:idx, L:'Environment' }], c);
+  const tr = dtTrace(c, null);
+  return `<div class="card"><h2>Search everywhere for <span class="mono">${esc(c.id)}</span> in ${c.env}</h2>
+      <p class="small muted" style="margin-top:0">No workflow or system chosen, so there are no rows per system. These searches use only the environment, product and tool fields plus the identifier.</p>
+      <div class="kind-grid" style="grid-template-columns:1fr 1fr">
+        <div class="kind-card"><h3>Logs</h3>${linkBtn('Splunk', state.errors ? 'Errors in Splunk' : 'Search in Splunk', logs, state.errors)}<div class="code"><span class="u">query </span>${esc(logs.query)}</div>
+          <div class="miss">Index from the environment layer. If the index were kept per system, the systems' indexes would be searched together: (index="a" OR index="b").</div></div>
+        <div class="kind-card"><h3>Trace</h3>${linkBtn('Dynatrace APM', 'Find the trace in Dynatrace', tr)}<div class="code"><span class="u">query </span>${esc(tr.query)}</div>
+          <div class="miss">The trace view shows every service this request passed through.</div></div>
+      </div></div>
+    <div class="card"><h2>Want links per system?</h2><p class="small muted" style="margin-top:0">Pick the workflow; the identifier is kept.</p>
+      <div class="wfchips"><button class="small" data-addwf="Settle Payment">Settle Payment ${ico('right', 11)}</button><button class="small" data-addwf="Create Payment">Create Payment ${ico('right', 11)}</button><button class="small" data-addwf="Refund">Refund ${ico('right', 11)}</button></div></div>
+    <div class="card post"><h2>Likely workflow <span class="badge">Post-MVP</span></h2><p class="small muted" style="margin:0">Suggested from the identifier's shape (for example PAY-… is a Settle Payment object id), or the real path read from the trace tool's API in Deterministic mode.</p></div>`;
+}
+
+/* ---------------- modes ---------------- */
+const MODES = {
+  a: { label:'a) Workflow + identifier', set:{ id:'corr-abc-123', wf:'Settle Payment', sys:'' } },
+  b: { label:'b) Workflow',              set:{ id:'', wf:'Settle Payment', sys:'' } },
+  c: { label:'c) System + identifier',   set:{ id:'corr-abc-123', wf:'', sys:'psvc' } },
+  d: { label:'d) System',                set:{ id:'', wf:'', sys:'psvc' } },
+  e: { label:'e) System + workflow',     set:{ id:'', wf:'Settle Payment', sys:'psvc' } },
+  f: { label:'f) Identifier only',       set:{ id:'corr-abc-123', wf:'', sys:'' } },
+};
+function modeOf(c) { if (c.wf && c.sys) return 'e'; if (c.wf) return c.id ? 'a' : 'b'; if (c.sys) return c.id ? 'c' : 'd'; return c.id ? 'f' : null; }
+function run() {
+  const c = ctx(), m = modeOf(c);
+  $('f-reg-wrap').style.display = c.env === 'production' ? '' : 'none';
+  document.querySelectorAll('#scenario button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  const hints = { a:'Links per system in flow order, plus the whole-transaction trace.', b:'Health of the whole flow: logs by fields and time window, no trace.', c:'One system, all three kinds with the identifier.', d:'One system: its logs in the window, its health page.', e:'One system seen inside the workflow: workflow fields, neighbours, workflow dashboards.', f:'One search per tool across the product.' };
+  $('modehint').textContent = m ? hints[m] : '';
+  if (!m) { $('results').innerHTML = '<div class="alert err">Choose at least one of identifier, workflow or system.</div>'; return; }
+  let html = summary(c);
+  if (m === 'a' || m === 'b') html += topology(c) + workflowCard(c) + table(c, SYSTEMS.map(s => s.id), true) + dashboards(c, true);
+  else if (m === 'c' || m === 'd') html += systemDetail(c, false);
+  else if (m === 'e') html += systemDetail(c, true);
+  else html += identifierOnly(c);
+  $('results').innerHTML = html;
+}
+function setMode(m) {
+  const v = MODES[m].set; $('f-id').value = v.id; $('f-wf').value = v.wf; $('f-sys').value = v.sys; $('f-role').value = v.id ? 'correlation_id' : 'none'; syncId();
+  state.shown = {}; state.open = {}; run();
+}
+function syncId() { const none = $('f-role').value === 'none'; $('f-id').disabled = none; $('f-id').placeholder = none ? 'no identifier' : $('f-role').value === 'object_id' ? 'e.g. PAY-20261109-4829' : 'e.g. corr-abc-123'; if (none) $('f-id').value = ''; }
+$('f-role').addEventListener('change', () => { syncId(); if ($('f-role').value !== 'none') $('f-id').focus(); });
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3500); }
+
+$('f-sys').innerHTML = '<option value="">none</option>' + SYSTEMS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+$('scenario').insertAdjacentHTML('beforeend', Object.entries(MODES).map(([k, v]) => `<button data-m="${k}">${v.label}</button>`).join('') + '<span style="flex:1"></span><span>Try staging: Fraud Check is deployed there.</span>');
+$('scenario').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setMode(b.dataset.m); });
+$('go').onclick = () => { state.shown = {}; state.open = {}; run(); };
+['f-env', 'f-reg', 'f-time', 'f-role'].forEach(id => $(id).addEventListener('change', run));
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-node]');
+  if (n) { state.open[n.dataset.node] = true; run(); const r = $('row-' + n.dataset.node); if (r) { r.scrollIntoView({ behavior:'smooth', block:'center' }); r.style.outline = '2px solid var(--accent)'; setTimeout(() => r.style.outline = '', 1500); } return; }
+  const t = e.target.closest('[data-url],[data-jump],[data-show],[data-open],[data-addwf],#copyall');
+  if (!t) return;
+  if (t.dataset.url) toast('Would open: ' + t.dataset.url);
+  else if (t.dataset.jump) { const r = $('row-' + t.dataset.jump); if (r) { r.scrollIntoView({ behavior:'smooth', block:'center' }); r.style.outline = '2px solid var(--accent)'; setTimeout(() => r.style.outline = '', 1500); } }
+  else if (t.dataset.show) { state.shown[t.dataset.show] = true; run(); }
+  else if (t.dataset.open) { state.open[t.dataset.open] = !state.open[t.dataset.open]; run(); }
+  else if (t.dataset.addwf) { $('f-wf').value = t.dataset.addwf === 'Refund' ? 'Settle Payment' : t.dataset.addwf; run(); }
+  else if (t.id === 'copyall') toast('Copied every link on this page (one per line).');
+});
+document.addEventListener('mousemove', e => {
+  const hc = $('hc'), t = e.target.closest('[data-conn],[data-node],[data-q]');
+  if (!t) { hc.style.display = 'none'; return; }
+  let html = '';
+  if (t.dataset.conn) html = t.dataset.conn.split(',').map(i => connCard(CONN[+i])).join('');
+  else if (t.dataset.node) { const x = S[t.dataset.node], c = ctx(); html = `<h4>${esc(x.name)}</h4>${x.type} · ${x.platform}${x.external ? ' · external' : ''}<div style="margin-top:4px">${deployed(x, c.env) ? 'Deployed in ' + c.env : '<b style="color:var(--warning)">Not deployed in ' + c.env + '</b> (environments: ' + x.envs.join(', ') + ')'}</div><div class="small muted" style="margin-top:4px">Click to see its links and what it receives and sends.</div>`; }
+  else html = `<h4>Query</h4><div class="code">${esc(t.dataset.q)}</div>`;
+  hc.innerHTML = html; hc.style.display = 'block';
+  const x = Math.min(e.clientX + 14, window.innerWidth - hc.offsetWidth - 8), y = Math.min(e.clientY + 14, window.innerHeight - hc.offsetHeight - 8);
+  hc.style.left = x + 'px'; hc.style.top = y + 'px';
+});
+document.addEventListener('change', e => { if (e.target.id === 'errs') { state.errors = e.target.checked; run(); } });
+setMode('a');
+</script>
+</body>
+</html>

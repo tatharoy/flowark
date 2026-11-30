@@ -1,0 +1,6 @@
+{
+  "environments": ["test", "prod"],
+  "tools": [{ "name": "Splunk", "category": "logging" }],
+  "existingPlatforms": [],
+  "knownSystems": []
+}

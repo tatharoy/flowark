@@ -1,0 +1,25 @@
+{
+  "environments": [
+    "test",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "pay-settlement",
+      "type": "application"
+    },
+    {
+      "name": "Oracle PAYDB",
+      "type": "database"
+    },
+    {
+      "name": "IBM MQ QM_PAY01",
+      "type": "messaging"
+    },
+    {
+      "name": "ClearingHouse SOAP",
+      "type": "application",
+      "boundary": "external"
+    }
+  ]
+}

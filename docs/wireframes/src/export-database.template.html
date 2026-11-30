@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: Data export (design review)</title>
+<style>
+/*APP_STYLES*/
+/* ---- mock-only additions ---- */
+.review-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #f5f3ff; border: 1px dashed #a78bfa; border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 14px; font-size: 12px; color: #5b21b6; }
+.review-banner button { font-size: 12px; padding: 4px 10px; border-color: #c4b5fd; background: none; }
+.review-banner button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+@media (prefers-color-scheme: dark) { .review-banner { background: #2e1065; color: #ddd6fe; border-color: #6d28d9; } }
+.panel { display: none; }
+.panel.on { display: block; }
+.design-note { font-size: 12px; color: var(--fg-secondary); background: var(--surface-alt); border-left: 3px solid #a78bfa; padding: 8px 12px; margin: 0 0 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.warn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--warning-light); color: var(--warning); border: 1px solid var(--warning); border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 14px; font-size: 13px; }
+.warn-bar strong { color: inherit; }
+.warn-bar .spacer { flex: 1; }
+.warn-bar button { font-size: 12px; }
+.kv { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; font-size: 13px; margin: 0; }
+.kv dt { color: var(--fg-secondary); }
+.kv dd { margin: 0; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.counts span { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 99px; padding: 2px 10px; font-size: 12px; }
+.counts b { font-weight: 700; }
+.card.stack > .inline-check { display: flex; align-items: center; gap: 8px; }
+.summary-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 12px 14px; margin-top: 14px; box-shadow: var(--shadow); }
+.summary-bar .spacer { flex: 1; }
+pre.script { background: #0f1420; color: #e6e9ef; border-radius: var(--radius-sm); padding: 12px 14px; margin: 0; font: 12px/1.6 var(--font-mono); overflow-x: auto; white-space: pre; max-height: 340px; }
+pre.script .c { color: #8a93a6; }
+pre.script .k { color: #93c5fd; }
+.steps-col { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+.steps-col > li { position: relative; padding: 0 0 16px 40px; counter-increment: s; }
+.steps-col > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--accent); color: var(--accent); display: grid; place-items: center; font: 700 12px var(--font-mono); background: var(--surface); }
+.steps-col > li::after { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; background: var(--border); }
+.steps-col > li:last-child::after { display: none; }
+.steps-col .cmd { display: block; margin-top: 6px; }
+.cmd { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; font: 12px/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
+.tbl-num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabs-mini { display: flex; gap: 6px; margin-bottom: 10px; }
+.tabs-mini button { font-size: 12px; padding: 4px 10px; }
+.tabs-mini button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.dialect-pane { display: none; }
+.dialect-pane.on { display: block; }
+.toast { position: fixed; right: 18px; bottom: 18px; background: #111827; color: #fff; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.3); display: none; z-index: 20; }
+.toast.on { display: block; }
+@media (prefers-color-scheme: dark) { @media (max-width: 700px) { .kv { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">Flowark <small>MVP</small></div>
+    <div class="product-picker"><select aria-label="Product"><option>Flowark Demo</option></select></div>
+    <div class="nav-section">Investigate</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="investigate"></svg>Investigate</a>
+    <div class="nav-section">Configure</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="setup"></svg>Setup</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="platforms"></svg>Platforms</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="systems"></svg>Systems</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="workflows"></svg>Workflows</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="attributes"></svg>Attributes &amp; Tools</a>
+    <a class="nav-link"><svg class="nav-ico" data-n="settings"></svg>Settings</a>
+    <div class="nav-section">Account</div>
+    <a class="nav-link"><svg class="nav-ico" data-n="organizations"></svg>Organizations</a>
+    <a class="nav-link" data-nav="export"><svg class="nav-ico" data-n="export"></svg>Data export <span class="badge" style="margin-left:6px;background:#7c3aed;color:#fff">New</span></a>
+  </nav>
+  <main class="main">
+    <div class="review-banner" id="review">
+      <strong>Design review, pick a screen:</strong>
+      <button data-panel="export" class="on">1 · Data export</button>
+      <button data-panel="preview">2 · Preview and checks</button>
+      <button data-panel="loading">3 · Loading it</button>
+      <button data-panel="after">4 · After loading</button>
+    </div>
+
+    <!-- ============================================================ 1. EXPORT PAGE ============================================================ -->
+    <section class="panel on" id="export" data-nav="export">
+      <div class="warn-bar" role="alert">
+        <strong>Your data is stored in memory.</strong>
+        <span>It is lost when Flowark stops. Export it, then load it into a database that persists.</span>
+      </div>
+      <div class="page-head"><h1>Data export</h1></div>
+      <p class="muted">Export everything Flowark holds as a SQL script, to load into a database that keeps it. This is a one-time move of everything Flowark holds. Flowark only writes the script: it never connects to the database you load it into.</p>
+
+      <div class="card">
+        <h2 class="big">Where your data is now</h2>
+        <dl class="kv">
+          <dt>Database</dt><dd><strong>H2, in memory</strong> <span class="badge warn">Not persisted</span></dd>
+          <dt>Connection</dt><dd class="mono small">jdbc:h2:mem:flowark · profile: default</dd>
+          <dt>Schema version</dt><dd>13 (Flowark 0.1.0)</dd>
+          <dt>Holds</dt><dd>
+            <div class="counts">
+              <span><b>1</b> organization</span><span><b>2</b> products</span><span><b>3</b> environments</span><span><b>8</b> tools</span><span><b>7</b> platforms</span><span><b>17</b> systems</span><span><b>6</b> workflows</span><span><b>152</b> rows in <b>16</b> tables</span>
+            </div></dd>
+          <dt>Demo data</dt><dd>Yes: <em>Flowark Demo</em> and <em>Logistics Platform</em> were loaded at start, and are exported with everything else.</dd>
+        </dl>
+      </div>
+
+      <div class="card stack">
+        <h2 class="big">1. Where will you load it?</h2>
+        <p class="muted small" style="margin:0">Production-grade relational databases only. The statements follow the chosen database's syntax.</p>
+        <div class="design-note" style="margin:0">Flowark can only run on a database it supports, so a script for one it cannot use would be no help. PostgreSQL works today; <b>MySQL (with MariaDB and Aurora) and Oracle support is part of this feature</b>, and the script for each is tested against a real server of that kind.</div>
+        <div class="radio-cards" id="targets">
+          <label class="radio-card selected"><input type="radio" name="target" value="pg" checked><span><strong>PostgreSQL</strong><small>PostgreSQL 14 or later, including Amazon RDS, Azure Database and Cloud SQL.</small></span></label>
+          <label class="radio-card"><input type="radio" name="target" value="mysql"><span><strong>MySQL and variants</strong><small>MySQL 8, MariaDB 10.6 or later, Amazon Aurora MySQL, Percona Server.</small></span></label>
+          <label class="radio-card"><input type="radio" name="target" value="oracle"><span><strong>Oracle</strong><small>Oracle Database 19c or later, including Autonomous Database.</small></span></label>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <h2 class="big">2. What the script contains</h2>
+        <div class="radio-cards">
+          <label class="radio-card selected"><input type="radio" name="content" value="data" checked><span><strong>Data only <span class="badge ok">Recommended</span></strong><small>The target already has Flowark's tables: start Flowark on it once and it creates them. The script only inserts rows.</small></span></label>
+          <label class="radio-card"><input type="radio" name="content" value="full"><span><strong>Schema and data</strong><small>The script also creates the tables and records Flowark's migration history, so a completely empty database works and Flowark does not migrate it again. Tied to this Flowark version.</small></span></label>
+        </div>
+        <div class="note">Always included: <b>everything in the current database</b>, every row with its original id, in one transaction (all rows load, or none do), and the id counters reset afterwards. The export never contains a secret: secrets belong in your company's vault, not in the database.</div>
+      </div>
+
+      <div class="summary-bar">
+        <div><strong id="sum-main">152 rows · 16 tables · about 142 KB</strong><div class="muted small" id="sum-sub">Everything in the database, PostgreSQL syntax, data only</div></div>
+        <span class="spacer"></span>
+        <button data-go="preview">Preview script</button>
+        <button data-toast="Copied 152 rows of SQL (142 KB) to the clipboard">Copy to clipboard</button>
+        <button class="primary" data-toast="Saved flowark-export-2026-11-28.sql (142 KB, sha256 9f2c41…)">Download .sql</button>
+      </div>
+    </section>
+
+    <!-- ============================================================ 3. PREVIEW ============================================================ -->
+    <section class="panel" id="preview" data-nav="export">
+      <div class="page-head"><h1>Data export</h1><span class="spacer"></span><button data-go="export">&larr; Change what to export</button></div>
+      <div class="design-note">Preview of what the download will contain: the header, and the first statements of each table. The row counts are what to compare with the target after loading.</div>
+
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Script <span class="muted small" id="pv-title">PostgreSQL · data only</span></h2>
+          <span class="row"><button data-toast="Copied to the clipboard">Copy</button><button class="primary" data-toast="Saved flowark-export-2026-11-28.sql (142 KB)">Download .sql</button></span></div>
+        <div class="dialect-pane on" data-d="pg"><pre class="script"><span class="c">-- Flowark data export
+-- Flowark 0.1.0 · schema version 13 · exported 2026-11-28 10:42:07 UTC
+-- Source: H2 (in memory) · Target: PostgreSQL · Scope: everything (1 organization, 2 products)
+-- Rows: 152 in 16 tables · Checksum: sha256:9f2c41d8e07b…a31e</span>
+<span class="k">BEGIN</span>;
+
+<span class="c">-- organizations (1 row)</span>
+<span class="k">INSERT INTO</span> organizations (id, name, description, metadata, created_at, updated_at) <span class="k">VALUES</span>
+  (1, 'Demo Organization', 'Owns the environments and tools shared by the demo products.', '{}', '2026-11-28 09:12:03', '2026-11-28 09:12:03');
+
+<span class="c">-- environments (3 rows)</span>
+<span class="k">INSERT INTO</span> environments (id, organization_id, name, label, multi_region, created_at, updated_at) <span class="k">VALUES</span>
+  (1, 1, 'dev', 'Development', false, '2026-11-28 09:12:03', '2026-11-28 09:12:03'),
+  (2, 1, 'staging', 'Staging', false, '2026-11-28 09:12:03', '2026-11-28 09:12:03'),
+  (3, 1, 'production', 'Production', true, '2026-11-28 09:12:03', '2026-11-28 09:12:03');
+
+<span class="c">-- tools (8 rows), platforms (7), products (2), systems (17), workflows (6) ... 11 more tables</span>
+<span class="c">-- ...</span>
+
+<span class="c">-- reset id counters</span>
+<span class="k">SELECT</span> setval(pg_get_serial_sequence('organizations', 'id'), (<span class="k">SELECT</span> COALESCE(MAX(id), 1) <span class="k">FROM</span> organizations));
+<span class="k">SELECT</span> setval(pg_get_serial_sequence('environments', 'id'), (<span class="k">SELECT</span> COALESCE(MAX(id), 1) <span class="k">FROM</span> environments));
+<span class="c">-- ... one per table</span>
+
+<span class="k">COMMIT</span>;</pre></div>
+        <div class="dialect-pane" data-d="mysql"><pre class="script"><span class="c">-- Flowark data export
+-- Flowark 0.1.0 · schema version 13 · exported 2026-11-28 10:42:07 UTC
+-- Source: H2 (in memory) · Target: MySQL (also MariaDB, Aurora MySQL) · Scope: everything (1 organization, 2 products)
+-- Rows: 152 in 16 tables · Checksum: sha256:5b70c2a9e114…07d2</span>
+<span class="k">SET</span> NAMES utf8mb4;
+<span class="k">SET</span> FOREIGN_KEY_CHECKS = 0;
+<span class="k">START TRANSACTION</span>;
+
+<span class="c">-- organizations (1 row)</span>
+<span class="k">INSERT INTO</span> `organizations` (`id`, `name`, `description`, `metadata`, `created_at`, `updated_at`) <span class="k">VALUES</span>
+  (1, 'Demo Organization', 'Owns the environments and tools shared by the demo products.', '{}', '2026-11-28 09:12:03', '2026-11-28 09:12:03');
+
+<span class="c">-- environments (3 rows)</span>
+<span class="k">INSERT INTO</span> `environments` (`id`, `organization_id`, `name`, `label`, `multi_region`, `created_at`, `updated_at`) <span class="k">VALUES</span>
+  (1, 1, 'dev', 'Development', 0, '2026-11-28 09:12:03', '2026-11-28 09:12:03'),
+  (2, 1, 'staging', 'Staging', 0, '2026-11-28 09:12:03', '2026-11-28 09:12:03'),
+  (3, 1, 'production', 'Production', 1, '2026-11-28 09:12:03', '2026-11-28 09:12:03');
+
+<span class="c">-- ... 14 more tables</span>
+
+<span class="k">COMMIT</span>;
+<span class="k">SET</span> FOREIGN_KEY_CHECKS = 1;
+
+<span class="c">-- reset id counters (in MySQL this is DDL, which cannot be part of the transaction)</span>
+<span class="k">ALTER TABLE</span> `organizations` <span class="k">AUTO_INCREMENT</span> = 2;
+<span class="c">-- ... one per table</span></pre></div>
+        <div class="dialect-pane" data-d="oracle"><pre class="script"><span class="c">-- Flowark data export
+-- Flowark 0.1.0 · schema version 13 · exported 2026-11-28 10:42:07 UTC
+-- Source: H2 (in memory) · Target: Oracle · Scope: everything (1 organization, 2 products)
+-- Rows: 152 in 16 tables · Checksum: sha256:c81e6f03b9a2…44f0</span>
+<span class="k">WHENEVER SQLERROR EXIT FAILURE ROLLBACK</span>
+<span class="k">SET DEFINE OFF</span>
+
+<span class="c">-- organizations (1 row)</span>
+<span class="k">INSERT INTO</span> organizations (id, name, description, metadata, created_at, updated_at) <span class="k">VALUES</span>
+  (1, 'Demo Organization', 'Owns the environments and tools shared by the demo products.', '{}', TIMESTAMP '2026-11-28 09:12:03', TIMESTAMP '2026-11-28 09:12:03');
+
+<span class="c">-- environments (3 rows)</span>
+<span class="k">INSERT INTO</span> environments (id, organization_id, name, label, multi_region, created_at, updated_at) <span class="k">VALUES</span> (1, 1, 'dev', 'Development', 0, TIMESTAMP '2026-11-28 09:12:03', TIMESTAMP '2026-11-28 09:12:03');
+<span class="k">INSERT INTO</span> environments (id, organization_id, name, label, multi_region, created_at, updated_at) <span class="k">VALUES</span> (2, 1, 'staging', 'Staging', 0, TIMESTAMP '2026-11-28 09:12:03', TIMESTAMP '2026-11-28 09:12:03');
+<span class="k">INSERT INTO</span> environments (id, organization_id, name, label, multi_region, created_at, updated_at) <span class="k">VALUES</span> (3, 1, 'production', 'Production', 1, TIMESTAMP '2026-11-28 09:12:03', TIMESTAMP '2026-11-28 09:12:03');
+
+<span class="c">-- long JSON values are written as TO_CLOB('…') || TO_CLOB('…') chunks (Oracle limits a literal to 4000 bytes)
+-- ... 14 more tables</span>
+
+<span class="k">COMMIT</span>;
+
+<span class="c">-- reset id counters (in Oracle this is DDL, which cannot be part of the transaction)</span>
+<span class="k">ALTER TABLE</span> organizations <span class="k">MODIFY</span> id <span class="k">GENERATED BY DEFAULT AS IDENTITY</span> (<span class="k">START WITH LIMIT VALUE</span>);
+<span class="c">-- ... one per table</span></pre></div>
+      </div>
+
+      <div class="card">
+        <h2 class="big">Rows per table</h2>
+        <p class="muted small" style="margin:0 0 8px">After loading, open <b>Data export</b> on the new database: the same counts must appear.</p>
+        <table>
+          <thead><tr><th>Table</th><th class="tbl-num">Rows</th><th>Holds</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">organizations</td><td class="tbl-num">1</td><td>Demo Organization</td></tr>
+            <tr><td class="mono">products</td><td class="tbl-num">2</td><td>Flowark Demo, Logistics Platform</td></tr>
+            <tr><td class="mono">environments</td><td class="tbl-num">3</td><td>dev, staging, production</td></tr>
+            <tr><td class="mono">tools</td><td class="tbl-num">8</td><td>Splunk, Datadog, Dynatrace, …</td></tr>
+            <tr><td class="mono">tool_environments</td><td class="tbl-num">12</td><td>addresses per environment</td></tr>
+            <tr><td class="mono">platforms</td><td class="tbl-num">7</td><td>AWS EKS cluster, Azure AKS cluster, …</td></tr>
+            <tr><td class="mono">systems</td><td class="tbl-num">17</td><td>Payment API, Payments DB, …</td></tr>
+            <tr><td class="mono">workflows</td><td class="tbl-num">6</td><td>Create Payment, Nightly Settlement Report, …</td></tr>
+            <tr><td class="mono">connections</td><td class="tbl-num">31</td><td>hops between systems</td></tr>
+            <tr><td colspan="3" class="muted small">… 7 more tables (workflow_systems, workflow_tags, product_environments, product_tools, product_platforms, system_environments, product_settings)</td></tr>
+          </tbody>
+          <tfoot><tr><td><strong>Total</strong></td><td class="tbl-num"><strong>152</strong></td><td class="muted small">16 tables</td></tr></tfoot>
+        </table>
+      </div>
+      <div class="actions"><button data-go="export">Back</button><button class="primary" data-go="loading">How do I load it?</button></div>
+    </section>
+
+    <!-- ============================================================ 4. LOADING GUIDE ============================================================ -->
+    <section class="panel" id="loading" data-nav="export">
+      <div class="page-head"><h1 id="load-title">Moving to PostgreSQL</h1><span class="spacer"></span><button data-go="export">&larr; Data export</button></div>
+      <div class="design-note">Shown after Download, and from the Preview. The commands follow the target chosen on the Data export page; the tabs below show the three. The PostgreSQL steps use the repository's <code>docker-compose.yml</code>; for MySQL and Oracle the database server is yours. With <b>Schema and data</b>, step 3 (start Flowark once to create the tables) is skipped: the script creates them.</div>
+      <div class="tabs-mini" id="loadtabs"><button class="on" data-d="pg">PostgreSQL</button><button data-d="mysql">MySQL and variants</button><button data-d="oracle">Oracle</button></div>
+
+      <div class="card dialect-pane on" data-d="pg">
+        <ol class="steps-col">
+          <li><strong>Keep the script</strong><div class="muted small">flowark-export-2026-11-28.sql, 142 KB. Checksum <span class="mono">sha256:9f2c41d8…a31e</span></div></li>
+          <li><strong>Start PostgreSQL</strong><div class="muted small">With the repository's Compose file (no demo data, tables created by Flowark):</div><code class="cmd">docker compose --profile postgres up -d db</code></li>
+          <li><strong>Start Flowark on it once</strong><div class="muted small">Flowark creates its tables, then stop it. The database stays empty.</div><code class="cmd">docker compose --profile postgres up -d api-postgres
+docker compose --profile postgres stop api-postgres</code></li>
+          <li><strong>Load the script</strong><div class="muted small">One transaction: if anything fails, nothing is loaded.</div><code class="cmd">docker compose --profile postgres exec -T db psql -U flowark -d flowark -v ON_ERROR_STOP=1 &lt; flowark-export-2026-11-28.sql</code><div class="muted small" style="margin-top:6px">Without Docker: <span class="mono">psql "postgresql://flowark@localhost:5432/flowark" -v ON_ERROR_STOP=1 -f flowark-export-2026-11-28.sql</span></div></li>
+          <li><strong>Start Flowark again and check</strong><div class="muted small">Open <b>Data export</b>: it says PostgreSQL, and the row counts match the Preview.</div><code class="cmd">docker compose --profile postgres up -d</code></li>
+        </ol>
+      </div>
+      <div class="card dialect-pane" data-d="mysql">
+        <ol class="steps-col">
+          <li><strong>Keep the script</strong><div class="muted small">flowark-export-2026-11-28.sql, 142 KB. Checksum <span class="mono">sha256:5b70c2a9…07d2</span></div></li>
+          <li><strong>Create an empty database and a user</strong><div class="muted small">On your MySQL, MariaDB or Aurora server:</div><code class="cmd">CREATE DATABASE flowark CHARACTER SET utf8mb4;
+CREATE USER 'flowark'@'%' IDENTIFIED BY '…';
+GRANT ALL ON flowark.* TO 'flowark'@'%';</code></li>
+          <li><strong>Start Flowark on it once</strong><div class="muted small">With the <span class="mono">mysql</span> profile. Flowark creates its tables, then stop it. With <b>Schema and data</b> skip this step.</div></li>
+          <li><strong>Load the script</strong><div class="muted small">Stops at the first error; rows are in one transaction.</div><code class="cmd">mysql --host db.acme.internal -u flowark -p --database flowark &lt; flowark-export-2026-11-28.sql</code></li>
+          <li><strong>Start Flowark again and check</strong><div class="muted small">Open <b>Data export</b>: it says MySQL, and the row counts match the Preview.</div></li>
+        </ol>
+      </div>
+      <div class="card dialect-pane" data-d="oracle">
+        <ol class="steps-col">
+          <li><strong>Keep the script</strong><div class="muted small">flowark-export-2026-11-28.sql, 142 KB. Checksum <span class="mono">sha256:c81e6f03…44f0</span></div></li>
+          <li><strong>Create an empty schema user</strong><div class="muted small">On your Oracle database:</div><code class="cmd">CREATE USER flowark IDENTIFIED BY "…" QUOTA UNLIMITED ON users;
+GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO flowark;</code></li>
+          <li><strong>Start Flowark on it once</strong><div class="muted small">With the <span class="mono">oracle</span> profile. Flowark creates its tables, then stop it. With <b>Schema and data</b> skip this step.</div></li>
+          <li><strong>Load the script</strong><div class="muted small">Rolls back on the first error.</div><code class="cmd">sqlplus flowark@//db.acme.internal:1521/FLOWARKPDB @flowark-export-2026-11-28.sql</code></li>
+          <li><strong>Start Flowark again and check</strong><div class="muted small">Open <b>Data export</b>: it says Oracle, and the row counts match the Preview.</div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================================================ 5. AFTER LOADING ============================================================ -->
+    <section class="panel" id="after" data-nav="export">
+      <div class="page-head"><h1>Data export</h1></div>
+      <div class="design-note">The same page once Flowark runs on PostgreSQL: no warning, and a green "persisted" status. The row counts are shown so they can be compared with the Preview; exporting again gives a script for a backup or another move.</div>
+      <div class="card">
+        <h2 class="big">Where your data is now</h2>
+        <dl class="kv">
+          <dt>Database</dt><dd><strong>PostgreSQL 17</strong> <span class="badge ok">Persisted</span></dd>
+          <dt>Connection</dt><dd class="mono small">db:5432/flowark · profile: postgres</dd>
+          <dt>Schema version</dt><dd>13 (Flowark 0.1.0)</dd>
+          <dt>Holds</dt><dd><div class="counts"><span><b>1</b> organization</span><span><b>2</b> products</span><span><b>3</b> environments</span><span><b>8</b> tools</span><span><b>7</b> platforms</span><span><b>17</b> systems</span><span><b>6</b> workflows</span><span><b>152</b> rows in <b>16</b> tables</span></div></dd>
+        </dl>
+        <div class="actions"><button class="primary" data-go="export">Export again</button></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const P = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const NAV = {
+  investigate:`<circle cx="7" cy="7" r="4.5" ${P}/><path d="M10.5 10.5L14 14" ${P}/>`,
+  setup:`<path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" ${P}/><circle cx="8" cy="8" r="2.5" ${P}/>`,
+  platforms:`<path d="M8 2l6 3-6 3-6-3z" ${P}/><path d="M2 8l6 3 6-3" ${P}/><path d="M2 11l6 3 6-3" ${P}/>`,
+  systems:`<rect x="2" y="2" width="12" height="5" rx="1.5" ${P}/><rect x="2" y="9" width="12" height="5" rx="1.5" ${P}/>`,
+  workflows:`<circle cx="3" cy="8" r="2" ${P}/><circle cx="13" cy="4" r="2" ${P}/><circle cx="13" cy="12" r="2" ${P}/><path d="M5 7.5l6-3M5 8.5l6 3" ${P}/>`,
+  attributes:`<path d="M2 3h6l6 6-5 5-6-6V3z" ${P}/><circle cx="5.2" cy="6.2" r="1" fill="currentColor"/>`,
+  settings:`<path d="M2 4h12M2 8h12M2 12h12" ${P}/>`,
+  organizations:`<rect x="1" y="1" width="6" height="6" rx="1" ${P}/><circle cx="12" cy="4" r="3" ${P}/><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" ${P}/>`,
+  export:`<ellipse cx="8" cy="4" rx="5" ry="2" ${P}/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v3.5c0 1.1 2.2 2 5 2 1 0 1.9-.1 2.7-.4" ${P}/><path d="M12 10v5M10 13l2 2 2-2" ${P}/>`,
+};
+document.querySelectorAll('.nav-ico').forEach(s => { s.setAttribute('width',16); s.setAttribute('height',16); s.setAttribute('viewBox','0 0 16 16'); s.style.marginRight='10px'; s.style.verticalAlign='-3px'; s.innerHTML = NAV[s.dataset.n]; });
+
+const show = (id) => {
+  document.querySelectorAll('#review button[data-panel]').forEach(x => x.classList.toggle('on', x.dataset.panel === id));
+  document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === id));
+  const nav = document.getElementById(id).dataset.nav;
+  document.querySelectorAll('.nav-link[data-nav]').forEach(x => x.classList.toggle('active', x.dataset.nav === nav));
+  window.scrollTo(0, 0);
+};
+document.querySelectorAll('#review button[data-panel]').forEach(b => b.addEventListener('click', () => show(b.dataset.panel)));
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+document.querySelector('.nav-link[data-nav="export"]').addEventListener('click', () => show('export'));
+
+const toast = document.getElementById('toast');
+let toastTimer;
+document.querySelectorAll('[data-toast]').forEach(b => b.addEventListener('click', () => {
+  toast.textContent = b.dataset.toast; toast.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('on'), 2600);
+}));
+
+// radio cards: highlight the chosen one
+document.querySelectorAll('.radio-cards').forEach(group => group.addEventListener('change', () => {
+  group.querySelectorAll('.radio-card').forEach(c => c.classList.toggle('selected', c.querySelector('input').checked));
+}));
+
+// the dialect picked on the export page drives the preview and the loading guide
+const NAMES = { pg: 'PostgreSQL', mysql: 'MySQL', oracle: 'Oracle' };
+let dialect = 'pg', content = 'data';
+const setDialect = (d) => {
+  dialect = d;
+  document.querySelectorAll('#preview .dialect-pane').forEach(p => p.classList.toggle('on', p.dataset.d === d));
+  document.querySelectorAll('#loading .dialect-pane').forEach(p => p.classList.toggle('on', p.dataset.d === d));
+  document.querySelectorAll('#loadtabs button').forEach(b => b.classList.toggle('on', b.dataset.d === d));
+  refresh();
+};
+const refresh = () => {
+  const kb = content === 'full' ? 151 : 142;
+  document.getElementById('sum-main').textContent = `152 rows · 16 tables · about ${kb} KB`;
+  document.getElementById('sum-sub').textContent = `Everything in the database, ${NAMES[dialect]} syntax, ${content === 'data' ? 'data only' : 'schema and data'}`;
+  document.getElementById('load-title').textContent = `Moving to ${NAMES[dialect]}`;
+  document.getElementById('pv-title').textContent = `${NAMES[dialect]} · ${content === 'data' ? 'data only' : 'schema and data'}`;
+};
+document.querySelectorAll('input[name="target"]').forEach(r => r.addEventListener('change', () => setDialect(r.value)));
+document.querySelectorAll('input[name="content"]').forEach(r => r.addEventListener('change', () => { content = r.value; refresh(); }));
+document.querySelectorAll('#loadtabs button').forEach(b => b.addEventListener('click', () => setDialect(b.dataset.d)));
+show('export');
+</script>
+</body>
+</html>

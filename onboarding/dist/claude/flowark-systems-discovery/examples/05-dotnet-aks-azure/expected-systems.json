@@ -1,0 +1,79 @@
+[
+  {
+    "name": "invoice-service",
+    "description": "Issues invoices and calculates tax.",
+    "type": "application",
+    "platform": "Azure AKS westeurope",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "k8s.deployment.name", "value": "invoice-service", "role": "application" },
+          { "name": "k8s.namespace.name", "value": "billing-dev", "environment": "dev", "role": "namespace" },
+          { "name": "k8s.namespace.name", "value": "billing-prod", "environment": "prod", "role": "namespace" },
+          { "name": "index", "value": "billing", "role": "index" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "billing-team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "csharp",
+      "framework": "ASP.NET Core 8",
+      "version": "3.1.0",
+      "repository": "https://github.com/acme/bil-invoice-service",
+      "identifierField": "CorrelationId"
+    }
+  },
+  {
+    "name": "Service Bus bil-sb",
+    "description": "Azure Service Bus namespace of the Billing product.",
+    "type": "messaging",
+    "platform": "Azure Service Bus westeurope",
+    "metadata": {
+      "owner": "billing-team",
+      "kind": "service_bus",
+      "boundary": "internal",
+      "endpoints": { "dev": "bil-sb-dev.servicebus.windows.net", "prod": "bil-sb-prod.servicebus.windows.net" }
+    }
+  },
+  {
+    "name": "Cosmos DB bil-cosmos",
+    "description": "Azure Cosmos DB account of the Billing product.",
+    "type": "database",
+    "platform": "Azure Cosmos DB westeurope",
+    "metadata": {
+      "owner": "billing-team",
+      "kind": "cosmosdb",
+      "boundary": "internal",
+      "endpoints": { "dev": "bil-cosmos-dev.documents.azure.com:443", "prod": "bil-cosmos-prod.documents.azure.com:443" }
+    }
+  },
+  {
+    "name": "Redis bil-cache",
+    "description": "Azure Cache for Redis of the Billing product.",
+    "type": "cache",
+    "platform": "Azure Cache for Redis westeurope",
+    "metadata": {
+      "owner": "billing-team",
+      "kind": "redis",
+      "boundary": "internal",
+      "endpoints": { "dev": "bil-cache-dev.redis.cache.windows.net:6380", "prod": "bil-cache-prod.redis.cache.windows.net:6380" }
+    }
+  },
+  {
+    "name": "TaxCalc API",
+    "description": "TaxCalc Inc. tax rate API.",
+    "type": "application",
+    "platform": "TaxCalc",
+    "metadata": {
+      "owner": "billing-team",
+      "kind": "external_api",
+      "boundary": "external",
+      "endpoints": { "dev": "https://api.taxcalc.example.com/v2", "prod": "https://api.taxcalc.example.com/v2" },
+      "externalInfo": { "vendorName": "TaxCalc Inc.", "notes": "Called by invoice-service for tax rates." }
+    }
+  }
+]
