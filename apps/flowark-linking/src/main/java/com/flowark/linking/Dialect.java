@@ -41,6 +41,17 @@ public interface Dialect {
     /** Default values of tool variables. */
     Map<String, String> variables();
 
+    /** How the vendor's tool can be hosted with this file's links; empty when the file does not depend on it. */
+    default List<Hosting> hostings() {
+        return List.of();
+    }
+
+    /** The hosting the address matches, else this file's default hosting. */
+    default Optional<Hosting> hostingFor(String address) {
+        return hostings().stream().filter(h -> h.matches(address)).findFirst()
+                .or(() -> hostings().stream().filter(Hosting::byDefault).findFirst());
+    }
+
     default boolean supports(LinkKind kind) {
         return kind(kind).isPresent();
     }

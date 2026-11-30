@@ -161,7 +161,8 @@ class LinkingIT extends AbstractApiIT {
                 .endsWith("correlationId=\"corr-1\"");
         assertThat(linksOf(result, "Payment API", "service")).hasSize(1);
         assertThat(linksOf(result, "Payment API", "service").get(0).get("url").asText())
-                .startsWith("https://dt.example.com/ui/apps/dynatrace.services/explorer?filter=PaymentApi");
+                .startsWith("https://dt.example.com/ui/apps/dynatrace.services/explorer/services?perspective=performance&tf=")
+                .endsWith("#filtering=dt.service.name%20%3D%20%22PaymentApi%22");
         assertThat(linksOf(result, "Payment API", "trace")).hasSize(1);
         assertThat(linksOf(result, "Payment API", "problems")).hasSize(1);
     }
@@ -179,6 +180,93 @@ class LinkingIT extends AbstractApiIT {
         JsonNode problems = wide(result, "problems").get(0);
         assertThat(problems.get("services")).extracting(JsonNode::asText).containsExactly("PaymentApi", "PaymentService",
                 "payments-db");
+    }
+
+    @Test
+    void shouldWriteLokiQueriesFromTheServiceOfEachSystemAndOfTheWholeWorkflow() throws Exception {
+        long loki = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Loki", ToolCategory.LOGGING,
+                "grafana-loki", null, null, Map.of("datasource", "loki", "label", "service"), null, null,
+                List.of(new ToolEnvironmentDto(prod, "https://grafana.example.com")), null, null));
+        long first = systemWith("Loki Gateway", "application", aks, List.of(
+                entry(loki, null, field("service", "order-gateway", AttributeRole.SERVICE))), null, null);
+        long second = systemWith("Loki Products", "application", aks, List.of(
+                entry(loki, null, field("service", "product-api", AttributeRole.SERVICE))), null, null);
+        long lokiWorkflow = workflowId(productId, workflow("Loki Flow", first, List.of(first, second),
+                List.of(connection(first, second, true))));
+
+        JsonNode result = call("corr-1", lokiWorkflow, null, prod);
+
+        JsonNode own = linksOf(result, "Loki Gateway", "log_search").get(0);
+        assertThat(own.get("query").asText()).isEqualTo("{service=~\"order-gateway\"} |= \"corr-1\"");
+        assertThat(own.get("url").asText()).startsWith("https://grafana.example.com/explore?schemaVersion=1&panes=")
+                .contains("%22datasource%22%3A%22loki%22");
+        JsonNode all = wide(result, "log_search").get(0);
+        assertThat(all.get("query").asText()).isEqualTo("{service=~\"order-gateway|product-api\"} |= \"corr-1\"");
+    }
+
+    @Test
+    void shouldFillTheToolVariablesInWorkflowWideAndIdentifierOnlyTraceLinks() throws Exception {
+        long tempo = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Tempo", ToolCategory.TRACING,
+                "tempo", null, null, Map.of("datasource", "tempo"), null, null,
+                List.of(new ToolEnvironmentDto(prod, "https://grafana.example.com")), null, null));
+        long traced = systemWith("Traced API", "application", aks, List.of(
+                entry(tempo, null, field("service.name", "traced-api", AttributeRole.SERVICE))), null, null);
+        long tracedWorkflow = workflowId(productId, workflow("Traced Flow", traced, List.of(traced), List.of()));
+
+        JsonNode workflowWide = wide(call("corr-1", tracedWorkflow, null, prod), "trace").stream()
+                .filter(l -> "Tempo".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(workflowWide.get("url").asText()).contains("%22datasource%22%3A%22tempo%22").doesNotContain("{{");
+        assertThat(workflowWide.get("query").asText()).isEqualTo("{ span.correlationId = \"corr-1\" }");
+
+        JsonNode identifierOnly = wide(call("corr-1", null, null, prod), "trace").stream()
+                .filter(l -> "Tempo".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(identifierOnly.get("url").asText()).contains("%22datasource%22%3A%22tempo%22").doesNotContain("{{");
+    }
+
+    @Test
+    void shouldUseTheIdentifierFieldOfTheToolInWorkflowWideAndIdentifierOnlyTraceLinks() throws Exception {
+        long apmTool = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Elastic APM", ToolCategory.APM,
+                "elastic", null, null, null,
+                List.of(entry(null, null, field("labels.correlationId", "{identifier}", AttributeRole.CORRELATION_ID),
+                        field("labels.objectId", "{identifier}", AttributeRole.OBJECT_ID))), null,
+                List.of(new ToolEnvironmentDto(prod, "https://kibana.example.com")), null, List.of(LinkKind.TRACE)));
+        long traced = systemWith("Apm API", "application", aks, List.of(
+                entry(apmTool, null, field("service.name", "apm-api", AttributeRole.SERVICE))), null, null);
+        long tracedWorkflow = workflowId(productId, workflow("Apm Flow", traced, List.of(traced), List.of()));
+
+        JsonNode workflowWide = wide(call("corr-1", tracedWorkflow, null, prod), "trace").stream()
+                .filter(l -> "Elastic APM".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(workflowWide.get("query").asText()).isEqualTo("labels.correlationId:\"corr-1\"");
+
+        JsonNode identifierOnly = wide(call("corr-1", null, null, prod), "trace").stream()
+                .filter(l -> "Elastic APM".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(identifierOnly.get("query").asText()).isEqualTo("labels.correlationId:\"corr-1\"");
+
+        JsonNode byObject = wide(json(postJson(url, with("RFD-1", tracedWorkflow, null, prod, AttributeRole.OBJECT_ID, null,
+                null)).andExpect(status().isOk())), "trace").stream()
+                .filter(l -> "Elastic APM".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(byObject.get("query").asText()).isEqualTo("labels.objectId:\"RFD-1\"");
+    }
+
+    @Test
+    void shouldSearchTheFirstServiceOfTheWorkflowInAWorkflowWideJaegerTraceLink() throws Exception {
+        long jaeger = createdId("/api/v1/products/" + productId + "/tools", new ToolRequest("Jaeger", ToolCategory.TRACING,
+                "jaeger", null, null, null, null, null,
+                List.of(new ToolEnvironmentDto(prod, "https://jaeger.example.com")), null, null));
+        long first = systemWith("Jaeger Gateway", "application", aks, List.of(
+                entry(jaeger, null, field("service.name", "order-gateway", AttributeRole.SERVICE))), null, null);
+        long second = systemWith("Jaeger Products", "application", aks, List.of(
+                entry(jaeger, null, field("service.name", "product-api", AttributeRole.SERVICE))), null, null);
+        long jaegerWorkflow = workflowId(productId, workflow("Jaeger Flow", first, List.of(first, second),
+                List.of(connection(first, second, true))));
+
+        JsonNode link = wide(call("corr-1", jaegerWorkflow, null, prod), "trace").stream()
+                .filter(l -> "Jaeger".equals(l.get("toolName").asText())).findFirst().orElseThrow();
+        assertThat(link.get("url").asText()).startsWith("https://jaeger.example.com/search?service=order-gateway&tags=");
+        assertThat(link.get("query").asText()).isEqualTo("{\"correlationId\":\"corr-1\"}");
+
+        JsonNode own = linksOf(call("corr-1", jaegerWorkflow, null, prod), "Jaeger Products", "trace").get(0);
+        assertThat(own.get("url").asText()).startsWith("https://jaeger.example.com/search?service=product-api&tags=");
     }
 
     @Test

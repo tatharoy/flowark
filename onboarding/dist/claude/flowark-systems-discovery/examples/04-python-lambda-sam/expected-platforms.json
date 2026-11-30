@@ -1,0 +1,70 @@
+[
+  {
+    "name": "AWS Lambda eu-west-1",
+    "description": "AWS Lambda functions in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "serverless",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "lambda"
+    }
+  },
+  {
+    "name": "AWS SQS eu-west-1",
+    "description": "Amazon SQS in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "message_queue",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "sqs"
+    }
+  },
+  {
+    "name": "AWS SNS eu-west-1",
+    "description": "Amazon SNS in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "event_bus",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "sns"
+    }
+  },
+  {
+    "name": "AWS DynamoDB eu-west-1",
+    "description": "Amazon DynamoDB in eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "key_value_database",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "dynamodb"
+    }
+  }
+]

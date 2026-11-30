@@ -42,3 +42,9 @@ export async function systemId(request: APIRequestContext, name: string): Promis
 
 /** The decoded text of a link, to look for what it searches. */
 export const decoded = (href: string | null) => decodeURIComponent(href ?? '');
+
+/** Opens a Systems or Workflows row's actions menu and presses one of its actions (Edit, Edit as JSON, Delete). */
+export async function rowAction(row: import('@playwright/test').Locator, action: string) {
+  await row.getByRole('button', { name: /^Actions for / }).click();
+  await row.getByRole('button', { name: action, exact: true }).click();
+}

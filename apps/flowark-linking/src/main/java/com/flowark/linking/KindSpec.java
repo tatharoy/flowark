@@ -12,8 +12,9 @@ import java.util.Set;
  * @param requiredRoles   roles that must be present (for example a service name for a health link)
  * @param fieldRoles      when not empty, only fields with these roles enter the query
  * @param omitRoles       roles that never become clauses (for example a log group that is only a placeholder)
- * @param queryPrefix     text before the first clause, for example {@code search }
- * @param clauseFormat    one clause with {@code {field}} and {@code {value}}
+ * @param queryPrefix     text before the first clause, for example {@code search }; may hold {@code {{placeholders}}}
+ * @param querySuffix     text after the last clause, for example the closing {@code  }} of a TraceQL query
+ * @param clauseFormat   one clause with {@code {field}} and {@code {value}}
  * @param quote           character around values, or empty
  * @param escape          replacements applied to a value before quoting, keyed by one character
  * @param join            text between clauses
@@ -27,7 +28,7 @@ import java.util.Set;
  * @param encoding        how placeholder values are written into the URL
  */
 public record KindSpec(Set<AttributeRole> identifierRoles, Set<AttributeRole> requiredRoles, Set<AttributeRole> fieldRoles,
-                       Set<AttributeRole> omitRoles, String queryPrefix, String clauseFormat, String quote,
+                       Set<AttributeRole> omitRoles, String queryPrefix, String querySuffix, String clauseFormat, String quote,
                        Map<String, String> escape, String join, String anyOfFormat, String anyOfJoin, String groupFormat,
                        String listFormat, String listJoin, TimeStyle time, String pattern, UrlEncoding encoding) {
 }

@@ -86,13 +86,13 @@ class SetupSettingsIT extends AbstractApiIT {
     @Test
     void shouldRefuseToFinishBeforeAllStepsAreDone() throws Exception {
         mvc.perform(post(setup + "/complete")).andExpect(status().isBadRequest());
-        putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
+        putJson(setup + "/state", new SetupStepRequest(4, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isBadRequest());
     }
 
     @Test
     void shouldCompleteTheWizardIntoAUsableConfiguration() throws Exception {
-        putJson(setup + "/state", new SetupStepRequest(6, full())).andExpect(status().isOk());
+        putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk()).andExpect(jsonPath("$.completed", is(true)));
 
         mvc.perform(get("/api/v1/products/" + productId))
@@ -110,11 +110,11 @@ class SetupSettingsIT extends AbstractApiIT {
     @Test
     void shouldAllowTheWizardToBeRerunWithoutDuplicatingTools() throws Exception {
         environment(productId, "production");
-        putJson(setup + "/state", new SetupStepRequest(6, full())).andExpect(status().isOk());
+        putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         SetupData changed = data("Payments Platform", "links_only",
                 List.of(new ToolSelection("Splunk", "splunk", "https://splunk2.example.com", null)));
-        putJson(setup + "/state", new SetupStepRequest(6, changed)).andExpect(status().isOk());
+        putJson(setup + "/state", new SetupStepRequest(5, changed)).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
         mvc.perform(get("/api/v1/products/" + productId + "/tools")).andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].baseUrl", is("https://splunk2.example.com")));
@@ -130,7 +130,7 @@ class SetupSettingsIT extends AbstractApiIT {
     @Test
     void shouldRefuseToFinishWithANameAlreadyUsedByAnotherProduct() throws Exception {
         product("Payments Platform");
-        putJson(setup + "/state", new SetupStepRequest(6, full())).andExpect(status().isOk());
+        putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
         mvc.perform(post(setup + "/complete")).andExpect(status().isConflict());
     }
 

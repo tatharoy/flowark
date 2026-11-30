@@ -1,0 +1,6 @@
+[
+  { "application": "shop-web", "resource": "shop-gateway", "detail": "endpoint", "name": "GET /api/catalog/products", "access": "call", "evidence": "shop-web:src/api/client.ts" },
+  { "application": "shop-web", "resource": "shop-gateway", "detail": "endpoint", "name": "POST /api/orders", "access": "call", "evidence": "shop-web:src/api/client.ts" },
+  { "application": "shop-gateway", "resource": "order-api", "detail": "path", "name": "/api/orders", "access": "call", "evidence": "shop-gateway:kong/kong.yaml#services.orders" },
+  { "application": "shop-gateway", "resource": "catalog-api", "detail": "path", "name": "/api/catalog", "access": "call", "evidence": "shop-gateway:kong/kong.yaml#services.catalog" }
+]

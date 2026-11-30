@@ -6,6 +6,7 @@ import type {
 } from '../../api/types';
 import { protocolFamily } from '../../api/types';
 import { TopologyGraph, protocolLabel, type SystemInfos } from '../../components/TopologyGraph';
+import { Tabs } from '../../components/common';
 import { ICONS, Icon, iconFor } from '../../icons';
 
 /** What the user asked for, so the right case (a to f) is drawn. */
@@ -22,6 +23,7 @@ export interface RequestView {
 }
 
 type Case = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
+type ResultTab = 'systems' | 'links' | 'topology';
 const caseOf = (r: RequestView): Case => (r.workflowId && r.systemId ? 'e' : r.workflowId ? (r.identifier ? 'a' : 'b')
   : r.systemId ? (r.identifier ? 'c' : 'd') : 'f');
 
@@ -90,6 +92,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [hc, setHc] = useState<{ x: number; y: number; c: ReactNode } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [tab, setTab] = useState<ResultTab>('systems');
   const tools = useTools(productId).data ?? [];
   const systems = useSystems(productId).data?.content ?? [];
   const workflows = useWorkflows(productId).data?.content ?? [];
@@ -269,7 +272,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
             return [
               <tr key={r.systemId} id={`dr-row-${r.systemId}`} className={`${off ? 'off' : ''}${findings?.[r.systemName]?.st === 'err' ? ' bad' : ''}`} data-testid={`row-${r.systemName}`}>
                 <td className="keep">
-                  <div className="dr-sysname"><span className="dr-num">{i + 1}</span>{sys && <Icon icon={iconFor(sys)} size={18} />}<span>{r.systemName}<div className="dr-sysmeta">{r.systemType} · {r.platformName}{!r.deployed && <span className="badge warn" style={{ marginLeft: 6 }}>not deployed here</span>}</div></span></div>
+                  <div className="dr-sysname"><span className="dr-num">{i + 1}</span>{sys && <Icon icon={iconFor(sys)} size={18} />}<span>{r.systemName}<div className="dr-sysmeta">{r.systemType}, {r.platformName}{!r.deployed && <span className="badge warn" style={{ marginLeft: 6 }}>not deployed here</span>}</div></span></div>
                   {workflow && !off && (
                     <button className="link small" onClick={() => setOpen((p) => { const n = new Set(p); if (n.has(r.systemId)) n.delete(r.systemId); else n.add(r.systemId); return n; })}>
                       <Ico n={isOpen ? 'down' : 'right'} size={12} /> receives and sends
@@ -318,14 +321,14 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
     return (
       <>
         <div className="card" data-testid="system-card">
-          <div className="dr-sysname" style={{ marginBottom: 10 }}>{sys && <Icon icon={iconFor(sys)} size={22} />}<span style={{ fontSize: 16 }}>{r.systemName}<div className="dr-sysmeta">{r.systemType} · {r.platformName}</div></span></div>
+          <div className="dr-sysname" style={{ marginBottom: 10 }}>{sys && <Icon icon={iconFor(sys)} size={22} />}<span style={{ fontSize: 16 }}>{r.systemName}<div className="dr-sysmeta">{r.systemType}, {r.platformName}</div></span></div>
           <div className="dr-kind-grid">
             <div className="dr-kind"><h3>Logs</h3>{logs ? <><LinkBtn l={logs} label={`Open in ${logs.toolName}`} /><div className="dr-code"><span className="u">query </span>{logs.query}</div>{!request.identifier && <div className="dr-miss">No identifier: fields and time window only.</div>}</> : logsCell(r)}</div>
             <div className="dr-kind"><h3>Health</h3>{health ? <><LinkBtn l={health} label={`Service page in ${health.toolName}`} />{problems && <div style={{ marginTop: 8 }}><LinkBtn l={problems} label={`Open problems in ${problems.toolName}`} /></div>}</> : healthCell(r)}</div>
             <div className="dr-kind"><h3>Trace</h3>{trace ? <><LinkBtn l={trace} label={`Traces in ${trace.toolName}`} /><div className="dr-code"><span className="u">query </span>{trace.query}</div></> : traceCell(r)}</div>
           </div>
           <div className="small" style={{ marginTop: 10 }}><strong>Fields used</strong> <FieldChips fields={context} />
-            <span className="muted"> · colour = layer: <span className="dr-ld dr-L-environment" /> environment <span className="dr-ld dr-L-platform" /> platform <span className="dr-ld dr-L-product" /> product <span className="dr-ld dr-L-system" /> system <span className="dr-ld dr-L-workflow" /> workflow</span></div>
+            <span className="muted"> Colour shows the layer: <span className="dr-ld dr-L-environment" /> environment <span className="dr-ld dr-L-platform" /> platform <span className="dr-ld dr-L-product" /> product <span className="dr-ld dr-L-system" /> system <span className="dr-ld dr-L-workflow" /> workflow</span></div>
         </div>
         {mode === 'e' && workflow && (
           <div className="card"><h2>In {workflow.name}: what {r.systemName} receives and sends</h2>{io(r.systemId, true)}</div>
@@ -373,12 +376,25 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
       {summary}
       {(mode === 'a' || mode === 'b') && (
         <>
-          {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} status={findings ? Object.fromEntries(systems.filter((x) => findings[x.name]).map((x) => [x.id, findings[x.name].st])) : undefined} />}
-          {workflowCards()}
+          <Tabs<ResultTab>
+            tabs={[
+              { id: 'systems', label: workflow ? `Per system (${rows.length})` : 'Per system' },
+              { id: 'links', label: 'Trace and logs' },
+              ...(topology && workflow ? [{ id: 'topology' as const, label: 'Topology' }] : []),
+            ]}
+            active={topology && workflow ? tab : tab === 'topology' ? 'systems' : tab}
+            onChange={setTab}
+          />
+          <div role="tabpanel" hidden={tab !== 'topology' || !(topology && workflow)}>
+            {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} status={findings ? Object.fromEntries(systems.filter((x) => findings[x.name]).map((x) => [x.id, findings[x.name].st])) : undefined} />}
+          </div>
+          <div role="tabpanel" hidden={tab !== 'links'}>{workflowCards()}</div>
+          <div role="tabpanel" hidden={tab !== 'systems' && !(tab === 'topology' && !(topology && workflow))}>
           {table()}
           <div className="card"><h2>Dashboards for the workflow</h2>
             {otherDashboards.length ? dashRows(otherDashboards) : <span className="dr-miss">None attached to this workflow or its platforms.</span>}
             <p className="small muted" style={{ margin: '6px 0 0' }}>System dashboards are in each row. Filtered to {request.environmentName}{result.regionUsed ? ' and the region' : ''}.</p></div>
+          </div>
         </>
       )}
       {(mode === 'c' || mode === 'd' || mode === 'e') && systemCase()}

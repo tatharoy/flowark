@@ -1,10 +1,80 @@
 formatVersion: 1
 dialect: grafana-loki@1
 examples:
-  - name: Explore with the datasource from the tool variables
+  - name: One system searched by correlation id (stream label app, datasource from the tool variables)
     kind: log_search
     tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    fields:
+      - { name: service, value: order-gateway, role: service }
     identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
     window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
     expect:
-      url: "https://grafana.example.com/explore?left=%5B%5B%222026-11-09T10%3A00%3A00Z%22,%222026-11-09T11%3A00%3A00Z%22,%22loki%22,%7B%22expr%22:%22correlationId%3Dcorr-abc-123%22%7D%5D%5D"
+      query: '{app=~"order-gateway"} |= "corr-abc-123"'
+      url: "https://grafana.example.com/explore?schemaVersion=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22loki%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22expr%22%3A%22%7Bapp%3D%7E%5C%22order-gateway%5C%22%7D%20%7C%3D%20%5C%22corr-abc-123%5C%22%22%2C%22queryType%22%3A%22range%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221794218400000%22%2C%22to%22%3A%221794222000000%22%7D%7D%7D"
+
+  - name: The tool names its own stream label
+    kind: log_search
+    tool: { address: "https://grafana.example.com/", variables: { datasource: loki, label: service_name } }
+    fields:
+      - { name: service, value: payment-api, role: service }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      query: '{service_name=~"payment-api"} |= "c-1"'
+
+  - name: An object id is searched like a correlation id, errors only adds a line filter
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    fields:
+      - { name: service, value: order-gateway, role: service }
+    identifier: { role: object_id, value: RFD-1 }
+    expect:
+      query: '{app=~"order-gateway"} |= "ERROR" |= "RFD-1"'
+
+  - name: Several services of a workflow share one selector
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    services: [order-gateway, product-api, notification-service]
+    identifier: { role: correlation_id, value: corr-abc-123 }
+    expect:
+      query: '{app=~"order-gateway|product-api|notification-service"} |= "corr-abc-123"'
+
+  - name: An identifier alone searches every stream
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    identifier: { role: correlation_id, value: corr-abc-123 }
+    expect:
+      query: '{app=~".+"} |= "corr-abc-123"'
+
+  - name: A system without an identifier shows its stream
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    fields:
+      - { name: service, value: order-gateway, role: service }
+    expect:
+      query: '{app=~"order-gateway"}'
+
+  - name: Other attributes stay out of the query
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    fields:
+      - { name: service, value: order-gateway, role: service }
+      - { name: namespace, value: prod }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      query: '{app=~"order-gateway"} |= "c-1"'
+
+  - name: Quotes and backslashes in an identifier are escaped for LogQL and again for the JSON in the URL
+    kind: log_search
+    tool: { address: "https://grafana.example.com", variables: { datasource: loki } }
+    identifier: { role: correlation_id, value: 'a"b\c' }
+    expect:
+      query: '{app=~".+"} |= "a\"b\\c"'
+      url: "https://grafana.example.com/explore?schemaVersion=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22loki%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22expr%22%3A%22%7Bapp%3D%7E%5C%22.%2B%5C%22%7D%20%7C%3D%20%5C%22a%5C%5C%5C%22b%5C%5C%5C%5Cc%5C%22%22%2C%22queryType%22%3A%22range%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221794218400000%22%2C%22to%22%3A%221794222000000%22%7D%7D%7D"
+
+  - name: No address in the environment
+    kind: log_search
+    tool: { variables: { datasource: loki } }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      missing: no_address_in_environment

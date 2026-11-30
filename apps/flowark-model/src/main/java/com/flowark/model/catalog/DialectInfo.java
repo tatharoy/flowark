@@ -19,5 +19,12 @@ public record DialectInfo(
         @Schema(description = "Other vendor keys that map to this dialect.")
         List<String> aliases,
         @Schema(description = "Link kinds the vendor offers.")
-        List<LinkKind> links) {
+        List<LinkKind> links,
+        @Schema(description = "Example links the dialect builds, one per link kind where it has one. Empty for a "
+                + "vendor without published examples.")
+        List<DialectExample> examples,
+        @Schema(description = "How the vendor's tool can be hosted, each recognised from the tool address. Empty for "
+                + "a vendor whose links do not depend on it. `label`, `links` and `examples` above describe the "
+                + "default hosting.")
+        List<HostingInfo> hostings) {
 }

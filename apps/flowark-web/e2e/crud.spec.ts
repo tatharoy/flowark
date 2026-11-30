@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, DEMO, get, open, option } from './helpers';
+import { API, DEMO, get, open, option, rowAction } from './helpers';
 
 const unique = (p: string) => `${p}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 
@@ -25,8 +25,9 @@ test.describe('Organizations: create, view, update, delete', () => {
   test('an organization is created, listed, given an environment and a platform, and deleted', async ({ page, request }) => {
     const org = unique('org');
     await open(page, '/organizations');
+    await page.getByRole('button', { name: 'New organization' }).click();
     await page.getByRole('textbox', { name: 'New organization name', exact: true }).fill(org);
-    await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Create organization' }).click();
     // the new organization opens on its Environments tab
     await expect(page.getByRole('heading', { name: org })).toBeVisible();
     const created = (await list(request, '/organizations')).find((o) => o.name === org)!;
@@ -36,13 +37,13 @@ test.describe('Organizations: create, view, update, delete', () => {
     await page.getByRole('button', { name: '+ Add environment' }).click();
     const envForm = page.getByLabel('Environment form');
     await envForm.getByRole('textbox', { name: 'Name', exact: true }).fill('qa');
-    await envForm.getByRole('button', { name: 'Save and close' }).click();
+    await envForm.getByRole('button', { name: 'Save', exact: true }).click();
     const envRow = page.getByRole('row', { name: /qa/ });
     await expect(envRow).toBeVisible();
     expect((await list(request, `/organizations/${created.id}/environments`)).map((e) => e.name)).toEqual(['qa']);
     await envRow.getByRole('button', { name: 'Edit' }).click();
     await envForm.getByRole('textbox', { name: 'Label', exact: true }).fill('Quality');
-    await envForm.getByRole('button', { name: 'Save and close' }).click();
+    await envForm.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('row', { name: /Quality/ })).toBeVisible();
     await page.getByRole('row', { name: /qa/ }).getByRole('button', { name: 'Remove' }).click();
     await confirmDialog(page, 'Delete environment');
@@ -123,12 +124,15 @@ test.describe('Organization tools: create, view, update, delete', () => {
     await page.getByRole('button', { name: /Add another tool/ }).click();
     await page.getByRole('textbox', { name: 'Name of custom tool', exact: true }).fill(name);
     await page.getByRole('textbox', { name: `${name} default address`, exact: true }).fill('https://logs.example.com');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save tool', exact: true }).click();
     await expect.poll(async () => (await list<Named & { baseUrl: string }>(request, `/organizations/${org}/tools`)).find((t) => t.name === name)?.baseUrl).toBe('https://logs.example.com');
     const created = (await list(request, `/organizations/${org}/tools`)).find((t) => t.name === name)!;
 
+    // a saved tool is read only until Edit is pressed on its row
+    await expect(page.getByRole('button', { name: 'Save tool', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
     await page.getByRole('textbox', { name: `${name} default address`, exact: true }).fill('https://logs2.example.com');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save tool', exact: true }).click();
     await expect.poll(async () => (await get<{ baseUrl: string }>(request, `/organizations/${org}/tools/${created.id}`)).baseUrl).toBe('https://logs2.example.com');
 
     await page.getByTitle(`Delete ${name}`).click();
@@ -260,12 +264,12 @@ test.describe('Systems', () => {
     const saved = (await pageOf(request, `/products/${DEMO}/systems`)).find((s) => s.name === name)!;
     expect(saved).toBeTruthy();
 
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await rowAction(row, 'Edit');
     await page.getByLabel('Edit system').getByRole('textbox', { name: 'Description', exact: true }).fill('edited');
     await page.getByLabel('Edit system').getByRole('button', { name: 'Save and continue' }).click();
     await expect.poll(async () => (await get<{ description: string }>(request, `/products/${DEMO}/systems/${saved.id}`)).description).toBe('edited');
 
-    await page.getByRole('row', { name: new RegExp(name) }).getByRole('button', { name: 'Remove' }).click();
+    await rowAction(page.getByRole('row', { name: new RegExp(name) }), 'Delete');
     await confirmDialog(page, 'Delete system');
     await expect(page.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
     expect((await pageOf(request, `/products/${DEMO}/systems`)).some((s) => s.name === name)).toBe(false);
@@ -298,7 +302,7 @@ test.describe('Systems', () => {
 
     // edit as JSON
     const target = ids.find((s) => s.name === a)!;
-    await page.getByRole('row', { name: new RegExp(a) }).getByRole('button', { name: 'Edit as JSON' }).click();
+    await rowAction(page.getByRole('row', { name: new RegExp(a) }), 'Edit as JSON');
     const editor = page.getByLabel('Edit system JSON');
     const box = editor.getByRole('textbox');
     await box.fill((await box.inputValue()).replace('{', '{"description": "json edit",'));
@@ -362,12 +366,12 @@ test.describe('Workflows', () => {
     await expect.poll(async () => (await pageOf(request, `/products/${DEMO}/workflows`)).some((w) => w.name === name)).toBe(true);
     const saved = (await pageOf(request, `/products/${DEMO}/workflows`)).find((w) => w.name === name)!;
 
-    await page.locator('.wf-card').filter({ hasText: name }).getByRole('button', { name: 'Edit', exact: true }).click();
+    await rowAction(page.locator('.wf-card').filter({ hasText: name }), 'Edit');
     await page.getByLabel('Edit workflow').getByRole('textbox', { name: 'Description', exact: true }).fill('by hand');
     await page.getByLabel('Edit workflow').getByRole('button', { name: 'Save and continue' }).click();
     await expect.poll(async () => (await get<{ description: string }>(request, `/products/${DEMO}/workflows/${saved.id}`)).description).toBe('by hand');
 
-    await page.locator('.wf-card').filter({ hasText: name }).getByRole('button', { name: 'Remove' }).click();
+    await rowAction(page.locator('.wf-card').filter({ hasText: name }), 'Delete');
     await confirmDialog(page, 'Delete workflow');
     await expect(page.locator('.wf-card').filter({ hasText: name })).toHaveCount(0);
     expect((await pageOf(request, `/products/${DEMO}/workflows`)).some((w) => w.name === name)).toBe(false);
@@ -440,7 +444,7 @@ test.describe('Workflows', () => {
     expect(dbCreated).toBeTruthy();
     await card.getByRole('button', { name: 'Close' }).click();
 
-    await page.locator('.wf-card').filter({ hasText: name }).getByRole('button', { name: 'Edit as JSON' }).click();
+    await rowAction(page.locator('.wf-card').filter({ hasText: name }), 'Edit as JSON');
     const editor = page.getByLabel('Edit workflow JSON');
     const box = editor.getByRole('textbox');
     await expect(box).toHaveValue(new RegExp(`"system": "${api}"`));

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "order-api http GET /actuator/health",
+    "class": "skip",
+    "reason": "health check"
+  },
+  {
+    "id": "order-api http POST /admin/flags/{flag}",
+    "class": "skip",
+    "reason": "admin API (feature flag)"
+  },
+  {
+    "id": "order-api http GET /internal/kafka-status",
+    "class": "skip",
+    "reason": "operations API (broker)"
+  },
+  {
+    "id": "order-api http POST /admin/orders/{id}/replay",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": []
+  },
+  {
+    "id": "order-gateway http GET /api/orders/{id}/status",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "shop-web"
+    ]
+  },
+  {
+    "id": "order-api http GET /orders/{id}/status",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "order-gateway route orders"
+    ],
+    "inlinedIn": [
+      "Get Order Status"
+    ]
+  }
+]

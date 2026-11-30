@@ -1,0 +1,21 @@
+[
+  {
+    "id": "order-gateway http GET /api/orders/{id}",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "shop-web"
+    ]
+  },
+  {
+    "id": "order-api http GET /orders/{id}",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "order-gateway route orders"
+    ],
+    "inlinedIn": [
+      "Get Order"
+    ]
+  }
+]

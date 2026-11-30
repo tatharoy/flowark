@@ -4,6 +4,14 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter, HashRouter } from 'react-router-dom';
 import { App } from './App';
 import { MOCK } from './design/mode';
+// Self-hosted fonts (Latin subset): no call to a font CDN, and the mock build inlines them.
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/familjen-grotesk/latin-500.css';
+import '@fontsource/familjen-grotesk/latin-600.css';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
 import './styles.css';
 
 const queryClient = new QueryClient({

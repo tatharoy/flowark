@@ -1,7 +1,11 @@
 formatVersion: 1
 vendor: splunk
-version: 1.0.0
+version: 1.1.0
 label: Splunk Enterprise / Splunk Cloud
+# Hosting only changes the label: Splunk Cloud and Splunk Enterprise share these links.
+hostings:
+  - { id: cloud, kind: saas, label: Splunk Cloud, addresses: ['\.splunkcloud\.com(:\d+)?(/|$)'] }
+  - { id: enterprise, kind: self_hosted, label: Splunk Enterprise (self-hosted), default: true }
 roleFields:
   index: index
   level: level

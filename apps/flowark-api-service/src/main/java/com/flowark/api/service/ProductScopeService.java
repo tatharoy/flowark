@@ -9,10 +9,12 @@ import com.flowark.model.organization.ScopeItemRequest;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Which of its organization's environments and tools a product uses, and the product's own entries for them. */
+@Slf4j
 @Service
 @Transactional
 public class ProductScopeService {
@@ -61,6 +63,9 @@ public class ProductScopeService {
                         attributes.read(platforms.overrides(productId, p.getId())), platforms.productIds(p).size(),
                         p.getOwnerProductId() != null))
                 .toList();
+        log.debug("product {} scope in organization {}: {}/{} environments, {}/{} tools, {}/{} platforms in use",
+                productId, organizationId, usedEnvironments.size(), envs.size(), usedTools.size(), toolItems.size(),
+                usedPlatforms.size(), platformItems.size());
         return new ProductScopeDto(productId, organizationId, envs, toolItems, platformItems);
     }
 

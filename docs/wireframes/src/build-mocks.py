@@ -53,3 +53,4 @@ if __name__ == '__main__':
     for name in ('investigate', 'pulse', 'enterprise', 'settings', 'index'):  # post-MVP design pages
         if os.path.exists(os.path.join(SRC, 'post-%s.template.html' % name)):
             build('post-%s.template.html' % name, 'flowark-post-%s.html' % name)
+    build('export-database.template.html', 'flowark-export-database.html')

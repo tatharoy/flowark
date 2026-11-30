@@ -1,0 +1,9 @@
+{
+  "environments": ["dev", "prod"],
+  "tools": [
+    { "name": "Splunk", "category": "logging" },
+    { "name": "Dynatrace", "category": "apm" }
+  ],
+  "existingPlatforms": ["Azure AKS westeurope"],
+  "knownSystems": []
+}

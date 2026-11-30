@@ -1,0 +1,28 @@
+formatVersion: 1
+dialect: dynatrace@3
+examples:
+  - name: Classic log search on a Managed environment
+    kind: log_search
+    tool: { address: "https://dynatrace.example.com/e/abc-123" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+      - { name: k8s.namespace.name, value: shopflark, role: namespace }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: 'service.name="order-gateway" AND k8s.namespace.name="shopflark" AND correlationId="corr-abc-123"'
+      url: "https://dynatrace.example.com/e/abc-123/ui/log-monitoring?query=service.name%3D%22order-gateway%22%20AND%20k8s.namespace.name%3D%22shopflark%22%20AND%20correlationId%3D%22corr-abc-123%22&gtf=1794218400000to1794222000000"
+
+  - name: An identifier alone searches every log
+    kind: log_search
+    tool: { address: "https://dynatrace.example.com/e/abc-123" }
+    identifier: { role: object_id, value: RFD-1 }
+    expect:
+      query: 'objectId="RFD-1"'
+
+  - name: Managed offers no trace link
+    kind: trace
+    tool: { address: "https://dynatrace.example.com/e/abc-123" }
+    identifier: { role: correlation_id, value: c-1 }
+    expect:
+      missing: kind_not_supported

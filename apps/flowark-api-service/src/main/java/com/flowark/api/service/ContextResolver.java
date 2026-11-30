@@ -9,6 +9,7 @@ import com.flowark.api.domain.model.Product;
 import com.flowark.api.domain.model.SystemEntity;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.model.Workflow;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.context.AttributeEntry;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -38,6 +40,7 @@ import org.springframework.stereotype.Component;
  * Tools and environments belong to the organization; the product's own entries for them are applied right after the
  * organization's, in the same layer, so they win by field name.
  */
+@Slf4j
 @Component
 public class ContextResolver {
 
@@ -128,12 +131,16 @@ public class ContextResolver {
             Location match = locations.stream().filter(l -> l.name().equalsIgnoreCase(wanted)).findFirst()
                     .orElseThrow(() -> new BadRequestException("Region '" + wanted + "' is not a location of platform "
                             + platform.getName() + " (" + names(locations) + ")"));
+            log.debug("region {} chosen on platform {} as requested", LogText.safe(match.name()), platform.getId());
             return new RegionChoice(match.name(), warnings);
         }
         Optional<Location> fallback = locations.stream().filter(Location::defaultLocation).findFirst();
         if (fallback.isPresent()) {
+            log.debug("region {} chosen on platform {}: none requested, default location used",
+                    LogText.safe(fallback.get().name()), platform.getId());
             return new RegionChoice(fallback.get().name(), warnings);
         }
+        log.debug("no region chosen on platform {}: none requested and no default location", platform.getId());
         warnings.add("No region was requested and platform " + platform.getName() + " has no default location, so "
                 + "only fields without a region are used");
         return new RegionChoice(null, warnings);
@@ -163,6 +170,8 @@ public class ContextResolver {
             ids.add(product.getDefaultToolId());
         }
         ids.removeAll(excluded);
+        log.debug("system {} is covered by tools {} (external {}, {} excluded)", system.getId(), ids, external,
+                excluded.size());
         return new ArrayList<>(ids);
     }
 
@@ -198,6 +207,11 @@ public class ContextResolver {
                     merged, rank, warnings);
         }
         replaceByRole(merged, rank);
+        log.debug("resolved tool {} for product {} in environment {} (region {}, platform {}, system {}, workflow {}): "
+                + "fields {}, {} warning(s)", tool.getId(), productId, scope.environment().getId(), region,
+                scope.platform() == null ? null : scope.platform().getId(),
+                scope.system() == null ? null : scope.system().getId(),
+                scope.workflow() == null ? null : scope.workflow().getId(), merged.keySet(), warnings.size());
         return new Resolved(tool, region, new ArrayList<>(merged.values()), warnings);
     }
 
@@ -258,6 +272,8 @@ public class ContextResolver {
                         + String.join(", ", values) + "); using " + top.get(0).field().value());
             }
             AttributeField chosen = top.get(0).field();
+            log.debug("{} layer sets field {} for tool {} (score {}, {} candidate(s), from {})", layer.label(), name,
+                    tool.getId(), best, candidates.size(), LogText.safe(owner));
             merged.put(name, new ContextField(name, chosen.value(), tool.getCategory(), layer.label(),
                     chosen.region(), true, chosen.role(), owner));
             rank.put(name, (best / 10 == BOUND_TO_TOOL ? 100 : 0) + layer.ordinal());

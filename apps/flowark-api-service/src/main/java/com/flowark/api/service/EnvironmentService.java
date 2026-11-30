@@ -17,6 +17,7 @@ import com.flowark.model.context.AttributeEntry;
 import com.flowark.model.environment.EnvironmentDto;
 import com.flowark.model.environment.EnvironmentRequest;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the product's organization (or starts using the one with that name), updating changes the organization's
  * environment for every product that uses it, and deleting under a product only stops using it.
  */
+@Slf4j
 @Service
 @Transactional
 public class EnvironmentService {
@@ -103,6 +105,7 @@ public class EnvironmentService {
                 .map(l -> productRepository.findById(l.getProductId()).map(p -> p.getName()).orElse("?"))
                 .sorted().toList();
         if (!using.isEmpty()) {
+            log.debug("environment {} cannot be deleted: used by {} product(s)", id, using.size());
             throw new ConflictException("Environment '" + env.getName() + "' is used by product(s) "
                     + String.join(", ", using) + " and cannot be deleted", using);
         }
@@ -200,6 +203,8 @@ public class EnvironmentService {
                 .filter(p -> productId.equals(p.getOwnerProductId()) && mapper.environmentIds(p).contains(id))
                 .map(Platform::getName).toList();
         if (!using.isEmpty()) {
+            log.debug("product {} cannot stop using environment {}: still listed by {} platform(s)", productId, id,
+                    using.size());
             throw new ConflictException("Environment '" + env.getName() + "' is used by platform(s) "
                     + String.join(", ", using) + " and cannot be removed from the product", using);
         }
@@ -209,6 +214,7 @@ public class EnvironmentService {
             }
         });
         links.findByProductIdAndEnvironmentId(productId, id).ifPresent(links::delete);
+        log.debug("product {} stopped using environment {}", productId, id);
     }
 
     private ProductEnvironment link(Long productId, Long environmentId, String overrides) {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConfigurationPlan, TopologyView } from '../api/types';
 import { entryLabel, protocolFamily } from '../api/types';
 import { PlanViewer } from '../components/PlanViewer';
-import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage } from '../test/helpers';
+import { ENVS, PLATFORMS, SYSTEMS, TOOLS, WORKFLOWS, mockApi, renderPage, rowAction } from '../test/helpers';
 import { InvestigatePage } from './InvestigatePage';
 import { OrganizationsPage } from './OrganizationsPage';
 import { PlatformsPage } from './PlatformsPage';
@@ -274,7 +274,7 @@ describe('SystemsPage', () => {
     const { calls } = base([['DELETE', /\/systems\/100$/, undefined]]);
     renderPage(<SystemsPage />);
     const row = (await screen.findByText('payment-svc')).closest('tr')!;
-    await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    await rowAction(row, 'Delete');
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /^Delete/ }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
@@ -611,6 +611,18 @@ describe('SetupPage', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/scope/tools/1'))).toBe(true));
   });
 
+  it('shouldSendTheToolsTheProductUsesWhenSavingTheToolsStepOfAProductSetUpByHand', async () => {
+    // a product created by hand opens the wizard with no tools of its own; ticking one on step 4 must reach the save
+    const { calls } = setupBase([], { ...state, currentStep: 4 });
+    renderPage(<SetupPage />);
+    await screen.findByText('Connect your tools');
+    await userEvent.click(await screen.findByLabelText('Splunk'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByText('Review your setup');
+    const body = calls.find((c) => c.method === 'PUT' && c.url.endsWith('/setup/state'))!.body as { data: { tools: Array<{ name: string; baseUrl: string }> } };
+    expect(body.data.tools).toEqual([{ name: 'Splunk', vendor: 'splunk', category: 'logging', baseUrl: 'https://s.example' }]);
+  });
+
   it('shouldStopUsingAnOrganizationToolForThisProduct', async () => {
     const { calls } = setupBase([['GET', /\/scope$/, {
       productId: 1, organizationId: 1,
@@ -896,7 +908,7 @@ describe('Organization Tools tab shows what was saved', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
     expect(await screen.findByText('Prod and non-prod ▸')).toBeInTheDocument();
     expect(screen.getByLabelText('Splunk default address')).toHaveValue('https://splunk.prod.example');
-    await userEvent.selectOptions(screen.getByLabelText('Tool to configure'), 'Splunk');
+    await userEvent.click(screen.getByRole('radio', { name: 'Configure Splunk' }));
     expect(screen.getByLabelText('Production address')).toHaveValue('https://splunk.prod.example');
     expect(screen.getByLabelText('Non-production address')).toHaveValue('https://splunk.nonprod.example');
   });
@@ -922,6 +934,7 @@ describe('Organization Tools tab shows what was saved', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
       await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
       await screen.findByLabelText('Splunk default address');
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Splunk' }));
       if (!(screen.getByLabelText('Splunk default address') as HTMLInputElement).value) {
         await userEvent.type(screen.getByLabelText('Splunk default address'), 'https://default');
       }
@@ -930,7 +943,7 @@ describe('Organization Tools tab shows what was saved', () => {
         await userEvent.clear(screen.getByLabelText(label));
         await userEvent.type(screen.getByLabelText(label), value);
       }
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save tool' }));
       await screen.findByRole('status');
       view.unmount();
       const second = renderPage(<OrganizationsPage />, '/', client);
@@ -942,6 +955,47 @@ describe('Organization Tools tab shows what was saved', () => {
     }
     expect(calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/organizations/1/tools/1'))).toHaveLength(3);
   }, 30000);
+
+  it('shouldMakeASavedToolEditableWithEditCancelWithoutSavingAndGoBackToReadOnlyAfterSave', async () => {
+    const stored = { id: 1, name: 'Splunk', vendor: 'splunk', category: 'logging', links: ['log_search'], baseUrl: 'https://splunk.old', environments: [], productIds: [] };
+    const { calls } = mockApi([
+      ['GET', /\/organizations$/, [org]],
+      ['GET', /\/organizations\/1$/, org],
+      ['GET', /\/organizations\/1\/environments$/, ENVS.map((e) => ({ ...e, productIds: [] }))],
+      ['GET', /\/organizations\/1\/tools$/, [stored]],
+      ['PUT', /\/organizations\/1\/tools\/1$/, { id: 1 }],
+      ['GET', /\/catalog\/dialects$/, [{ vendor: 'splunk', label: 'Splunk', version: '1', links: ['log_search'] }, { vendor: 'datadog', label: 'Datadog', version: '1', links: ['log_search', 'service'] }]],
+      ['GET', /\/products$/, []],
+    ]);
+    renderPage(<OrganizationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
+    const address = await screen.findByLabelText('Splunk default address');
+    expect(address).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Save tool' })).toBeDisabled();
+
+    // Edit, change, Cancel edit: nothing is sent and the stored value is back
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Splunk' }));
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://splunk.typed');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
+    expect(screen.getByLabelText('Splunk default address')).toHaveValue('https://splunk.old');
+    expect(screen.getByLabelText('Splunk default address')).toHaveAttribute('readonly');
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    // Edit, change the vendor and the address, Save tool: sent once, then read only again
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Splunk' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Vendor' }), 'datadog');
+    // the name follows the vendor while it still is the vendor's default name
+    const edited = screen.getByLabelText('Datadog default address');
+    await userEvent.clear(edited);
+    await userEvent.type(edited, 'https://dd.new');
+    await userEvent.click(screen.getByRole('button', { name: 'Save tool' }));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1));
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ vendor: 'datadog', baseUrl: 'https://dd.new' });
+    await waitFor(() => expect(screen.getByLabelText('Datadog default address')).toHaveAttribute('readonly'));
+    expect(screen.getByRole('button', { name: 'Edit Datadog' })).toBeInTheDocument();
+  });
 });
 
 describe('DataTable on Platforms', () => {
@@ -1041,8 +1095,8 @@ describe('OrganizationsPage', () => {
       ['GET', /\/products$/, []],
     ]);
 
-  it('shouldOpenAnOrganizationAndAddAnEnvironmentKeepingTheFormOnSave', async () => {
-    const { calls } = orgsBase([['POST', /\/organizations\/1\/environments$/, { id: 3 }, 201], ['PUT', /\/organizations\/1\/environments\/3$/, { id: 3 }]]);
+  it('shouldSaveAnEnvironmentWithOneButtonCloseTheFormAndReopenItWithEdit', async () => {
+    const { calls } = orgsBase([['POST', /\/organizations\/1\/environments$/, { id: 3 }, 201], ['PUT', /\/organizations\/1\/environments\/1$/, { id: 1 }]]);
     renderPage(<OrganizationsPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
     await screen.findByText('production');
@@ -1050,14 +1104,34 @@ describe('OrganizationsPage', () => {
     const form = await screen.findByLabelText('Environment form');
     await userEvent.type(within(form).getByLabelText('Name'), 'dr');
     await userEvent.click(within(form).getByLabelText(/Multi-region/));
+    expect(within(form).queryByRole('button', { name: 'Save and close' })).not.toBeInTheDocument();
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    expect(await within(form).findByText('Saved')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/environments'))!.body).toEqual({ name: 'dr', label: '', multiRegion: true });
-    await userEvent.type(within(form).getByLabelText('Label'), 'DR');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/environments/3'))).toBe(true));
-    await userEvent.click(within(form).getByRole('button', { name: 'Save and close' }));
+    // saving closes the form, so adding another environment means pressing "+ Add environment" again
     await waitFor(() => expect(screen.queryByLabelText('Environment form')).not.toBeInTheDocument());
+    expect(await screen.findByText('Saved environment dr.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/environments'))!.body).toEqual({ name: 'dr', label: '', multiRegion: true });
+    // Edit brings the environment back into the form
+    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
+    const again = await screen.findByLabelText('Environment form');
+    expect(within(again).getByLabelText('Name')).toHaveValue('production');
+    await userEvent.clear(within(again).getByLabelText('Label'));
+    await userEvent.type(within(again).getByLabelText('Label'), 'Prod EU');
+    await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/environments/1'))).toBe(true));
+    await waitFor(() => expect(screen.queryByLabelText('Environment form')).not.toBeInTheDocument());
+  });
+
+  it('shouldOpenTheToolsTabOfAnOrganizationWithNoToolsAndAddOne', async () => {
+    orgsBase();
+    renderPage(<OrganizationsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Default organization' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tools' }));
+    expect(await screen.findByText(/No tools yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Configure a tool')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Add another tool/ }));
+    expect(screen.queryByText(/No tools yet/)).not.toBeInTheDocument();
+    expect(screen.getByText('Configure a tool')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name of custom tool')).toBeInTheDocument();
   });
 
   it('shouldShowTheSetupStyleToolsEditorWithAddressModeAndTemplate', async () => {

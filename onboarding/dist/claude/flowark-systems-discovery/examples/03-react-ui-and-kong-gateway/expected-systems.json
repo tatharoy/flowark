@@ -1,0 +1,55 @@
+[
+  {
+    "name": "shop-web",
+    "description": "Shop web front end (React single-page app served by nginx).",
+    "type": "application",
+    "platform": "Azure AKS westeurope",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Kibana",
+        "fields": [
+          { "name": "kubernetes.deployment.name", "value": "shop-web", "role": "application" },
+          { "name": "kubernetes.namespace", "value": "shop-dev", "environment": "dev", "role": "namespace" },
+          { "name": "kubernetes.namespace", "value": "shop-prod", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/shop-frontend",
+      "kind": "ui",
+      "boundary": "internal",
+      "language": "typescript",
+      "framework": "React 18 (Vite)",
+      "version": "1.12.0",
+      "repository": "https://github.com/acme/shop-web",
+      "endpoints": { "dev": "https://shop.dev.acme.com", "prod": "https://shop.acme.com" }
+    }
+  },
+  {
+    "name": "shop-gateway",
+    "description": "Kong API gateway in front of the Shop services.",
+    "type": "gateway",
+    "platform": "Azure AKS westeurope",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Kibana",
+        "fields": [
+          { "name": "kubernetes.deployment.name", "value": "shop-gateway-kong", "role": "application" },
+          { "name": "kubernetes.namespace", "value": "shop-dev", "environment": "dev", "role": "namespace" },
+          { "name": "kubernetes.namespace", "value": "shop-prod", "environment": "prod", "role": "namespace" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/shop-platform",
+      "kind": "api_gateway",
+      "boundary": "internal",
+      "framework": "Kong Gateway 3.6",
+      "repository": "https://github.com/acme/shop-gateway",
+      "identifierField": "X-Correlation-ID",
+      "endpoints": { "dev": "https://api.dev.shop.acme.com", "prod": "https://api.shop.acme.com" }
+    }
+  }
+]

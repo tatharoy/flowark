@@ -1,0 +1,52 @@
+[
+  {
+    "name": "On-prem WebLogic PAYDOM",
+    "description": "WebLogic domain PAYDOM, cluster PayCluster, in data centre DC1.",
+    "deploymentModel": "on-prem",
+    "type": "application_server",
+    "locations": [
+      {
+        "name": "dc1",
+        "label": "Data centre 1",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "weblogic",
+      "domain": "PAYDOM",
+      "cluster": "PayCluster"
+    }
+  },
+  {
+    "name": "On-prem Oracle DC1",
+    "description": "Oracle databases hosted in data centre DC1.",
+    "deploymentModel": "on-prem",
+    "type": "relational_database",
+    "locations": [
+      {
+        "name": "dc1",
+        "label": "Data centre 1",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "oracle"
+    }
+  },
+  {
+    "name": "On-prem IBM MQ DC1",
+    "description": "IBM MQ queue managers in data centre DC1.",
+    "deploymentModel": "on-prem",
+    "type": "message_queue",
+    "locations": [
+      {
+        "name": "dc1",
+        "label": "Data centre 1",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "ibm-mq"
+    }
+  }
+]

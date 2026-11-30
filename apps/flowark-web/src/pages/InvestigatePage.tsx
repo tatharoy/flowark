@@ -102,14 +102,10 @@ export function InvestigatePage() {
 
   return (
     <div>
-      <PageHead title="Investigate" />
+      <PageHead title="Investigate" description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
       {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
-        <p className="muted small" style={{ margin: 0 }}>
-          Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never
-          reads your logs.
-        </p>
-        <div className="grid">
+        <div className="grid query-grid">
           <Field label="Identifier">
             <span style={{ display: 'flex', gap: 6 }}>
               <select aria-label="Identifier type" value={identifierKind} style={{ width: 140, flex: 'none' }}

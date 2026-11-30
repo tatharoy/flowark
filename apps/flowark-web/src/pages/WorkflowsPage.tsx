@@ -12,7 +12,7 @@ import { ConnectionDetails, HoverLink, TopologyGraph, detailOf, protocolLabel, t
 import { Empty, ErrorAlert, Field, PageHead, Tabs } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useConfirm } from '../components/ConfirmDialog';
-import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { AddChoice, Ico, RowMenu } from '../components/ui';
 import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { SystemIcon } from '../icons';
 import { useProduct } from '../product';
@@ -244,7 +244,7 @@ export function WorkflowsPage() {
 
   return (
     <div>
-      <PageHead title="Workflows">
+      <PageHead title="Workflows" description={<>A workflow is a named path through your systems, such as <em>Payment Processing</em>. Flowark uses it to choose which links to show when you investigate.</>}>
         <AddChoice onManual={() => { setTab('definitions'); setJsonOf(null); setEditing('new'); }} onJson={() => { setTab('definitions'); setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
       <Tabs tabs={[{ id: 'definitions', label: 'Definitions' }, { id: 'topology', label: 'Topology' }]} active={tab} onChange={setTab} />
@@ -261,20 +261,16 @@ export function WorkflowsPage() {
             <JsonItemEditor key={jsonOf.id} kind="workflow" schemaDef="workflow" name={jsonOf.name} id={jsonOf.id} base={`/products/${productId}/workflows`} scope={['product', productId]} platforms={platforms} onDone={() => setJsonOf(null)} />
           )}
           <ErrorAlert error={remove.error} />
-          <div className="card accent">
-            <strong>What is a workflow?</strong>
-            <div className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
-              A workflow is a named path through your systems, such as <em>Payment Processing</em>: which systems take part, and how a
-              message moves from one to the next. Flowark uses it to know which links to show when you investigate.
-            </div>
-          </div>
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
               <h2 style={{ margin: 0 }}>Defined workflows</h2>
-              <span className="muted small">{workflows.data?.totalElements ?? 0} workflows · systems come from <Link to="/systems">Systems</Link></span>
+              <span className="muted small">{workflows.data?.totalElements ?? 0} workflows. Systems come from <Link to="/systems">Systems</Link></span>
             </div>
             {(workflows.data?.content ?? []).length === 0 ? (
-              <Empty>No workflows yet.</Empty>
+              <Empty
+                hint="A workflow is a named path through your systems. Add the systems first, then describe how a request moves between them."
+                action={<button className="primary" onClick={() => { setJsonOf(null); setEditing('new'); }}><Ico name="plus" /> Add workflow</button>}
+              >No workflows yet.</Empty>
             ) : (
               workflows.data!.content.map((w) => (
                 <div className="wf-card" key={w.id}>
@@ -290,8 +286,11 @@ export function WorkflowsPage() {
                     </div>
                     <div className="row">
                       <button className="link-btn" onClick={() => { setTopologyId(w.id); setTab('topology'); }}>View topology</button>
-                      <IconButton icon="code" label="Edit as JSON" title={`Edit ${w.name} as JSON`} onClick={() => { setEditing(null); setJsonOf({ id: w.id, name: w.name }); }} />
-                      <RowActions name={w.name} onEdit={() => { setJsonOf(null); setEditing(w.id); }} onRemove={async () => { if (await confirm({ title: `Delete ${w.name}?`, body: 'The workflow and its calls are deleted. The systems stay in the inventory.', confirmLabel: 'Delete workflow', danger: true })) remove.mutate(w.id); }} />
+                      <RowMenu name={w.name} items={[
+                        { label: 'Edit', icon: 'edit', onClick: () => { setJsonOf(null); setEditing(w.id); } },
+                        { label: 'Edit as JSON', icon: 'code', title: `Edit ${w.name} as JSON`, onClick: () => { setEditing(null); setJsonOf({ id: w.id, name: w.name }); } },
+                        { label: 'Delete', icon: 'trash', danger: true, onClick: async () => { if (await confirm({ title: `Delete ${w.name}?`, body: 'The workflow and its calls are deleted. The systems stay in the inventory.', confirmLabel: 'Delete workflow', danger: true })) remove.mutate(w.id); } },
+                      ]} />
                     </div>
                   </div>
                   <div className="wf-card-body">

@@ -38,6 +38,13 @@ spring:
       max-file-size: 5MB
       max-request-size: 5MB
 
+logging:
+  pattern:
+    # [%X{requestId}] ties a line to its API call (the same id is returned as the X-Request-Id header)
+    level: "%5p [%X{requestId:-}]"
+  level:
+    flowark.api.request: INFO
+
 server:
   error:
     include-stacktrace: never

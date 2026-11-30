@@ -1,0 +1,60 @@
+[
+  {
+    "name": "pay-settlement",
+    "description": "Settles card payments and writes ledger entries.",
+    "type": "application",
+    "platform": "On-prem WebLogic PAYDOM",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "index", "value": "pay_legacy", "role": "index" },
+          { "name": "sourcetype", "value": "weblogic:app", "role": "other" },
+          { "name": "source", "value": "/u01/domains/PAYDOM/servers/*/logs/settlement.log", "role": "stream" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "Payments Legacy team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "java",
+      "framework": "Java EE 7 (EAR)",
+      "version": "5.8.0",
+      "repository": "https://bitbucket.acme.local/projects/PAY/repos/pay-settlement-ear",
+      "identifierField": "txnId",
+      "needsReview": true
+    }
+  },
+  {
+    "name": "Oracle PAYDB",
+    "description": "Oracle RAC database behind JNDI jdbc/PayDS (service PAYSVC).",
+    "type": "database",
+    "platform": "On-prem Oracle DC1",
+    "metadata": {
+      "owner": "Payments Legacy team",
+      "kind": "oracle",
+      "boundary": "internal",
+      "endpoints": {
+        "test": "paydb-uat-scan.dc1.acme.local:1521",
+        "prod": "paydb-scan.dc1.acme.local:1521"
+      }
+    }
+  },
+  {
+    "name": "IBM MQ QM_PAY01",
+    "description": "IBM MQ queue manager QM_PAY01.",
+    "type": "messaging",
+    "platform": "On-prem IBM MQ DC1",
+    "metadata": {
+      "owner": "Payments Legacy team",
+      "kind": "ibm_mq",
+      "boundary": "internal",
+      "endpoints": {
+        "test": "mqpay01-uat.dc1.acme.local(1414)",
+        "prod": "mqpay01.dc1.acme.local(1414)"
+      }
+    }
+  }
+]

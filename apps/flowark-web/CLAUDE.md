@@ -47,6 +47,30 @@ Set `FLOWARK_API_URL` to proxy to another API address.
   saves step 6. The API rejects Finish when the saved step is below 6.
 - The log-sample helper (`utils/suggest.ts`) only proposes attribute layers; nothing is saved without confirmation.
 
+## Tools editor and environments (organization screens)
+
+- `ToolsEditor` (Organizations > Tools): the radio button in front of a row picks the tool the "Configure a tool" card shows and
+  that **Save tool** saves; there is no checkbox and no "Tool to configure" dropdown. A new tool picks its **Vendor** from a select
+  (dialect vendors plus "Other (custom link template)"); a built-in vendor fills the name and clears the template, a custom one gets
+  a starting template from its purpose (`defaultTemplate`) that is never written over a template the user typed.
+- The purpose select always has the six choices of `PURPOSES` (Log aggregator, Monitoring (APM) only, APM and traces, Traces only,
+  Metrics / dashboards, Other); `purposeOf` never returns a "Custom: ..." entry, and a save that did not touch the purpose keeps the
+  tool's stored links. A built-in vendor offers only the purposes its dialect has links for; a custom vendor offers all six.
+- A saved tool is **read only** (name, purpose, default address, vendor, address mode, template) until **Edit** (pencil, next to delete)
+  is pressed on its row; then everything is editable, including the vendor, and **Save tool** returns it to read only (**Cancel edit**
+  restores the stored values). `ToolRow.editing` carries that; a tool that is not saved yet is always editable.
+- For a vendor with a built-in dialect the "link" section does not ask for a template: it shows the dialect's own example links for the
+  chosen purpose (from `GET /catalog/dialects`, which reads each dialect file's `v<major>.examples.yaml`; the examples of the hosting
+  detected from the address, see below), rebuilt on the
+  tool's address; a custom template is an optional override under "Use my own link template instead".
+- **Hosting** (SaaS or self-hosted) is detected from the address, never chosen: `detectHosting` applies the catalog's
+  `DialectInfo.hostings` patterns with the API's rule (first match, newest dialect file first, else the default hosting). The form
+  shows the label ("Dynatrace SaaS", "Dynatrace Managed (self-hosted)"), its note, the link kinds it cannot build, and a label per
+  environment whose own address is hosted differently. No dialect version is ever shown.
+- An environment form has one **Save**, which closes the form (Edit on the row reopens it, "+ Add environment" starts a new one).
+- `api/client.ts` logs every failed call to the console (`[flowark] POST /path -> 500: message (request id)`) and `ApiError.requestId`
+  is the `X-Request-Id` the API returned, shown by `ErrorAlert`; the same id is in the backend log line.
+
 ## Tests
 
 `npm test` runs unit and component tests with the global `fetch` replaced by `mockApi` (`src/test/helpers.tsx`); no server
@@ -125,4 +149,18 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
 - Placement: Systems and Platforms pages (systems prompt, collapsed), Workflows page (workflows prompt), Setup step 1 (both).
   The old "Extract a workflow with AI" card is gone; `useOnboardingPrompts` lists the prompts.
 - The mock records the files (`record-mock-data.mjs`, zips as base64) and serves them from `mock/install.ts`.
+
+## Data export (PR-18)
+
+- `pages/ExportPage.tsx` at `/export`, sidebar item "Data export" under Account (not in the bootstrap shell). Three screens kept in page
+  state: choose (where your data is now, target PostgreSQL / MySQL and variants / Oracle, content data only / schema and data, a
+  sticky summary bar with Preview, Copy, Download), preview (head, "…", tail, rows per table, size, checksum) and the loading guide
+  (steps per target; psql without `-1`, `mysql`/`mariadb`, `sqlplus`; the UTC note on every variant).
+- Hooks `useExportStatus` and `useExportPreview(target, content)` (keeps the previous preview while the next loads). Copy and download
+  fetch `/export/script?target=&content=` on click through `api.text`/`api.blob` and `saveFile`; the file name comes from the preview.
+- **The in-memory/trial-database warning lives on this page only** (`TrialWarning`, shown when `status.trialDatabase`): never on
+  Investigate or any other screen (`shouldShowNoExportWarningOnTheInvestigatePage`, `e2e/export.spec.ts`).
+- Tests: `pages/exportPage.test.tsx`, `e2e/export.spec.ts`. The mock records the status and a preview and script per target and
+  content (`record-mock-data.mjs`, `recorded.json` `exports`) and serves them from `mock/install.ts`, so the page and its downloads
+  work offline; the recorded database is in-memory H2, so the warning shows. Record from a fresh demo API, not one holding test data.
 

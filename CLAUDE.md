@@ -15,10 +15,13 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 ## Current state
 
 - `apps/flowark-model` and `apps/flowark-api-service` are implemented and tested (all PRD requirements PR-01..PR-16 are covered by the API).
-- `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`). No Dockerfiles exist yet, so `docker compose up` does not work until they are added.
+- `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`).
+- Docker: `apps/flowark-api-service/Dockerfile` (context: repo root) and `apps/flowark-web/Dockerfile` (nginx, proxies `/api`); `docker compose --profile sqlite up --build` serves the app on 5173 with SQLite in a volume, `docker compose --profile postgres up --build` instead with a persisted PostgreSQL (no demo data) — never both profiles at once, they bind the same ports. `docker-compose.persistent.yml` is a separate, self-contained stack with a persisted PostgreSQL seeded with the demo data, for ongoing local or shared development where restarts must not lose work. Shared IDE configurations: `.run/` (IntelliJ) and `.vscode/launch.json`.
+- Data export (PR-18): the **Data export** page and `GET /api/v1/export/{status,preview,script}` write everything in the database as a SQL script for PostgreSQL, MySQL (and MariaDB) or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) to a production one. Never a secret; the new Flowark must run in UTC. Checked against real databases by `scripts/export-verify/verify.sh` (Docker).
+- Product documentation: a static site built from `docs/site-src` into `docs/site` (`python docs/site-src/build.py --check`); screenshots by `npm run docs:capture`, commands verified by `docs/site-src/verify.py`. To refresh it after changes, use the `update-docs` skill (`.claude/skills/update-docs`).
 - The API models an **organization** that owns environments, tools and (shared) platforms, shared by the organization's **products**; each product chooses the ones it uses (optionally overriding their attributes for itself) and owns its platforms, systems and workflows with typed `attributes`, embedded `dashboards` and `metadata`. A product can be exported/validated/applied as one JSON document (`/configuration`); the document still carries full environment and tool definitions, which now live in the organization (see "Organization scope" in `docs/decisions.md`).
 - `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
-- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, PostgreSQL/MySQL/Azure SQL.
+- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
 
 ## Product principles that constrain code
 
@@ -31,7 +34,7 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 | App | Stack | Notes |
 |---|---|---|
 | `apps/flowark-model` | Java 21 library, produces `flowark-model.jar` | Contracts only: DTO records, enums, topology/log-hints POJOs, Bean Validation, error envelope. No logic, no Spring/JPA/Lombok. |
-| `apps/flowark-api-service` | Spring Boot 3.5, Java 21, JPA, Flyway, Lombok | Depends on the model JAR. H2 (default, tests) and SQLite. |
+| `apps/flowark-api-service` | Spring Boot 3.5, Java 21, JPA, Flyway, Lombok | Depends on the model JAR. H2 (default, tests), SQLite, PostgreSQL, MySQL/MariaDB and Oracle. |
 | `apps/flowark-web` | React 18 + Vite | Independent npm project; mirrors model DTOs as TypeScript types. |
 
 ## Conventions
@@ -78,4 +81,24 @@ Requires JDK 21 (Temurin). The Gradle wrapper is at the repo root; set `JAVA_HOM
 
 Demo data: `flowark.seed.enabled` (default `true`) loads two populated products on startup via `DemoDataSeeder` ("Flowark Demo": 3 environments, 7 tools, 14 systems of every type, 4 enriched workflows, 14 dashboard links, settings, completed wizard; "Logistics Platform": a small second product). It runs in one transaction and skips itself when the data already exists, so file-backed databases keep their data. Set `flowark.seed.enabled=false` (or `FLOWARK_SEED_ENABLED=false`) for real use. Integration tests disable it, except `SeedIT`, which uses its own H2 database. The datasource is HikariCP (`flowark-hikari`, 10 max / 2 idle on H2, 1 connection on SQLite).
 
-Swagger UI: `http://localhost:8080/swagger-ui.html`. Profiles: default (H2 in memory), `h2-file`, `sqlite` (file `./flowark.db`, override with `FLOWARK_SQLITE_PATH`). Set `FLOWARK_SECURITY_SECRET` to encrypt stored secrets with your own key.
+Swagger UI: `http://localhost:8080/swagger-ui.html`. Profiles: default (H2 in memory), `h2-file`, `sqlite` (file `./flowark.db`, override with `FLOWARK_SQLITE_PATH`), `postgres` (see `apps/flowark-api-service/CLAUDE.md`, `flowark.seed.enabled` defaults to `false` on this profile). Set `FLOWARK_SECURITY_SECRET` to encrypt stored secrets with your own key.
+
+## Base images (vulnerability patching)
+
+`apps/flowark-api-service/Dockerfile` and `apps/flowark-web/Dockerfile` take their base images as build `ARG`s with
+public defaults, so an organization can swap in its own vulnerability-scanned mirror without editing either
+Dockerfile or any compose file — just set the matching environment variable (or put it in a `.env` file at the repo
+root, which Docker Compose loads automatically) before running `docker compose build`/`up`:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `FLOWARK_JAVA_BUILD_IMAGE` | `eclipse-temurin:21-jdk` | API build stage |
+| `FLOWARK_JAVA_RUNTIME_IMAGE` | `eclipse-temurin:21-jre` | API runtime stage |
+| `FLOWARK_NODE_BUILD_IMAGE` | `node:24-alpine` | Web build stage |
+| `FLOWARK_NGINX_RUNTIME_IMAGE` | `nginxinc/nginx-unprivileged:1.27-alpine` | Web runtime stage |
+| `FLOWARK_POSTGRES_IMAGE` | `postgres:17-alpine` | `db` service (`postgres` profile and `docker-compose.persistent.yml`) |
+
+`docker-compose.yml` and `docker-compose.persistent.yml` both pass these through as `build.args`, so overriding them
+once covers every compose file in the repo. Keep an override of `FLOWARK_JAVA_RUNTIME_IMAGE` on the same OS family
+(Debian/Ubuntu-based): the API image's runtime stage creates its user with `groupadd`/`useradd`, which an
+Alpine-based image does not have.

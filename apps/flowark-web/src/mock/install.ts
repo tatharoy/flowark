@@ -565,6 +565,18 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
     return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/zip' } });
   }
 
+  // data export: the recorded status, and a preview and script per target and content
+  if (path === '/export/status') return reply(data.gets['/export/status']);
+  if (path === '/export/preview' || path === '/export/script') {
+    const exported = (data as { exports?: Record<string, { preview: Json; script: string }> }).exports?.[`${query.get('target')}|${query.get('content') ?? 'data'}`];
+    if (!exported) return error(400, "target must be 'postgresql', 'mysql' or 'oracle', and content 'data' or 'full'");
+    if (path === '/export/preview') return reply(exported.preview);
+    return new Response(exported.script, {
+      status: 200,
+      headers: { 'Content-Type': 'application/sql;charset=UTF-8', 'Content-Disposition': `attachment; filename="${(exported.preview as { fileName: string }).fileName}"` },
+    });
+  }
+
   // organizations (see the synthesis helpers above)
   if (path === '/organizations' && method === 'GET') return reply(orgs.map(organizationDto));
   if (path === '/organizations' && method === 'POST') {

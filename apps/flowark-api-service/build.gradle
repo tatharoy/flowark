@@ -28,6 +28,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.flywaydb:flyway-mysql'
+    implementation 'org.flywaydb:flyway-database-oracle'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
     implementation libs.poi.ooxml
@@ -37,6 +40,10 @@ dependencies {
 
     runtimeOnly 'com.h2database:h2'
     runtimeOnly libs.sqlite.jdbc
+    runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
+    runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
@@ -76,6 +83,8 @@ def integrationTest = tasks.register('integrationTest', Test) {
     classpath = sourceSets.integrationTest.runtimeClasspath
     useJUnitPlatform()
     shouldRunAfter tasks.named('test')
+    // -Dflowark.updateBaselines=true regenerates the MySQL and Oracle baseline migrations (BaselineMigrationIT)
+    systemProperty 'flowark.updateBaselines', System.getProperty('flowark.updateBaselines', 'false')
 }
 
 tasks.named('check') {

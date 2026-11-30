@@ -12,6 +12,7 @@ import { SystemsPage } from './pages/SystemsPage';
 import { WorkflowsPage } from './pages/WorkflowsPage';
 import { ProductProvider, useProduct } from './product';
 import { AttributesPage } from './pages/AttributesPage';
+import { ExportPage } from './pages/ExportPage';
 import { MOCK, POST_MVP } from './design/mode';
 
 // Post-MVP mock only: loaded lazily so the MVP app and its mock never include these screens.
@@ -39,6 +40,7 @@ const NAV_ICONS: Record<string, JSX.Element> = {
   settings: <><path d="M2 4h12M2 8h12M2 12h12" {...P} /><circle cx="5" cy="4" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="10" cy="8" r="1.5" {...P} fill="var(--nav-bg)" /><circle cx="7" cy="12" r="1.5" {...P} fill="var(--nav-bg)" /></>,
   access: <><circle cx="6" cy="5" r="2.5" {...P} /><path d="M1.5 14c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4" {...P} /><path d="M11 3.5a2.2 2.2 0 010 4M12.5 10c1.4.5 2 1.6 2 3.5" {...P} /></>,
   audit: <><path d="M3 1.5h7l3 3v10H3z" {...P} /><path d="M5.5 8h5M5.5 11h5M5.5 5h2" {...P} /></>,
+  export: <><ellipse cx="8" cy="4" rx="5" ry="2" {...P} /><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v3.5c0 1.1 2.2 2 5 2 1 0 1.9-.1 2.7-.4" {...P} /><path d="M12 10v5M10 13l2 2 2-2" {...P} /></>,
   organizations: <><rect x="1" y="1" width="6" height="6" rx="1" {...P} /><circle cx="12" cy="4" r="3" {...P} /><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" {...P} /></>,
 };
 
@@ -53,7 +55,7 @@ function Sidebar() {
   return (
     <nav className="sidebar" aria-label="Main">
       <div className="brand">
-        Flowark <small>{POST_MVP ? 'Next' : 'MVP'}</small>
+        <span className="brand-mark" aria-hidden="true">F</span>Flowark <small>{POST_MVP ? 'Next' : 'MVP'}</small>
       </div>
       <div className="product-picker">
         <select aria-label="Product" value={product.id} onChange={(e) => select(Number(e.target.value))}>
@@ -71,15 +73,8 @@ function Sidebar() {
         </select>
         <NavLink to="/products/new" className="small" style={{ display: 'block', marginTop: 6 }}>+ New product</NavLink>
       </div>
-      <div className="nav-section">Investigate</div>
       <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
-      {POST_MVP ? later(<PostMonitorNav icon={(n) => <NavIcon name={n} />} link={link} />) : (
-        <>
-          <div className="nav-section">Monitor</div>
-          <span className="nav-link disabled"><NavIcon name="dashboard" />Dashboard</span>
-          <span className="nav-link disabled"><NavIcon name="pulse" />Flow Pulse</span>
-        </>
-      )}
+      {POST_MVP && later(<PostMonitorNav icon={(n) => <NavIcon name={n} />} link={link} />)}
       <div className="nav-section">Configure</div>
       <NavLink to="/setup" className={link}><NavIcon name="setup" />Setup</NavLink>
       <NavLink to="/platforms" className={link}><NavIcon name="platforms" />Platforms</NavLink>
@@ -87,9 +82,11 @@ function Sidebar() {
       <NavLink to="/workflows" className={link}><NavIcon name="workflows" />Workflows</NavLink>
       <NavLink to="/attributes" className={link}><NavIcon name="attributes" />Attributes &amp; Tools</NavLink>
       <NavLink to="/settings" className={link}><NavIcon name="settings" />Settings</NavLink>
-      <div className="nav-section">Account</div>
+      <div className="nav-section">Organization</div>
       <NavLink to="/organizations" className={link}><NavIcon name="organizations" />Organizations</NavLink>
       {POST_MVP && later(<PostAccountNav icon={(n) => <NavIcon name={n} />} link={link} />)}
+      <NavLink to="/export" className={link}><NavIcon name="export" />Data export</NavLink>
+      {!POST_MVP && <div className="nav-later">Coming later: Dashboard, Flow Pulse</div>}
     </nav>
   );
 }
@@ -99,8 +96,8 @@ function BootstrapShell() {
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
-        <div className="brand">Flowark <small>MVP</small></div>
-        <div className="nav-section">Account</div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">F</span>Flowark <small>MVP</small></div>
+        <div className="nav-section">Organization</div>
         <span className="nav-link active"><NavIcon name="organizations" />Organizations</span>
       </nav>
       <main className="main">
@@ -124,7 +121,7 @@ function AppBody() {
       <div className="shell">
         <Sidebar />
         <main className="main">
-          {MOCK && (POST_MVP ? later(<PostRibbon />) : <div className="mock-ribbon">Mock of the Flowark app · demo data in your browser · changes are not saved</div>)}
+          {MOCK && (POST_MVP ? later(<PostRibbon />) : <div className="mock-ribbon">Mock of the Flowark app. Demo data in your browser; changes are not saved.</div>)}
           <Routes>
             <Route path="/" element={<Navigate to="/investigate" replace />} />
             <Route path="/investigate" element={<InvestigatePage />} />
@@ -139,6 +136,7 @@ function AppBody() {
             {POST_MVP && <Route path="/access" element={later(<AccessPage />)} />}
             {POST_MVP && <Route path="/audit" element={later(<AuditPage />)} />}
             {POST_MVP && <Route path="/login" element={later(<LoginPreview />)} />}
+            <Route path="/export" element={<ExportPage />} />
             <Route path="/products/new" element={<NewProductPage />} />
             <Route path="*" element={<Navigate to="/investigate" replace />} />
           </Routes>

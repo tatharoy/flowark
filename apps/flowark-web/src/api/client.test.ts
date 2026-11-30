@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api, buildQuery } from './client';
 import { mockApi } from '../test/helpers';
 
@@ -48,5 +48,36 @@ describe('api client', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any).fetch = fn;
     await expect(api.get('/x')).rejects.toMatchObject({ status: 502, message: 'Request failed (502)' });
+  });
+});
+
+describe('api client failure logging', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shouldLogAFailedCallWithItsStatusReasonAndRequestIdAndKeepTheIdOnTheError', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'An unexpected error occurred' }),
+      { status: 500, headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'a1b2c3d4' } })));
+    const error = (await api.get('/products').catch((e: unknown) => e)) as ApiError;
+    expect(error.status).toBe(500);
+    expect(error.requestId).toBe('a1b2c3d4');
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0][0])).toContain('GET /products -> 500: An unexpected error occurred (request a1b2c3d4)');
+  });
+
+  it('shouldReportAMissingAnswerAsNoResponseAndLogIt', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const error = (await api.get('/products').catch((e: unknown) => e)) as ApiError;
+    expect(error.status).toBe(0);
+    expect(error.message).toContain('The API did not answer');
+    expect(String(log.mock.calls[0][0])).toContain('no response');
+  });
+
+  it('shouldNotLogSuccessfulCalls', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockApi([['GET', /\/ok$/, { fine: true }]]);
+    await api.get('/ok');
+    expect(log).not.toHaveBeenCalled();
   });
 });

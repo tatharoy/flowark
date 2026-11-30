@@ -54,6 +54,8 @@ The MVP operates in Links-Only mode: given any combination of an identifier (cor
 
 **7. Attributes & Tools** *(designed, PR-17)* The fields each tool needs to find a system's logs, services and traces, stored on the tool, environment, platform, product, system or workflow they belong to; learned from pasted log samples; with the final link for every tool shown per system.
 
+**8. Data Export** *(designed, PR-18)* Export everything in Flowark's database as a SQL script for PostgreSQL, MySQL (and variants) or Oracle, to move it once from the in-memory database (or a demo container) into a production database. Flowark warns when it runs on a database that is not persistent.
+
 ## Post-MVP Planned Features
 
 The following features are planned for future releases. Nothing below is part of the MVP. They are organized by development phase.
@@ -132,7 +134,7 @@ The wireframe file is attached to this project as `flowark-mvp-wireframes.html`.
 > `decisions.md` and `docs/design/`.
 
 
-Each requirement is a business-level specification of a capability Flowark must deliver in the MVP. Requirements are numbered PR-01 through PR-16.
+Each requirement is a business-level specification of a capability Flowark must deliver in the MVP. Requirements are numbered PR-01 through PR-18.
 
 ---
 
@@ -419,6 +421,46 @@ Each requirement is a business-level specification of a capability Flowark must 
 **Success Criteria:** Suggestions are deterministic and explained (no AI in the MVP, nothing sent to a tool). Without a system only what is common to every system is shown. Only the product's tools with an address in the environment are shown. A tool used for logs and APM is configured as two tool entries; attributes bind to an entry. The same links appear in Investigate.
 
 **Failure Criteria:** A field is saved on the wrong object without the user seeing it. A link is built for a tool without an address in that environment. Changing a vendor's link format changes existing links without the user choosing a new dialect version.
+
+### PR-18: Data Export for Persistence *(designed, not yet built)*
+
+**Description:** A user can export **everything in Flowark's own database** as a SQL script for a chosen target database, so that work done in a database meant for trying Flowark (the default in-memory H2, H2 file or SQLite, as in a demo container or on a laptop) can be moved once into a production-grade relational database (PostgreSQL, MySQL and its variants, Oracle) without entering it again. H2 and SQLite are only for trying Flowark, so they are never a target. This is a one-time move of the whole database, not a per-product feature: the product definition JSON (`/configuration`) already covers one product and is applied through the API. The Data export page also tells the user when the database Flowark runs on is meant for trying only; nothing is shown on other screens, such as Investigate.
+
+**Input:** Only two choices.
+- Target database: **PostgreSQL** (14 or later, including managed services such as Amazon RDS, Azure Database and Cloud SQL), **MySQL and its variants** (MySQL 8, MariaDB 10.6 or later, Amazon Aurora MySQL, Percona Server) or **Oracle** (19c or later, including Autonomous Database). No other targets. The statements follow the target's syntax: quoting, booleans, timestamps, how long text is written, how id counters are reset.
+- Content: **data only** (default; the target already has Flowark's tables because Flowark was started on it once) or **schema and data** (the script also creates the tables and records Flowark's migration history, so a completely empty target works and Flowark does not migrate it again).
+
+There is nothing else to configure. The script always contains every row of the database with its original id, runs in one transaction, and resets the id counters afterwards. It never contains a secret.
+
+**Output:**
+- A UTF-8 `.sql` file with a header (Flowark version, schema version, time, source and target database, row count) and, as its last line, the SHA-256 checksum of everything above it. Statements are ordered parents before children and keep the original ids, so foreign keys hold. Text is escaped for the target dialect.
+- A preview of the script, and the number of rows per table, so the user can compare them with the target after loading.
+- Step-by-step loading instructions for the chosen target (command line and Docker).
+- On the Data export page, a warning when the current database is H2 or SQLite ("your data is lost when Flowark stops" for in-memory H2), and the current database type, its location and what it holds. No notice on other screens.
+
+**Flow:** User opens Data export (Account section) → sees where the data is now and what it holds → chooses the target database and the content → previews the script and the row counts → downloads or copies the script → follows the loading steps (start the target database; with *data only*, start Flowark on it once so it creates the tables; run the script; restart Flowark) → opens Data export again and sees the same row counts on the new database.
+
+**Success Criteria:**
+- The script loads into an empty target database in one transaction: all of it, or nothing, with no foreign key or unique violation.
+- After loading, Flowark on the target database shows the same organizations, products, systems, workflows and attributes, and exporting from the target gives the same row counts as the source.
+- A Flowark that runs on the new database runs in UTC (containers do): Flowark stores UTC times, and the export writes the UTC time Flowark shows.
+- Export is read-only: it never changes the source database, and **Flowark never connects to the target database**. The script is the only output, loaded by the user with their own tools and credentials.
+- Large databases are streamed, not built in memory; the file is complete or the download fails.
+- The script never contains a secret. Secrets are kept in the company's vault, not in the database, so there is nothing to export or to decrypt on the new database.
+- Statements for each target dialect are checked by tests that load the script into a real database of that kind (PostgreSQL, MySQL, MariaDB, Oracle) and compare the content.
+- On MySQL and Oracle, resetting id counters is DDL and cannot be part of the transaction: it runs after the commit, and is the only step outside it.
+
+**Failure Criteria:** A row is missing or changed after loading. Ids change, so references break. Id counters are not reset, so the first new record collides with an existing id. A long JSON value is cut at a database's limit (Oracle literals). A secret is in the export. The export changes the source. The script is for another dialect than the one chosen.
+
+**Prerequisite:** A script is only useful if Flowark can run on the target. Today Flowark supports H2, SQLite and PostgreSQL. MySQL (with MariaDB and Aurora) and Oracle support is therefore part of this requirement: a database profile, the Flyway migrations for each (kept in step with the existing ones), and the export dialect.
+
+**Decided:**
+- Script only: Flowark never writes into another database or holds its password (this keeps Flowark read-only toward everything but its own storage). No "copy straight into a database" option.
+- Whole database only: no export per product, no choosing organizations or products, no leaving out the demo data. The feature is a one-time move, so it has few options.
+- Secrets are never stored in Flowark's database (they come from the company vault), so the export has no secrets and no secret key to carry over. The one legacy column, `product_settings.ai_api_key_encrypted`, is written as empty.
+- Targets are PostgreSQL, MySQL and variants, and Oracle only. SQLite and H2 are for trying Flowark, so moving to them makes no sense.
+- The in-memory warning is on the Data export page only, not on Investigate or other screens.
+- "Schema and data" includes Flyway's history table, so Flowark recognises a database made from the script.
 
 ---
 

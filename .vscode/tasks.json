@@ -1,0 +1,33 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // VS Code's Java launcher does not run Gradle, it only uses whatever is already in each module's build/ folder.
+            // On a fresh clone that means missing classes (NoClassDefFoundError com.flowark.linking.DialectRegistry)
+            // and missing resources (schema/product-definition-v1.schema.json, copied from docs/schema into the model).
+            // This builds classes + resources of every module the API needs, like ./gradlew bootRun does.
+            "label": "gradle: build modules for launch",
+            "type": "shell",
+            "command": "${workspaceFolder}/gradlew",
+            "windows": {
+                "command": "${workspaceFolder}\\gradlew.bat"
+            },
+            "args": [
+                ":apps:flowark-model:classes",
+                ":apps:flowark-linking:classes",
+                ":apps:flowark-dialects:classes",
+                ":apps:flowark-api-service:classes",
+                "--console=plain"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared",
+                "clear": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}

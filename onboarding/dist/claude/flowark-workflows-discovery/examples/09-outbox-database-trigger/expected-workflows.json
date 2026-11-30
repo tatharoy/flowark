@@ -1,0 +1,48 @@
+[
+  {
+    "name": "Relay Order Events",
+    "description": "Publishes new order events from the outbox table to Kafka.",
+    "tags": [
+      "orders",
+      "complex",
+      "database_trigger"
+    ],
+    "entryPoint": {
+      "system": "order-outbox-relay",
+      "type": "database_trigger",
+      "endpoint": "sales.outbox_events"
+    },
+    "systems": [
+      "order-outbox-relay",
+      "PostgreSQL orders-db",
+      "Kafka ord-msk"
+    ],
+    "connections": [
+      {
+        "from": "order-outbox-relay",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "sales.outbox_events"
+      },
+      {
+        "from": "order-outbox-relay",
+        "to": "Kafka ord-msk",
+        "protocol": "kafka",
+        "mode": "async",
+        "label": "orders.events"
+      },
+      {
+        "from": "order-outbox-relay",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "sales.outbox_events"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "entryId": "order-outbox-relay database_trigger sales.outbox_events"
+    }
+  }
+]

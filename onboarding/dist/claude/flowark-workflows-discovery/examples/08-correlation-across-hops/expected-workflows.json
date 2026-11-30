@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Pay Order",
+    "description": "Charges the customer's card for an order.",
+    "tags": [
+      "payments",
+      "complex",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "order-api",
+      "type": "http",
+      "method": "POST",
+      "endpoint": "/orders/{orderId}/pay"
+    },
+    "systems": [
+      "order-api",
+      "payment-api",
+      "PostgreSQL pay-db",
+      "Stripe API"
+    ],
+    "connections": [
+      {
+        "from": "order-api",
+        "to": "payment-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "POST /payments",
+        "request": {
+          "identifierField": "paymentRef",
+          "fields": [
+            "amount",
+            "currency"
+          ]
+        },
+        "response": {
+          "successCodes": [
+            201
+          ],
+          "errorCodes": [
+            402,
+            500
+          ],
+          "responseFields": [
+            "status"
+          ]
+        },
+        "correlationMapping": {
+          "upstreamField": "orderId",
+          "downstreamField": "paymentRef"
+        }
+      },
+      {
+        "from": "payment-api",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "payments",
+        "request": {
+          "identifierField": "payment_ref"
+        }
+      },
+      {
+        "from": "payment-api",
+        "to": "Stripe API",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "POST /v1/payment_intents",
+        "correlationMapping": {
+          "upstreamField": "paymentRef",
+          "downstreamField": "metadata.order_id"
+        }
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "entryId": "order-api http POST /orders/{orderId}/pay"
+    }
+  }
+]

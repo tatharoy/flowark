@@ -1,0 +1,57 @@
+[
+  {
+    "name": "Nightly Settlement",
+    "description": "Settles the day's unsettled payments, files the report in S3 and sends it to the bank.",
+    "tags": [
+      "payments",
+      "complex",
+      "schedule"
+    ],
+    "entryPoint": {
+      "system": "settlement-job",
+      "type": "schedule",
+      "endpoint": "0 2 * * *"
+    },
+    "systems": [
+      "settlement-job",
+      "PostgreSQL pay-db",
+      "S3 pay (eu-west-1)",
+      "Bank SFTP"
+    ],
+    "connections": [
+      {
+        "from": "settlement-job",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "payments"
+      },
+      {
+        "from": "settlement-job",
+        "to": "S3 pay (eu-west-1)",
+        "protocol": "object_storage_write",
+        "mode": "sync",
+        "label": "pay-reports/settlement/"
+      },
+      {
+        "from": "settlement-job",
+        "to": "Bank SFTP",
+        "protocol": "file_write",
+        "mode": "sync",
+        "label": "/outbound/settlement/{date}.csv"
+      },
+      {
+        "from": "settlement-job",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "payments"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/payments-team",
+      "scheduler": "Kubernetes CronJob",
+      "entryId": "settlement-job schedule 0 2 * * *"
+    }
+  }
+]

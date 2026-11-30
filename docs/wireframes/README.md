@@ -11,6 +11,7 @@
 | `flowark-post-pulse.html` | Flow Pulse: messages flowing per workflow, what the dashboards say, coverage suggestions. | same |
 | `flowark-post-settings.html` | Settings with Flow Pulse, Connectors, PII masking, AI model, Deployment. | same |
 | `flowark-post-enterprise.html` | Sign-in and its screens, groups to roles, restricted systems, audit log. | same |
+| `flowark-export-database.html` | **Data export** design (PR-18): the export page, the script preview, loading steps and the page after loading. Design only, not built yet. | `python docs/wireframes/src/build-mocks.py` |
 
 The design pages are built from the web app's own stylesheet and icon set, and the app mock is the app itself, so
 everything here looks and behaves like the application. Sources of the design pages are in `src/`.

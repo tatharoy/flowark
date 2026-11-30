@@ -1,0 +1,41 @@
+[
+  {
+    "name": "Notify On Upload",
+    "description": "Sends a notification when a file lands in the uploads bucket.",
+    "tags": [
+      "notifications",
+      "complex",
+      "event"
+    ],
+    "entryPoint": {
+      "system": "ntf-notifier",
+      "type": "event",
+      "endpoint": "s3:ObjectCreated ntf-uploads"
+    },
+    "systems": [
+      "ntf-notifier",
+      "DynamoDB ntf (eu-west-1)",
+      "SNS ntf (eu-west-1)"
+    ],
+    "connections": [
+      {
+        "from": "ntf-notifier",
+        "to": "DynamoDB ntf (eu-west-1)",
+        "protocol": "database_read",
+        "mode": "sync",
+        "label": "ntf-preferences"
+      },
+      {
+        "from": "ntf-notifier",
+        "to": "SNS ntf (eu-west-1)",
+        "protocol": "sns",
+        "mode": "async",
+        "label": "ntf-sent"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/notifications-team",
+      "entryId": "ntf-notifier event s3:ObjectCreated ntf-uploads"
+    }
+  }
+]

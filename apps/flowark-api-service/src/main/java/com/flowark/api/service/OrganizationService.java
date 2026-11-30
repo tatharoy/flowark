@@ -14,11 +14,13 @@ import com.flowark.api.web.mapper.DtoMapper;
 import com.flowark.model.organization.OrganizationDto;
 import com.flowark.model.organization.OrganizationRequest;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Organizations: the owners of the environments and tools that their products share. */
+@Slf4j
 @Service
 @Transactional
 public class OrganizationService {
@@ -76,11 +78,14 @@ public class OrganizationService {
     /** Refused while the organization has products, environments or tools; remove them first. */
     public void delete(Long id) {
         Organization organization = require(id);
-        if (products.countByOrganizationId(id) > 0) {
+        long productCount = products.countByOrganizationId(id);
+        if (productCount > 0) {
+            log.debug("organization {} cannot be deleted: {} product(s) remain", id, productCount);
             throw new ConflictException("Organization '" + organization.getName() + "' still has products; delete or "
                     + "remove them first");
         }
         if (!environments.listInOrganization(id).isEmpty() || !tools.listInOrganization(id).isEmpty()) {
+            log.debug("organization {} cannot be deleted: environments or tools remain", id);
             throw new ConflictException("Organization '" + organization.getName() + "' still has environments or "
                     + "tools; delete them first");
         }
@@ -106,7 +111,9 @@ public class OrganizationService {
         }
         Organization created = new Organization();
         created.setName(OrganizationDataMigration.DEFAULT_ORGANIZATION);
-        return organizations.save(created);
+        Organization saved = organizations.save(created);
+        log.info("no organization existed: created '{}' (id {}) for the new product", saved.getName(), saved.getId());
+        return saved;
     }
 
     private OrganizationDto toDto(Organization o) {

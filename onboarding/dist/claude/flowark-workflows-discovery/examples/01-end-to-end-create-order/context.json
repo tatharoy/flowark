@@ -1,0 +1,37 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "shop-web",
+      "type": "application"
+    },
+    {
+      "name": "order-gateway",
+      "type": "gateway"
+    },
+    {
+      "name": "order-api",
+      "type": "application"
+    },
+    {
+      "name": "shipping-worker",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL orders-db",
+      "type": "database"
+    },
+    {
+      "name": "Kafka ord-msk",
+      "type": "messaging"
+    },
+    {
+      "name": "Customer API (Customer 360)",
+      "type": "application",
+      "boundary": "external"
+    }
+  ]
+}

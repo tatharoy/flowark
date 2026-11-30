@@ -1,0 +1,100 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Current File",
+            "request": "launch",
+            "mainClass": "${file}"
+        },
+        {
+            "type": "java",
+            "request": "launch",
+            "mainClass": "com.flowark.api.FlowarkApiApplication",
+            "projectName": "flowark-api-service",
+            "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "${workspaceFolder}/apps/flowark-api-service/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main",
+                "$Auto"
+            ],
+            "name": "Flowark API (H2 in memory)"
+        },
+        {
+            "type": "java",
+            "request": "launch",
+            "mainClass": "com.flowark.api.FlowarkApiApplication",
+            "projectName": "flowark-api-service",
+            "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "${workspaceFolder}/apps/flowark-api-service/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main",
+                "$Auto"
+            ],
+            "name": "Flowark API (SQLite)",
+            "args": "--spring.profiles.active=sqlite"
+        },
+        {
+            "type": "java",
+            "request": "launch",
+            "mainClass": "com.flowark.api.FlowarkApiApplication",
+            "projectName": "flowark-api-service",
+            "preLaunchTask": "gradle: build modules for launch",
+            "classPaths": [
+                "${workspaceFolder}/apps/flowark-api-service/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-model/build/resources/main",
+                "${workspaceFolder}/apps/flowark-linking/build/classes/java/main",
+                "${workspaceFolder}/apps/flowark-linking/build/resources/main",
+                "${workspaceFolder}/apps/flowark-dialects/build/resources/main",
+                "${workspaceFolder}/apps/flowark-api-service/build/resources/main",
+                "$Auto"
+            ],
+            "name": "Flowark API (H2 file)",
+            "args": "--spring.profiles.active=h2-file"
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Flowark web (Vite dev)",
+            "cwd": "${workspaceFolder}/apps/flowark-web",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": [
+                "run",
+                "dev"
+            ],
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Flowark web tests (Vitest)",
+            "cwd": "${workspaceFolder}/apps/flowark-web",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": [
+                "test"
+            ],
+            "console": "integratedTerminal"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Flowark (API + web)",
+            "configurations": [
+                "Flowark API (H2 in memory)",
+                "Flowark web (Vite dev)"
+            ],
+            "stopAll": true
+        }
+    ]
+}

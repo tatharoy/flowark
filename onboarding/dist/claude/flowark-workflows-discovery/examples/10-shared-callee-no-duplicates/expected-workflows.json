@@ -1,0 +1,89 @@
+[
+  {
+    "name": "Create Order",
+    "description": "Creates an order and takes the payment.",
+    "tags": [
+      "orders",
+      "complex",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "abc-order-api",
+      "type": "http",
+      "method": "POST",
+      "endpoint": "/orders"
+    },
+    "systems": [
+      "abc-order-api",
+      "def-payment-api",
+      "PostgreSQL pay-db"
+    ],
+    "connections": [
+      {
+        "from": "abc-order-api",
+        "to": "def-payment-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "POST /payments"
+      },
+      {
+        "from": "def-payment-api",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "payments"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "entryId": "abc-order-api http POST /orders"
+    }
+  },
+  {
+    "name": "Create Refund",
+    "description": "Records a refund and pays the money back.",
+    "tags": [
+      "refunds",
+      "complex",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "xyz-refund-api",
+      "type": "http",
+      "method": "POST",
+      "endpoint": "/refunds"
+    },
+    "systems": [
+      "xyz-refund-api",
+      "PostgreSQL pay-db",
+      "def-payment-api"
+    ],
+    "connections": [
+      {
+        "from": "xyz-refund-api",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "refunds"
+      },
+      {
+        "from": "xyz-refund-api",
+        "to": "def-payment-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "POST /payments"
+      },
+      {
+        "from": "def-payment-api",
+        "to": "PostgreSQL pay-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "payments"
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/refunds-team",
+      "entryId": "xyz-refund-api http POST /refunds"
+    }
+  }
+]

@@ -12,6 +12,7 @@ import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.repository.WorkflowRepository;
 import com.flowark.api.importing.ImportRow;
 import com.flowark.api.importing.TabularReader;
+import com.flowark.api.support.LogText;
 import com.flowark.api.support.TextSanitizer;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ConflictException;
@@ -39,12 +40,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @Transactional
 public class SystemService {
@@ -207,6 +210,9 @@ public class SystemService {
     public ImportValidationSummary validateImport(Long productId, String filename, byte[] content) {
         products.require(productId);
         ImportPlan plan = plan(productId, reader.read(filename, content));
+        log.debug("system import check of file {} for product {}: {} rows, {} valid, {} duplicates, {} errors",
+                LogText.safe(filename), productId, plan.total(), plan.valid(), plan.duplicates().size(),
+                plan.errors().size());
         return new ImportValidationSummary(plan.total(), plan.valid(), plan.duplicates().size(), plan.errors(),
                 plan.duplicates());
     }
@@ -241,6 +247,9 @@ public class SystemService {
                 imported++;
             }
         }
+        log.debug("system import of file {} for product {} (policy {}): {} rows read, {} imported, {} updated, "
+                + "{} skipped, {} rows with errors", LogText.safe(filename), productId, policy, plan.total(), imported,
+                updated, skipped, plan.errors().size());
         return new ImportResult(imported, updated, skipped, plan.errors());
     }
 

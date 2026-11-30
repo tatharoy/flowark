@@ -27,6 +27,14 @@ class UrlEncodingAndDialectTest {
     }
 
     @Test
+    void shouldEscapeForAJsonStringThenPercentEncode() {
+        assertThat(UrlEncoding.JSON.encode("a \"b\" \\ c")).isEqualTo("a%20%5C%22b%5C%22%20%5C%5C%20c");
+        assertThat(UrlEncoding.JSON.encode("x\ny\tz")).isEqualTo("x%5Cny%5Ctz");
+        assertThat(UrlEncoding.JSON.encode("\u0001")).isEqualTo("%5Cu0001");
+        assertThat(UrlEncoding.parse("json")).isEqualTo(UrlEncoding.JSON);
+    }
+
+    @Test
     void shouldFormatTimes() {
         Instant t = Instant.parse("2026-11-09T10:00:00.789Z");
         assertThat(TimeStyle.EPOCH_SECONDS.format(t)).isEqualTo("1794218400");

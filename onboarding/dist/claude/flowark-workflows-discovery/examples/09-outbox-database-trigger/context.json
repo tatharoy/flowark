@@ -1,0 +1,20 @@
+{
+  "environments": [
+    "dev",
+    "prod"
+  ],
+  "systems": [
+    {
+      "name": "order-outbox-relay",
+      "type": "application"
+    },
+    {
+      "name": "PostgreSQL orders-db",
+      "type": "database"
+    },
+    {
+      "name": "Kafka ord-msk",
+      "type": "messaging"
+    }
+  ]
+}

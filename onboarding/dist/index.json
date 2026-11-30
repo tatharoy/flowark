@@ -1,0 +1,22 @@
+[
+  {
+    "name": "systems-discovery",
+    "title": "Flowark systems discovery",
+    "description": "Discover a product's systems (applications, databases, messaging, storage, external APIs) and their platforms from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark.",
+    "order": 1,
+    "runAfter": null,
+    "copilotFileName": "systems-discovery.prompt.md",
+    "skillFileName": "flowark-systems-discovery.zip",
+    "copilotBytes": 107315
+  },
+  {
+    "name": "workflows-discovery",
+    "title": "Flowark workflows discovery",
+    "description": "Discover a product's workflows (every entry point followed end to end through the calls that leave a system) from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark.",
+    "order": 2,
+    "runAfter": "systems-discovery",
+    "copilotFileName": "workflows-discovery.prompt.md",
+    "skillFileName": "flowark-workflows-discovery.zip",
+    "copilotBytes": 58617
+  }
+]

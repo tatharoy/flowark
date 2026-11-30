@@ -107,7 +107,10 @@ public class OpenApiConfig {
                                 + "definition document."),
                         tag("Onboarding", "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a "
                                 + "product's systems, platforms and workflows from its repositories and write the "
-                                + "JSON to upload.")));
+                                + "JSON to upload."),
+                        tag("Export", "Everything in Flowark's database as a SQL script for PostgreSQL, MySQL (and variants) "
+                                + "or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) "
+                                + "into a production database once. Read-only: Flowark never connects to the target.")));
     }
 
     private static Tag tag(String name, String description) {

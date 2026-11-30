@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${FLOWARK_PG_HOST:localhost}:${FLOWARK_PG_PORT:5432}/${FLOWARK_PG_DB:flowark}
+    username: ${FLOWARK_PG_USER:flowark}
+    password: ${FLOWARK_PG_PASSWORD:flowark}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    locations: classpath:db/migration/postgresql
+
+flowark:
+  # A persisted, production-style database starts empty; load real data instead of the in-memory demo.
+  seed:
+    enabled: false

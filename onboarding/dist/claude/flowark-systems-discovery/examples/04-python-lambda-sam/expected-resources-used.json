@@ -1,0 +1,6 @@
+[
+  { "application": "ntf-notifier", "resource": "SQS ntf (eu-west-1)", "detail": "queue", "name": "ntf-requests-{env}", "access": "consume", "evidence": "ntf-notifier:template.yaml#NotifierFunction.Events.Requests" },
+  { "application": "ntf-notifier", "resource": "SNS ntf (eu-west-1)", "detail": "topic", "name": "ntf-sent-{env}", "access": "produce", "evidence": "ntf-notifier:app.py#sns.publish" },
+  { "application": "ntf-notifier", "resource": "DynamoDB ntf (eu-west-1)", "detail": "table", "name": "ntf-preferences-{env}", "access": "read", "evidence": "ntf-notifier:app.py#get_item" },
+  { "application": "ntf-notifier", "resource": "S3 ntf (eu-west-1)", "detail": "bucket", "name": "ntf-templates-{env}", "access": "read", "evidence": "ntf-notifier:app.py#get_object" }
+]

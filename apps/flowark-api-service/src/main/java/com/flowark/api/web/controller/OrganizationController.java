@@ -6,6 +6,7 @@ import com.flowark.api.service.EnvironmentService;
 import com.flowark.api.service.OrganizationService;
 import com.flowark.api.service.PlatformService;
 import com.flowark.api.service.ToolService;
+import com.flowark.api.support.LogText;
 import com.flowark.model.environment.EnvironmentDto;
 import com.flowark.model.environment.EnvironmentRequest;
 import com.flowark.model.organization.OrganizationDto;
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Organizations and the environments and tools they own. */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/organizations")
 public class OrganizationController {
@@ -61,7 +64,10 @@ public class OrganizationController {
             description = "Returns every organization ordered by name, with how many products, environments and "
                     + "tools each has. Not paged.\n\nExample: `GET /api/v1/organizations`")
     public List<OrganizationDto> list() {
-        return organizations.list();
+        log.info("list organizations");
+        List<OrganizationDto> result = organizations.list();
+        log.debug("listed {} organizations", result.size());
+        return result;
     }
 
     @GetMapping("/{organizationId}")
@@ -70,7 +76,10 @@ public class OrganizationController {
             description = "Returns one organization with its product, environment and tool counts.")
     @Errors(404)
     public OrganizationDto get(@PathVariable Long organizationId) {
-        return organizations.get(organizationId);
+        log.info("get organization {}", organizationId);
+        OrganizationDto result = organizations.get(organizationId);
+        log.debug("organization {} is {}", organizationId, LogText.safe(result.name()));
+        return result;
     }
 
     @PostMapping
@@ -85,7 +94,10 @@ public class OrganizationController {
                     examples = @ExampleObject(name = "Organization", value = ApiExamples.ORGANIZATION))))
     @Errors({400, 409})
     public OrganizationDto create(@Valid @RequestBody OrganizationRequest request) {
-        return organizations.create(request);
+        log.info("create organization {}", LogText.safe(request.name()));
+        OrganizationDto created = organizations.create(request);
+        log.info("organization {} (id {}) created", LogText.safe(created.name()), created.id());
+        return created;
     }
 
     @PutMapping("/{organizationId}")
@@ -95,7 +107,10 @@ public class OrganizationController {
                     + "object.")
     @Errors({400, 404, 409})
     public OrganizationDto update(@PathVariable Long organizationId, @Valid @RequestBody OrganizationRequest request) {
-        return organizations.update(organizationId, request);
+        log.info("update organization {} to name {}", organizationId, LogText.safe(request.name()));
+        OrganizationDto updated = organizations.update(organizationId, request);
+        log.info("organization {} (id {}) updated", LogText.safe(updated.name()), updated.id());
+        return updated;
     }
 
     @DeleteMapping("/{organizationId}")
@@ -106,7 +121,9 @@ public class OrganizationController {
                     + "environments or tools.")
     @Errors({404, 409})
     public void delete(@PathVariable Long organizationId) {
+        log.info("delete organization {}", organizationId);
         organizations.delete(organizationId);
+        log.info("organization {} deleted", organizationId);
     }
 
     // ---- environments -------------------------------------------------------------------------------------------
@@ -118,7 +135,10 @@ public class OrganizationController {
                     + "products that use each one (`productIds`). Not paged.")
     @Errors(404)
     public List<EnvironmentDto> listEnvironments(@PathVariable Long organizationId) {
-        return environments.listInOrganization(organizationId);
+        log.info("list environments of organization {}", organizationId);
+        List<EnvironmentDto> result = environments.listInOrganization(organizationId);
+        log.debug("listed {} environments of organization {}", result.size(), organizationId);
+        return result;
     }
 
     @GetMapping(ENVIRONMENTS + "/{id}")
@@ -127,7 +147,10 @@ public class OrganizationController {
             description = "Returns one environment of the organization and the products that use it.")
     @Errors(404)
     public EnvironmentDto getEnvironment(@PathVariable Long organizationId, @PathVariable Long id) {
-        return environments.getInOrganization(organizationId, id);
+        log.info("get environment {} of organization {}", id, organizationId);
+        EnvironmentDto result = environments.getInOrganization(organizationId, id);
+        log.debug("environment {} of organization {} is {}", id, organizationId, LogText.safe(result.name()));
+        return result;
     }
 
     @PostMapping(ENVIRONMENTS)
@@ -144,7 +167,11 @@ public class OrganizationController {
     @Errors({400, 404, 409})
     public EnvironmentDto createEnvironment(@PathVariable Long organizationId,
                                             @Valid @RequestBody EnvironmentRequest request) {
-        return environments.createInOrganization(organizationId, request);
+        log.info("create environment {} for organization {}", LogText.safe(request.name()), organizationId);
+        EnvironmentDto created = environments.createInOrganization(organizationId, request);
+        log.info("environment {} (id {}) created for organization {}",
+                LogText.safe(created.name()), created.id(), organizationId);
+        return created;
     }
 
     @PutMapping(ENVIRONMENTS + "/{id}")
@@ -154,7 +181,11 @@ public class OrganizationController {
     @Errors({400, 404, 409})
     public EnvironmentDto updateEnvironment(@PathVariable Long organizationId, @PathVariable Long id,
                                             @Valid @RequestBody EnvironmentRequest request) {
-        return environments.updateInOrganization(organizationId, id, request);
+        log.info("update environment {} of organization {}", id, organizationId);
+        EnvironmentDto updated = environments.updateInOrganization(organizationId, id, request);
+        log.info("environment {} (id {}) updated for organization {}",
+                LogText.safe(updated.name()), updated.id(), organizationId);
+        return updated;
     }
 
     @DeleteMapping(ENVIRONMENTS + "/{id}")
@@ -165,7 +196,9 @@ public class OrganizationController {
                     + "the products.")
     @Errors({404, 409})
     public void deleteEnvironment(@PathVariable Long organizationId, @PathVariable Long id) {
+        log.info("delete environment {} of organization {}", id, organizationId);
         environments.deleteInOrganization(organizationId, id);
+        log.info("environment {} deleted from organization {}", id, organizationId);
     }
 
     // ---- tools --------------------------------------------------------------------------------------------------
@@ -177,7 +210,10 @@ public class OrganizationController {
                     + "that use each one (`productIds`). Not paged.")
     @Errors(404)
     public List<ToolDto> listTools(@PathVariable Long organizationId) {
-        return tools.listInOrganization(organizationId);
+        log.info("list tools of organization {}", organizationId);
+        List<ToolDto> result = tools.listInOrganization(organizationId);
+        log.debug("listed {} tools of organization {}", result.size(), organizationId);
+        return result;
     }
 
     @GetMapping(TOOLS + "/{id}")
@@ -186,7 +222,10 @@ public class OrganizationController {
             description = "Returns one tool of the organization and the products that use it.")
     @Errors(404)
     public ToolDto getTool(@PathVariable Long organizationId, @PathVariable Long id) {
-        return tools.getInOrganization(organizationId, id);
+        log.info("get tool {} of organization {}", id, organizationId);
+        ToolDto result = tools.getInOrganization(organizationId, id);
+        log.debug("tool {} of organization {} is {}", id, organizationId, LogText.safe(result.name()));
+        return result;
     }
 
     @PostMapping(TOOLS)
@@ -201,7 +240,11 @@ public class OrganizationController {
                     examples = @ExampleObject(name = "Splunk", value = ApiExamples.TOOL_SPLUNK))))
     @Errors({400, 404, 409})
     public ToolDto createTool(@PathVariable Long organizationId, @Valid @RequestBody ToolRequest request) {
-        return tools.createInOrganization(organizationId, request);
+        log.info("create tool {} for organization {}", LogText.safe(request.name()), organizationId);
+        ToolDto created = tools.createInOrganization(organizationId, request);
+        log.info("tool {} (id {}) created for organization {}",
+                LogText.safe(created.name()), created.id(), organizationId);
+        return created;
     }
 
     @PutMapping(TOOLS + "/{id}")
@@ -212,7 +255,11 @@ public class OrganizationController {
     @Errors({400, 404, 409})
     public ToolDto updateTool(@PathVariable Long organizationId, @PathVariable Long id,
                               @Valid @RequestBody ToolRequest request) {
-        return tools.updateInOrganization(organizationId, id, request);
+        log.info("update tool {} of organization {}", id, organizationId);
+        ToolDto updated = tools.updateInOrganization(organizationId, id, request);
+        log.info("tool {} (id {}) updated for organization {}",
+                LogText.safe(updated.name()), updated.id(), organizationId);
+        return updated;
     }
 
     @DeleteMapping(TOOLS + "/{id}")
@@ -223,7 +270,9 @@ public class OrganizationController {
                     + "products.")
     @Errors({404, 409})
     public void deleteTool(@PathVariable Long organizationId, @PathVariable Long id) {
+        log.info("delete tool {} of organization {}", id, organizationId);
         tools.deleteInOrganization(organizationId, id);
+        log.info("tool {} deleted from organization {}", id, organizationId);
     }
 
     // ---- platforms ----------------------------------------------------------------------------------------------
@@ -236,7 +285,10 @@ public class OrganizationController {
                     + "Not paged.")
     @Errors(404)
     public List<PlatformDto> listPlatforms(@PathVariable Long organizationId) {
-        return platforms.listInOrganization(organizationId);
+        log.info("list platforms of organization {}", organizationId);
+        List<PlatformDto> result = platforms.listInOrganization(organizationId);
+        log.debug("listed {} platforms of organization {}", result.size(), organizationId);
+        return result;
     }
 
     @GetMapping(PLATFORMS + "/{id}")
@@ -245,7 +297,10 @@ public class OrganizationController {
             description = "Returns one shared platform of the organization and the products that use it.")
     @Errors(404)
     public PlatformDto getPlatform(@PathVariable Long organizationId, @PathVariable Long id) {
-        return platforms.getInOrganization(organizationId, id);
+        log.info("get platform {} of organization {}", id, organizationId);
+        PlatformDto result = platforms.getInOrganization(organizationId, id);
+        log.debug("platform {} of organization {} is {}", id, organizationId, LogText.safe(result.name()));
+        return result;
     }
 
     @PostMapping(PLATFORMS)
@@ -263,7 +318,11 @@ public class OrganizationController {
     @Errors({400, 404, 409})
     public PlatformDto createPlatform(@PathVariable Long organizationId,
                                       @Valid @RequestBody PlatformRequest request) {
-        return platforms.createInOrganization(organizationId, request);
+        log.info("create platform {} for organization {}", LogText.safe(request.name()), organizationId);
+        PlatformDto created = platforms.createInOrganization(organizationId, request);
+        log.info("platform {} (id {}) created for organization {}",
+                LogText.safe(created.name()), created.id(), organizationId);
+        return created;
     }
 
     @PutMapping(PLATFORMS + "/{id}")
@@ -273,7 +332,11 @@ public class OrganizationController {
     @Errors({400, 404, 409})
     public PlatformDto updatePlatform(@PathVariable Long organizationId, @PathVariable Long id,
                                       @Valid @RequestBody PlatformRequest request) {
-        return platforms.updateInOrganization(organizationId, id, request);
+        log.info("update platform {} of organization {}", id, organizationId);
+        PlatformDto updated = platforms.updateInOrganization(organizationId, id, request);
+        log.info("platform {} (id {}) updated for organization {}",
+                LogText.safe(updated.name()), updated.id(), organizationId);
+        return updated;
     }
 
     @DeleteMapping(PLATFORMS + "/{id}")
@@ -284,6 +347,8 @@ public class OrganizationController {
                     + "it; `details` names them.")
     @Errors({404, 409})
     public void deletePlatform(@PathVariable Long organizationId, @PathVariable Long id) {
+        log.info("delete platform {} of organization {}", id, organizationId);
         platforms.deleteInOrganization(organizationId, id);
+        log.info("platform {} deleted from organization {}", id, organizationId);
     }
 }

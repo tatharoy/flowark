@@ -14,9 +14,14 @@
     "build:mock-post": "tsc --noEmit && vite build --mode mock-post --outDir dist-mock-post --emptyOutDir && node scripts/inline-mock.mjs post",
     "record:mock": "node scripts/record-mock-data.mjs",
     "e2e": "playwright test",
-    "test:integration": "vitest run src/integration"
+    "test:integration": "vitest run src/integration",
+    "docs:capture": "playwright test -c playwright.docs.config.ts",
+    "docs:build": "python ../../docs/site-src/build.py --check"
   },
   "dependencies": {
+    "@fontsource/familjen-grotesk": "5.1.1",
+    "@fontsource/ibm-plex-sans": "5.1.1",
+    "@fontsource/jetbrains-mono": "5.1.2",
     "@tanstack/react-query": "5.62.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",

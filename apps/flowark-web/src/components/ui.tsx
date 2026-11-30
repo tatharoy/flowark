@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const PATHS: Record<string, string> = {
   edit: 'M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 7.5l3 3',
@@ -65,6 +65,65 @@ export function AddChoice({ onManual, onJson }: { onManual: () => void; onJson: 
       <span className="muted small">Add</span>
       <button className="primary" onClick={onManual}><Ico name="plus" /> Manual</button>
       <button onClick={onJson}><Ico name="code" /> Upload JSON</button>
+    </span>
+  );
+}
+
+export interface RowMenuItem {
+  label: string;
+  icon: string;
+  onClick: () => void;
+  danger?: boolean;
+  title?: string;
+}
+
+/** One "more actions" button per table row; the actions open in a small menu next to it. */
+export function RowMenu({ name, items }: { name: string; items: RowMenuItem[] }) {
+  const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => setAt(null);
+
+  useEffect(() => {
+    if (!at) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); button.current?.focus(); } };
+    const opened = Date.now();
+    // moving the table to bring the button into view is not a reason to close; a later scroll is
+    const onScroll = () => { if (Date.now() - opened > 250) close(); };
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [at]);
+
+  const toggle = () => {
+    if (at) { close(); return; }
+    const r = button.current!.getBoundingClientRect();
+    const right = window.innerWidth - r.right;
+    // not enough room below: open upward
+    setAt(r.bottom + 12 + items.length * 36 > window.innerHeight ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+  };
+
+  return (
+    <span className="row-menu">
+      <button ref={button} className="icon-btn" aria-label={`Actions for ${name}`} aria-haspopup="true" aria-expanded={at !== null} onClick={toggle}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+      </button>
+      {at && (
+        <>
+          <div className="menu-backdrop" onClick={close} />
+          <div className="menu" role="group" aria-label={`Actions for ${name}`} style={{ top: at.top, bottom: at.bottom, right: at.right }}>
+            {items.map((i) => (
+              <button key={i.label} className={i.danger ? 'danger' : undefined} title={i.title ?? `${i.label} ${name}`} onClick={() => { close(); i.onClick(); }}>
+                <Ico name={i.icon} />{i.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </span>
   );
 }

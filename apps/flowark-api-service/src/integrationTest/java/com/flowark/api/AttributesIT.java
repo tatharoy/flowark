@@ -88,6 +88,33 @@ class AttributesIT extends AbstractApiIT {
         JsonNode elastic = dialects.stream().filter(d -> "elastic".equals(d.get("vendor").asText())).findFirst().orElseThrow();
         assertThat(list(elastic.get("aliases"))).extracting(JsonNode::asText).contains("elk", "kibana");
         assertThat(dialects).extracting(d -> d.get("vendor").asText()).doesNotContain("generic");
+        // each vendor also carries a real example link, so the Tools screen can show what the built-in link looks like
+        JsonNode example = list(splunk.get("examples")).get(0);
+        assertThat(example.get("kind").asText()).isEqualTo("log_search");
+        assertThat(example.get("url").asText()).startsWith(example.get("address").asText());
+    }
+
+    @Test
+    void shouldListHowEachVendorCanBeHostedWithItsOwnExamples() throws Exception {
+        List<JsonNode> dialects = list(fetch("/api/v1/catalog/dialects"));
+        JsonNode dynatrace = dialects.stream().filter(d -> "dynatrace".equals(d.get("vendor").asText())).findFirst()
+                .orElseThrow();
+        // the vendor's own label, links and examples are those of the default hosting (SaaS)
+        assertThat(list(dynatrace.get("links"))).hasSize(4);
+        assertThat(list(dynatrace.get("examples")).get(0).get("url").asText()).contains("/ui/apps/");
+        List<JsonNode> hostings = list(dynatrace.get("hostings"));
+        assertThat(hostings).extracting(h -> h.get("label").asText())
+                .containsExactly("Dynatrace Managed (self-hosted)", "Dynatrace SaaS");
+        JsonNode managed = hostings.get(0);
+        assertThat(managed.get("kind").asText()).isEqualTo("self_hosted");
+        assertThat(managed.get("note").asText()).contains("not verified");
+        assertThat(list(managed.get("links"))).extracting(JsonNode::asText).containsExactly("log_search");
+        assertThat(list(managed.get("examples")).get(0).get("url").asText()).contains("/ui/log-monitoring");
+        assertThat(list(managed.get("addressPatterns"))).isNotEmpty();
+        assertThat(hostings.get(1).get("defaultHosting").asBoolean()).isTrue();
+        JsonNode jaeger = dialects.stream().filter(d -> "jaeger".equals(d.get("vendor").asText())).findFirst()
+                .orElseThrow();
+        assertThat(list(jaeger.get("hostings"))).isEmpty();
     }
 
     // ---------------------------------------------------------------------------------------------------- views

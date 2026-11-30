@@ -28,6 +28,13 @@ flowark/
 
 This repository is intentionally structured so each application can be built, tested, and deployed independently while still being managed from a single monorepo.
 
+## Documentation
+
+The product documentation is a static site in `docs/site`: open `docs/site/index.html` in a browser, or publish the
+folder (GitHub Pages works). It covers what Flowark is, personas, architecture, step-by-step setup with screenshots,
+Discover with AI, adding tool vendors, running locally, in the IDE, with Docker and on Kubernetes. Its source is
+`docs/site-src`; see "Maintaining these docs" in the site.
+
 ## Installation
 
 Flowark is two processes: the API (Spring Boot, default port 8080) and the web app (static files built with Vite).
@@ -54,7 +61,7 @@ database, so choose a database that survives restarts.
 | Where | How |
 |---|---|
 | **Local laptop** | The quick start above. Default profile is an in-memory H2 database with demo data; use `--spring.profiles.active=h2-file` or `sqlite` to keep data between runs. |
-| **Docker container** | Build the API jar (`./gradlew :apps:flowark-api-service:bootJar`) and run it in a `eclipse-temurin:21-jre` image with `-e SPRING_PROFILES_ACTIVE=sqlite -e FLOWARK_SQLITE_PATH=/data/flowark.db -v flowark-data:/data`. Serve `apps/flowark-web` (`npm run build`, then the `dist/` folder) from any static web server or reverse proxy that forwards `/api` to the API. |
+| **Docker** | `docker compose --profile sqlite up --build` builds both images and serves Flowark on `http://localhost:5173` (SQLite in the `flowark-data` volume, demo data on; `FLOWARK_SEED_ENABLED=false` for real use). `docker compose --profile postgres up --build` instead runs a persisted PostgreSQL database (no demo data). `docker compose -f docker-compose.persistent.yml up --build` runs the same PostgreSQL setup but with the demo data seeded once and kept across restarts, for ongoing local or shared development. The images are `apps/flowark-api-service/Dockerfile` (build context: the repository root) and `apps/flowark-web/Dockerfile` (nginx, proxies `/api`); every base image is overridable for an organization's own vulnerability-patched mirrors (see "Base images" in `CLAUDE.md`). |
 | **Virtual machine** | Run the jar as a service (systemd or Windows service) behind nginx or IIS: serve `dist/` and proxy `/api` to `localhost:8080`. Put the SQLite file on a backed-up disk. |
 | **Kubernetes (EKS / AKS / GKE)** | One Deployment for the API (one replica with SQLite on a persistent volume, or several once an external database is available) and one for the static web files, behind an ingress that routes `/api` to the API. Pass settings as environment variables or a ConfigMap. |
 

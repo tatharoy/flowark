@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, API, decoded, environmentId, get, investigate, open, option, systemId } from './helpers';
+import { DEMO, API, decoded, environmentId, get, investigate, open, option, rowAction, systemId } from './helpers';
 
 const unique = () => `e2e-${Date.now().toString(36)}`;
 
@@ -48,7 +48,7 @@ test.describe('Configure', () => {
     await open(page, '/systems');
     await page.getByPlaceholder('Search systems').fill(name).catch(() => undefined);
     const row = page.getByRole('row', { name: new RegExp(name) });
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await rowAction(row, 'Edit');
     await page.getByRole('checkbox', { name: 'Splunk does not apply', exact: true }).check();
     await page.getByRole('button', { name: 'Save and continue' }).click();
     await investigate(page, { role: 'None', system: name });
@@ -77,18 +77,23 @@ test.describe('Configure', () => {
     await expect(apm.locator('option', { hasText: 'APM and traces' })).toHaveCount(1);
     const linksOf = async () => (await get<Array<{ name: string; links: string[] }>>(request, `/products/${DEMO}/tools`)).find((t) => t.name === 'Datadog APM')!.links;
     const saveTools = async () => {
-      const button = page.getByRole('button', { name: 'Save', exact: true });
+      const button = page.getByRole('button', { name: 'Save tool', exact: true });
       await button.click();
       // the step saves its rows one after the other and ignores clicks meanwhile
       await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible();
-      await expect(button).toBeEnabled();
+      // the saved tool is read only again
+      await expect(button).toBeDisabled();
     };
+    // a saved tool is read only until Edit is pressed on its row
+    await expect(apm).toBeDisabled();
     try {
+      await page.getByRole('button', { name: 'Edit Datadog APM', exact: true }).click();
       await option(apm, 'Monitoring (APM) only');
       await saveTools();
       await expect.poll(linksOf).toEqual(['service', 'problems']);
     } finally {
       // put it back for the other tests
+      await page.getByRole('button', { name: 'Edit Datadog APM', exact: true }).click();
       await option(apm, 'APM and traces');
       await saveTools();
       await expect.poll(async () => new Set(await linksOf())).toEqual(new Set(['service', 'trace', 'problems']));

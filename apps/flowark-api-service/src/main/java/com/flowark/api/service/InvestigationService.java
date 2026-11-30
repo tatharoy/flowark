@@ -19,6 +19,7 @@ import com.flowark.api.service.ContextResolver.RegionChoice;
 import com.flowark.api.service.ContextResolver.Resolved;
 import com.flowark.api.service.ContextResolver.Scope;
 import com.flowark.api.support.JsonSupport;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.api.web.mapper.DtoMapper;
@@ -58,10 +59,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Links-only investigation: builds deep links and health tables, never queries the tools themselves. */
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class InvestigationService {
@@ -130,10 +133,16 @@ public class InvestigationService {
         Context ctx = new Context(product, env, id, from, to, request.region(), excluded(request.excludeFields()),
                 platformsById(productId), toolsById(productId), workflow, single != null,
                 Boolean.TRUE.equals(request.errorsOnly()), Boolean.TRUE.equals(request.showUndeployed()));
+        log.debug("investigation for product {} runs in mode {}: environment {}, workflow {}, system {}, {} system(s) in "
+                + "scope, window {} to {}", productId, mode, env.getId(), workflow == null ? null : workflow.getId(),
+                single == null ? null : single.getId(), scope.size(), from, to);
         InvestigationResult result = switch (mode) {
             case A, C -> perSystem(ctx, scope, mode);
             case B -> identifierOnly(ctx, productId);
         };
+        log.debug("investigation for product {} in mode {} built {} link(s), {} missing, {} health row(s)", productId,
+                mode, result.links().size() + (result.aggregatedLink() == null ? 0 : 1), result.missingLinks().size(),
+                result.healthRows() == null ? 0 : result.healthRows().size());
         meters.counter("flowark.investigations.generated", "mode", mode.name()).increment();
         meters.counter("flowark.investigations.links.total").increment(result.links().size()
                 + (result.aggregatedLink() == null ? 0 : 1));
@@ -434,15 +443,16 @@ public class InvestigationService {
             if (kinds.contains(LinkKind.LOG_SEARCH) && !entry.groups.isEmpty()) {
                 Built built = builder.build(BuildRequest.builder(LinkKind.LOG_SEARCH).vendor(entry.tool.getVendor())
                         .toolPattern(entry.tool.getSearchUrlTemplate()).address(entry.address).groups(entry.groups)
-                        .identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly()).window(ctx.from(), ctx.to())
-                        .region(ctx.requestedRegion()).environment(ctx.env().getName())
+                        .services(List.copyOf(entry.services)).identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly())
+                        .window(ctx.from(), ctx.to()).region(ctx.requestedRegion()).environment(ctx.env().getName())
                         .variables(json.read(entry.tool.getVariables(), STRING_MAP)).excluded(ctx.excluded()).build());
                 out.add(workflowLink(entry.tool, LinkKind.LOG_SEARCH, entry.address, built, entry.systemIds, List.of()));
             }
             if (kinds.contains(LinkKind.PROBLEMS)) {
                 Built built = builder.build(BuildRequest.builder(LinkKind.PROBLEMS).vendor(entry.tool.getVendor())
                         .address(entry.address).services(List.copyOf(entry.services)).window(ctx.from(), ctx.to())
-                        .environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                        .environment(ctx.env().getName()).variables(json.read(entry.tool.getVariables(), STRING_MAP))
+                        .excluded(ctx.excluded()).build());
                 out.add(workflowLink(entry.tool, LinkKind.PROBLEMS, entry.address, built, entry.systemIds,
                         List.copyOf(entry.services)));
             }
@@ -450,9 +460,16 @@ public class InvestigationService {
         for (Tool tool : ctx.tools().values()) {
             if (kindsOf(tool).contains(LinkKind.TRACE)) {
                 Optional<String> address = baseUrl(tool, ctx.env());
+                RegionChoice choice = resolver.region(ctx.env(), null, ctx.requestedRegion());
+                Resolved resolved = resolver.resolve(tool, new Scope(ctx.product(), ctx.env(), null, null, ctx.workflow()),
+                        choice.region(), choice.warnings());
+                ToolWide covered = wide.get(tool.getId());
+                List<String> services = covered == null ? List.of() : List.copyOf(covered.services);
                 Built built = builder.build(BuildRequest.builder(LinkKind.TRACE).vendor(tool.getVendor())
-                        .address(address.orElse(null)).identifier(ctx.identifier()).window(ctx.from(), ctx.to())
-                        .region(ctx.requestedRegion()).environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                        .address(address.orElse(null)).fields(fieldsOf(resolved)).services(services)
+                        .identifier(ctx.identifier())
+                        .window(ctx.from(), ctx.to()).region(ctx.requestedRegion()).environment(ctx.env().getName())
+                        .variables(json.read(tool.getVariables(), STRING_MAP)).excluded(ctx.excluded()).build());
                 out.add(workflowLink(tool, LinkKind.TRACE, address.orElse(null), built, Set.of(), List.of()));
             }
         }
@@ -509,9 +526,13 @@ public class InvestigationService {
         }
         for (Tool tool : traceTools) {
             String address = baseUrl(tool, ctx.env()).orElseThrow();
+            Resolved resolved = resolver.resolve(tool, new Scope(ctx.product(), ctx.env(), null, null, null),
+                    choice.region(), choice.warnings());
             Built built = builder.build(BuildRequest.builder(LinkKind.TRACE).vendor(tool.getVendor()).address(address)
-                    .identifier(ctx.identifier()).window(ctx.from(), ctx.to()).region(choice.region())
-                    .environment(ctx.env().getName()).excluded(ctx.excluded()).build());
+                    .fields(fieldsOf(resolved)).identifier(ctx.identifier()).window(ctx.from(), ctx.to())
+                    .region(choice.region())
+                    .environment(ctx.env().getName()).variables(json.read(tool.getVariables(), STRING_MAP))
+                    .excluded(ctx.excluded()).build());
             extra.add(workflowLink(tool, LinkKind.TRACE, address, built, Set.of(), List.of()));
         }
         InvestigationResult base = result(ctx, InvestigationResultMode.B, choice.region(), List.of(), aggregated, List.of(),
@@ -674,6 +695,7 @@ public class InvestigationService {
 
     private static MissingLink missing(SystemEntity system, String reason, MissingReason code, LinkKind kind,
                                        String toolName) {
+        log.debug("no {} link for system {}: {} (tool {})", kind, system.getId(), code, LogText.safe(toolName));
         return new MissingLink(system.getId(), system.getName(), reason, code, kind, toolName);
     }
 

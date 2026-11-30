@@ -1,0 +1,31 @@
+[
+  {
+    "id": "def-payment-api http POST /payments",
+    "class": "inlined",
+    "reachableFromOutside": false,
+    "callers": [
+      "abc-order-api http POST /orders",
+      "xyz-refund-api http POST /refunds"
+    ],
+    "inlinedIn": [
+      "Create Order",
+      "Create Refund"
+    ]
+  },
+  {
+    "id": "abc-order-api http POST /orders",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "ingress"
+    ]
+  },
+  {
+    "id": "xyz-refund-api http POST /refunds",
+    "class": "edge",
+    "reachableFromOutside": true,
+    "callers": [
+      "ingress"
+    ]
+  }
+]

@@ -10,7 +10,7 @@ import { DiscoverWithAi } from '../components/DiscoverWithAi';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useConfirm } from '../components/ConfirmDialog';
-import { AddChoice, IconButton, RowActions } from '../components/ui';
+import { AddChoice, Ico, RowMenu } from '../components/ui';
 import { JsonItemEditor, JsonUploadCard } from '../components/JsonDefinition';
 import { useProduct } from '../product';
 
@@ -238,7 +238,12 @@ export function SystemsPage() {
         </div>
         <ErrorAlert error={remove.error} />
         {(systems.data?.content ?? []).length === 0 ? (
-          <Empty>No systems match.</Empty>
+          q || platformId || type || team
+            ? <Empty hint="Clear the search or a filter to see more." action={<button onClick={() => { setQ(''); setPlatformId(''); setType(''); setTeam(''); }}>Clear filters</button>}>No systems match.</Empty>
+            : <Empty
+                hint="A system is a service, database or queue that a workflow passes through. Add one by hand, or load several from JSON."
+                action={<button className="primary" onClick={() => { setJsonOf(null); setEditing('new'); }}><Ico name="plus" /> Add system</button>}
+              >No systems yet.</Empty>
         ) : (
           <table>
             <thead>
@@ -252,13 +257,13 @@ export function SystemsPage() {
                     <tr>
                       <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}><SystemIcon system={s} size={18} />{s.name}</td>
                       <td><span className={`sys-badge ${s.type}`}>{s.type}</span></td>
-                      <td className="small">{[s.metadata?.framework, s.metadata?.language].filter(Boolean).map(String).join(' · ')}</td>
+                      <td className="small">{[s.metadata?.framework, s.metadata?.language].filter(Boolean).map(String).join(', ')}</td>
                       <td className="small">{s.platformName}</td>
                       <td className="small">{envNames(s.environmentIds)}</td>
                       <td className="small">{String(s.metadata?.owner ?? '')}</td>
                       <td className="small">
                         {toolNames(s).join(', ') || <span className="muted">default</span>}
-                        {s.metadata?.logIndex ? <span className="mono muted"> · {String(s.metadata.logIndex)}</span> : null}
+                        {s.metadata?.logIndex ? <span className="mono muted"> {String(s.metadata.logIndex)}</span> : null}
                       </td>
                       <td className="small" data-testid={`workflows-${s.name}`}>
                         {(s.workflows ?? []).length === 0
@@ -271,8 +276,11 @@ export function SystemsPage() {
                         )}
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <IconButton icon="code" label="Edit as JSON" title={`Edit ${s.name} as JSON`} onClick={() => { setEditing(null); setJsonOf({ id: s.id, name: s.name }); }} />
-                        <RowActions name={s.name} onEdit={() => { setJsonOf(null); setEditing(s); }} onRemove={async () => { if (await confirm({ title: `Delete ${s.name}?`, body: 'The system is removed from the inventory. A system that is in a workflow cannot be deleted.', confirmLabel: 'Delete system', danger: true })) remove.mutate(s.id); }} />
+                        <RowMenu name={s.name} items={[
+                          { label: 'Edit', icon: 'edit', onClick: () => { setJsonOf(null); setEditing(s); } },
+                          { label: 'Edit as JSON', icon: 'code', title: `Edit ${s.name} as JSON`, onClick: () => { setEditing(null); setJsonOf({ id: s.id, name: s.name }); } },
+                          { label: 'Delete', icon: 'trash', danger: true, onClick: async () => { if (await confirm({ title: `Delete ${s.name}?`, body: 'The system is removed from the inventory. A system that is in a workflow cannot be deleted.', confirmLabel: 'Delete system', danger: true })) remove.mutate(s.id); } },
+                        ]} />
                       </td>
                     </tr>
                     {openMeta === s.id && (

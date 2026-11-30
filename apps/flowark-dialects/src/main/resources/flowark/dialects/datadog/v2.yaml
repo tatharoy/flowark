@@ -1,0 +1,56 @@
+formatVersion: 1
+vendor: datadog
+version: 2.0.0
+label: Datadog (Logs, APM)
+# Datadog is SaaS only; the address names the site, which the label shows.
+hostings:
+  - { id: us3, kind: saas, label: Datadog SaaS (US3), addresses: ['//us3\.datadoghq\.com(/|$)'] }
+  - { id: us5, kind: saas, label: Datadog SaaS (US5), addresses: ['//us5\.datadoghq\.com(/|$)'] }
+  - { id: ap1, kind: saas, label: Datadog SaaS (AP1), addresses: ['//ap1\.datadoghq\.com(/|$)'] }
+  - { id: eu, kind: saas, label: Datadog SaaS (EU), addresses: ['\.datadoghq\.eu(/|$)'] }
+  - { id: gov, kind: saas, label: Datadog SaaS (US1-FED), addresses: ['\.ddog-gov\.com(/|$)'] }
+  - { id: us1, kind: saas, label: Datadog SaaS (US1), default: true }
+# Datadog searches custom attributes only with a leading @ (@correlationId:"x"), tags without it (service:"x").
+# The workflow-wide log search is built from several systems at once and has no single identifier field, so the
+# dialect names the identifier fields itself; v1 left them to the product's fields and fell back to a bare
+# correlationId that matches nothing. Pin datadog@1 to keep that.
+roleFields:
+  correlation_id: "@correlationId"
+  object_id: "@objectId"
+  service: service
+  environment_tag: env
+  level: status
+errorValues: [error]
+links:
+  log_search:                   # tool entry "Datadog Logs"
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
+    join: " "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/logs?query={{query}}&from_ts={{from}}&to_ts={{to}}"
+      encoding: query
+  service:                      # tool entry "Datadog APM": the service page
+    requiredRoles: [service]
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/services/{{role.service}}?env={{environment}}&start={{from}}&end={{to}}"
+      encoding: query
+  trace:                        # "APM and traces": span search by the identifier
+    identifierRoles: [correlation_id, object_id]
+    fieldRoles: [service, environment_tag]
+    clause: { format: "{field}:{value}", quote: '"' }
+    join: " "
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/apm/traces?query={{query}}&start={{from}}&end={{to}}"
+      encoding: query
+  problems:                     # monitors in alert for the services
+    requiredRoles: [service]
+    list: { format: "service:({items})", join: " OR " }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/monitors/manage?q=status%3Aalert%20{{services}}"
+      encoding: query

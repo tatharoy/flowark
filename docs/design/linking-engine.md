@@ -93,6 +93,20 @@ the workflow layer on. Investigate, the Attributes & Tools tab and the workflow 
 A dialect file describes per link kind: clause format, quoting and escaping, join, identifier clause, role field
 names, time format, URL pattern, encoding, plus golden examples.
 
+Grafana Loki is the example of a query that is not a list of `field=value` clauses. Its dialect writes the LogQL
+stream selector in `queryPrefix` from placeholders (`{{{var.label}}=~"{{services}}"} `, where `services` is the service of
+the system, of the workflow, or the default `.+`), turns the identifier and the error value into line filters
+(`|= "text"`, no field name) and uses `fieldRoles` that match nothing so attributes stay out of the query. The Explore
+URL keeps the query inside JSON, so `url.encoding: json` escapes it for a JSON string before percent-encoding.
+Grafana Tempo (`tempo`, trace links only) works the same way with `queryPrefix: "{ "`, `querySuffix: " }"` and the clause
+`span.{field} = {value}`, giving the TraceQL query `{ span.correlationId = "id" }`; the apps must set the identifier as a
+span attribute with that name.
+Jaeger (`jaeger`, trace and service links) uses `queryPrefix: "{"`, `querySuffix: "}"` and the clause `"{field}":{value}`
+for the JSON tag filter of its search URL (`search?service=<service>&tags={"correlationId":"id"}`, times in microseconds).
+Jaeger always searches one service, so the trace kind requires the `service` role: a system's link uses its own service, a
+workflow-wide link the first service of the workflow, and an identifier-only (mode B) search has none and reports
+`needs_attributes`.
+
 ## 7. Modules
 
 | Module | Holds | Depends on |
@@ -119,6 +133,28 @@ documentation when its dialect is written and locked by golden examples.
 | Anything else | Generic dialect (levels 0 and 1) | Generic |
 
 Next wave: Sumo Logic, Graylog, Zipkin, Splunk Observability, AppDynamics, Honeycomb, SigNoz.
+
+### Hosting: SaaS or self-hosted, detected from the address (implemented)
+
+A vendor's tool can be hosted by the vendor (SaaS) or by the organization (self-hosted), and the two may need
+different links: Dynatrace SaaS has the platform apps (`/ui/apps/...`), Dynatrace Managed the classic UI under
+`/e/<environment-id>`. Users never choose a dialect version; Flowark recognises the hosting from the tool's address.
+
+- A dialect file may declare `hostings`: `{id, kind: saas|self_hosted, label, note?, addresses: [regex], default?}`.
+  Patterns are case-insensitive and found anywhere in the address; at most one hosting per file is the default.
+- `DialectRegistry.resolve(vendor, address)`: a pin (`dynatrace@3`) wins; else the first file, newest first, with a
+  hosting whose pattern matches the address in that environment; else the file holding the vendor's default hosting
+  (else the newest file). `find(vendor)` and `all()` use the same default, so a newer file for a narrower hosting (the
+  Managed file is `dynatrace@3`) does not become every tool's default.
+- Vendors whose links are the same either way still declare hostings, for the label only: Splunk Cloud /
+  Enterprise, Elastic Cloud / self-managed, Grafana Cloud / self-hosted (Loki and Tempo), Datadog's SaaS sites.
+- `GET /catalog/dialects` lists each vendor's `hostings` with their patterns, link kinds and examples (from that file's
+  `v<major>.examples.yaml`); the Tools screen detects the hosting as the user types and shows its label (per
+  environment when an environment has its own address), the hosting's example links and its note.
+- Dynatrace Managed (`dynatrace/v3.yaml`) offers log search only, through the classic Log Monitoring page, and says
+  "Links not verified against a Managed server yet": it was only checked through Dynatrace SaaS, which redirects that
+  page into the new Logs app with the filter kept; the classic absolute timeframe could not be checked. Services,
+  traces and problems open by entity id in the classic UI, which Flowark does not know.
 
 ## 9. Changing things without breaking older versions
 

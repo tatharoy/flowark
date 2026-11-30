@@ -67,6 +67,7 @@ import java.util.function.BiFunction;
 import java.util.function.LongConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -74,6 +75,7 @@ import org.springframework.stereotype.Component;
  * holds here. References are resolved by id or by name; what was created, updated or deleted is worked out afterwards
  * by comparing the exported document before and after. The caller owns the transaction (and rolls back a dry run).
  */
+@Slf4j
 @Component
 public class DefinitionApplier {
 
@@ -217,14 +219,20 @@ public class DefinitionApplier {
         workflows(run, document.path("workflows"));
         product(run, document, before);
         if (mode == ConfigurationMode.SYNC && prune) {
+            log.debug("definition for product {}: pruning what the document leaves out", productId);
             prune(run);
         }
         if (!run.errors.isEmpty()) {
+            log.debug("definition for product {} has {} error(s): {} dry run, changes are rolled back", productId,
+                    run.errors.size(), dryRun ? "a" : "not a");
             return plan(run, mode, dryRun, List.of());
         }
         ObjectNode after = exporter.export(productId);
         warnings(run, after);
-        return plan(run, mode, dryRun, changes(run, before, after));
+        List<ConfigurationChange> changes = changes(run, before, after);
+        log.debug("definition for product {} (mode {}, prune {}): {} change(s), {} warning(s){}", productId, mode, prune,
+                changes.size(), run.warnings.size(), dryRun ? ", dry run: rolled back by the caller" : "");
+        return plan(run, mode, dryRun, changes);
     }
 
     private ConfigurationPlan plan(Run run, ConfigurationMode mode, boolean dryRun, List<ConfigurationChange> changes) {
@@ -270,6 +278,8 @@ public class DefinitionApplier {
         if (kind == DefinitionKind.WORKFLOW) {
             missing = missingSystems(run, items);
             if (!missing.isEmpty() && !createMissing) {
+                log.debug("workflows for product {} name {} unknown system(s); nothing applied", productId,
+                        missing.size());
                 return new ItemOutcome(List.of(), missing, List.of());
             }
             createMissingSystems(run, missing, missingPlatformId);
@@ -297,11 +307,15 @@ public class DefinitionApplier {
             }
         }
         if (!run.errors.isEmpty()) {
+            log.debug("applying {} item(s) of kind {} to product {} failed with {} error(s)", items.size(), kind,
+                    productId, run.errors.size());
             return new ItemOutcome(run.errors, missing, List.of());
         }
         ObjectNode after = exporter.export(productId);
-        return new ItemOutcome(List.of(), missing, itemChanges(items, registry, before.path(section),
-                after.path(section), scope));
+        List<DefinitionItem> applied = itemChanges(items, registry, before.path(section), after.path(section), scope);
+        log.debug("applied {} item(s) of kind {} to product {} (mode {}): {} outcome(s), {} missing system(s)",
+                items.size(), kind, productId, mode, applied.size(), missing.size());
+        return new ItemOutcome(List.of(), missing, applied);
     }
 
     /**

@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Create Order",
+    "description": "Places a customer order, checks the customer and books the shipment.",
+    "tags": [
+      "orders",
+      "complex",
+      "public"
+    ],
+    "entryPoint": {
+      "system": "order-gateway",
+      "type": "http",
+      "method": "POST",
+      "endpoint": "/api/orders"
+    },
+    "systems": [
+      "order-gateway",
+      "order-api",
+      "Customer API (Customer 360)",
+      "PostgreSQL orders-db",
+      "Kafka ord-msk",
+      "shipping-worker"
+    ],
+    "connections": [
+      {
+        "from": "order-gateway",
+        "to": "order-api",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "POST /orders",
+        "request": {
+          "identifierField": "X-Correlation-ID"
+        },
+        "response": {
+          "successCodes": [
+            201
+          ],
+          "errorCodes": [
+            400,
+            500
+          ]
+        }
+      },
+      {
+        "from": "order-api",
+        "to": "Customer API (Customer 360)",
+        "protocol": "http",
+        "mode": "sync",
+        "label": "GET /customers/{id}",
+        "request": {
+          "identifierField": "X-Correlation-ID"
+        }
+      },
+      {
+        "from": "order-api",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "sales.orders",
+        "request": {
+          "identifierField": "id"
+        }
+      },
+      {
+        "from": "order-api",
+        "to": "Kafka ord-msk",
+        "protocol": "kafka",
+        "mode": "async",
+        "label": "orders.created",
+        "correlationMapping": {
+          "upstreamField": "orderId",
+          "downstreamField": "messageKey"
+        }
+      },
+      {
+        "from": "Kafka ord-msk",
+        "to": "shipping-worker",
+        "protocol": "kafka",
+        "mode": "async",
+        "label": "orders.created",
+        "correlationMapping": {
+          "upstreamField": "messageKey",
+          "downstreamField": "orderId"
+        },
+        "logHints": {
+          "request": {
+            "topic": "orders.created",
+            "consumerGroup": "shipping-worker"
+          }
+        }
+      },
+      {
+        "from": "shipping-worker",
+        "to": "PostgreSQL orders-db",
+        "protocol": "database_write",
+        "mode": "sync",
+        "label": "sales.shipments",
+        "request": {
+          "identifierField": "order_id"
+        }
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/orders-team",
+      "calledFrom": [
+        "shop-web"
+      ],
+      "entryId": "order-gateway http POST /api/orders"
+    }
+  }
+]

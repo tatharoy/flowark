@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -94,3 +95,9 @@ export const WORKFLOWS = {
   ],
   totalElements: 1, totalPages: 1, number: 0, size: 200,
 };
+
+/** Opens a table row's actions menu (Systems, Workflows) and presses one of its actions. */
+export async function rowAction(row: HTMLElement, action: string) {
+  await userEvent.click(within(row).getByRole('button', { name: /^Actions for / }));
+  await userEvent.click(within(row).getByRole('button', { name: action }));
+}

@@ -10,15 +10,15 @@ const ROW_GAP = 60;
 const PAD = 16;
 
 const TYPE_COLORS: Record<string, string> = {
-  application: '#3b82f6',
-  database: '#10b981',
-  messaging: '#f59e0b',
-  integration: '#a855f7',
-  cache: '#ef4444',
-  gateway: '#06b6d4',
-  external: '#6b7280',
+  application: 'var(--node-app)',
+  database: 'var(--node-db)',
+  messaging: 'var(--node-msg)',
+  integration: 'var(--node-integration)',
+  cache: 'var(--node-cache)',
+  gateway: 'var(--node-gateway)',
+  external: 'var(--node-external)',
 };
-const colorOf = (type?: string) => TYPE_COLORS[type ?? ''] ?? '#94a3b8';
+const colorOf = (type?: string) => TYPE_COLORS[type ?? ''] ?? 'var(--node-other)';
 
 /** What the graph knows about a system beyond the topology itself: used for icons and hover details. */
 export interface SystemInfo extends IconSource {

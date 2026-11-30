@@ -1,0 +1,18 @@
+{
+  "databaseProduct": "H2",
+  "databaseVersion": "2.3.232",
+  "persistence": "memory",
+  "trialDatabase": true,
+  "location": "jdbc:h2:mem:flowark",
+  "profiles": "default",
+  "schemaVersion": "13",
+  "flowarkVersion": "0.1.0-SNAPSHOT",
+  "demoData": true,
+  "tables": [
+    { "name": "organizations", "rows": 1 },
+    { "name": "products", "rows": 2 },
+    { "name": "systems", "rows": 17 }
+  ],
+  "totalRows": 20,
+  "totalTables": 3
+}

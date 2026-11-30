@@ -794,12 +794,40 @@ export interface WorkflowLink {
   detail?: string;
 }
 
+/** One real link a vendor dialect builds (from its golden examples), shown so a user sees what the built-in link looks like. */
+export interface DialectExample {
+  kind: LinkKind;
+  name: string;
+  address: string;
+  query?: string;
+  url: string;
+}
+
+/** Where a tool runs: the vendor hosts it (saas) or the organization does (self_hosted). */
+export type HostingKind = 'saas' | 'self_hosted';
+
+/** One way a vendor's tool can be hosted, recognised from the tool's address (Dynatrace SaaS, Dynatrace Managed...). */
+export interface HostingInfo {
+  id: string;
+  kind: HostingKind;
+  label: string;
+  note?: string | null;
+  /** Case-insensitive regular expressions found anywhere in the address; empty for the default hosting. */
+  addressPatterns: string[];
+  defaultHosting: boolean;
+  links: LinkKind[];
+  examples?: DialectExample[];
+}
+
 export interface DialectInfo {
   vendor: string;
   label: string;
   version: string;
   aliases?: string[];
   links: LinkKind[];
+  examples?: DialectExample[];
+  /** How the vendor's tool can be hosted, newest dialect file first; empty when its links do not depend on it. */
+  hostings?: HostingInfo[];
 }
 
 export interface LayerOwner { layer: string; ownerId: number; ownerName: string }
@@ -912,3 +940,47 @@ export interface OnboardingPromptDto {
   copilotBytes: number;
 }
 
+
+// ---- Data export (PR-18) ----------------------------------------------------------------------------------------
+
+export type ExportTarget = 'postgresql' | 'mysql' | 'oracle';
+export type ExportContent = 'data' | 'full';
+
+/** A table of Flowark's database and its row count. */
+export interface ExportTableDto {
+  name: string;
+  rows: number;
+}
+
+/** GET /export/status: where the data is now and what it holds. */
+export interface ExportStatusDto {
+  databaseProduct: string;
+  databaseVersion: string;
+  /** memory (lost when Flowark stops), file or server. */
+  persistence: 'memory' | 'file' | 'server';
+  /** True for H2 and SQLite, which are only for trying Flowark. */
+  trialDatabase: boolean;
+  location: string;
+  profiles: string;
+  schemaVersion: string;
+  flowarkVersion: string;
+  demoData: boolean;
+  tables: ExportTableDto[];
+  totalRows: number;
+  totalTables: number;
+}
+
+/** GET /export/preview: the first and last lines of a script, its size and checksum, and rows per table. */
+export interface ExportPreviewDto {
+  target: ExportTarget;
+  content: ExportContent;
+  fileName: string;
+  rows: number;
+  tables: number;
+  bytes: number;
+  checksum: string;
+  head: string;
+  tail: string;
+  truncated: boolean;
+  tableCounts: ExportTableDto[];
+}

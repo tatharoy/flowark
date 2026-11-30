@@ -4,13 +4,22 @@ import type { ErrorResponse, FieldErrorDetail } from './types';
 export class ApiError extends Error {
   readonly status: number;
   readonly details: FieldErrorDetail[];
+  /** The server's `X-Request-Id`: the same id is in the backend log line of this call. Absent when the server did not answer. */
+  readonly requestId?: string;
 
-  constructor(status: number, message: string, details: FieldErrorDetail[] = []) {
+  constructor(status: number, message: string, details: FieldErrorDetail[] = [], requestId?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.requestId = requestId;
   }
+}
+
+/** One console line per failed call (status, path, reason, request id), so what the page saw can be matched with the backend log. */
+function logFailure(method: string, path: string, error: ApiError) {
+  console.error(`[flowark] ${method} ${path} -> ${error.status || 'no response'}: ${error.message}` +
+    `${error.requestId ? ` (request ${error.requestId})` : ''}`, error.details.length ? error.details : '');
 }
 
 const BASE = '/api/v1';
@@ -33,17 +42,27 @@ export function buildQuery(query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
-  const response = await fetch(`${BASE}${path}${buildQuery(query)}`, {
-    method,
-    headers: body === undefined ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}${path}${buildQuery(query)}`, {
+      method,
+      headers: body === undefined ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  } catch (cause) {
+    const failure = new ApiError(0, `The API did not answer (${cause instanceof Error ? cause.message : 'network error'}). Is it running?`);
+    logFailure(method, path, failure);
+    throw failure;
+  }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   const data = text ? safeParse(text) : undefined;
   if (!response.ok) {
     const error = (data ?? {}) as Partial<ErrorResponse>;
-    throw new ApiError(response.status, error.message ?? `Request failed (${response.status})`, error.details ?? []);
+    const failure = new ApiError(response.status, error.message ?? `Request failed (${response.status})`, error.details ?? [],
+      response.headers?.get?.('X-Request-Id') ?? undefined);
+    logFailure(method, path, failure);
+    throw failure;
   }
   return data as T;
 }
