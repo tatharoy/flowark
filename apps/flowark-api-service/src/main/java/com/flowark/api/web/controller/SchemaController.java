@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/schemas")
 @Tag(name = "Schemas")
@@ -46,6 +48,9 @@ public class SchemaController {
                     content = @Content(mediaType = "application/schema+json", schema = @Schema(type = "object"))))
     @Errors({})
     public ResponseEntity<String> productDefinition() {
-        return ResponseEntity.ok().contentType(SCHEMA_JSON).body(productDefinitionSchema);
+        log.info("get the product definition JSON schema");
+        ResponseEntity<String> response = ResponseEntity.ok().contentType(SCHEMA_JSON).body(productDefinitionSchema);
+        log.debug("returned the product definition JSON schema ({} characters)", productDefinitionSchema.length());
+        return response;
     }
 }

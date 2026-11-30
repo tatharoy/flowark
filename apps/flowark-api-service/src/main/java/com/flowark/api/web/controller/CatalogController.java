@@ -10,10 +10,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Comparator;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/catalog")
 @Tag(name = "Catalog")
@@ -41,9 +43,12 @@ public class CatalogController {
                     + "Example: `GET /api/v1/catalog/dialects`")
     @Errors({})
     public List<DialectInfo> dialects() {
-        return registry.all().stream().sorted(Comparator.comparing(Dialect::vendor)).map(d -> new DialectInfo(d.vendor(),
-                d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()), examples.of(d.vendor(), d.major()),
-                hostings(d.vendor()))).toList();
+        log.info("list tool vendor dialects");
+        List<DialectInfo> result = registry.all().stream().sorted(Comparator.comparing(Dialect::vendor))
+                .map(d -> new DialectInfo(d.vendor(), d.label(), d.version(), d.aliases(), List.copyOf(d.kinds()),
+                        examples.of(d.vendor(), d.major()), hostings(d.vendor()))).toList();
+        log.debug("listed {} tool vendor dialects", result.size());
+        return result;
     }
 
     private List<HostingInfo> hostings(String vendor) {

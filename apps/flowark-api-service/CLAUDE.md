@@ -65,8 +65,15 @@ development; `docker-compose.yml`'s `postgres` profile is the same database with
   stripped from the path (log forging).
 - Each call gets a request id: `X-Request-Id` response header (exposed to the browser through CORS) and `[%X{requestId}]` in the log
   pattern, so an error seen in the UI can be found in the log.
-- `GlobalExceptionHandler`: unexpected errors are ERROR with the full stack trace and a generic 500 body; rejected requests
-  (400/404/409/...) are one WARN line with the reason, the stack trace at DEBUG. Tests: `RequestLoggingIT`, `GlobalExceptionHandlerTest`.
+- `GlobalExceptionHandler`: unexpected errors (and `DataIntegrityViolationException`) are ERROR with the exception object (full
+  stack trace) and a generic body; rejected requests (400/404/409/...) are one WARN line `<operationId> rejected (<status>): <reason>`
+  with **no** exception object. The operation comes from the controller method's `@Operation(operationId)`.
+  Tests: `RequestLoggingIT`, `ApiLoggingIT`, `GlobalExceptionHandlerTest`.
+- Controllers (`@Slf4j`, enforced by `ArchitectureTest`): every endpoint logs an INFO line when called (`create workflow {} for product {}`);
+  writes log an INFO line on success (`workflow {} (id {}) created for product {}`); reads log the result (counts) at DEBUG.
+- Services log at DEBUG where it helps diagnosis (layer/tool chosen, rows read, sync diffs, plans, export tables).
+- Never log bodies, query strings, investigation identifiers, attribute values, URLs or secrets. Free text from a request goes through
+  `LogText.safe` (one line, 200 characters). Switch the debug lines on with `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`.
 
 ## Business rules
 

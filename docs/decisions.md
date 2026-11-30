@@ -388,3 +388,13 @@ PostgreSQL, MySQL (and variants) or Oracle.
 | Checksum | The last line of a script is `-- Checksum (SHA-256 of everything above): <hex>`; the preview returns the same value. |
 | Verification | `scripts/export-verify/verify.sh` (Docker): for PostgreSQL 17, MySQL 8.4, MariaDB 11 and Oracle Free 23, each with "data only" and "schema and data", it loads the script with the database's own client (`psql`, `mysql`, `mariadb`, `sqlplus`), starts Flowark on the result and compares rows per table, every product definition, organizations with ids and timestamps, and that a new record gets a free id (`compare.py`). The data includes awkward values (`awkward-data.py`). |
 | Known limits | Oracle: a NOT NULL text column that holds `''` cannot be loaded (Oracle has no empty string). Defaults of columns are not copied (Hibernate always writes every column). MySQL and Oracle scripts are not fully transactional (DDL). |
+
+## API logging (v0.13, built)
+
+| Topic | Decision |
+|---|---|
+| Controllers | `@Slf4j`; every endpoint logs INFO when called (`create workflow {} for product {}`); writes log INFO on success (`workflow {} (id {}) created for product {}`); reads log their result (counts) at DEBUG. `ArchitectureTest` fails a controller without a logger. |
+| Errors | Everything reaches `GlobalExceptionHandler`. 4xx (not found, validation, conflict) is one WARN `<operationId> rejected (<status>): <reason>` with **no** exception object. Unexpected errors and `DataIntegrityViolationException` (a conflict the service checks missed) are ERROR with the exception object, so the stack trace is logged. The operation name is the controller method's `@Operation(operationId)`, else `Class.method`, else method and path. |
+| Internal methods | DEBUG only where it helps diagnosis: layer, region and tool chosen per system, why a system has no link, rows read in an import, sync diffs, the configuration plan, export tables. |
+| What is never logged | Bodies, query strings, investigation identifiers, attribute values, URLs, secrets. Request text goes through `LogText.safe` (one line, 200 characters). |
+| Switching on DEBUG | `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`. The request id is in every line (`RequestLoggingFilter`). |

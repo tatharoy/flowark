@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.SystemService;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.common.ImportResult;
 import com.flowark.model.common.ImportValidationSummary;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/systems")
 @Tag(name = "Systems")
@@ -65,8 +68,12 @@ public class SystemController {
                                           @ParameterObject
                                           @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC)
                                           Pageable pageable) {
-        return service.search(productId, q, type, environmentId, platformId, team,
+        log.info("search systems for product {} (page {}, size {})", productId, pageable.getPageNumber(),
+                pageable.getPageSize());
+        PageResponse<SystemDto> page = service.search(productId, q, type, environmentId, platformId, team,
                 Sorts.allow(pageable, Set.of("name", "type", "createdAt")));
+        log.debug("found {} of {} systems for product {}", page.content().size(), page.totalElements(), productId);
+        return page;
     }
 
     @GetMapping("/{id}")
@@ -75,7 +82,11 @@ public class SystemController {
                     + "environments it is available in.")
     @Errors(404)
     public SystemDto get(@PathVariable Long productId, @PathVariable Long id) {
-        return service.get(productId, id);
+        log.info("get system {} for product {}", id, productId);
+        SystemDto system = service.get(productId, id);
+        log.debug("found system {} on platform {} for product {}", LogText.safe(system.name()),
+                LogText.safe(system.platformName()), productId);
+        return system;
     }
 
     @PostMapping
@@ -96,7 +107,11 @@ public class SystemController {
                             @ExampleObject(name = "External vendor", value = ApiExamples.SYSTEM_EXTERNAL)})))
     @Errors({400, 404, 409})
     public SystemDto create(@PathVariable Long productId, @Valid @RequestBody SystemRequest request) {
-        return service.create(productId, request);
+        log.info("create new system {} for product {}", LogText.safe(request.name()), productId);
+        SystemDto created = service.create(productId, request);
+        log.info("system {} (id {}) created successfully for product {}", LogText.safe(created.name()), created.id(),
+                productId);
+        return created;
     }
 
     @PutMapping("/{id}")
@@ -106,7 +121,10 @@ public class SystemController {
     @Errors({400, 404, 409})
     public SystemDto update(@PathVariable Long productId, @PathVariable Long id,
                             @Valid @RequestBody SystemRequest request) {
-        return service.update(productId, id, request);
+        log.info("update system {} for product {}", id, productId);
+        SystemDto updated = service.update(productId, id, request);
+        log.info("system {} (id {}) updated successfully for product {}", LogText.safe(updated.name()), id, productId);
+        return updated;
     }
 
     @DeleteMapping("/{id}")
@@ -117,7 +135,9 @@ public class SystemController {
                     + "first.")
     @Errors({404, 409})
     public void delete(@PathVariable Long productId, @PathVariable Long id) {
+        log.info("delete system {} for product {}", id, productId);
         service.delete(productId, id);
+        log.info("system {} deleted successfully for product {}", id, productId);
     }
 
     @PostMapping(value = "/import/validate", consumes = "multipart/form-data")
@@ -132,7 +152,12 @@ public class SystemController {
     @Errors({400, 404, 413})
     public ImportValidationSummary validateImport(@PathVariable Long productId,
                                                   @RequestParam("file") MultipartFile file) throws IOException {
-        return service.validateImport(productId, file.getOriginalFilename(), file.getBytes());
+        log.info("validate systems import file {} ({} bytes) for product {}", LogText.safe(file.getOriginalFilename()),
+                file.getSize(), productId);
+        ImportValidationSummary summary = service.validateImport(productId, file.getOriginalFilename(), file.getBytes());
+        log.info("systems import file checked for product {}: {} rows, {} valid, {} duplicates, {} errors", productId,
+                summary.totalRows(), summary.validRows(), summary.duplicateRows(), summary.errors().size());
+        return summary;
     }
 
     @PostMapping(value = "/import", consumes = "multipart/form-data")
@@ -145,8 +170,13 @@ public class SystemController {
     public ImportResult importSystems(@PathVariable Long productId, @RequestParam("file") MultipartFile file,
                                       @RequestParam(defaultValue = "skip") String duplicatePolicy)
             throws IOException {
-        return service.importSystems(productId, file.getOriginalFilename(), file.getBytes(),
+        log.info("import systems from file {} ({} bytes) for product {}, duplicate policy {}",
+                LogText.safe(file.getOriginalFilename()), file.getSize(), productId, LogText.safe(duplicatePolicy));
+        ImportResult result = service.importSystems(productId, file.getOriginalFilename(), file.getBytes(),
                 parsePolicy(duplicatePolicy));
+        log.info("systems imported for product {}: {} imported, {} updated, {} skipped, {} errors", productId,
+                result.imported(), result.updated(), result.skipped(), result.errors().size());
+        return result;
     }
 
     static DuplicatePolicy parsePolicy(String value) {

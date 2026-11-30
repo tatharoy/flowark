@@ -32,4 +32,13 @@
         <Class name="com.flowark.api.export.ExportService"/>
         <Bug pattern="SQL_INJECTION_JDBC,SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
     </Match>
+    <!--
+      Find Security Bugs flags every log call with a non-constant argument and does not recognise our sanitizer.
+      Log lines use parameterized messages; text that came from a request goes through LogText.safe (one line,
+      200 characters), the rest are ids, counts and enum values. RequestLoggingFilter strips control characters
+      from the path itself.
+    -->
+    <Match>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
 </FindBugsFilter>

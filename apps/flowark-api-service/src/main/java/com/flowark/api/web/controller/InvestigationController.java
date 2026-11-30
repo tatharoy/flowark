@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.InvestigationService;
+import com.flowark.api.support.LogText;
 import com.flowark.model.context.ContextPreview;
 import com.flowark.model.investigation.InvestigationRequest;
 import com.flowark.model.investigation.InvestigationResult;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/investigations")
 @Tag(name = "Investigations")
@@ -65,7 +68,19 @@ public class InvestigationController {
     @Errors({400, 404})
     public InvestigationResult investigate(@PathVariable Long productId,
                                            @Valid @RequestBody InvestigationRequest request) {
-        return service.investigate(productId, request);
+        log.info("investigate product {} in environment {} (workflow {}, system {}, region {}), "
+                        + "identifier given: {}", productId, request.environmentId(), request.workflowId(),
+                request.systemId(), LogText.safe(request.region()),
+                request.identifier() != null && !request.identifier().isBlank());
+        InvestigationResult result = service.investigate(productId, request);
+        log.info("investigation of product {} done in mode {}: {} links, {} missing links, {} health rows",
+                productId, result.mode(), count(result.links()) + (result.aggregatedLink() == null ? 0 : 1),
+                count(result.missingLinks()), count(result.healthRows()));
+        return result;
+    }
+
+    private static int count(List<?> list) {
+        return list == null ? 0 : list.size();
     }
 
     @GetMapping("/context")
@@ -81,6 +96,10 @@ public class InvestigationController {
                                         @RequestParam Long environmentId,
                                         @RequestParam(required = false) String region,
                                         @RequestParam(required = false) Long workflowId) {
-        return service.preview(productId, systemId, environmentId, region, workflowId);
+        log.info("preview context of system {} in environment {} for product {} (workflow {}, region {})",
+                systemId, environmentId, productId, workflowId, LogText.safe(region));
+        List<ContextPreview> previews = service.preview(productId, systemId, environmentId, region, workflowId);
+        log.debug("previewed {} tool contexts of system {} for product {}", previews.size(), systemId, productId);
+        return previews;
     }
 }

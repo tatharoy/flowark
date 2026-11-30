@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Owns tools. They belong to an organization; a product uses some of them (a link row that may carry the product's
  * own attribute entries). The product-scoped methods keep the product API working, see {@link EnvironmentService}.
  */
+@Slf4j
 @Service
 @Transactional
 public class ToolService {
@@ -197,6 +199,8 @@ public class ToolService {
         Tool tool = require(productId, id);
         List<String> users = usedBy(productId, id);
         if (!users.isEmpty()) {
+            log.debug("product {} cannot stop using tool {}: still referenced by {} item(s)", productId, id,
+                    users.size());
             throw new ConflictException("Tool '" + tool.getName() + "' is used by " + String.join(", ", users)
                     + " and cannot be removed from the product", users);
         }
@@ -206,6 +210,7 @@ public class ToolService {
             }
         });
         links.findByProductIdAndToolId(productId, id).ifPresent(links::delete);
+        log.debug("product {} stopped using tool {}", productId, id);
     }
 
     private ProductTool link(Long productId, Long toolId) {

@@ -19,6 +19,7 @@ import com.flowark.api.service.ContextResolver.RegionChoice;
 import com.flowark.api.service.ContextResolver.Resolved;
 import com.flowark.api.service.ContextResolver.Scope;
 import com.flowark.api.support.JsonSupport;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.api.web.mapper.DtoMapper;
@@ -58,10 +59,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Links-only investigation: builds deep links and health tables, never queries the tools themselves. */
+@Slf4j
 @Service
 @Transactional(readOnly = true)
 public class InvestigationService {
@@ -130,10 +133,16 @@ public class InvestigationService {
         Context ctx = new Context(product, env, id, from, to, request.region(), excluded(request.excludeFields()),
                 platformsById(productId), toolsById(productId), workflow, single != null,
                 Boolean.TRUE.equals(request.errorsOnly()), Boolean.TRUE.equals(request.showUndeployed()));
+        log.debug("investigation for product {} runs in mode {}: environment {}, workflow {}, system {}, {} system(s) in "
+                + "scope, window {} to {}", productId, mode, env.getId(), workflow == null ? null : workflow.getId(),
+                single == null ? null : single.getId(), scope.size(), from, to);
         InvestigationResult result = switch (mode) {
             case A, C -> perSystem(ctx, scope, mode);
             case B -> identifierOnly(ctx, productId);
         };
+        log.debug("investigation for product {} in mode {} built {} link(s), {} missing, {} health row(s)", productId,
+                mode, result.links().size() + (result.aggregatedLink() == null ? 0 : 1), result.missingLinks().size(),
+                result.healthRows() == null ? 0 : result.healthRows().size());
         meters.counter("flowark.investigations.generated", "mode", mode.name()).increment();
         meters.counter("flowark.investigations.links.total").increment(result.links().size()
                 + (result.aggregatedLink() == null ? 0 : 1));
@@ -686,6 +695,7 @@ public class InvestigationService {
 
     private static MissingLink missing(SystemEntity system, String reason, MissingReason code, LinkKind kind,
                                        String toolName) {
+        log.debug("no {} link for system {}: {} (tool {})", kind, system.getId(), code, LogText.safe(toolName));
         return new MissingLink(system.getId(), system.getName(), reason, code, kind, toolName);
     }
 

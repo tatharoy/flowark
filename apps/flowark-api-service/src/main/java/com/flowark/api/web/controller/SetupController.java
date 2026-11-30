@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/setup")
 @Tag(name = "Setup Wizard")
@@ -38,7 +40,11 @@ public class SetupController {
                     + "its current name.")
     @Errors(404)
     public SetupStateDto state(@PathVariable Long productId) {
-        return service.state(productId);
+        log.info("get the setup wizard state of product {}", productId);
+        SetupStateDto state = service.state(productId);
+        log.debug("setup wizard of product {} is at step {} (completed {})", productId, state.currentStep(),
+                state.completed());
+        return state;
     }
 
     @PutMapping("/state")
@@ -54,7 +60,11 @@ public class SetupController {
                     examples = @ExampleObject(name = "After step 4", value = ApiExamples.SETUP_STEP))))
     @Errors({400, 404})
     public SetupStateDto saveStep(@PathVariable Long productId, @Valid @RequestBody SetupStepRequest request) {
-        return service.saveStep(productId, request);
+        log.info("save setup wizard step {} of product {}", request.step(), productId);
+        SetupStateDto state = service.saveStep(productId, request);
+        log.info("setup wizard step {} of product {} saved (now at step {})", request.step(), productId,
+                state.currentStep());
+        return state;
     }
 
     @PostMapping("/complete")
@@ -65,7 +75,10 @@ public class SetupController {
                     + "steps must have been saved. The wizard can be run again to reconfigure.")
     @Errors({400, 404, 409})
     public SetupStateDto complete(@PathVariable Long productId) {
-        return service.complete(productId);
+        log.info("complete the setup wizard of product {}", productId);
+        SetupStateDto state = service.complete(productId);
+        log.info("setup wizard of product {} completed: {}", productId, state.completed());
+        return state;
     }
 
     @PostMapping("/validate-tool")
@@ -76,6 +89,9 @@ public class SetupController {
     @Errors({400, 404})
     public ValidationResultDto validateTool(@PathVariable Long productId,
                                             @Valid @RequestBody ValidateToolRequest request) {
-        return service.validateTool(productId, request);
+        log.info("check a tool address for product {} (format only)", productId);
+        ValidationResultDto result = service.validateTool(productId, request);
+        log.info("tool address for product {} checked: valid {}", productId, result.valid());
+        return result;
     }
 }
