@@ -97,4 +97,12 @@ class DialectExamplesTest {
         assertThat(registry.find("tempo").kinds()).extracting(Enum::name).containsExactly("TRACE");
         assertThat(registry.find("jaeger").kinds()).extracting(Enum::name).containsExactlyInAnyOrder("TRACE", "SERVICE");
     }
+
+    @Test
+    void shouldMakeDatadogV2TheDefaultAndKeepV1PinnableWithEachHostingListedOnce() {
+        assertThat(registry.find("datadog").major()).isEqualTo(2);
+        assertThat(registry.find("datadog@1").major()).isEqualTo(1);
+        assertThat(registry.hostings("datadog")).extracting(r -> r.hosting().id()).doesNotHaveDuplicates()
+                .contains("us1", "eu");
+    }
 }

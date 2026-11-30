@@ -93,7 +93,7 @@ class InvestigationIT extends AbstractApiIT {
                 .contains("latest=2026-10-28T11%3A00%3A00Z");
         assertThat(first.get("unresolvedVariables")).isEmpty();
         JsonNode second = result.get("links").get(1);
-        assertThat(second.get("url").asText()).startsWith("https://app.datadoghq.com/logs?query=correlationId%3A%22"
+        assertThat(second.get("url").asText()).startsWith("https://app.datadoghq.com/logs?query=%40correlationId%3A%22"
                 + "ord-2026-7f3a%22&from_ts=" + FROM.toEpochMilli());
     }
 

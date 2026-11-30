@@ -4,6 +4,7 @@ dialects:
   - generic/v1.yaml
   - splunk/v1.yaml
   - datadog/v1.yaml
+  - datadog/v2.yaml
   - dynatrace/v1.yaml
   - dynatrace/v2.yaml
   - dynatrace/v3.yaml
