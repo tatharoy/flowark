@@ -1,0 +1,12 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "kind": "tool_call",
+  "level": "full",
+  "step": "s2",
+  "agent": "log",
+  "tool": "Splunk",
+  "status": "ok",
+  "durationMs": 420,
+  "content": "rows=1"
+}

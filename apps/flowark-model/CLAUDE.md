@@ -18,6 +18,10 @@ Contracts-only Java 21 library. Produces `flowark-model.jar` (group `com.flowark
 - `organization` (OrganizationDto/Request, ScopeItemDto/Request, ProductScopeDto — environments and tools belong to an organization, a product uses some of them and may override their attributes for itself), `product` (carries `organizationId` and the chosen `environmentIds`/`toolIds`), `environment`, `tool`, `platform` (Location), `system`, `workflow` (EntryPoint, ConnectionDto, RequestSpec, ResponseSpec, CorrelationMapping, LogHints), `topology` (layout only), `context` (AttributeEntry, AttributeField, Dashboard, ContextField, ContextPreview), `configuration` (ConfigurationPlan, ConfigurationChange, ConfigurationIssue), `investigation`, `setup`, `settings`
 - `validation`: custom constraints (`@AtLeastOneOf`, `@ValidHttpUrl`)
 
+## Agent contracts
+
+`docs/schema/agents/*.schema.json` (packaged into the jar under `schema/agents`) and the fixtures in `docs/schema/agents/examples` (test resources under `agents/examples`) define the messages of the agent-driven Investigate. `com.flowark.model.agent` holds the records (`AgentCommon`, `AgentMessages`, `FlowarkTools`, `PulseMessages`, `AgentEnums`, `AskRequest`); `AgentContractTest` validates every fixture and round-trips the valid ones. The Python side generates its models from the same schemas. Additive changes only.
+
 ## Product definition schema
 
 `docs/schema/product-definition-v1.schema.json` is copied into the jar (`schema/`) at build time and the examples in `docs/schema/examples` are test resources; `ProductDefinitionSchemaTest` validates the example and rejects typical mistakes. Change the schema and the records together.

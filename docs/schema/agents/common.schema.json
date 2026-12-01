@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/common.schema.json",
+  "title": "Flowark agent contracts: shared definitions",
+  "description": "Building blocks shared by every agent contract. Changes inside flowark/v1 are additive only: readers ignore unknown fields.",
+  "$defs": {
+    "Version": {
+      "description": "Contract version carried by every top-level message.",
+      "const": "flowark/v1"
+    },
+    "RunId": {
+      "description": "Run id, the same value as the X-Flowark-Request header and the id in every log line of the run.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "Window": {
+      "description": "The time window an investigation or check covers (UTC).",
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": {"type": "string", "format": "date-time", "description": "Start of the window."},
+        "to": {"type": "string", "format": "date-time", "description": "End of the window."}
+      }
+    },
+    "Signal": {
+      "description": "What a plan step reads: logs, trace or health.",
+      "enum": ["logs", "trace", "health"]
+    },
+    "Status": {
+      "description": "Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (checked, cannot tell), not_reached (an external system the caller never reached) or not_checked (budget reached, skipped or no readable tool).",
+      "enum": ["ok", "failed", "affected", "unknown", "not_reached", "not_checked"]
+    },
+    "Confidence": {
+      "description": "How sure a claim is: confirmed (read from a tool), inferred (concluded from related evidence) or unknown.",
+      "enum": ["confirmed", "inferred", "unknown"]
+    },
+    "Transport": {
+      "description": "How the agent service reaches a tool: the official CLI or an MCP server.",
+      "enum": ["cli", "mcp"]
+    },
+    "Operation": {
+      "description": "A read operation a vendor adapter can offer.",
+      "enum": ["search_logs", "get_trace", "list_problems", "service_health", "get_dashboard", "run_panel_query"]
+    },
+    "Tokens": {
+      "description": "Tokens in and out.",
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {
+        "input": {"type": "integer", "minimum": 0, "description": "Tokens sent to the model."},
+        "output": {"type": "integer", "minimum": 0, "description": "Tokens the model produced."}
+      }
+    },
+    "Source": {
+      "description": "Where a piece of evidence came from.",
+      "type": "object",
+      "required": ["tool", "kind"],
+      "properties": {
+        "tool": {"type": "string", "minLength": 1, "description": "Tool name, for example Splunk."},
+        "kind": {"enum": ["query", "trace", "monitor", "problem", "dashboard", "connection"], "description": "What was read."},
+        "queryId": {"type": "string", "description": "Id of the Flowark query or dashboard reference that was run."}
+      }
+    },
+    "Contact": {
+      "description": "Who to contact about an external system, from the system's externalInfo.",
+      "type": "object",
+      "properties": {
+        "ownerTeam": {"type": "string"},
+        "pointOfContact": {"type": "string"},
+        "escalationChannel": {"type": "string"},
+        "docsUrl": {"type": "string"},
+        "sla": {"type": "string"},
+        "statusPageUrl": {"type": "string"}
+      }
+    },
+    "CheckError": {
+      "description": "Why a system could not be checked. Shown as grey Unknown, never red.",
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"$ref": "#/$defs/ErrorCode"},
+        "message": {"type": "string", "maxLength": 500, "description": "For example: Splunk: 401, token expired."}
+      }
+    },
+    "ErrorCode": {
+      "description": "Normalised error code for tool reads.",
+      "enum": ["unauthorized", "rate_limited", "timeout", "unavailable", "not_allowed", "invalid_result", "not_supported", "circuit_open", "budget_reached", "invalid_model_output", "other"]
+    },
+    "ErrorEnvelope": {
+      "description": "The Flowark API's error envelope, used for errors of the callback endpoints.",
+      "type": "object",
+      "required": ["timestamp", "status", "error", "message"],
+      "properties": {
+        "timestamp": {"type": "string"},
+        "status": {"type": "integer"},
+        "error": {"type": "string"},
+        "message": {"type": "string"},
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["field", "message"],
+            "properties": {"field": {"type": "string"}, "message": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "Limits": {
+      "description": "Budgets of one run. Time and reads come from Settings, turns and tokens from the agent-service config (so they are optional here).",
+      "type": "object",
+      "required": ["timeSeconds", "reads"],
+      "properties": {
+        "timeSeconds": {"type": "integer", "minimum": 1, "description": "Time per investigation."},
+        "reads": {"type": "integer", "minimum": 0, "description": "Tool reads per investigation."},
+        "orchestratorMaxTurns": {"type": "integer", "minimum": 1},
+        "orchestratorMaxTokens": {"type": "integer", "minimum": 1},
+        "subagentMaxTurns": {"type": "integer", "minimum": 1},
+        "subagentMaxTokens": {"type": "integer", "minimum": 1}
+      }
+    },
+    "Connector": {
+      "description": "How one tool can be read, without any secret: only a reference into the secret store.",
+      "type": "object",
+      "required": ["tool", "transport", "capabilities"],
+      "properties": {
+        "tool": {"type": "string", "minLength": 1},
+        "transport": {"$ref": "#/$defs/Transport"},
+        "capabilities": {"type": "array", "items": {"$ref": "#/$defs/Operation"}, "uniqueItems": true},
+        "maxConcurrent": {"type": "integer", "minimum": 1, "description": "Searches at a time against this tool."},
+        "rateLimitPerMinute": {"type": "integer", "minimum": 1},
+        "cliVersion": {"type": "string"},
+        "mcpUrl": {"type": "string"},
+        "secretRef": {"type": "string", "description": "Reference into the organization's secret store. Never the secret itself."}
+      }
+    },
+    "ModelChoice": {
+      "description": "Model per role; a missing role uses the agent-service default.",
+      "type": "object",
+      "properties": {
+        "orchestrator": {"type": "string"},
+        "log": {"type": "string"},
+        "trace": {"type": "string"},
+        "health": {"type": "string"}
+      }
+    },
+    "QueryRef": {
+      "description": "A query Flowark's dialect built, to be run as it is.",
+      "type": "object",
+      "required": ["queryId", "tool", "query"],
+      "properties": {
+        "queryId": {"type": "string", "minLength": 1},
+        "tool": {"type": "string", "minLength": 1},
+        "query": {"type": "string", "minLength": 1, "description": "Query text in the tool's own syntax."},
+        "url": {"type": "string", "description": "The deep link into the tool for the same search."}
+      }
+    },
+    "DashboardRef": {
+      "description": "A dashboard the agents may read.",
+      "type": "object",
+      "required": ["name", "tool"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "tool": {"type": "string", "minLength": 1},
+        "ref": {"type": "string", "description": "Machine-readable reference such as a Grafana uid."},
+        "url": {"type": "string"}
+      }
+    }
+  }
+}

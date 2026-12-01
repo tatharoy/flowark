@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/answer.schema.json",
+  "title": "Answer and Usage",
+  "description": "The final answer of the orchestrator and what the run used.",
+  "$defs": {
+    "Answer": {
+      "type": "object",
+      "required": ["version", "runId", "headline", "systems"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "headline": {"type": "string", "minLength": 1, "maxLength": 300},
+        "cause": {"type": "string", "maxLength": 1000},
+        "impact": {"type": "string", "maxLength": 1000},
+        "causeConfidence": {"$ref": "common.schema.json#/$defs/Confidence"},
+        "systems": {"type": "array", "items": {"$ref": "agents.schema.json#/$defs/Finding"}, "description": "One row per system, in flow order."},
+        "followUps": {"type": "array", "items": {"type": "string", "maxLength": 200}},
+        "assumptions": {"type": "array", "items": {"type": "string", "maxLength": 200}}
+      }
+    },
+    "AgentUsage": {
+      "type": "object",
+      "required": ["agent", "tokens"],
+      "properties": {
+        "agent": {"type": "string", "description": "orchestrator, log, trace or health."},
+        "model": {"type": "string"},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"}
+      }
+    },
+    "Cost": {
+      "type": "object",
+      "required": ["amount", "currency", "source"],
+      "properties": {
+        "amount": {"type": "number", "minimum": 0},
+        "currency": {"type": "string", "minLength": 3, "maxLength": 3},
+        "source": {"enum": ["gateway", "price_list"], "description": "Where the cost came from: the gateway's response or the configured price list."}
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "required": ["version", "runId", "total", "agents", "reads"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "total": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "agents": {"type": "array", "items": {"$ref": "#/$defs/AgentUsage"}},
+        "reads": {"type": "integer", "minimum": 0, "description": "Tool reads used."},
+        "cost": {"$ref": "#/$defs/Cost"}
+      }
+    }
+  }
+}

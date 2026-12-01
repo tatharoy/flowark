@@ -1,0 +1,17 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "s2",
+  "operation": "search_logs",
+  "tool": "Splunk",
+  "transport": "http",
+  "rows": [
+    {
+      "_time": "2026-11-05T09:14:02Z",
+      "message": "fraud check timeout"
+    }
+  ],
+  "count": 1,
+  "truncated": false,
+  "durationMs": 420
+}

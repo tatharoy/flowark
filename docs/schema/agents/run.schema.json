@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/run.schema.json",
+  "title": "Run request contract",
+  "description": "API to agent service: start one run of the orchestrator.",
+  "$defs": {
+    "RunRequest": {
+      "type": "object",
+      "required": ["version", "runId", "productId", "environmentId", "environment", "question", "window", "runToken", "callbackBaseUrl", "limits", "connectors"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "productId": {"type": "integer", "description": "Product the question is about."},
+        "environmentId": {"type": "integer"},
+        "environment": {"type": "string", "minLength": 1, "description": "Environment name."},
+        "question": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "The user's question in plain words."},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "runToken": {"type": "string", "minLength": 1, "description": "Signed short-lived token that carries the user's permissions; sent back as a bearer token on every callback."},
+        "callbackBaseUrl": {"type": "string", "description": "Base URL of the Flowark API for the callbacks."},
+        "limits": {"$ref": "common.schema.json#/$defs/Limits"},
+        "connectors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/Connector"}},
+        "models": {"$ref": "common.schema.json#/$defs/ModelChoice"},
+        "hints": {
+          "description": "Optional pre-filled scope, for example from \"Investigate this\" in Flow Pulse.",
+          "type": "object",
+          "properties": {
+            "identifier": {"type": "string"},
+            "workflowId": {"type": "integer"},
+            "systemId": {"type": "integer"}
+          }
+        }
+      }
+    }
+  }
+}

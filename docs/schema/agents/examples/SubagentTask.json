@@ -1,0 +1,33 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "s2",
+  "systemId": 2,
+  "systemName": "Payment API",
+  "signal": "logs",
+  "boundary": "internal",
+  "queries": [
+    {
+      "queryId": "q-payment-splunk",
+      "tool": "Splunk",
+      "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+      "url": "https://splunk.example.com/en-US/app/search/search?q=..."
+    }
+  ],
+  "successIndicators": [
+    "payment created"
+  ],
+  "failureIndicators": [
+    "payment failed"
+  ],
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "budgets": {
+    "reads": 3,
+    "maxTurns": 6,
+    "maxTokens": 20000,
+    "timeSeconds": 30
+  }
+}

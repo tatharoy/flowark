@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/events.schema.json",
+  "title": "Stream events",
+  "description": "Server-sent events, agent service to API to UI. Every event has the run id, a sequence number and the version. An invalid event never reaches the UI.",
+  "$defs": {
+    "ProgressData": {
+      "type": "object",
+      "required": ["state", "message"],
+      "properties": {
+        "stepId": {"type": "string"},
+        "state": {"enum": ["started", "finished"]},
+        "message": {"type": "string", "maxLength": 300}
+      }
+    },
+    "FallbackData": {
+      "type": "object",
+      "required": ["reason", "message"],
+      "properties": {
+        "reason": {"enum": ["agent_unavailable", "agent_failed", "ai_disabled", "not_configured", "spend_cap_reached"]},
+        "message": {"type": "string", "maxLength": 300},
+        "result": {"type": "object", "description": "The MVP investigation result (links) shown instead, when the API could build it."}
+      }
+    },
+    "ErrorData": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {"code": {"$ref": "common.schema.json#/$defs/ErrorCode"}, "message": {"type": "string"}}
+    },
+    "PlanEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "plan"}, "data": {"$ref": "agents.schema.json#/$defs/Plan"}
+      }
+    },
+    "ProgressEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "progress"}, "data": {"$ref": "#/$defs/ProgressData"}
+      }
+    },
+    "SystemResultEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "system_result"}, "data": {"$ref": "agents.schema.json#/$defs/Finding"}
+      }
+    },
+    "ClarifyEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "clarify"}, "data": {"$ref": "agents.schema.json#/$defs/Clarification"}
+      }
+    },
+    "AnswerEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "answer"}, "data": {"$ref": "answer.schema.json#/$defs/Answer"}
+      }
+    },
+    "UsageEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "usage"}, "data": {"$ref": "answer.schema.json#/$defs/Usage"}
+      }
+    },
+    "FallbackEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "fallback"}, "data": {"$ref": "#/$defs/FallbackData"}
+      }
+    },
+    "ErrorEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "error"}, "data": {"$ref": "#/$defs/ErrorData"}
+      }
+    },
+    "StreamEvent": {
+      "description": "Any one of the eight events.",
+      "oneOf": [
+        {"$ref": "#/$defs/PlanEvent"}, {"$ref": "#/$defs/ProgressEvent"}, {"$ref": "#/$defs/SystemResultEvent"},
+        {"$ref": "#/$defs/ClarifyEvent"}, {"$ref": "#/$defs/AnswerEvent"}, {"$ref": "#/$defs/UsageEvent"},
+        {"$ref": "#/$defs/FallbackEvent"}, {"$ref": "#/$defs/ErrorEvent"}
+      ]
+    }
+  }
+}

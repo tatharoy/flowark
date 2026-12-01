@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/flowark-tools.schema.json",
+  "title": "Flowark tools",
+  "description": "The tools the Flowark API serves to the agents (POST /api/v1/internal/agent-tools/{tool}, bearer run token). Each has a request and a response; errors use the API's error envelope.",
+  "$defs": {
+    "ListScopeRequest": {
+      "type": "object",
+      "required": ["version", "runId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "query": {"type": "string", "maxLength": 200, "description": "Optional words to narrow platforms, systems and workflows by name or tag."}
+      }
+    },
+    "ScopePlatform": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "type": {"type": "string"}}
+    },
+    "ScopeSystem": {
+      "type": "object",
+      "required": ["id", "name", "type", "restricted"],
+      "properties": {
+        "id": {"type": "integer"},
+        "name": {"type": "string"},
+        "type": {"type": "string", "description": "Coarse system type, for example application."},
+        "platformId": {"type": "integer"},
+        "boundary": {"type": "string", "description": "internal or external."},
+        "restricted": {"type": "boolean", "description": "True when the user may see links only, no evidence."},
+        "tags": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "ScopeWorkflow": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {"type": "integer"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "systemIds": {"type": "array", "items": {"type": "integer"}}
+      }
+    },
+    "ListScopeResponse": {
+      "type": "object",
+      "required": ["version", "runId", "environments", "platforms", "systems", "workflows"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "environments": {"type": "array", "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}}},
+        "platforms": {"type": "array", "items": {"$ref": "#/$defs/ScopePlatform"}},
+        "systems": {"type": "array", "items": {"$ref": "#/$defs/ScopeSystem"}},
+        "workflows": {"type": "array", "items": {"$ref": "#/$defs/ScopeWorkflow"}}
+      }
+    },
+    "GetWorkflowRequest": {
+      "type": "object",
+      "required": ["version", "runId", "workflowId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "workflowId": {"type": "integer"}
+      }
+    },
+    "WorkflowConnection": {
+      "type": "object",
+      "required": ["fromSystemId", "toSystemId"],
+      "properties": {
+        "fromSystemId": {"type": "integer"},
+        "toSystemId": {"type": "integer"},
+        "protocol": {"type": "string"},
+        "mode": {"type": "string", "description": "sync or async."},
+        "label": {"type": "string"},
+        "successCodes": {"type": "array", "items": {"type": "integer"}},
+        "errorCodes": {"type": "array", "items": {"type": "integer"}},
+        "successIndicators": {"type": "array", "items": {"type": "string"}},
+        "failureIndicators": {"type": "array", "items": {"type": "string"}},
+        "successMessage": {"type": "string", "description": "Optional per-step success message."},
+        "correlationField": {"type": "string"}
+      }
+    },
+    "GetWorkflowResponse": {
+      "type": "object",
+      "required": ["version", "runId", "workflowId", "name", "entryPoint", "systems", "connections"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "workflowId": {"type": "integer"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "entryPoint": {
+          "type": "object",
+          "required": ["systemId", "endpoint"],
+          "properties": {"systemId": {"type": "integer"}, "type": {"type": "string"}, "method": {"type": "string"}, "endpoint": {"type": "string"}}
+        },
+        "systems": {"type": "array", "items": {"$ref": "#/$defs/ScopeSystem"}},
+        "connections": {"type": "array", "items": {"$ref": "#/$defs/WorkflowConnection"}}
+      }
+    },
+    "GetQueriesRequest": {
+      "type": "object",
+      "required": ["version", "runId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "identifier": {"type": "string", "maxLength": 500},
+        "workflowId": {"type": "integer"},
+        "systemId": {"type": "integer"},
+        "region": {"type": "string"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "errorsOnly": {"type": "boolean"}
+      }
+    },
+    "SystemQueries": {
+      "type": "object",
+      "required": ["systemId", "systemName", "queries"],
+      "properties": {
+        "systemId": {"type": "integer"},
+        "systemName": {"type": "string"},
+        "restricted": {"type": "boolean"},
+        "queries": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/QueryRef"}}
+      }
+    },
+    "MissingQuery": {
+      "type": "object",
+      "required": ["reason"],
+      "properties": {"systemId": {"type": "integer"}, "systemName": {"type": "string"}, "reason": {"type": "string"}}
+    },
+    "GetQueriesResponse": {
+      "type": "object",
+      "required": ["version", "runId", "mode", "environment", "window", "systems", "missing"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "mode": {"enum": ["A", "B", "C"], "description": "The investigation mode Flowark derived."},
+        "environment": {"type": "string"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "systems": {"type": "array", "items": {"$ref": "#/$defs/SystemQueries"}},
+        "aggregated": {"$ref": "common.schema.json#/$defs/QueryRef", "description": "Mode B: the single search over every system."},
+        "workflowQueries": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/QueryRef"}},
+        "dashboards": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/DashboardRef"}},
+        "missing": {"type": "array", "items": {"$ref": "#/$defs/MissingQuery"}}
+      }
+    },
+    "GetSystemContextRequest": {
+      "type": "object",
+      "required": ["version", "runId", "systemId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "systemId": {"type": "integer"},
+        "region": {"type": "string"}
+      }
+    },
+    "ContextField": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "tool": {"type": "string"},
+        "name": {"type": "string"},
+        "role": {"type": "string"},
+        "value": {"type": "string"},
+        "source": {"type": "string", "description": "The layer the value came from."}
+      }
+    },
+    "GetSystemContextResponse": {
+      "type": "object",
+      "required": ["version", "runId", "systemId", "name", "type", "fields"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "systemId": {"type": "integer"},
+        "name": {"type": "string"},
+        "type": {"type": "string"},
+        "boundary": {"type": "string"},
+        "region": {"type": "string"},
+        "tools": {"type": "array", "items": {"type": "string"}},
+        "fields": {"type": "array", "items": {"$ref": "#/$defs/ContextField"}},
+        "dashboards": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/DashboardRef"}},
+        "contact": {"$ref": "common.schema.json#/$defs/Contact"}
+      }
+    },
+    "GetConnectorsRequest": {
+      "type": "object",
+      "required": ["version", "runId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"}
+      }
+    },
+    "GetConnectorsResponse": {
+      "type": "object",
+      "required": ["version", "runId", "connectors"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "connectors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/Connector"}}
+      }
+    }
+  }
+}

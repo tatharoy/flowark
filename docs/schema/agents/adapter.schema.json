@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/adapter.schema.json",
+  "title": "Vendor adapter messages",
+  "description": "Agent to vendor adapter and back. Normalised whatever the transport (CLI or MCP).",
+  "$defs": {
+    "AdapterRequest": {
+      "type": "object",
+      "required": ["version", "runId", "operation", "tool", "window"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "stepId": {"type": "string"},
+        "operation": {"$ref": "common.schema.json#/$defs/Operation"},
+        "tool": {"type": "string", "minLength": 1},
+        "query": {"type": "string", "description": "Flowark's query text, run as it is (search_logs, run_panel_query)."},
+        "traceId": {"type": "string"},
+        "services": {"type": "array", "items": {"type": "string"}},
+        "dashboardRef": {"type": "string"},
+        "panel": {"type": "string"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "variables": {"type": "object", "additionalProperties": {"type": "string"}},
+        "maxRows": {"type": "integer", "minimum": 1}
+      }
+    },
+    "AdapterError": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"$ref": "common.schema.json#/$defs/ErrorCode"},
+        "message": {"type": "string"},
+        "retryable": {"type": "boolean", "description": "True for timeouts, 429 and 5xx."}
+      }
+    },
+    "AdapterResult": {
+      "type": "object",
+      "required": ["version", "runId", "operation", "tool", "transport", "truncated", "durationMs"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "stepId": {"type": "string"},
+        "operation": {"$ref": "common.schema.json#/$defs/Operation"},
+        "tool": {"type": "string"},
+        "transport": {"$ref": "common.schema.json#/$defs/Transport"},
+        "rows": {"type": "array", "items": {"type": "object"}, "description": "Result rows; masked before a model sees them."},
+        "count": {"type": "integer", "minimum": 0, "description": "Number of matches in the tool, which may exceed the rows returned."},
+        "truncated": {"type": "boolean"},
+        "durationMs": {"type": "integer", "minimum": 0},
+        "error": {"$ref": "#/$defs/AdapterError"}
+      }
+    }
+  }
+}

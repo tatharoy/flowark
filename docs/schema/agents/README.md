@@ -1,0 +1,30 @@
+# Agent contracts (`flowark/v1`)
+
+JSON Schema (draft 2020-12) of every message between the Java API, the agent service (`apps/flowark-agent`), the vendor adapters
+and the UI. Design: `docs/design/ai-agents.md` section 10. One source: the Java records (`flowark-model`, package
+`com.flowark.model.agent`) and the Pydantic models (`apps/flowark-agent/src/flowark_agent/contracts`, generated) both follow
+these files, and both have a contract test over the fixtures in `examples/`.
+
+| File | Definitions |
+|---|---|
+| `common.schema.json` | `Version`, `RunId`, `Window`, `Signal`, `Status`, `Confidence`, `Transport`, `Operation`, `Tokens`, `Source`, `Contact`, `CheckError`, `ErrorCode`, `ErrorEnvelope`, `Limits`, `Connector`, `ModelChoice`, `QueryRef`, `DashboardRef` |
+| `run.schema.json` | `RunRequest` |
+| `flowark-tools.schema.json` | request and response of `list_scope`, `get_workflow`, `get_queries`, `get_system_context`, `get_connectors` |
+| `adapter.schema.json` | `AdapterRequest`, `AdapterResult` |
+| `agents.schema.json` | `Plan`, `SubagentTask`, `Finding`, `Clarification`, `ClarificationAnswer` |
+| `answer.schema.json` | `Answer`, `Usage` |
+| `events.schema.json` | the eight stream events and `StreamEvent` (`plan`, `progress`, `system_result`, `clarify`, `answer`, `usage`, `fallback`, `error`) |
+| `pulse.schema.json` | `PulseRequest`, `PulseResult` |
+| `log-entry.schema.json` | `LogEntry` |
+
+## Rules
+
+- Changes inside a version are additive only: new optional fields, new enum values readers can ignore. Readers ignore unknown
+  fields (the schemas do not close objects). A breaking change is a new version (`flowark/v2`), and both sides read the old one
+  during a rollout.
+- `examples/manifest.json` lists every fixture with its schema file, definition and whether it must be valid. Regenerate the
+  fixtures with `python docs/schema/agents/build-examples.py` and check them with
+  `uv run --with jsonschema --with referencing python docs/schema/agents/validate_examples.py`.
+- The Flowark tools are served at `POST /api/v1/internal/agent-tools/{list_scope|get_workflow|get_queries|get_system_context|get_connectors}`
+  with `Authorization: Bearer <run token>`; the SSE stream is `POST /api/v1/products/{productId}/ask` (event name = type,
+  data = the whole event JSON).
