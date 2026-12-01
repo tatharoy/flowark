@@ -1,0 +1,132 @@
+"""Agent-service configuration (`agent.*`, design section 12).
+
+Every key has a default: the values Flowark's evaluation set tested. Override with environment variables
+(`FLOWARK_AGENT__MODELS__ORCHESTRATOR=...`, nested delimiter `__`) or an `application.yml` (path in
+`FLOWARK_AGENT_CONFIG`, default `./application.yml` when it exists). Secrets are only ever *references*
+(`agent.llm.key-ref`), never values.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Models(BaseModel):
+    orchestrator: str = "claude-sonnet-5-5"
+    log: str = "claude-haiku-5-5"
+    trace: str = "claude-haiku-5-5"
+    health: str = "claude-haiku-5-5"
+
+
+class AgentLimits(BaseModel):
+    max_turns: int
+    max_tokens: int
+
+
+class Limits(BaseModel):
+    orchestrator: AgentLimits = AgentLimits(max_turns=12, max_tokens=60_000)
+    subagent: AgentLimits = AgentLimits(max_turns=6, max_tokens=20_000)
+
+
+class Retries(BaseModel):
+    max: int = 2
+    backoff: Literal["exponential"] = "exponential"
+    backoff_base_seconds: float = 1.0
+
+
+class Concurrency(BaseModel):
+    per_tool: int | None = None  # None: the connector's own cap
+
+
+class CircuitBreaker(BaseModel):
+    """Consecutive failed calls (after retries) before a tool is skipped for the rest of the run."""
+
+    failures: int = 2
+
+
+class Logging(BaseModel):
+    level: Literal["off", "metadata", "full"] = "full"
+
+
+class Gateway(BaseModel):
+    url: str | None = None
+    api_style: Literal["openai", "anthropic", "bedrock"] | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+
+
+class Llm(BaseModel):
+    route: Literal["direct", "gateway"] = "direct"
+    provider: str = "anthropic"
+    gateway: Gateway = Gateway()
+    key_ref: str | None = None  # secret reference, never the key
+
+
+class Price(BaseModel):
+    input: float  # per million tokens
+    output: float
+
+
+def _default_pricing() -> dict[str, Price]:
+    return {
+        "claude-sonnet-5-5": Price(input=3.0, output=15.0),
+        "claude-haiku-5-5": Price(input=1.0, output=5.0),
+    }
+
+
+class AgentConfig(BaseModel):
+    models: Models = Models()
+    limits: Limits = Limits()
+    retries: Retries = Retries()
+    concurrency: Concurrency = Concurrency()
+    circuit_breaker: CircuitBreaker = CircuitBreaker()
+    logging: Logging = Logging()
+    llm: Llm = Llm()
+    pricing: dict[str, Price] = Field(default_factory=_default_pricing)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FLOWARK_", env_nested_delimiter="__", extra="ignore")
+
+    agent: AgentConfig = AgentConfig()
+
+
+def _kebab_to_snake(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k).replace("-", "_"): _kebab_to_snake(v) for k, v in value.items()}
+    return value
+
+
+def load_settings(yaml_path: str | os.PathLike[str] | None = None) -> Settings:
+    """Defaults, then application.yml (kebab-case keys as in the design), then environment variables."""
+    candidate = yaml_path or os.environ.get("FLOWARK_AGENT_CONFIG") or "application.yml"
+    file_values: dict[str, Any] = {}
+    path = Path(candidate)
+    if path.is_file():
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        file_values = _kebab_to_snake(loaded)
+        logging_section = file_values.get("agent", {}).get("logging")
+        if isinstance(logging_section, dict) and logging_section.get("level") is False:
+            logging_section["level"] = "off"  # YAML 1.1 reads an unquoted off as false
+    env = Settings()
+    if not file_values:
+        return env
+    # environment variables win over the file: merge the file under the env-provided values
+    merged = AgentConfig.model_validate(file_values.get("agent", {}))
+    from_env = env.agent.model_dump(exclude_unset=True)
+    return Settings(agent=AgentConfig.model_validate(_deep_merge(merged.model_dump(), from_env)))
+
+
+def _deep_merge(base: dict[str, Any], top: dict[str, Any]) -> dict[str, Any]:
+    out = dict(base)
+    for key, value in top.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out

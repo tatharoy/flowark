@@ -1,0 +1,122 @@
+{
+  "question": "are my platforms OK?",
+  "connectors": {
+    "Datadog": [
+      "list_problems",
+      "search_logs"
+    ]
+  },
+  "choose": "prod",
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "C",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [],
+      "dashboards": [],
+      "missing": []
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Datadog",
+      "operation": "list_problems",
+      "result": []
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "clarify": {
+          "question": "Which environment?",
+          "options": [
+            {
+              "id": "prod",
+              "label": "production"
+            },
+            {
+              "id": "stg",
+              "label": "staging"
+            }
+          ]
+        }
+      },
+      {
+        "workflowId": 1,
+        "summary": "Whole workflow health"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Read the entry system, then fan out.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s3",
+            "systemId": 3,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "health": [
+      {
+        "status": "ok",
+        "confidence": "confirmed",
+        "summary": "No open problems.",
+        "evidence": []
+      }
+    ],
+    "answer": [
+      {
+        "headline": "No problems found on the platforms",
+        "assumptions": [
+          "production"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "clarifications": 1,
+    "plan_signals": [
+      "health"
+    ],
+    "plan_systems": [
+      1,
+      2,
+      3
+    ],
+    "model_calls": {
+      "focus": 2
+    },
+    "rows": {
+      "Order API": {
+        "status": "ok"
+      },
+      "Payment API": {
+        "status": "ok"
+      }
+    }
+  },
+  "name": "vague-platforms-asks-one-question"
+}

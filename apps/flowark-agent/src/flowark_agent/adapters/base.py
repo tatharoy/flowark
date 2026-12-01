@@ -1,0 +1,200 @@
+"""Vendor adapter interface and the shared guard around every adapter.
+
+An adapter reads one vendor through one transport (CLI or MCP). Every call goes through `AdapterHub`, which adds
+the things no adapter may skip: the read-only allowlist, the read and time budgets, the per-tool concurrency cap,
+retries with exponential backoff (only for retryable errors) and the circuit breaker.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from ..config import AgentConfig
+from ..contracts.adapter_schema import AdapterRequest, AdapterResult
+from ..contracts.common_schema import Connector
+from ..runlog import RunLogger
+
+# The only operations that exist, all reads. Anything else (apply, delete, create, write MCP tools) is refused.
+READ_OPERATIONS = frozenset(
+    {"search_logs", "get_trace", "list_problems", "service_health", "get_dashboard", "run_panel_query"}
+)
+VERSION = "flowark/v1"
+
+
+class ReadOnlyAllowlist:
+    """Named read commands (CLI) or MCP tools an adapter may call. Real adapters (M2) check every command here."""
+
+    def __init__(self, allowed: set[str]) -> None:
+        self._allowed = frozenset(allowed)
+
+    def check(self, command: str) -> None:
+        if command not in self._allowed:
+            raise PermissionError(f"command {command!r} is not on the read-only allowlist")
+
+
+class VendorAdapter(ABC):
+    """One vendor, one transport. Subclasses declare `tool`, `transport` and `supports`."""
+
+    tool: str
+    transport: str = "cli"
+    supports: frozenset[str] = frozenset()
+
+    @abstractmethod
+    async def execute(self, request: AdapterRequest) -> AdapterResult:
+        """Runs one read operation and returns a normalised result. Errors go into `result.error`."""
+
+
+def error_result(
+    request: AdapterRequest, code: str, message: str, *, retryable: bool = False, transport: str = "cli"
+) -> AdapterResult:
+    return AdapterResult.model_validate(
+        {
+            "version": VERSION,
+            "runId": request.runId.root,
+            "stepId": request.stepId,
+            "operation": request.operation.value,
+            "tool": request.tool,
+            "transport": transport,
+            "truncated": False,
+            "durationMs": 0,
+            "error": {"code": code, "message": message, "retryable": retryable},
+        }
+    )
+
+
+class AdapterRegistry:
+    """Maps (tool, transport) to an adapter. M2 plugs the real dtctl, pup and MCP adapters in here."""
+
+    def __init__(self) -> None:
+        self._adapters: dict[str, VendorAdapter] = {}
+
+    def register(self, adapter: VendorAdapter) -> None:
+        self._adapters[adapter.tool] = adapter
+
+    def get(self, tool: str) -> VendorAdapter | None:
+        return self._adapters.get(tool)
+
+
+def default_registry() -> AdapterRegistry:
+    """The registry the service starts with. M1 has no real adapters: every read answers not_supported, so
+    findings are `not_checked` and the rows keep their links. M2: register the Dynatrace and Datadog adapters here."""
+    return AdapterRegistry()
+
+
+Sleep = Callable[[float], Awaitable[None]]
+
+
+class AdapterHub:
+    """The guarded entry to all adapters for one run."""
+
+    def __init__(
+        self,
+        *,
+        run_id: str,
+        registry: AdapterRegistry,
+        connectors: list[Connector],
+        config: AgentConfig,
+        logger: RunLogger,
+        reads_limit: int,
+        deadline: float | None = None,
+        sleep: Sleep = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.run_id = run_id
+        self.reads = 0
+        self.reads_limit = reads_limit
+        self.deadline = deadline
+        self._registry = registry
+        self._connectors = {c.tool: c for c in connectors}
+        self._config = config
+        self._log = logger
+        self._sleep = sleep
+        self._clock = clock
+        self._semaphores: dict[str, asyncio.Semaphore] = {}
+        self._failures: dict[str, int] = {}
+        self._open: set[str] = set()
+
+    def connector(self, tool: str) -> Connector | None:
+        return self._connectors.get(tool)
+
+    def can_read(self, tool: str, operation: str) -> bool:
+        connector = self._connectors.get(tool)
+        return bool(connector and operation in {c.value for c in connector.capabilities})
+
+    def budget_exhausted(self) -> str | None:
+        if self.deadline is not None and self._clock() >= self.deadline:
+            return "time"
+        if self.reads >= self.reads_limit:
+            return "reads"
+        return None
+
+    def _semaphore(self, tool: str) -> asyncio.Semaphore:
+        if tool not in self._semaphores:
+            connector = self._connectors.get(tool)
+            cap = (connector.maxConcurrent if connector else None) or self._config.concurrency.per_tool or 4
+            self._semaphores[tool] = asyncio.Semaphore(cap)
+        return self._semaphores[tool]
+
+    async def call(self, request: AdapterRequest) -> AdapterResult:
+        tool, operation = request.tool, request.operation.value
+        if operation not in READ_OPERATIONS:
+            self._log.log(
+                "error", tool=tool, status="refused", content=f"operation {operation} is not a read"
+            )
+            return error_result(request, "not_allowed", f"{tool}: operation {operation} is not allowed")
+        if tool in self._open:
+            return error_result(request, "circuit_open", f"{tool}: unavailable")
+        if (exhausted := self.budget_exhausted()) is not None:
+            return error_result(request, "budget_reached", f"{exhausted} budget reached")
+        adapter = self._registry.get(tool)
+        if adapter is None or not self.can_read(tool, operation) or operation not in adapter.supports:
+            return error_result(request, "not_supported", f"{tool}: {operation} is not available, links only")
+        self.reads += 1
+        result = await self._with_retries(adapter, request)
+        if result.error is None:
+            self._failures[tool] = 0
+        else:
+            self._failures[tool] = self._failures.get(tool, 0) + 1
+            if self._failures[tool] >= self._config.circuit_breaker.failures:
+                self._open.add(tool)
+                self._log.log("error", tool=tool, status="circuit_open")
+        return result
+
+    async def _with_retries(self, adapter: VendorAdapter, request: AdapterRequest) -> AdapterResult:
+        attempts = 1 + self._config.retries.max
+        result = error_result(request, "other", "no attempt made", transport=adapter.transport)
+        async with self._semaphore(request.tool):
+            for attempt in range(attempts):
+                started = self._clock()
+                result = await self._execute_once(adapter, request)
+                self._log.log(
+                    "tool_call",
+                    tool=request.tool,
+                    status=result.error.code.value if result.error else "ok",
+                    durationMs=int((self._clock() - started) * 1000),
+                    content=f"{request.operation.value} {request.query or ''} rows={len(result.rows or [])}",
+                )
+                if result.error is None or not result.error.retryable or attempt == attempts - 1:
+                    return result
+                self._log.log(
+                    "retry", tool=request.tool, step=request.stepId, status=f"attempt {attempt + 2}"
+                )
+                await self._sleep(self._config.retries.backoff_base_seconds * (2**attempt))
+        return result
+
+    async def _execute_once(self, adapter: VendorAdapter, request: AdapterRequest) -> AdapterResult:
+        try:
+            raw: Any = await adapter.execute(request)
+            return AdapterResult.model_validate(raw.model_dump(mode="json", by_alias=True))
+        except PermissionError as exc:
+            self._log.log("error", tool=request.tool, status="refused", content=str(exc))
+            return error_result(request, "not_allowed", str(exc), transport=adapter.transport)
+        except Exception as exc:  # an adapter bug or an invalid result is a check error, never passed on
+            self._log.log("validation_failure", tool=request.tool, content=str(exc))
+            return error_result(
+                request, "invalid_result", f"{request.tool}: invalid result", transport=adapter.transport
+            )

@@ -1,0 +1,151 @@
+{
+  "question": "what happened to ord-2026-7f3a?",
+  "connectors": {
+    "Splunk": [
+      "search_logs"
+    ],
+    "Datadog": [
+      "search_logs"
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "order accepted"
+        },
+        {
+          "_time": "2026-11-05T09:14:01Z",
+          "message": "payment requested"
+        }
+      ]
+    },
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "payment started"
+        },
+        {
+          "_time": "2026-11-05T09:14:01Z",
+          "message": "ERROR fraud check timeout after 30000 ms"
+        },
+        {
+          "_time": "2026-11-05T09:14:02Z",
+          "message": "payment failed"
+        }
+      ]
+    },
+    {
+      "tool": "Datadog",
+      "operation": "search_logs",
+      "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "fraud check received"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "ord-2026-7f3a",
+        "workflowId": 1,
+        "summary": "Order id in the Create Payment workflow"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Read the entry system, then fan out.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [
+              "s1"
+            ],
+            "group": 1
+          },
+          {
+            "id": "s3",
+            "systemId": 6,
+            "signal": "logs",
+            "dependsOn": [
+              "s1"
+            ],
+            "group": 1
+          }
+        ]
+      }
+    ],
+    "log:1": [
+      {
+        "status": "failed",
+        "confidence": "confirmed",
+        "summary": "Order API could not load the customer.",
+        "evidence": [
+          "ERROR customer-api 503 after 30000 ms"
+        ],
+        "reason": "Customer API answered 503 after 30 s",
+        "externalCalls": [
+          {
+            "systemId": 6,
+            "status": "failed",
+            "reason": "Customer API answered 503 after 30 s"
+          }
+        ]
+      }
+    ],
+    "log:2": [
+      {
+        "status": "ok",
+        "confidence": "confirmed",
+        "summary": "Payment API fine.",
+        "evidence": []
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Order API's call to Customer API failed with 503; contact the Customer 360 team (#cust-360-oncall)"
+      }
+    ]
+  },
+  "expect": {
+    "plan_excludes": [
+      6
+    ],
+    "plan_systems": [
+      1,
+      2
+    ],
+    "rows": {
+      "Customer API": {
+        "status": "failed",
+        "confidence": "confirmed",
+        "observedFrom": "Order API",
+        "contact.ownerTeam": "Customer 360",
+        "contact.escalationChannel": "#cust-360-oncall",
+        "reason~": "503"
+      }
+    },
+    "headline~": "Customer 360"
+  },
+  "name": "external-system-failure-stays-on-our-side"
+}
