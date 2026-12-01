@@ -16,7 +16,7 @@ Where this file conflicts with `docs/prd.md` (Post-MVP Planned Features) it take
 | Answer shape | One answer: OK or failed per system, the error, the likely cause, the evidence and its source, with a confidence label per claim (Confirmed, Inferred, Unknown). The user does not have to open links; the tool links stay in every row as proof. Flowark asks at most one clarifying question (with buttons), otherwise it states its assumptions in a chip row. |
 | Agents | The agents behind the answer are an implementation detail and are **not shown** in the UI. |
 | Incident summary | A drawer on the Investigate answer. The text can be edited and copied or downloaded. Flowark does **not** post it anywhere. |
-| Sessions | Out. Flowark is not a tool for keeping past investigations (no save, share, resume or notes). Nothing is stored about an investigation except the AI token usage and what the audit rules below allow. |
+| Sessions | Out. Flowark is not a tool for keeping past investigations (no save, share, resume or notes). Nothing is stored about an investigation; AI steps and token usage go to the logs only (see "Phase two: agents", which supersedes the 2026-11-30 activity-log record). |
 | Dashboard | Out. Flow Pulse is the only Monitor page. |
 | Flow Pulse purpose | The health of the **product** on a schedule, not of one identifier: (1) **messages flowing** per workflow, from success messages in the logs over the last period (none during business hours = red, e.g. a Kafka consumer that logs no received messages); (2) a one-line summary of the **dashboards the teams already built** per platform and system. Shared or parameterized dashboards (one SLO dashboard for all APIs, read per service) count. |
 | Flow Pulse suggestions | The Coverage tab only **suggests**: a step without a success message, missing message-flow views, SLO/SLA dashboards, alerts, status links of external SaaS, broken or empty dashboards. No tracking of done or dismissed (a suggestion disappears once the thing exists), no exports, no dashboard JSON, no "create it in": Flowark does not tell SREs how to do their job. |
@@ -32,21 +32,22 @@ Where this file conflicts with `docs/prd.md` (Post-MVP Planned Features) it take
 | Rule | The MVP rule "never call the tools" becomes: Flowark makes **read and query calls only**, with a read-only credential chosen **per tool**. A tool without read access keeps the MVP behaviour (links only). |
 | What Flowark never does | Write, restart, acknowledge or close anything in a tool; create dashboards or alerts in a tool; send test traffic or synthetic transactions; set thresholds. Acknowledging in Flowark changes only Flowark. |
 | Credential check | A credential that can write, delete or change anything is refused when saved and on every test. |
-| Records to update | `CLAUDE.md` and `docs/decisions.md` still say "never call the tools". **Open:** a decision record in `decisions.md` that replaces the line before anything post-MVP is built. |
+| Decision record | **Closed.** Flowark makes **read and query calls only, with a read-only credential per tool**, replacing "never call the tools" for post-MVP work. Reads go through a per-vendor adapter with a read allowlist (see `docs/design/ai-agents.md`). |
+| Records to update | `CLAUDE.md` and `docs/decisions.md` still say "never call the tools" for the MVP; update them when the first post-MVP code lands. |
 
 ## AI use
 
 | Decision | Resolution |
 |---|---|
 | Opt-in | AI is opt-in per environment and per use (questions in Investigate, explaining Flow Pulse alerts), set in Settings → AI Model. Without a model, Investigate builds links only and Flow Pulse shows statuses without a summary (the MVP behaviour). |
-| Gateway | Flowark reaches the model **directly** (Anthropic, Amazon Bedrock, Google Vertex AI, Azure OpenAI, OpenAI) or **through the company's AI gateway/proxy** (LiteLLM, Portkey, Kong, in-house) so every call is observable there. For a gateway: URL, API style (OpenAI-compatible, Anthropic Messages, Bedrock), model name at the gateway, key as a secret reference, extra headers; Flowark adds an `X-Flowark-Request` id to every call so gateway logs and Flowark's records can be matched. Data region and model choice are then the gateway's job. "Proxy" in this project means this gateway, **not** a network proxy; there is no Network or proxy-URL setting. |
-| Token usage | AI token usage is **reported for every investigation**: tokens in and out and cost under each Investigate answer, and a usage table per investigation (when, who, product, question, tokens, cost, request id) with a CSV export and a monthly total in Settings → AI Model. |
+| Gateway | Flowark reaches the model **directly** (Anthropic, Amazon Bedrock, Google Vertex AI, Azure OpenAI, OpenAI) or **through the company's AI gateway/proxy** (LiteLLM, Portkey, Kong, in-house) so every call is observable there. This is **agent-service configuration** (`agent.llm.*`, key as a secret reference), not a Settings screen, with tested defaults; see "AI configuration" below. Flowark adds an `X-Flowark-Request` id to every call so gateway logs and Flowark's logs can be matched. "Proxy" in this project means this gateway, **not** a network proxy; there is no Network or proxy-URL setting. |
+| Token usage | Tokens in and out and cost are **shown under every Investigate answer**. Each run's tokens and cost go to the **logs only**, so the log platform can report usage; there is **no usage table, no CSV export and no per-run record in Flowark**. The monthly spend cap keeps one running total per month and nothing per run. **Supersedes** the earlier decision "token usage per request in Settings → AI model" (a usage table per investigation with a CSV export). |
 | Limits | Per investigation: time, number of reads. Per month: spend. A run stops at its budget and the unchecked systems are shown as Unknown with their links. |
 | What is sent | The question, the workflow and systems, and short evidence lines **after PII masking**. Never whole logs, never credentials. |
 | Prompt injection | Log text is passed to the model as **quoted data, never as instructions**. |
 | PII masking | Settings → Analysis → PII Masking. Built-in rules (e-mail, card numbers with a Luhn check, phone, IBAN, names) plus custom patterns, each with a replacement, tried live on a sample log line. Masking applies before anything goes to the model and to the evidence lines shown in answers and e-mails. Identifiers used to investigate are kept so the answer still points at the record. Links into the tools are unchanged (the tool's own permissions apply there). |
 | Failure | If the AI is unavailable the page falls back to the MVP link results. A tool that cannot be read gives a partial answer that says what is missing (grey, not red). |
-| MCP and tool calls | **Open.** How a question becomes tool calls (an MCP server per tool, direct APIs, or both) is not decided. The Connectors screen is **provisional** until it is, and should be redesigned then. |
+| MCP and tool calls | **Decided** (`docs/design/ai-agents.md`): tool calls go through **MCP or the vendor's official CLI, chosen per tool by the Flowark Admin**, behind read-only vendor adapters with a read allowlist. Agents never write vendor queries; they reuse Flowark's dialect queries. The Connectors mock is still the old design and needs the update listed under "Mocks to update". |
 
 ## Secrets and connectors
 
@@ -76,14 +77,38 @@ Investigate (one page); Monitor: Flow Pulse; Configure: Setup, Platforms, System
 Organizations, Sign-in & roles, Audit log. Settings gains Flow Pulse (new section) and fills in Connectors, PII Masking, AI Model and
 Deployment; API Keys is removed.
 
+## Phase two: agents (decided, `docs/design/ai-agents.md`)
+
+| Decision | Resolution |
+|---|---|
+| Runtime | **LangGraph (Python)**, a separate agent service in its own pod (`apps/flowark-agent`); the Java API stays the front door and source of truth. Why: LangGraph is model-agnostic, so Copilot and Azure-OpenAI-only organizations work without a fragile translating gateway, and it runs in one async process. The Claude Agent SDK talks only to Claude and runs a heavy Claude Code process per agent. Claude stays the default model; a thin runtime seam would allow a Claude-SDK runtime later. |
+| Agents | An orchestrator plans (and asks at most one clarifying question); log, trace and health subagents return typed findings. |
+| Models | Per agent role in the **agent-service config** (not Settings): Sonnet for the orchestrator, Haiku for the subagents by default, the values the evaluation set tested. The AI gateway is optional. |
+| Budgets and fallback | Time and reads per investigation and monthly spend are set in Settings → AI model; turns, tokens and retries are agent-service config with tested defaults. At a limit unchecked systems are Unknown with links; any agent failure falls back to the MVP links with "AI query failed, check directly". |
+| Success messages | Come from the connection's `logHints.response` (success and failure indicators), plus an **optional per-step success message** on the connection. |
+| Cost | Taken from the **gateway's response**, otherwise from a **price list per model** in the agent-service config (`agent.pricing.*`). |
+| Flow Pulse scheduling | A **scheduler in the Java API** owns the settings (one interval per environment, business hours) and sends one `POST` (`PulseRequest`) to the agent service when a product and environment are due, since the CLI and MCP adapters live there. The agent service runs a **fixed pulse graph, not the orchestrator**: no planning, the same adapters and read-only allowlist as Investigate. |
+| Flow Pulse: messages flowing | Per workflow step the dialects build a **count query** for the step's success message (the per-step success message in `logHints`) and its failure indicators over the window, and the adapter runs it. **Red:** zero success messages in business hours, or in a scheduled workflow's run window. Failures are shown as numbers ("212 of 1,198 failed"); Flowark sets no thresholds. |
+| Flow Pulse: dashboards | Same reading as Investigate (each panel's own query), judged in order: the panel's threshold, then a monitor or alert on the same metric, then the tool's open problems. **No baseline comparison** in scheduled runs, so no inferred red. Tools without panel data (Kibana, Internal Log Portal) show links only (closes open item 5). |
+| Flow Pulse: AI | Only one small-model call for the headline summary, and "Investigate this", which opens Investigate pre-filled with the workflow, systems and window. Without a model: statuses, no summary. |
+| Flow Pulse: Coverage, storage, limits | Coverage is worked out from the configuration with **no tool reads**, plus "broken or empty dashboard" from the last run. Stored: **only the latest result per product and environment**, overwritten each run, no history (for "Checked 14:00-14:30" and for detecting a change in e-mails). Scheduled reads respect each connector's rate cap; a run that would overrun its interval is skipped, not stacked; an open circuit breaker greys that tool's rows. E-mail to the owning team only when a workflow turns red or recovers. Each run is logged at the AI logging level. Contracts `PulseRequest` and `PulseResult` in `docs/design/ai-agents.md` section 10. |
+| AI configuration | **Decision record, supersedes the Settings-based one** (a model per role, provider and gateway, retries, price list and AI logging as Settings → AI model screens). All of these are **agent-service configuration**: `application.yml` or environment variables, set per installation through Helm values or `.env`. **Every key ships with a default, the values Flowark's evaluation set tested** (orchestrator `claude-sonnet-5-5`, 12 turns, 60,000 tokens; log, trace and health agents `claude-haiku-5-5`, 6 turns, 20,000 tokens; retries 2 with exponential backoff; logging `full`); an installation overrides a value only if it must, for example when only certain models are allowed. The gateway key stays a secret reference. Config reference: `docs/design/ai-agents.md` section 12. **Settings → AI model keeps only** AI on or off per environment, the limits per investigation (time, reads) and the monthly spend cap,. |
+| AI logging | **Decision record, supersedes the 2026-11-30 one** (a stored AI activity log with a Flowark Admin viewer, retention clean-up and CSV export). The agent steps are **structured log lines, one per step, keyed by run id**, written by the agent service and the API to stdout as JSON, at the level set in the agent-service config (`agent.logging.level`): `off`, `metadata` (what ran, statuses, tokens, timings) or `full` (adds prompts, replies and PII-masked tool output). Nothing about an investigation is stored in Flowark's database, which **restores** the earlier rule "nothing stored about an investigation" (token usage is in the logs too; there is no exception). No viewer, no retention job, no export in Flowark: retention and search are the log platform's. The configuration audit still does not record investigations. |
+
+### Mocks updated for this design
+
+- Settings → Connectors: connection type (MCP or CLI), CLI version, MCP address, optional rate cap (retries and concurrency are agent-service config).
+- Settings → AI model: only AI on or off per environment, limits per investigation, and the monthly spend cap (models, gateway, retries, prices and logging are agent-service config).
+- No AI activity log page: the steps are in the logs only.
+
 ## Still open
 
-1. How a question becomes tool calls (MCP or other); redesign Connectors then.
-2. Where each step's success message is stored (a field next to the connection's log hints?) and who fills it (onboarding prompts, a Coverage suggestion, by hand).
+1. ~~How a question becomes tool calls~~ **Closed:** MCP or CLI per tool, via vendor adapters; redesign Connectors (see above).
+2. ~~Where each step's success message is stored~~ **Closed:** `logHints`, plus an optional per-step success message.
 3. Business hours per product or per organization; run windows as a workflow field.
 4. How a dashboard link says it covers many systems through a variable.
-5. What Flow Pulse shows for tools without panel data (Kibana, Internal Log Portal).
+5. ~~What Flow Pulse shows for tools without panel data (Kibana, Internal Log Portal).~~ **Closed:** links only (Flow Pulse design, `docs/design/ai-agents.md` section 11).
 6. Flowark's own user list stores password hashes: acceptable, or only LDAP and sign-in proxy for username and password?
-7. AI cost: from the gateway's response or from a price list in Flowark.
-8. Who sees the usage per investigation (Flowark Admins only, or Product Admins for their product).
-9. The decision record that changes the read-only rule (see above).
+7. ~~AI cost~~ **Closed:** from the gateway's response, else a price list per model (agent-service config).
+8. ~~Who sees the usage per investigation~~ **Closed:** there is no usage table; usage is in the logs.
+9. ~~The decision record that changes the read-only rule~~ **Closed** (see "Read-only rule, post-MVP").

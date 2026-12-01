@@ -75,7 +75,7 @@ const MISSING_TEXT: Record<string, string> = {
 
 /** The results of an investigation for each of the six requests (identifier, workflow, system, in any combination). */
 /** Post-MVP: what Flowark found in one system (the Investigate answer); the table gets a Status column when given. */
-export interface Finding { st: 'ok' | 'warn' | 'err' | 'unk'; label?: string; txt: string; src?: string[]; conf?: 'c' | 'i' | 'u'; ev?: string }
+export interface Finding { st: 'ok' | 'warn' | 'err' | 'unk'; label?: string; txt: string; src?: string[]; conf?: 'c' | 'i' | 'u'; ev?: string; extra?: ReactNode }
 const CONF = { c: 'Confirmed', i: 'Inferred', u: 'Unknown' } as const;
 const STATUS_LABEL = { ok: 'OK', warn: 'Affected', err: 'Failed', unk: 'Not reached' } as const;
 
@@ -285,6 +285,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
                     <div>{f.txt}</div>
                     {f.src && f.src.length > 0 && <div className="srcs">{f.src.map((s) => <span key={s}>{s}</span>)}</div>}
                     {f.ev && <div className="evid">{f.ev}</div>}
+                    {f.extra}
                   </>) : <span className="dr-miss">—</span>; })()}</td>}
                 {cells}
                 <td>{dashOf(r.systemName).length ? dashOf(r.systemName).map((d, k) => <Dash key={k} d={d} />) : <span className="dr-miss">—</span>}</td>

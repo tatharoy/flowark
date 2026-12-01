@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { useEnvironments } from '../api/hooks';
 import { useProduct } from '../product';
-import { NotAllowed, Rules, canAdminInstallation, canAdminProduct, useDemo } from './demo';
+import { AiSettings } from './AiModelPost';
+import { ConnectorsSettings } from './ConnectorsPost';
+import { NotAllowed, canAdminInstallation, canAdminProduct, useDemo } from './demo';
 
 export type PostSection = 'pulse' | 'connectors' | 'pii' | 'ai' | 'deployment';
 
@@ -60,69 +62,6 @@ function PulseSettings() {
   );
 }
 
-const TOOLS: Array<{ tool: string; ref?: string; read?: string; expires?: React.ReactNode; test?: string; none?: string }> = [
-  { tool: 'Splunk', ref: 'secret/flowark/splunk#token', read: 'search (indexes payments, lambda)', expires: <span className="badge err">expired 12 Nov</span>, test: '401, the token in Vault has expired.' },
-  { tool: 'Datadog', ref: 'secret/flowark/datadog#api_key, #app_key', read: 'logs, APM, monitors, dashboards (read)', expires: 'no expiry', test: 'OK, write refused.' },
-  { tool: 'Grafana', ref: 'secret/flowark/grafana#token', read: 'dashboards and panel queries (Viewer)', expires: <span className="badge warn">in 106 days</span>, test: 'OK.' },
-  { tool: 'CloudWatch', ref: 'IAM role flowark-readonly (no secret)', read: 'Logs Insights, metrics, alarms (read)', expires: 'no expiry', test: 'OK.' },
-  { tool: 'Kibana', ref: 'secret/flowark/kibana#password', read: 'index kafka-*', expires: 'no expiry', test: 'index kafka-* OK, index msk-* 403.' },
-  { tool: 'Dynatrace', none: 'No read access: links only.' },
-  { tool: 'Internal Log Portal', none: 'No API: links only.' },
-];
-
-function ConnectorsSettings() {
-  const { toast } = useDemo();
-  const [edit, setEdit] = useState<string | null>(null);
-  return (
-    <>
-      <div className="card stack"><h2>Secret store</h2>
-        <p className="muted small" style={{ margin: 0 }}>Flowark never stores tokens, keys or passwords. It keeps only a reference and reads the secret from your organization's store each time it calls a tool; nothing is cached on disk.</p>
-        <dl className="kv"><dt>Store</dt><dd>HashiCorp Vault · <span className="mono">https://vault.acme.internal</span></dd><dt>Flowark signs in with</dt><dd>Kubernetes service account <span className="mono">flowark</span> (role <span className="mono">flowark-readonly</span>)</dd><dt>Also supported</dt><dd>AWS Secrets Manager, Azure Key Vault, Google Secret Manager, CyberArk</dd></dl>
-        <p className="small muted" style={{ margin: 0 }}>Set at install time (Deployment); shown here so Flowark Admins know where the references point.</p>
-      </div>
-      <div className="card stack"><div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Read access to your tools</h2><button className="small primary" onClick={() => setEdit('Splunk')}>+ Add read access</button></div>
-        <p className="muted small" style={{ margin: 0 }}>What Flowark may read when it checks systems (Investigate) and runs Flow Pulse. Without read access a tool still gets links, as in the MVP. The tools themselves are defined in Organizations.</p>
-        <div className="table-scroll"><table>
-          <thead><tr><th>Tool</th><th>Secret reference</th><th>Can read</th><th>Expires</th><th /></tr></thead>
-          <tbody>{TOOLS.map((t) => (
-            <tr key={t.tool}><td><b>{t.tool}</b></td>
-              {t.none ? <td colSpan={3} className="muted small">{t.none}</td> : <><td className="secret">{t.ref}</td><td className="small">{t.read}</td><td>{t.expires}</td></>}
-              <td className="row-actions">{!t.none && <button className="small" onClick={() => toast(`Test read: ${t.test} Not stored.`)}>Test</button>}
-                {t.tool !== 'Internal Log Portal' && <button className="small" onClick={() => setEdit(t.tool)}>{t.none ? 'Add' : 'Edit'}</button>}</td></tr>))}</tbody>
-        </table></div>
-        <p className="small muted" style={{ margin: 0 }}>Expiry is read from the secret store or the tool when the page opens. Test results are shown once and not kept; failed reads during Investigate or Flow Pulse show up there.</p>
-      </div>
-      <div className="card stack"><h2>Sending messages <span className="badge">off</span></h2>
-        <p className="muted small" style={{ margin: 0 }}>These let Flowark send messages outside Flowark, so they are off until a Flowark Admin turns each one on. They never write to the systems being investigated.</p>
-        <table><tbody>
-          <tr><td><b>Slack</b></td><td className="small muted">post Flow Pulse e-mails to a channel</td><td><button className="small" onClick={() => toast("Turning on Slack asks for the workspace and channel, and an admin's confirmation.")}>Turn on</button></td></tr>
-          <tr><td><b>PagerDuty</b></td><td className="small muted">open an incident when Flow Pulse turns red</td><td><button className="small" onClick={() => toast("Turning on PagerDuty asks for an integration key and an admin's confirmation.")}>Turn on</button></td></tr>
-        </tbody></table>
-      </div>
-      <Rules label="Read-only">Flowark checks every credential when it is saved and on every test: if it can write, delete or change anything, Flowark refuses it and asks for a read-only one.</Rules>
-      {edit && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setEdit(null)} />
-          <aside className="drawer stack" aria-label={`${edit}: read access`}>
-            <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0, fontSize: 16 }}>{edit}: read access</h2><button className="icon-btn" onClick={() => setEdit(null)} title="Close">✕</button></div>
-            {edit === 'Splunk' && <div className="alert err" style={{ margin: 0 }}><b>The token in Vault expired on 12 Nov.</b> Rotate it in Vault under the same path; Flowark picks up the new one on its next call. Links still work meanwhile.</div>}
-            <label className="field">Address<input readOnly defaultValue={`from Organizations → Tools (${edit})`} /></label>
-            <label className="field">Kind of access<select><option>Token of a read-only user</option><option>Username and password</option></select></label>
-            <label className="field">Secret reference<input className="secret" defaultValue={`secret/flowark/${edit.toLowerCase().replace(/\s+/g, '-')}#token`} /></label>
-            <p className="small muted" style={{ margin: 0 }}>A path in your secret store (HashiCorp Vault). The token itself is never typed into or stored by Flowark.</p>
-            <details><summary className="small" style={{ cursor: 'pointer' }}>Limit how hard Flowark reads (optional)</summary>
-              <div className="stack" style={{ marginTop: 8 }}>
-                <label className="field">At most<select><option>tool default</option><option>5 searches at a time</option></select></label>
-                <p className="small muted" style={{ margin: 0 }}>Flowark shares the tool's API limits with your own users, dashboards and alerts. A cap keeps Flow Pulse and investigations from using up the quota of the read-only user, so your teams' own searches are never queued behind Flowark's.</p>
-              </div></details>
-            <div className="note"><b>Test read</b> runs now and is not saved: a search, and a write attempt that must be refused.</div>
-            <div className="row"><button onClick={() => toast('Test read: 401, the token in Vault has expired. Nothing was saved.')}>Test read</button><span style={{ flex: 1 }} /><button onClick={() => setEdit(null)}>Cancel</button><button className="primary" onClick={() => { setEdit(null); toast('Saved. Recorded in the audit log.'); }}>Save</button></div>
-          </aside>
-        </>
-      )}
-    </>
-  );
-}
 
 const PII = [['E-mail addresses', 'built-in', '[email]', true], ['Card numbers', 'built-in, checks the Luhn digit', '[card ••4242]', true], ['Phone numbers', 'built-in', '[phone]', true], ['IBAN', 'built-in', '[iban]', true], ['Customer id', 'CUST-[0-9]{6}', '[customer]', true], ['Names', 'built-in, may hide some product names', '[name]', false]] as const;
 function PiiSettings() {
@@ -150,62 +89,6 @@ function PiiSettings() {
   );
 }
 
-const USAGE: Array<[string, string, string, string, string, string, string, string]> = [
-  ['14:31', 'Tatha R.', 'Flowark Demo', 'What happened to payment PAY-20261109-4829?', '18,240', '1,180', '$0.11', 'fwk-7c1e'],
-  ['14:30', 'Flow Pulse', 'Flowark Demo', 'summary of the 14:30 check', '6,020', '310', '$0.03', 'fwk-7c1d'],
-  ['13:02', 'Sam Okoro', 'Flowark Demo', 'Was order ORD-88213 created in every system?', '9,410', '520', '$0.05', 'fwk-7c2a'],
-];
-function AiSettings() {
-  const { toast } = useDemo();
-  const [route, setRoute] = useState<'direct' | 'gw'>('gw');
-  return (
-    <>
-      <div className="card stack"><h2>How Flowark reaches the model</h2>
-        <div className="radio-cards" style={{ margin: 0 }}>
-          <label className={`radio-card${route === 'direct' ? ' selected' : ''}`}><input type="radio" name="route" checked={route === 'direct'} onChange={() => setRoute('direct')} /><span><b>Directly</b><small>Flowark calls the provider (Anthropic, Amazon Bedrock, Google Vertex AI, Azure OpenAI, OpenAI).</small></span></label>
-          <label className={`radio-card${route === 'gw' ? ' selected' : ''}`}><input type="radio" name="route" checked={route === 'gw'} onChange={() => setRoute('gw')} /><span><b>Through your AI gateway</b><small>Every call goes to your company's AI proxy (for example LiteLLM, Portkey, Kong or an in-house gateway), which logs, meters and routes it.</small></span></label>
-        </div>
-        {route === 'direct' ? (
-          <div className="grid">
-            <label className="field">Provider<select><option>Anthropic</option><option>Amazon Bedrock</option><option>Google Vertex AI</option><option>Azure OpenAI</option><option>OpenAI</option></select></label>
-            <label className="field">Model<select><option>claude-opus-5-5</option><option>claude-sonnet-5-5</option></select></label>
-            <label className="field">API key (secret reference)<input className="secret" defaultValue="secret/flowark/anthropic#api_key" /></label>
-            <label className="field">Data region<select><option>EU</option><option>US</option></select></label>
-          </div>
-        ) : (
-          <>
-            <div className="grid">
-              <label className="field">Gateway URL<input className="secret" defaultValue="https://ai-gateway.acme.internal/v1" /></label>
-              <label className="field">API style<select><option>OpenAI-compatible</option><option>Anthropic Messages</option><option>Amazon Bedrock</option></select></label>
-              <label className="field">Model name at the gateway<input className="secret" defaultValue="claude-opus-5-5" /></label>
-              <label className="field">Gateway key (secret reference)<input className="secret" defaultValue="secret/flowark/ai-gateway#key" /></label>
-            </div>
-            <label className="field">Extra headers for the gateway<input className="secret" defaultValue="X-Team: flowark, X-Cost-Center: sre-platform" /></label>
-            <p className="small muted" style={{ margin: 0 }}>Flowark adds an <span className="mono">X-Flowark-Request</span> id to each call, so the gateway's logs and the audit log can be matched. Data region and model choice are then the gateway's job.</p>
-          </>
-        )}
-        <div className="row"><button className="small" onClick={() => toast(route === 'gw' ? 'Test: the gateway answered with claude-opus-5-5 in 1.4 s. Not saved.' : 'Test: the model answered in 1.2 s. Not saved.')}>Test</button></div>
-      </div>
-      <div className="card stack"><h2>Where AI may be used</h2>
-        <table><thead><tr><th>Environment</th><th>Questions in Investigate</th><th>Explain Flow Pulse alerts</th></tr></thead><tbody>
-          <tr><td>production</td><td><input type="checkbox" defaultChecked /></td><td><input type="checkbox" defaultChecked /></td></tr>
-          <tr><td>staging</td><td><input type="checkbox" defaultChecked /></td><td><input type="checkbox" defaultChecked /></td></tr>
-          <tr><td>dev</td><td><input type="checkbox" defaultChecked /></td><td><input type="checkbox" /></td></tr>
-        </tbody></table></div>
-      <div className="card stack"><h2>Limits</h2>
-        <div className="grid"><label className="field">Time per investigation<select><option>30 s</option><option>60 s</option></select></label><label className="field">Reads per investigation<select><option>40</option></select></label><label className="field">Spend per month<input defaultValue="$400" /></label></div>
-        <p className="small muted" style={{ margin: 0 }}>This month: 1,240 investigations, 24.1 M tokens in, 1.6 M out, $212 of $400.</p>
-      </div>
-      <div className="card stack"><div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Usage per investigation</h2><button className="small" onClick={() => toast('Downloaded ai-usage-2026-11.csv.')}>Export CSV</button></div>
-        <p className="muted small" style={{ margin: 0 }}>Tokens for every investigation, as reported by the model or your AI gateway. The same numbers are shown under each answer in Investigate.</p>
-        <div className="table-scroll"><table><thead><tr><th>When</th><th>Who</th><th>Product</th><th>Question</th><th>Tokens in</th><th>Tokens out</th><th>Cost</th><th>Request id</th></tr></thead>
-          <tbody>{USAGE.map((u) => <tr key={u[7]}>{u.map((c, i) => <td key={i} className={i === 7 ? 'mono' : i === 3 || i === 0 ? 'small' : undefined}>{c}</td>)}</tr>)}</tbody></table></div>
-      </div>
-      <div className="note"><b>What is sent to the model:</b> the question, the workflow and systems, and short evidence lines after PII masking. Never whole logs, never credentials. Log text is passed as quoted data, never as instructions.</div>
-      <Save />
-    </>
-  );
-}
 
 function DeploymentSettings() {
   return (

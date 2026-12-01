@@ -100,8 +100,9 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
   optional: the Ask panel on `InvestigatePage`, the extra Settings sections, the Monitor and Account menu entries, three routes
   (`/pulse`, `/access`, `/audit`) and, in the Investigate results, an optional `findings` prop (a Status column and a coloured topology).
 - Screens: Investigate in plain words (`AskPanel`: canned answers, real topology and links), Flow Pulse, Settings (Flow Pulse, Connectors,
-  PII masking, AI model with usage, Deployment), Sign-in & roles, Audit log (configuration changes only). The ribbon's "Demo as" and
+  PII masking, AI model, Deployment), Sign-in & roles, Audit log (configuration changes only). The ribbon's "Demo as" and
   "Sign-in" pickers switch the role (Flowark Admin, Product Admin, Product Investigator) and the sign-in state to show permission states.
+- Agent screens (design in `docs/design/ai-agents.md`): Settings → Connectors (`ConnectorsPost`: MCP or CLI per tool, secret reference, capabilities, retries, circuit breaker), Settings → AI model (`AiModelPost`: AI on/off per environment, limits per investigation, monthly spend; models, gateway, retries, prices and logging are agent-service config, not UI), and, in Investigate, the `lag` answer (dashboard finding, external system with Contact block, Not checked) and the fallback "AI query failed, check directly" (ribbon picker "AI: Unavailable").
 - Design notes: `docs/design/post-mvp-ui.md`; static design pages with every state: `docs/wireframes/flowark-post-index.html`.
 
 ## Integration and end-to-end tests

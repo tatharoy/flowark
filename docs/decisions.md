@@ -405,5 +405,6 @@ The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Sett
 `docs/post-mvp-decisions.md`; the screens are in `docs/design/post-mvp-ui.md`. They cover the AI rules (opt-in, AI gateway, token
 usage, PII masking, no whole logs sent), the read-only rule after the MVP (read and query calls only, a read-only credential per
 tool), secrets (references into the organization's store, never stored) and access (SSO or username/password, groups to three roles,
-a configuration-only audit log). Open there: how a question becomes tool calls (MCP or other), and the decision record that replaces
-"never call the tools".
+a configuration-only audit log). Phase two (agent-driven Investigate: LangGraph agent service, MCP or CLI per tool behind read-only
+adapters, AI steps and token usage written to the logs only, nothing stored; models, gateway, retries, prices and logging level are agent-service config with tested defaults, not UI) is designed in `docs/design/ai-agents.md`. The decision record that replaces "never call the
+tools" for post-MVP work: Flowark makes read and query calls only, with a read-only credential per tool.

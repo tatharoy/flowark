@@ -417,7 +417,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sys-row .side { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .sys-row.err { background: var(--error-light); }
 @media (max-width: 800px) { .sys-row { grid-template-columns: 24px 1fr; } .sys-row .finding, .sys-row .side { grid-column: 2; align-items: flex-start; text-align: left; } }
-.evid { font-family: var(--font-mono); font-size: 11.5px; background: var(--nav-bg); color: #e5e7eb; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
+.evid { font-family: var(--font-mono); font-size: 11.5px; background: #1e293b; color: #e5e7eb; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
 .evid .hl { color: #fca5a5; }
 .evid .dim { color: #9ca3af; }
 .srcs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -520,6 +520,18 @@ tr.click { cursor: pointer; } tr.click:hover > td { background: var(--surface-al
 .cols > * { min-width: 0; }
 .card.stack > .inline-check { display: flex; }
 
+/* Agents: dashboard finding, external-system contact, usage detail, log-step lists */
+.dashfind { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: var(--radius-sm); background: var(--surface-alt); }
+.dashfind svg { flex: none; }
+.contact { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface-alt); }
+.contact .kv { margin: 6px 0; }
+.usage-detail { margin-top: 6px; }
+.usage-detail summary { cursor: pointer; color: var(--fg-secondary); }
+.usage-detail .kv { margin: 6px 0; }
+.steps { list-style: none; margin: 0; padding: 4px 0 4px 14px; border-left: 2px solid var(--border); display: grid; gap: 12px; }
+.steps li { min-width: 0; }
+.steps li .evid { margin-top: 4px; background: #1e293b; color: #e5e7eb; }
+
 /* ---- this page ---- */
 .askbox { display: flex; gap: 8px; align-items: stretch; }
 .askbox input { font-size: 15px; padding: 10px 12px; }
@@ -603,6 +615,9 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
 
       <div class="answer">
         <div class="meta"><span class="st err"><i></i>2 with problems</span><span class="st ok"><i></i>2 OK</span><span class="st unk"><i></i>2 not reached</span><span>&middot; checked 14:31 in 9 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c1e">AI: 18,240 tokens in &middot; 1,180 out &middot; $0.11</span></div>
+        <details class="usage-detail"><summary class="small">What the AI used <span class="mono">&middot; run fwk-7c1e</span></summary>
+          <dl class="kv"><dt>Orchestrator (sonnet)</dt><dd>8,730 in &middot; 800 out</dd><dt>Log agents &times;4 (haiku)</dt><dd>7,340 in &middot; 270 out</dd><dt>Health agent (haiku)</dt><dd>2,170 in &middot; 110 out</dd><dt>Cost from</dt><dd>your AI gateway</dd></dl>
+          <div class="small muted">Every step of this run is in the application logs under this run id (at the level set in Settings &rarr; AI model).</div></details>
         <h2 style="margin-top:8px">The payment was not saved: Payments DB is overloaded and Payment API could not get a connection.</h2>
         <p>Payment API received the payment at 14:02:09, Fraud Check approved it, and then the write to Payments DB waited 30 s for a free connection and failed. Since 13:57 the database runs at 97% CPU with all 200 connections in use. The heaviest query is the <b>Nightly Settlement Report</b> export, which started late at 13:55 and is still running.</p>
         <dl class="cause">
@@ -652,6 +667,36 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
       </div>
       <div class="card"><table class="dr-res" data-table="region"></table></div>
       <p class="muted small">Without an identifier Flowark checks health (errors, latency, open problems, provider status pages), like mode C today but with a status per system.</p>
+    </section>
+
+    <!-- ===================================== 6b. ANSWER: SLOW, DASHBOARD + EXTERNAL ===================================== -->
+    <section class="panel" id="lag" data-title="Answer: dashboard + external system">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="card stack"><div class="askbox"><input value="Why is order processing slow?"><button class="primary">Investigate</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Place Order</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
+      <div class="answer warn">
+        <div class="meta"><span class="st warn"><i></i>2 affected</span><span class="st err"><i></i>1 failed (external)</span><span class="st ok"><i></i>1 OK</span><span class="st unk"><i></i>1 not checked</span><span>&middot; checked 13:41, stopped at the 30 s limit</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway &middot; run fwk-7c2b">AI: 23,870 tokens in &middot; 1,420 out &middot; $0.09 (price list)</span></div>
+        <details class="usage-detail"><summary class="small">What the AI used <span class="mono">&middot; run fwk-7c2b</span></summary>
+          <dl class="kv"><dt>Orchestrator (sonnet)</dt><dd>11,020 in &middot; 920 out</dd><dt>Log agent (haiku)</dt><dd>6,310 in &middot; 190 out</dd><dt>Health agent (haiku)</dt><dd>6,540 in &middot; 310 out</dd><dt>Cost from</dt><dd>price list (the gateway sent none)</dd></dl>
+          <div class="small muted">Every step of this run is in the application logs under this run id (at the level set in Settings &rarr; AI model).</div></details>
+        <h2 style="margin-top:8px">Orders are slow because Warehouse Consumer fell behind: lag on orders.created was high from 13:00 to 13:20.</h2>
+        <p>The Kafka lag dashboard (Grafana) shows consumer lag on orders.created at 48,200 messages, above the panel's own threshold of 10,000, so Warehouse Consumer processed orders up to 20 minutes late. Order API itself is healthy. Separately, Order API's calls to Customer API (Customer 360) answered 503; that system belongs to another team, so Flowark stops at our side of the call.</p>
+        <dl class="cause"><dt>Where it slowed</dt><dd>Kafka Order Events &rarr; Warehouse Consumer (topic orders.created)</dd><dt>Likely cause</dt><dd>Warehouse Consumer behind on orders.created (inferred from the lag panel, not from the consumer's logs)</dd><dt>Handed over to</dt><dd>Customer 360 team (#cust-360-oncall): Order API's call to Customer API failed with 503 after 30 s</dd></dl>
+        <div class="followups"><button data-go="summary">Incident summary</button><button data-toast="Checking Notification Service&hellip; (the 30 s limit applies to this next step only)">Keep checking the rest</button><button data-toast="Asking: is the lag back to normal?">Is the lag back to normal?</button></div>
+      </div>
+      <div class="card"><table class="dr-res" data-table="lag"></table></div>
+      <div class="rules"><b>Dashboards and other teams</b><span>High or low is decided by the panel's own threshold or by an alert on the same metric (Confirmed), else by a comparison with the same hour yesterday (Inferred, baseline shown); otherwise Flowark reports the value and the trend only. For a system owned by another team Flowark reports only what our side of the call saw and names the owner; it never reads that system's own logs, traces or dashboards.</span></div>
+    </section>
+
+    <!-- ===================================== 6c. FALLBACK ===================================== -->
+    <section class="panel" id="fallback" data-title="AI unavailable: links only">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Investigate</button></div></div>
+      <div class="alert err"><b>AI query failed, check directly.</b> Flowark could not check the systems automatically; use the links below. Nothing is shown as failed or OK that was not checked.
+        <div class="small" style="margin-top:4px">Run fwk-7c30 &middot; written to the logs &middot; no tokens used</div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span></div>
+      <div class="card"><table class="dr-res" data-table="fallback"></table></div>
+      <p class="muted small">This is the MVP result: a link per system and tool, no statuses. The same page appears when the AI is switched off for the environment, the monthly spend is used up, or the agent service is down.</p>
     </section>
 
     <!-- ===================================== 7. INCIDENT SUMMARY ===================================== -->
@@ -885,6 +930,21 @@ const APP = {"topo": "<svg width=\"1062\" height=\"296\" viewBox=\"0 0 1062 296\
     row(4, ico.app, 'Payment API', 'application · AWS EKS cluster', 'ok', 'OK', 'Slower (p95 +1.8 s, waits on Fraud Check), no errors.', ['Datadog APM'], link('Datadog APM')) +
     row(5, ico.db, 'Payments DB', 'database · AWS data services', 'ok', 'OK', 'CPU 22%, connections 31%.', ['Datadog'], link('Datadog')) +
     `<tr><td colspan="3" class="dr-miss">+ 4 more systems OK in us-east-1 (API Gateway, Kafka Order Events, Notification Service, Order API). <button class="link small" data-toast="Shown.">Show</button></td></tr></tbody>`;
+
+
+  // answer with a dashboard finding and an external system, and the fallback (links only)
+  const dash = `<div class="dashfind"><svg width="120" height="30" viewBox="0 0 120 30" aria-hidden="true"><polyline points="0,27 13,26 27,23 40,17 53,9 67,6 80,13 93,23 107,26 120,27" fill="none" stroke="var(--warning)" stroke-width="2"/></svg><div><b>Consumer lag by topic</b> <span class="muted">(Grafana panel)</span><div class="small">orders.created: 48,200 messages at 13:12 (peak), back under 1,000 at 13:24</div><div class="small muted">Compared with: the panel's own threshold of 10,000 (red); yesterday at this hour: 1,100</div><div class="small"><b>Verdict:</b> high (Confirmed: above the threshold set on the panel)</div></div></div>`;
+  const contact = `<div class="contact"><b>Handed over to the Customer 360 team</b><dl class="kv"><dt>Point of contact</dt><dd>Dana Whitfield &middot; dana.whitfield@acme.com</dd><dt>Escalate</dt><dd>#cust-360-oncall</dd><dt>Docs</dt><dd>wiki.acme.internal/customer-360</dd><dt>SLA</dt><dd>99.9% &middot; response within 15 min</dd><dt>Status page</dt><dd>status.customer360.acme.internal</dd></dl><div class="small muted">Seen from Order API. Flowark stops at that call: it does not read this system's own logs, traces or dashboards.</div></div>`;
+  const CONF = { c: '<span class="conf c">Confirmed</span>', i: '<span class="conf i">Inferred</span>', u: '<span class="conf u">Unknown</span>' };
+  const rowS = (n, icon, name, meta, s, label, c, txt, src, extra) => `<tr class="${s === 'err' ? 'bad' : ''}"><td class="keep"><div class="dr-sysname"><span class="dr-num">${n}</span>${icon || '<span class="dr-num">?</span>'}<span>${name}<div class="dr-sysmeta">${meta}</div></span></div></td><td class="stc">${stHtml(s, label)} ${CONF[c]}<div>${txt}</div><div class="srcs">${src.map(x => `<span>${x}</span>`).join('')}</div>${extra || ''}</td></tr>`;
+  document.querySelector('[data-table="lag"]').innerHTML = '<thead><tr><th>System</th><th>Status</th></tr></thead><tbody>' +
+    rowS(1, ico.app, 'Order API', 'application · Kubernetes', 'ok', 'OK', 'c', 'Accepting orders, p95 210 ms, no errors of its own.', ['Datadog APM']) +
+    rowS(2, ico.kafka, 'Kafka Order Events', 'messaging · Kafka', 'warn', 'Affected', 'c', 'Messages were published normally, but consumers on orders.created were behind from 13:00 to 13:20.', ['Kafka lag dashboard (Grafana)'], dash) +
+    rowS(3, ico.node, 'Warehouse Consumer', 'application · Kubernetes', 'warn', 'Affected', 'i', 'Processed orders up to 20 minutes late while the lag lasted. Likely cause: consumers behind on orders.created.', ['Kafka lag dashboard (Grafana)']) +
+    rowS(4, '', 'Customer API', 'external · Customer 360 team', 'err', 'Failed', 'c', "Order API's call to Customer API answered 503 after 30 s (14 calls since 13:05).", ['Order API logs (Splunk)', 'Order API client span (Datadog APM)'], contact) +
+    rowS(5, ico.node, 'Notification Service', 'application · Kubernetes', 'unk', 'Not checked', 'u', 'The 30 s time limit was reached before this system was read. Its links are below.', []) + '</tbody>';
+  document.querySelector('[data-table="fallback"]').innerHTML = '<thead><tr><th>System</th><th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead><tbody>' +
+    APP.rows.map((r, i) => `<tr>${sysCell(r, i + 1)}<td>${r.logs}</td><td>${r.health}</td><td>${r.trace}</td><td>${r.dash}</td></tr>`).join('') + '</tbody>';
 
   // keep the MVP workflow links and dashboards, without the old Flow Pulse placeholder
   document.querySelectorAll('[data-wflinks]').forEach(el => { el.innerHTML = APP.wfLinks; el.querySelectorAll('.dr-post').forEach(p => p.remove()); });

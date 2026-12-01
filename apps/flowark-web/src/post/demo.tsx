@@ -15,6 +15,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 interface Demo {
   role: Role; setRole: (r: Role) => void;
   signIn: SignIn; setSignIn: (s: SignIn) => void;
+  /** Demo state of the AI: when down, Investigate shows the fallback ("AI query failed, check directly") with the MVP links. */
+  ai: 'up' | 'down'; setAi: (a: 'up' | 'down') => void;
   toast: (message: string) => void;
 }
 
@@ -23,6 +25,7 @@ const Ctx = createContext<Demo | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role>('flowark_admin');
   const [signIn, setSignIn] = useState<SignIn>('sso');
+  const [ai, setAi] = useState<'up' | 'down'>('up');
   const [message, setMessage] = useState<string | null>(null);
   const timer = useRef<number>();
   const toast = useCallback((m: string) => {
@@ -30,7 +33,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setMessage(null), 3200);
   }, []);
-  const value = useMemo(() => ({ role, setRole, signIn, setSignIn, toast }), [role, signIn, toast]);
+  const value = useMemo(() => ({ role, setRole, signIn, setSignIn, ai, setAi, toast }), [role, signIn, ai, toast]);
   return (
     <Ctx.Provider value={value}>
       {children}
@@ -47,7 +50,7 @@ export function useDemo(): Demo {
 
 /** The mock ribbon's picker: pretend to be another role or an installation without sign-in. */
 export function DemoBar() {
-  const { role, setRole, signIn, setSignIn } = useDemo();
+  const { role, setRole, signIn, setSignIn, ai, setAi } = useDemo();
   return (
     <span className="demo-bar">
       Demo as
@@ -59,6 +62,11 @@ export function DemoBar() {
         <option value="sso">SSO (Okta)</option>
         <option value="basic">Username and password</option>
         <option value="none">Not set up</option>
+      </select>
+      AI
+      <select aria-label="Demo AI" value={ai} onChange={(e) => setAi(e.target.value as 'up' | 'down')}>
+        <option value="up">Working</option>
+        <option value="down">Unavailable</option>
       </select>
     </span>
   );

@@ -417,7 +417,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sys-row .side { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .sys-row.err { background: var(--error-light); }
 @media (max-width: 800px) { .sys-row { grid-template-columns: 24px 1fr; } .sys-row .finding, .sys-row .side { grid-column: 2; align-items: flex-start; text-align: left; } }
-.evid { font-family: var(--font-mono); font-size: 11.5px; background: var(--nav-bg); color: #e5e7eb; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
+.evid { font-family: var(--font-mono); font-size: 11.5px; background: #1e293b; color: #e5e7eb; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
 .evid .hl { color: #fca5a5; }
 .evid .dim { color: #9ca3af; }
 .srcs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -519,6 +519,18 @@ tr.click { cursor: pointer; } tr.click:hover > td { background: var(--surface-al
 }
 .cols > * { min-width: 0; }
 .card.stack > .inline-check { display: flex; }
+
+/* Agents: dashboard finding, external-system contact, usage detail, log-step lists */
+.dashfind { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: var(--radius-sm); background: var(--surface-alt); }
+.dashfind svg { flex: none; }
+.contact { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface-alt); }
+.contact .kv { margin: 6px 0; }
+.usage-detail { margin-top: 6px; }
+.usage-detail summary { cursor: pointer; color: var(--fg-secondary); }
+.usage-detail .kv { margin: 6px 0; }
+.steps { list-style: none; margin: 0; padding: 4px 0 4px 14px; border-left: 2px solid var(--border); display: grid; gap: 12px; }
+.steps li { min-width: 0; }
+.steps li .evid { margin-top: 4px; background: #1e293b; color: #e5e7eb; }
 
 .grp > td { background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--fg-secondary); padding: 6px 10px; }
 .dash-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
