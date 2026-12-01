@@ -13,6 +13,31 @@ CREATE TABLE `organizations` (
   UNIQUE (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `ai_settings` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `organization_id` BIGINT NOT NULL,
+  `time_seconds` INT NOT NULL,
+  `max_reads` INT NOT NULL,
+  `monthly_cap` DECIMAL(14, 2),
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE (`organization_id`),
+  FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ai_spend_months` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `organization_id` BIGINT NOT NULL,
+  `period` VARCHAR(7) NOT NULL,
+  `total` DECIMAL(14, 6) NOT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE (`organization_id`, `period`),
+  FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `environments` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
   `name` VARCHAR(100) NOT NULL,
@@ -67,6 +92,19 @@ CREATE TABLE `tools` (
   PRIMARY KEY (`id`),
   UNIQUE (`organization_id`, `name`),
   FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ai_environment_switches` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `organization_id` BIGINT NOT NULL,
+  `environment_id` BIGINT NOT NULL,
+  `enabled` TINYINT(1) NOT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE (`organization_id`, `environment_id`),
+  FOREIGN KEY (`environment_id`) REFERENCES `environments` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `platforms` (

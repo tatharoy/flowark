@@ -23,6 +23,8 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
 - Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
 
+- `apps/flowark-agent` (Python 3.12, uv, FastAPI, LangGraph) is the phase-two agent service for natural-language Investigate (milestone 1: graph, contracts, fake/replay adapters, offline evals; real Dynatrace/Datadog adapters are M2). Design in `docs/design/ai-agents.md`, contracts in `docs/schema/agents`, its own `CLAUDE.md`. The API side is `/ask`, `/internal/agent-tools/*` and `/organizations/{id}/ai-model`.
+
 ## Product principles that constrain code
 
 - Read-only: never write to or modify investigated systems, and never call the tools being linked to (this is why `validate-tool` checks URL format only).

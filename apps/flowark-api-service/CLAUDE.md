@@ -122,6 +122,16 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 ./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"
 ```
 
+## Agent-driven Investigate (phase two, M1)
+
+Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java records in `flowark-model` package `agent`).
+
+- `POST /products/{id}/ask` (`AskController`/`AskService`): kill switch per environment, monthly cap and "agent not configured" answer with a `fallback` event (and the MVP links in `data.result` when the question names an identifier, workflow or system). Otherwise it signs a run token (`RunTokenService`, HMAC, 10 min), starts the run through `AgentClient` (`HttpAgentClient`, SSE) and relays each event after `EventValidator` checked it against `events.schema.json`; invalid events are dropped and logged. Agent failure before any result gives `fallback`; after results an `error` event. Nothing about a run is stored.
+- `/api/v1/internal/agent-tools/*` (`AgentToolsController`/`AgentToolsService`): the Flowark tools, bearer run token, built on `InvestigationService`, `WorkflowService`, `SystemService`, `AttributesService`. Connectors come from `flowark.agent.connectors` (`AgentProperties`) in M1; they move to organization settings in M4.
+- `/organizations/{id}/ai-model` (`AiModelSettingsService`): kill switch per environment, limits (time, reads), monthly cap and one running total per month (`ai_spend_months`, column `period`). Models, turns, tokens, retries, prices and the logging level are agent-service config.
+- Tests: `AskIT`, `AgentToolsIT`, `AiModelSettingsIT` (a `FakeAgentConfig` replaces the agent client and runs the question inline in the test transaction through `AskExecutor`), `RunTokenServiceTest`, `HttpAgentClientTest`.
+- Migration V14 is in h2, sqlite and postgresql; the MySQL and Oracle baselines were regenerated to include the tables.
+
 ## Onboarding prompts
 
 `OnboardingController` serves `onboarding/dist` (copied onto the classpath as `onboarding/` by `processResources`):

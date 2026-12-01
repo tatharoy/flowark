@@ -1,0 +1,117 @@
+package com.flowark.api.agent;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowark.api.config.AgentProperties;
+import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
+import com.flowark.model.agent.AgentMessages.RunRequest;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Component;
+
+/** Talks to the agent service over HTTP: POST /v1/runs streams server-sent events (event name = type, data = JSON). */
+@Component
+public class HttpAgentClient implements AgentClient {
+
+    private static final String JSON = "application/json";
+
+    private final AgentProperties properties;
+    private final ObjectMapper mapper;
+    private final HttpClient http;
+
+    public HttpAgentClient(AgentProperties properties, ObjectMapper mapper) {
+        this.properties = properties;
+        this.mapper = mapper;
+        this.http = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
+    }
+
+    @Override
+    public void run(RunRequest request, Consumer<String> events) throws AgentUnavailableException {
+        HttpRequest call = HttpRequest.newBuilder(uri("/v1/runs")).header("Content-Type", JSON)
+                .header("Accept", "text/event-stream").header("X-Flowark-Request", request.runId())
+                .POST(HttpRequest.BodyPublishers.ofString(write(request))).build();
+        try {
+            HttpResponse<Stream<String>> response = http.send(call, HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() / 100 != 2) {
+                response.body().close();
+                throw new AgentUnavailableException("The agent service answered " + response.statusCode());
+            }
+            try (Stream<String> lines = response.body()) {
+                readEvents(lines.iterator(), events);
+            }
+        } catch (IOException e) {
+            throw new AgentUnavailableException("The agent service could not be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgentUnavailableException("The run was interrupted", e);
+        }
+    }
+
+    /** Collects {@code data:} lines until a blank line, then hands over the event's JSON. */
+    static void readEvents(Iterator<String> lines, Consumer<String> events) {
+        StringBuilder data = new StringBuilder();
+        while (lines.hasNext()) {
+            String line = lines.next();
+            if (line.isEmpty()) {
+                if (data.length() > 0) {
+                    events.accept(data.toString());
+                    data.setLength(0);
+                }
+            } else if (line.startsWith("data:")) {
+                data.append(line.substring(5).stripLeading());
+            }
+        }
+        if (data.length() > 0) {
+            events.accept(data.toString());
+        }
+    }
+
+    @Override
+    public void answer(String runId, ClarificationAnswer answer) throws AgentUnavailableException {
+        send(HttpRequest.newBuilder(uri("/v1/runs/" + enc(runId) + "/clarification")).header("Content-Type", JSON)
+                .POST(HttpRequest.BodyPublishers.ofString(write(answer))).build());
+    }
+
+    @Override
+    public void cancel(String runId) throws AgentUnavailableException {
+        send(HttpRequest.newBuilder(uri("/v1/runs/" + enc(runId))).DELETE().build());
+    }
+
+    private void send(HttpRequest request) throws AgentUnavailableException {
+        try {
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                throw new AgentUnavailableException("The agent service answered " + response.statusCode());
+            }
+        } catch (IOException e) {
+            throw new AgentUnavailableException("The agent service could not be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgentUnavailableException("The call was interrupted", e);
+        }
+    }
+
+    private URI uri(String path) {
+        return URI.create(properties.url().replaceAll("/+$", "") + path);
+    }
+
+    private static String enc(String runId) {
+        return URLEncoder.encode(runId, StandardCharsets.UTF_8);
+    }
+
+    private String write(Object value) {
+        try {
+            return mapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot write the agent request", e);
+        }
+    }
+}

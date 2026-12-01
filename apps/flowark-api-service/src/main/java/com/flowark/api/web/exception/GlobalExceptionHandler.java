@@ -46,6 +46,20 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "Resource not found", List.of());
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> unauthorized(UnauthorizedException e, HttpServletRequest request) {
+        rejected(request, HttpStatus.UNAUTHORIZED, e.getMessage());
+        return build(HttpStatus.UNAUTHORIZED, e.getMessage(), List.of());
+    }
+
+    /** The agent service no longer has the run (finished, cancelled or the service is down). */
+    @ExceptionHandler(com.flowark.api.agent.AgentUnavailableException.class)
+    public ResponseEntity<ErrorResponse> agentGone(com.flowark.api.agent.AgentUnavailableException e,
+                                                   HttpServletRequest request) {
+        rejected(request, HttpStatus.NOT_FOUND, e.getMessage());
+        return build(HttpStatus.NOT_FOUND, "The run is not active any more", List.of());
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> conflict(ConflictException e, HttpServletRequest request) {
         rejected(request, HttpStatus.CONFLICT, withDetails(e.getMessage(), e.getDetails()));
