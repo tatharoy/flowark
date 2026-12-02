@@ -39,6 +39,7 @@ _SERVER = re.compile(
     r"\b5\d\d\b|unavailable|timed? ?out|connection (refused|reset)|temporarily", re.IGNORECASE
 )
 
+PROBE_DQL = "fetch logs | limit 1"  # what Settings -> Connectors "Test read" runs
 _TRACE_DQL = (
     "fetch spans | filter trace.id == {trace_id} | sort start_time asc | limit {limit}"
     " | fields start_time, trace.id, span.id, span.parent_id, span.name, duration,"
@@ -56,6 +57,7 @@ _HEALTH_DQL = (
 
 class DynatraceAdapter(VendorAdapter, ConnectorAware):
     tool = TOOL
+    vendor = "dynatrace"
     transport = "cli"
     supports = frozenset(
         {"search_logs", "get_trace", "list_problems", "service_health", "get_dashboard", "run_panel_query"}
@@ -73,6 +75,12 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
         self._runner: CliRunner = runner or SubprocessCliRunner()
         self._resolver = resolver
         self._connector = connector
+
+    probes = {  # noqa: RUF012
+        "search_logs": {"query": PROBE_DQL},
+        "run_panel_query": {"query": PROBE_DQL},
+        "list_problems": {},
+    }
 
     def for_connector(self, connector: Connector) -> VendorAdapter:
         return DynatraceAdapter(
@@ -138,7 +146,7 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
     def _environment(self, request: AdapterRequest) -> dict[str, str] | AdapterResult:
         env: dict[str, str] = {}
         if self._settings.environment_url:
-            env["DT_ENVIRONMENT_URL"] = self._settings.environment_url
+            env["DT_ENVIRONMENT_URL"] = platform_url(self._settings.environment_url)
         if self._settings.config_file:
             env["DTCTL_CONFIG"] = self._settings.config_file
         ref = self._connector.secretRef if self._connector else None
@@ -174,7 +182,10 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
             records = body.get("records")
             if not isinstance(records, list):
                 return error_result(request, "invalid_result", f"{TOOL}: the answer has no records")
-            rows = [r for r in records if isinstance(r, dict)]
+            # dtctl compacts rows: fields every row shares are in `constant`, each record holds the rest
+            raw_constant = body.get("constant")
+            constant: dict[str, Any] = raw_constant if isinstance(raw_constant, dict) else {}
+            rows = [{**constant, **r} for r in records if isinstance(r, dict)]
         raw_context = payload.get("context")
         context: dict[str, Any] = raw_context if isinstance(raw_context, dict) else {}
         total = context.get("total") if isinstance(context.get("total"), int) else len(rows)
@@ -185,7 +196,7 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
                 "runId": request.runId.root,
                 "stepId": request.stepId,
                 "operation": request.operation.value,
-                "tool": TOOL,
+                "tool": request.tool,
                 "transport": "cli",
                 "rows": rows[:cap],
                 "count": total,
@@ -203,12 +214,18 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
         message = str(error.get("message") or run.stderr.strip().splitlines()[-1:] or "failed")[:300]
         text = f"{code} {message} {run.stderr}"
         if run.returncode in (3, 5) or code in ("auth_required", "permission_denied", "insufficient_scope"):
-            return error_result(request, "unauthorized", f"{TOOL}: {message}")
+            detail = f"{message} ({code})" if code and code not in message else message
+            return error_result(request, "unauthorized", f"{TOOL}: {detail}")
         if _RATE.search(text):
             return error_result(request, "rate_limited", f"{TOOL}: rate limited", retryable=True)
         if run.returncode not in (2, 4) and _SERVER.search(text):
             return error_result(request, "unavailable", f"{TOOL}: unavailable", retryable=True)
         return error_result(request, "other", f"{TOOL}: {message}")
+
+
+def platform_url(url: str) -> str:
+    """dtctl talks to the platform address (`.apps.dynatrace.com`); the classic one (`.live.dynatrace.com`) is converted."""
+    return url.replace(".live.dynatrace.com", ".apps.dynatrace.com")
 
 
 def _iso(value: Any) -> str:
@@ -226,5 +243,37 @@ def _tiles(dashboard: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for tile in items:
         if isinstance(tile, dict) and isinstance(tile.get("query"), str):
-            rows.append({"panel": str(tile.get("title") or tile.get("name") or ""), "query": tile["query"]})
+            row: dict[str, Any] = {
+                "panel": str(tile.get("title") or tile.get("name") or ""),
+                "query": tile["query"],
+            }
+            if (threshold := _threshold_of(tile)) is not None:
+                row["threshold"] = threshold
+            rows.append(row)
     return rows
+
+
+def _threshold_of(node: Any) -> float | None:
+    """The upper threshold set on a panel, when its tile carries one: the highest `value` in any `thresholds` list. The
+    shape of a threshold is UNVERIFIED against a real dashboard document; without one the panel has no threshold."""
+    found: list[float] = []
+
+    def walk(item: Any) -> None:
+        if isinstance(item, dict):
+            for key, value in item.items():
+                if key == "thresholds" and isinstance(value, list):
+                    found.extend(
+                        float(t["value"])
+                        for t in value
+                        if isinstance(t, dict)
+                        and isinstance(t.get("value"), (int, float))
+                        and not isinstance(t.get("value"), bool)
+                    )
+                else:
+                    walk(value)
+        elif isinstance(item, list):
+            for entry in item:
+                walk(entry)
+
+    walk(node)
+    return max(found) if found else None

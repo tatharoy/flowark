@@ -49,6 +49,7 @@
   "connectors": [
     {
       "tool": "Splunk",
+      "vendor": "splunk",
       "transport": "cli",
       "capabilities": [
         "search_logs"

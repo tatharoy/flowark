@@ -17,7 +17,7 @@
       "type": "object",
       "required": ["reason", "message"],
       "properties": {
-        "reason": {"enum": ["agent_unavailable", "agent_failed", "ai_disabled", "not_configured", "spend_cap_reached"]},
+        "reason": {"enum": ["agent_unavailable", "agent_failed", "ai_disabled", "not_configured", "spend_cap_reached", "mode_links_only"]},
         "message": {"type": "string", "maxLength": 300},
         "result": {"type": "object", "description": "The MVP investigation result (links) shown instead, when the API could build it."}
       }

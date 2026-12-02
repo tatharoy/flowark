@@ -192,7 +192,13 @@ class Connector(BaseModel):
     How one tool can be read, without any secret: only a reference into the secret store.
     """
 
-    tool: Annotated[str, Field(min_length=1)]
+    tool: Annotated[str, Field(description="The tool's name in Flowark, chosen by the admin.", min_length=1)]
+    vendor: Annotated[
+        str | None,
+        Field(
+            description="The tool's vendor (dynatrace, datadog, splunk...), from the tool's own vendor field. Picks the adapter; without it the adapter is found by the tool name."
+        ),
+    ] = None
     transport: Transport
     capabilities: list[Operation]
     maxConcurrent: Annotated[int | None, Field(description="Searches at a time against this tool.", ge=1)] = (

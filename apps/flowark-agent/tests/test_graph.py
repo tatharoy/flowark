@@ -47,6 +47,7 @@ async def run(
     limits: dict[str, Any] | None = None,
     config: AgentConfig | None = None,
     tools: dict[str, Any] | None = None,
+    adapter: FakeAdapter | None = None,
     **extra: Any,
 ) -> Any:
     request = run_request(
@@ -56,7 +57,11 @@ async def run(
         **extra,
     )
     return await run_offline(
-        request=request, tool_responses=tools or base_tools(), model=m, adapters=[splunk()], config=config
+        request=request,
+        tool_responses=tools or base_tools(),
+        model=m,
+        adapters=[adapter or splunk()],
+        config=config,
     )
 
 
@@ -162,7 +167,7 @@ async def test_trace_and_health_steps_use_their_own_operations_and_merge_into_on
     plan = {
         "steps": [
             {"id": "a", "systemId": 2, "signal": "logs"},
-            {"id": "b", "systemId": 2, "signal": "trace"},
+            {"id": "b", "systemId": 2, "signal": "trace", "dependsOn": ["a"]},
             {"id": "c", "systemId": 2, "signal": "health"},
         ]
     }
@@ -173,7 +178,10 @@ async def test_trace_and_health_steps_use_their_own_operations_and_merge_into_on
         "reason": "span error",
     }
     m = model(plan=[plan], trace=[judge_bad], health=[JUDGE_OK])
-    out = await run(m, caps=["search_logs", "get_trace", "list_problems", "service_health"])
+    with_trace = splunk([{"message": "ok", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"}])
+    out = await run(
+        m, caps=["search_logs", "get_trace", "list_problems", "service_health"], adapter=with_trace
+    )
     rows = [r for r in out.answer["systems"] if r["systemName"] == "Payment API"]
     assert len(rows) == 1 and rows[0]["status"] == "failed" and rows[0]["reason"] == "span error"
     assert len(out.of("system_result")) == 4 + 0 or len(out.of("system_result")) >= 3
@@ -197,7 +205,7 @@ async def test_health_step_reads_dashboards_and_counts_each_panel_as_a_read() ->
     )
     m = model(plan=[{"steps": [{"id": "h", "systemId": 2, "signal": "health"}]}])
     out = await run_offline(request=request, tool_responses=tools, model=m, adapters=[adapter])
-    assert out.hub.reads == 3 and "lag" in m.calls[2][3]  # type: ignore[union-attr]
+    assert out.hub.reads == 4 and "lag" in m.calls[2][3]  # type: ignore[union-attr]  # problems, dashboard, panel, panel a day earlier
 
 
 def test_merge_findings_worst_status_wins() -> None:

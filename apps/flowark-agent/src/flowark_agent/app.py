@@ -3,6 +3,7 @@
 POST   /v1/runs                      RunRequest -> SSE stream (event name = type, data = the StreamEvent JSON)
 POST   /v1/runs/{runId}/clarification ClarificationAnswer -> resumes the paused run
 DELETE /v1/runs/{runId}              cancels a run
+POST   /v1/connectors/test            ConnectorTestRequest -> ConnectorTestResult (one probe read, never a 500)
 POST   /v1/pulse                     PulseRequest -> PulseResult (fixed graph, no planning)
 GET    /healthz
 """
@@ -21,6 +22,8 @@ from sse_starlette.sse import EventSourceResponse
 
 from .adapters import AdapterHub
 from .config import Settings, load_settings
+from .connector_test import probe_connector
+from .contracts.adapter_schema import ConnectorTestRequest, ConnectorTestResult
 from .contracts.agents_schema import ClarificationAnswer
 from .contracts.pulse_schema import PulseRequest
 from .contracts.run_schema import RunRequest
@@ -66,6 +69,10 @@ def create_app(settings: Settings | None = None, manager: RunManager | None = No
         if not manager.cancel(run_id):
             raise HTTPException(404, "no such run")
         return {"status": "cancelling"}
+
+    @app.post("/v1/connectors/test")
+    async def connector_test(body: ConnectorTestRequest) -> ConnectorTestResult:
+        return await probe_connector(body, manager.registry(), settings.agent)
 
     @app.post("/v1/pulse")
     async def pulse(body: PulseRequest) -> JSONResponse:

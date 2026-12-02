@@ -40,8 +40,13 @@ class VendorAdapter(ABC):
     """One vendor, one transport. Subclasses declare `tool`, `transport` and `supports`."""
 
     tool: str
+    vendor: str = (
+        ""  # the Flowark tool's vendor field (dynatrace, datadog, ...): picks this adapter for any tool name
+    )
     transport: str = "cli"
     supports: frozenset[str] = frozenset()
+    # The cheap reads Settings -> Connectors "Test read" may use: operation -> request fields (query, services, ...).
+    probes: dict[str, dict[str, Any]] = {}  # noqa: RUF012 - read-only class data
 
     @abstractmethod
     async def execute(self, request: AdapterRequest) -> AdapterResult:
@@ -82,7 +87,12 @@ class AdapterRegistry:
     def register(self, adapter: VendorAdapter) -> None:
         self._adapters[adapter.tool] = adapter
 
-    def get(self, tool: str) -> VendorAdapter | None:
+    def get(self, tool: str, vendor: str | None = None) -> VendorAdapter | None:
+        """The adapter of the tool's vendor (the admin names tools freely, so the vendor decides); without a vendor, the adapter
+        registered under that exact tool name."""
+        if vendor:
+            wanted = vendor.strip().lower()
+            return next((a for a in self._adapters.values() if a.vendor == wanted), None)
         return self._adapters.get(tool)
 
 
@@ -167,11 +177,11 @@ class AdapterHub:
             return error_result(request, "circuit_open", f"{tool}: unavailable")
         if (exhausted := self.budget_exhausted()) is not None:
             return error_result(request, "budget_reached", f"{exhausted} budget reached")
-        adapter = self._registry.get(tool)
+        connector = self._connectors.get(tool)
+        adapter = self._registry.get(tool, connector.vendor if connector else None)
         if adapter is None or not self.can_read(tool, operation) or operation not in adapter.supports:
             return error_result(request, "not_supported", f"{tool}: {operation} is not available, links only")
         if isinstance(adapter, ConnectorAware):
-            connector = self._connectors.get(tool)
             if connector is not None:
                 adapter = adapter.for_connector(connector)
         self.reads += 1

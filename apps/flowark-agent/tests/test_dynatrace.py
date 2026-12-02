@@ -21,6 +21,7 @@ WINDOW = {"from": "2026-11-05T09:00:00Z", "to": "2026-11-05T10:00:00Z"}
 CONNECTOR = Connector.model_validate(
     {
         "tool": "Dynatrace",
+        "vendor": "dynatrace",
         "transport": "cli",
         "capabilities": [
             "search_logs",
@@ -302,3 +303,37 @@ async def test_the_whole_run_through_dtctl_output_for_the_order_that_failed_at_p
     assert "timeout" in outcome.row("Payment API")["reason"].lower()
     assert outcome.row("Customer API")["status"] == "not_reached"
     assert "Payment API" in outcome.answer["headline"]
+
+
+def test_the_registry_picks_the_adapter_by_the_tools_vendor_not_its_name() -> None:
+    registry = build_registry(Settings())
+    for vendor in ("dynatrace", "Dynatrace"):
+        assert registry.get("Prod Observability", vendor) is not None
+    assert registry.get("Dynatrace") is not None  # no vendor: the exact tool name
+    assert registry.get("Dynatrace Logs") is None  # a name alone is never guessed
+    assert registry.get("Prod Observability", "splunk") is None
+
+
+def test_the_classic_live_address_is_converted_to_the_platform_address() -> None:
+    from flowark_agent.adapters.dynatrace import platform_url  # noqa: PLC0415
+
+    assert platform_url("https://abc12345.live.dynatrace.com") == "https://abc12345.apps.dynatrace.com"
+    assert platform_url("https://abc12345.apps.dynatrace.com") == "https://abc12345.apps.dynatrace.com"
+
+
+async def test_compacted_rows_get_the_shared_constant_fields_back() -> None:
+    envelope = {
+        "ok": True,
+        "result": {
+            "kind": "records",
+            "constant": {"service.name": "orders-db", "loglevel": "NONE"},
+            "records": [{"content": "a"}, {"content": "b", "loglevel": "ERROR"}],
+        },
+        "context": {},
+    }
+    runner = ScriptedRunner(CliResult(0, json.dumps(envelope), ""))
+    result = await adapter(runner).execute(request("search_logs", query="fetch logs"))
+    assert result.rows == [
+        {"service.name": "orders-db", "loglevel": "NONE", "content": "a"},
+        {"service.name": "orders-db", "loglevel": "ERROR", "content": "b"},
+    ]

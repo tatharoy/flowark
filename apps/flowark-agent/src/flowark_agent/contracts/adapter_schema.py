@@ -35,6 +35,38 @@ class AdapterError(BaseModel):
     retryable: Annotated[bool | None, Field(description="True for timeouts, 429 and 5xx.")] = None
 
 
+class ConnectorTestRequest(BaseModel):
+    """
+    API to agent service: try one read through a connector (Settings -> Connectors, Test read). The result is shown once and never stored.
+    """
+
+    version: common_schema.Version
+    runId: common_schema.RunId
+    connector: common_schema.Connector
+    window: Annotated[
+        common_schema.Window | None, Field(description="The window to read; the last 15 minutes when absent.")
+    ] = None
+
+
+class ConnectorTestResult(BaseModel):
+    """
+    Agent service to API: whether one read through the connector worked. Never carries a secret.
+    """
+
+    version: common_schema.Version
+    runId: common_schema.RunId
+    ok: bool
+    message: Annotated[
+        str,
+        Field(
+            description="What happened in a sentence, for example: Dynatrace: read worked (1 row) or Dynatrace: insufficient_scope.",
+            max_length=300,
+        ),
+    ]
+    durationMs: Annotated[int, Field(ge=0)]
+    rows: Annotated[int | None, Field(description="Rows the probe read, when it worked.", ge=0)] = None
+
+
 class AdapterResult(BaseModel):
     version: common_schema.Version
     runId: common_schema.RunId

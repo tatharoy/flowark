@@ -38,6 +38,7 @@ class FakeAdapter(VendorAdapter):
         self.tool = tool
         self.transport = transport
         self.supports = frozenset(READ_OPERATIONS)
+        self.probes = {"search_logs": {"query": "probe"}, "list_problems": {}}
         self._queues: dict[str, deque[Any]] = defaultdict(deque)
         for operation, entries in (script or {}).items():
             self._queues[operation].extend(entries)
@@ -76,6 +77,7 @@ class ReplayAdapter(VendorAdapter):
         self.tool = tool
         self.transport = transport
         self.supports = frozenset(READ_OPERATIONS)
+        self.probes = {"search_logs": {"query": "probe"}, "list_problems": {}}
         loaded: list[dict[str, Any]] = (
             json.loads(recordings.read_text(encoding="utf-8")) if isinstance(recordings, Path) else recordings
         )

@@ -124,7 +124,8 @@
       "type": "object",
       "required": ["tool", "transport", "capabilities"],
       "properties": {
-        "tool": {"type": "string", "minLength": 1},
+        "tool": {"type": "string", "minLength": 1, "description": "The tool's name in Flowark, chosen by the admin."},
+        "vendor": {"type": "string", "description": "The tool's vendor (dynatrace, datadog, splunk...), from the tool's own vendor field. Picks the adapter; without it the adapter is found by the tool name."},
         "transport": {"$ref": "#/$defs/Transport"},
         "capabilities": {"type": "array", "items": {"$ref": "#/$defs/Operation"}, "uniqueItems": true},
         "maxConcurrent": {"type": "integer", "minimum": 1, "description": "Searches at a time against this tool."},

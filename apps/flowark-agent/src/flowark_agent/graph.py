@@ -19,7 +19,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, Send, interrupt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .context import (
     VERSION,
@@ -41,7 +41,6 @@ ORCH_SYSTEM = (
     "You are the orchestrator of Flowark's investigation. Flowark is read-only. You decide which systems to check "
     "and with which signal (logs, trace, health), and you write the final answer from typed findings."
 )
-STATUS_RANK = {"failed": 6, "affected": 5, "unknown": 4, "ok": 3, "not_reached": 2, "not_checked": 1}
 
 
 class Option(BaseModel):
@@ -447,9 +446,14 @@ async def externals_node(state: State, config: RunnableConfig) -> State:
     return {"findings": found}
 
 
+# A system seen by several signals: a failure beats everything, then an effect, then a confirmed ok; "could not tell" and
+# "not checked" only stand when nothing better was read (logs say ok, the trace had no spans: the row says ok).
+MERGE_PRIORITY = {"failed": 0, "affected": 1, "ok": 2, "unknown": 3, "not_reached": 4, "not_checked": 5}
+
+
 def merge_findings(findings: list[dict[str, Any]]) -> dict[str, Any]:
     """One row per system: the worst status wins; evidence, sources and tokens are combined."""
-    best = max(findings, key=lambda f: STATUS_RANK[f["status"]])
+    best = min(findings, key=lambda f: MERGE_PRIORITY[f["status"]])
     merged = dict(best)
     merged.pop("stepId", None)
     merged["evidence"] = [e for f in findings for e in f.get("evidence", [])][:20]
@@ -532,27 +536,38 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
     answer = {
         "version": VERSION,
         "runId": ctx.run_id,
-        "headline": draft.headline if draft else _headline(rows),
+        "headline": draft.headline[:300] if draft else _headline(rows),
         "systems": rows,
-        "followUps": draft.followUps if draft else [],
-        "assumptions": draft.assumptions if draft else [],
+        "followUps": _clip(draft.followUps) if draft else [],
+        "assumptions": _clip(draft.assumptions) if draft else [],
     }
     if draft:
         answer.update(
             {
                 k: v
                 for k, v in (
-                    ("cause", draft.cause),
-                    ("impact", draft.impact),
+                    ("cause", draft.cause[:1000] if draft.cause else None),
+                    ("impact", draft.impact[:1000] if draft.impact else None),
                     ("causeConfidence", draft.causeConfidence),
                 )
                 if v
             }
         )
-    await ctx.emit("answer", dump(Answer.model_validate(answer)))
+    try:
+        checked = Answer.model_validate(answer)
+    except ValidationError as exc:  # the findings are fine: never lose them to a malformed draft
+        ctx.log.log("validation_failure", step="answer", content=str(exc)[:500])
+        answer = {"version": VERSION, "runId": ctx.run_id, "headline": _headline(rows), "systems": rows}
+        checked = Answer.model_validate(answer)
+    await ctx.emit("answer", dump(checked))
     ctx.log.log("answer", content=json.dumps(answer))
     await ctx.emit("usage", usage_payload(ctx))
     return {"final": rows}
+
+
+def _clip(items: list[str]) -> list[str]:
+    """Follow-ups and assumptions are short lines (the contract allows 200 characters each): cut what a model wrote longer."""
+    return [i.strip()[:200] for i in items if i and i.strip()][:6]
 
 
 def usage_payload(ctx: RunContext) -> dict[str, Any]:

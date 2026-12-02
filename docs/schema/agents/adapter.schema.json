@@ -32,6 +32,30 @@
         "retryable": {"type": "boolean", "description": "True for timeouts, 429 and 5xx."}
       }
     },
+    "ConnectorTestRequest": {
+      "description": "API to agent service: try one read through a connector (Settings -> Connectors, Test read). The result is shown once and never stored.",
+      "type": "object",
+      "required": ["version", "runId", "connector"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "connector": {"$ref": "common.schema.json#/$defs/Connector"},
+        "window": {"$ref": "common.schema.json#/$defs/Window", "description": "The window to read; the last 15 minutes when absent."}
+      }
+    },
+    "ConnectorTestResult": {
+      "description": "Agent service to API: whether one read through the connector worked. Never carries a secret.",
+      "type": "object",
+      "required": ["version", "runId", "ok", "message", "durationMs"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "ok": {"type": "boolean"},
+        "message": {"type": "string", "maxLength": 300, "description": "What happened in a sentence, for example: Dynatrace: read worked (1 row) or Dynatrace: insufficient_scope."},
+        "durationMs": {"type": "integer", "minimum": 0},
+        "rows": {"type": "integer", "minimum": 0, "description": "Rows the probe read, when it worked."}
+      }
+    },
     "AdapterResult": {
       "type": "object",
       "required": ["version", "runId", "operation", "tool", "transport", "truncated", "durationMs"],

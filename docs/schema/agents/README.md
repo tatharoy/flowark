@@ -10,7 +10,7 @@ these files, and both have a contract test over the fixtures in `examples/`.
 | `common.schema.json` | `Version`, `RunId`, `Window`, `Signal`, `Status`, `Confidence`, `Transport`, `Operation`, `Tokens`, `Source`, `Contact`, `CheckError`, `ErrorCode`, `ErrorEnvelope`, `Limits`, `Connector`, `ModelChoice`, `QueryRef`, `DashboardRef` |
 | `run.schema.json` | `RunRequest` |
 | `flowark-tools.schema.json` | request and response of `list_scope`, `get_workflow`, `get_queries`, `get_system_context`, `get_connectors` |
-| `adapter.schema.json` | `AdapterRequest`, `AdapterResult` |
+| `adapter.schema.json` | `AdapterRequest`, `AdapterResult`, `ConnectorTestRequest`, `ConnectorTestResult` (`POST /v1/connectors/test`: one probe read through a connector) |
 | `agents.schema.json` | `Plan`, `SubagentTask`, `Finding`, `Clarification`, `ClarificationAnswer` |
 | `answer.schema.json` | `Answer`, `Usage` |
 | `events.schema.json` | the eight stream events and `StreamEvent` (`plan`, `progress`, `system_result`, `clarify`, `answer`, `usage`, `fallback`, `error`) |

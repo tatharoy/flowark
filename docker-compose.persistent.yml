@@ -63,6 +63,22 @@ services:
       FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
       # Extra vendor dialects (YAML files) mounted below; an empty folder adds none.
       FLOWARK_DIALECTS_DIR: /dialects
+      # Natural-language Investigate: where the agent service is, and how each tool is read (only a reference to the
+      # secret, never the secret: the token itself is in the agent service's environment).
+      FLOWARK_AGENT_URL: http://agent:8090
+      FLOWARK_AGENT_CALLBACK_URL: http://api:8080
+      FLOWARK_AGENT_CONNECTORS_0_TOOL: Dynatrace Logs
+      FLOWARK_AGENT_CONNECTORS_0_TRANSPORT: cli
+      FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_0: search_logs
+      FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_1: run_panel_query
+      FLOWARK_AGENT_CONNECTORS_0_SECRET_REF: env:FLOWARK_DT_READ_TOKEN
+      FLOWARK_AGENT_CONNECTORS_1_TOOL: Dynatrace APM
+      FLOWARK_AGENT_CONNECTORS_1_TRANSPORT: cli
+      FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_0: get_trace
+      FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_1: list_problems
+      FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_2: service_health
+      FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_3: get_dashboard
+      FLOWARK_AGENT_CONNECTORS_1_SECRET_REF: env:FLOWARK_DT_READ_TOKEN
     volumes:
       - ./dialects:/dialects:ro
     ports:
@@ -78,6 +94,26 @@ services:
       timeout: 5s
       retries: 18
       start_period: 20s
+    restart: unless-stopped
+
+  # The agent service for natural-language Investigate (LangGraph, reads your tools read-only). Its keys come from a .env file
+  # next to this file (never committed): ANTHROPIC_API_KEY, FLOWARK_DT_URL (your https://<id>.apps.dynatrace.com address) and
+  # FLOWARK_DT_READ_TOKEN (a Dynatrace platform token with read scopes only). See docker-compose.agent.env.example.
+  agent:
+    build:
+      context: .
+      dockerfile: apps/flowark-agent/Dockerfile
+      args:
+        DTCTL_VERSION: ${FLOWARK_DTCTL_VERSION:-0.40.0}
+    image: flowark-agent:${FLOWARK_VERSION:-local}
+    environment:
+      FLOWARK_AGENT__LLM__KEY_REF: env:ANTHROPIC_API_KEY
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      FLOWARK_DT_READ_TOKEN: ${FLOWARK_DT_READ_TOKEN:-}
+      DT_ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
+      FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
+      # off, metadata or full: every AI step is a JSON log line on stdout (docker compose logs agent)
+      FLOWARK_AGENT__LOGGING__LEVEL: ${FLOWARK_AGENT_LOG_LEVEL:-full}
     restart: unless-stopped
 
   web:

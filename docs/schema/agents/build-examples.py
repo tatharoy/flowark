@@ -15,9 +15,9 @@ V = "flowark/v1"
 R = "run-7f3a"
 W = {"from": "2026-11-05T09:00:00Z", "to": "2026-11-05T10:00:00Z"}
 TOK = {"input": 1200, "output": 180}
-conn_splunk = {"tool": "Splunk", "transport": "cli", "capabilities": ["search_logs"], "maxConcurrent": 3,
+conn_splunk = {"tool": "Splunk", "vendor": "splunk", "transport": "cli", "capabilities": ["search_logs"], "maxConcurrent": 3,
                "cliVersion": "1.2.0", "secretRef": "vault:secret/flowark/splunk-ro"}
-conn_dt = {"tool": "Dynatrace", "transport": "mcp",
+conn_dt = {"tool": "Dynatrace", "vendor": "dynatrace", "transport": "mcp",
            "capabilities": ["search_logs", "get_trace", "list_problems", "service_health"],
            "mcpUrl": "https://dt-mcp.internal.example", "secretRef": "vault:secret/flowark/dynatrace-ro"}
 q = {"queryId": "q-payment-splunk", "tool": "Splunk",
@@ -135,6 +135,11 @@ files = {
         "version": V, "runId": R, "stepId": "s2", "operation": "search_logs", "tool": "Splunk",
         "transport": "cli", "rows": [{"_time": "2026-11-05T09:14:02Z", "message": "fraud check timeout"}],
         "count": 1, "truncated": False, "durationMs": 420}),
+    "ConnectorTestRequest": ("adapter.schema.json", {
+        "version": V, "runId": "test-1", "connector": conn_dt, "window": W}),
+    "ConnectorTestResult": ("adapter.schema.json", {
+        "version": V, "runId": "test-1", "ok": True, "message": "Dynatrace: read worked (1 row)",
+        "durationMs": 380, "rows": 1}),
     "Plan": ("agents.schema.json", plan),
     "SubagentTask": ("agents.schema.json", {
         "version": V, "runId": R, "stepId": "s2", "systemId": 2, "systemName": "Payment API", "signal": "logs",
@@ -191,6 +196,7 @@ broken("Finding", lambda d: d.pop("confidence"), ".missing-confidence")
 broken("RunRequest", lambda d: d.update(version="flowark/v2"), ".wrong-version")
 broken("Clarification", lambda d: d.update(options=[{"id": "a", "label": "A"}]), ".one-option")
 broken("AdapterResult", lambda d: d.update(transport="http"), ".bad-transport")
+broken("ConnectorTestResult", lambda d: d.pop("ok"), ".missing-ok")
 broken("ErrorEvent", lambda d: d.update(type="unknown_kind"), ".unknown-type", "StreamEvent")
 broken("PlanEvent", lambda d: d["data"]["steps"][0].pop("signal"), ".plan-step-without-signal", "StreamEvent")
 

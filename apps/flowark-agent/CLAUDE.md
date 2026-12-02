@@ -47,3 +47,28 @@ No `docker` runs are part of M1; the Dockerfile builds from the repo root (`dock
 - Config `agent.dynatrace.*` (`binary`, `environment-url`, `config-file`, `timeout-seconds`, `max-rows`); the token is the connector's `secretRef`, passed to `dtctl` as `DT_API_TOKEN` (platform token, read scopes only: `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `document:documents:read`). `config-file` is a `dtctl config init` file with `${DT_ENVIRONMENT_URL}`/`${DT_API_TOKEN}` placeholders and safety level `readonly`.
 - Flowark's DQL runs as it is on stdin; trace, problems and service-health use fixed templates marked UNVERIFIED in `adapters/dynatrace.py` (field names, `dt.davis.problems`, dashboard tile shape): confirm them in the live test against a real tenant. `dtctl` documents no problems command, so problems go through DQL.
 - Not done yet: the MCP transport for Dynatrace, a Vault/cloud secret resolver, an OAuth client-credentials flow, and the Windows binary.
+
+### Probe, subagents and tests (M2c)
+
+- **`POST /v1/connectors/test`** (`connector_test.py`, contract `ConnectorTestRequest`/`ConnectorTestResult` in `adapter.schema.json`): one probe
+  read through the `AdapterHub` (allowlist, retries, breaker, secret resolution), never a 500, never a secret (a value the connector's secret
+  reference resolves to is replaced by `***` in an error text). The adapter declares its `probes` (operation -> request fields): Dynatrace
+  `fetch logs | limit 1` (search_logs, run_panel_query) and `list_problems`; the probe uses the first of search_logs, run_panel_query,
+  list_problems that the connector offers. Unknown vendor: `ok: false`, `no adapter for vendor X`. Window default: the last 15 minutes.
+- **Log agent**: `search_logs` with Flowark's query as it is; trace ids found in the rows (`trace_id`, `dt.trace_id`, `trace.id`, `traceId`) are kept
+  for the trace agent. **Trace agent** (`subagents._collect_trace`): the identifier when it is a 32-hex trace id, else a trace id an earlier log
+  step found, else one `search_logs` read of its own; then `get_trace`, reduced by `reduce_signals.reduce_spans` (spans per service, slow and failed
+  spans, where the request stopped; durations as given, no unit assumed). No trace id: finding `unknown` with a clear note, no model call. No
+  `get_trace` tool: `not_checked`, no log read spent. **Health agent** (`_collect_health`): the system's context (`get_system_context`, cached per
+  run) gives the service name (field `service`, `service.name`, ...) and its dashboards (`ref`, else parsed from the URL: Dynatrace document id,
+  Grafana uid); reads `list_problems`, `service_health`, `get_dashboard` and, per panel (max 3 panels, 2 dashboards), `run_panel_query`, plus the same
+  panel a day earlier when it has no threshold and no problem is open. The verdict per panel is computed in code (`judge_panel`): the panel's own
+  threshold (Confirmed), an open problem on the service (Confirmed), the baseline (Inferred, value at least 2x the day before), else value and trend
+  only. Every adapter call is a read; a reads or time budget that runs out leaves rows `not_checked` or the finding partial (`checkError`
+  `budget_reached`).
+- **Tests**: `test_signals.py` (reducers, trace and health paths, budgets), `test_connector_test.py` (the endpoint), `test_dynatrace_tiles.py`,
+  `test_fake_dtctl.py` and `tests/fake_dtctl.py`: the real `SubprocessCliRunner` + `DynatraceAdapter` + `AdapterHub` through a launcher script that
+  stands in for `dtctl` (arguments, the query on stdin, the environment, timeout kills the process tree, auth and rate-limit errors, circuit breaker,
+  and one whole `/v1/runs` stream to answer and usage). Golden evals `dynatrace-trace-shows-where-the-request-stopped` and
+  `dynatrace-health-dashboard-panel-above-its-threshold`.
+- `SubprocessCliRunner` starts the CLI in its own session (POSIX) and kills the whole tree on a timeout (`taskkill /T` on Windows).

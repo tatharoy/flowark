@@ -130,6 +130,8 @@ class RunContext:
     identifier: str | None = (
         None  # the investigated identifier: kept unmasked so the answer points at the record
     )
+    trace_ids: list[str] = field(default_factory=list)  # trace ids that log reads found, for the trace agent
+    contexts: dict[int, Any] = field(default_factory=dict)  # get_system_context answers, one per system
 
     @property
     def run_id(self) -> str:

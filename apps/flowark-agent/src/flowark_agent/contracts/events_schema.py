@@ -29,6 +29,7 @@ class Reason(Enum):
     ai_disabled = "ai_disabled"
     not_configured = "not_configured"
     spend_cap_reached = "spend_cap_reached"
+    mode_links_only = "mode_links_only"
 
 
 class FallbackData(BaseModel):

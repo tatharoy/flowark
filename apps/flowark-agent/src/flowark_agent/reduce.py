@@ -33,7 +33,7 @@ class Reduced:
 
 
 def row_text(row: dict[str, Any]) -> str:
-    for key in ("message", "_raw", "msg", "log", "line"):
+    for key in ("message", "content", "_raw", "msg", "log", "line"):
         if isinstance(row.get(key), str):
             stamp = next((str(row[k]) for k in ("_time", "timestamp", "time", "@timestamp") if k in row), "")
             return f"{stamp} {row[key]}".strip()

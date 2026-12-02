@@ -80,6 +80,18 @@
       "valid": true
     },
     {
+      "file": "ConnectorTestRequest.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestRequest",
+      "valid": true
+    },
+    {
+      "file": "ConnectorTestResult.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestResult",
+      "valid": true
+    },
+    {
       "file": "Plan.json",
       "schema": "agents.schema.json",
       "def": "Plan",
@@ -227,6 +239,12 @@
       "file": "AdapterResult.bad-transport.json",
       "schema": "adapter.schema.json",
       "def": "AdapterResult",
+      "valid": false
+    },
+    {
+      "file": "ConnectorTestResult.missing-ok.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestResult",
       "valid": false
     },
     {

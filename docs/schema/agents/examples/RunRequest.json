@@ -18,6 +18,7 @@
   "connectors": [
     {
       "tool": "Splunk",
+      "vendor": "splunk",
       "transport": "cli",
       "capabilities": [
         "search_logs"
@@ -28,6 +29,7 @@
     },
     {
       "tool": "Dynatrace",
+      "vendor": "dynatrace",
       "transport": "mcp",
       "capabilities": [
         "search_logs",
