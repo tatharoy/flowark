@@ -14,7 +14,8 @@ reads Flowark data only through the API's callback endpoints, and is **read-only
 - `subagents.py` — log / trace / health steps: code runs the reads and reduces output (`reduce.py`), the model only judges; retry once, then `unknown`.
 - `context.py` — run context, turn/token budgets, the validated model call (`structured`), `EventSink` (validates every event, drops invalid ones).
 - `adapters/` — `VendorAdapter` ABC, `AdapterHub` (read-only allowlist, reads/time budget, concurrency, retries, circuit breaker), `FakeAdapter`,
-  `ReplayAdapter`, `default_registry()` (**M2 registers the real Dynatrace/Datadog adapters there**).
+  `ReplayAdapter`, `cli.py` (`SubprocessCliRunner`: no shell, query on stdin, timeout, clean env), `dynatrace.py` (M2: `dtctl query`/`get dashboard`, DQL templates, error mapping, read-only allowlist), `build_registry(settings)` (real adapters; `default_registry()` stays empty). The hub binds the run's connector to a `ConnectorAware` adapter, so its secret reference is used at call time.
+- `secrets.py` — secret references (`env:NAME`, `file:/path`); Vault and the cloud stores are further schemes later.
 - `llm/` — `ChatModel` seam, `FakeModel` (tests/evals), price list cost; `anthropic_model.py` is imported lazily and never in tests.
 - `flowark_tools.py` — httpx client for `POST {callbackBaseUrl}/api/v1/internal/agent-tools/{tool}` (bearer run token).
 - `pulse.py` — Flow Pulse fixed graph. `runs.py`/`app.py` — sessions and HTTP. `runlog.py` — JSON log lines. `masking.py` — PII masking.
@@ -40,3 +41,9 @@ FLOWARK_AGENT_EVAL_LIVE=1 uv run --extra anthropic python -m evals.run_live   # 
 ```
 
 No `docker` runs are part of M1; the Dockerfile builds from the repo root (`docker build -f apps/flowark-agent/Dockerfile .`).
+
+## Dynatrace (M2)
+
+- Config `agent.dynatrace.*` (`binary`, `environment-url`, `config-file`, `timeout-seconds`, `max-rows`); the token is the connector's `secretRef`, passed to `dtctl` as `DT_API_TOKEN` (platform token, read scopes only: `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `document:documents:read`). `config-file` is a `dtctl config init` file with `${DT_ENVIRONMENT_URL}`/`${DT_API_TOKEN}` placeholders and safety level `readonly`.
+- Flowark's DQL runs as it is on stdin; trace, problems and service-health use fixed templates marked UNVERIFIED in `adapters/dynatrace.py` (field names, `dt.davis.problems`, dashboard tile shape): confirm them in the live test against a real tenant. `dtctl` documents no problems command, so problems go through DQL.
+- Not done yet: the MCP transport for Dynatrace, a Vault/cloud secret resolver, an OAuth client-credentials flow, and the Windows binary.

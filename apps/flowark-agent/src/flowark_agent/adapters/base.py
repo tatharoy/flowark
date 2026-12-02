@@ -48,6 +48,13 @@ class VendorAdapter(ABC):
         """Runs one read operation and returns a normalised result. Errors go into `result.error`."""
 
 
+class ConnectorAware(ABC):
+    """An adapter that needs the run's connector (its secret reference and limits) to read. The hub binds one per call."""
+
+    @abstractmethod
+    def for_connector(self, connector: Connector) -> VendorAdapter: ...
+
+
 def error_result(
     request: AdapterRequest, code: str, message: str, *, retryable: bool = False, transport: str = "cli"
 ) -> AdapterResult:
@@ -83,6 +90,16 @@ def default_registry() -> AdapterRegistry:
     """The registry the service starts with. M1 has no real adapters: every read answers not_supported, so
     findings are `not_checked` and the rows keep their links. M2: register the Dynatrace and Datadog adapters here."""
     return AdapterRegistry()
+
+
+def build_registry(settings: Any) -> AdapterRegistry:
+    """The registry of real adapters for this installation. Datadog and Splunk join in later milestones."""
+    from .dynatrace import DynatraceAdapter  # noqa: PLC0415 - avoids an import cycle
+
+    registry = AdapterRegistry()
+    if settings.agent.dynatrace.enabled:
+        registry.register(DynatraceAdapter(settings.agent.dynatrace))
+    return registry
 
 
 Sleep = Callable[[float], Awaitable[None]]
@@ -153,6 +170,10 @@ class AdapterHub:
         adapter = self._registry.get(tool)
         if adapter is None or not self.can_read(tool, operation) or operation not in adapter.supports:
             return error_result(request, "not_supported", f"{tool}: {operation} is not available, links only")
+        if isinstance(adapter, ConnectorAware):
+            connector = self._connectors.get(tool)
+            if connector is not None:
+                adapter = adapter.for_connector(connector)
         self.reads += 1
         result = await self._with_retries(adapter, request)
         if result.error is None:

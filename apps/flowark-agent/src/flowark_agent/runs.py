@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from .adapters import AdapterHub, AdapterRegistry, default_registry
+from .adapters import AdapterHub, AdapterRegistry, build_registry
 from .config import Settings
 from .context import AgentFailedError, EventSink, RunContext, TurnBudget
 from .contracts.agents_schema import Clarification
@@ -57,12 +57,12 @@ class RunManager:
         self,
         settings: Settings,
         model_factory: Callable[[Settings], ChatModel] = default_model_factory,
-        registry_factory: Callable[[], AdapterRegistry] = default_registry,
+        registry_factory: Callable[[], AdapterRegistry] | None = None,
         http: httpx.AsyncClient | None = None,
     ) -> None:
         self.settings = settings
         self._model_factory = model_factory
-        self._registry_factory = registry_factory
+        self._registry_factory = registry_factory or (lambda: build_registry(settings))
         self._http = http
         self.sessions: dict[str, RunSession] = {}
 

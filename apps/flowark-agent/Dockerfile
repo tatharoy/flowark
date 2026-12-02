@@ -4,8 +4,14 @@
 # The Pydantic contracts are generated and committed (src/flowark_agent/contracts), so the image does not need
 # docs/schema at runtime.
 #
-# M2 note: the vendor CLIs (dtctl, pup, ...) are added in a later stage, pinned by version and checksum, and copied
-# into /usr/local/bin of the final image. M1 ships no CLI and no real adapter.
+# Vendor CLIs are pinned by version and bundled: dtctl (Dynatrace, M2). Datadog's pup and others join in later milestones.
+# Set DTCTL_SHA256 (from the release's checksums file) for a verified build; the build fails when it is set and does not match.
+
+FROM python:3.12-slim AS dtctl
+ARG DTCTL_VERSION=0.40.0
+ARG DTCTL_SHA256=""
+ADD https://github.com/Dynatrace/dtctl/releases/download/v${DTCTL_VERSION}/dtctl_${DTCTL_VERSION}_linux_amd64.tar.gz /tmp/dtctl.tar.gz
+RUN if [ -n "$DTCTL_SHA256" ]; then echo "$DTCTL_SHA256  /tmp/dtctl.tar.gz" | sha256sum -c -; fi  && tar -xzf /tmp/dtctl.tar.gz -C /usr/local/bin dtctl && chmod 0755 /usr/local/bin/dtctl
 
 FROM python:3.12-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
@@ -21,6 +27,7 @@ RUN useradd --system --uid 10001 --no-create-home flowark
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
+COPY --from=dtctl /usr/local/bin/dtctl /usr/local/bin/dtctl
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER flowark
 EXPOSE 8090

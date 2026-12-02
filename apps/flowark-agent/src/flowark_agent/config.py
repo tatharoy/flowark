@@ -67,6 +67,19 @@ class Llm(BaseModel):
     key_ref: str | None = None  # secret reference, never the key
 
 
+class Dynatrace(BaseModel):
+    """How the Dynatrace CLI (`dtctl`) is run. The token is never here: it comes from the connector's secret reference."""
+
+    enabled: bool = True
+    binary: str = "dtctl"  # pinned in the image; a path or a name on PATH
+    environment_url: str | None = None  # https://<id>.apps.dynatrace.com, passed as DT_ENVIRONMENT_URL
+    config_file: str | None = (
+        None  # a `dtctl config init` file with ${DT_...} placeholders and safety level readonly
+    )
+    timeout_seconds: float = 30.0
+    max_rows: int = 50
+
+
 class Price(BaseModel):
     input: float  # per million tokens
     output: float
@@ -88,6 +101,7 @@ class AgentConfig(BaseModel):
     logging: Logging = Logging()
     llm: Llm = Llm()
     pricing: dict[str, Price] = Field(default_factory=_default_pricing)
+    dynatrace: Dynatrace = Dynatrace()
 
 
 class Settings(BaseSettings):
