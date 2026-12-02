@@ -105,6 +105,32 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
 - Agent screens (design in `docs/design/ai-agents.md`): Settings → Connectors (`ConnectorsPost`: MCP or CLI per tool, secret reference, capabilities, retries, circuit breaker), Settings → AI model (`AiModelPost`: AI on/off per environment, limits per investigation, monthly spend; models, gateway, retries, prices and logging are agent-service config, not UI), and, in Investigate, the `lag` answer (dashboard finding, external system with Contact block, Not checked) and the fallback "AI query failed, check directly" (ribbon picker "AI: Unavailable").
 - Design notes: `docs/design/post-mvp-ui.md`; static design pages with every state: `docs/wireframes/flowark-post-index.html`.
 
+## Ask in plain words (real, agent-driven Investigate)
+
+- Against a real API, `InvestigatePage` shows `components/ask/AskPanel` by default (question box, environment and time selectors, example
+  chips, "Use fields instead"); `/investigate?mode=fields` shows the fields form (tests and e2e use it) and the form has "Ask in your own
+  words instead". In `MOCK` builds the fields form stays the default and mock-post keeps its canned `post/AskPanel`.
+- `api/ask.ts` streams `POST /products/{id}/ask` (fetch + `ReadableStream`, `parseSse`), `answerClarification`, `cancelAsk`; `api/askTypes.ts`
+  mirrors the `flowark/v1` events. `components/ask/askState.ts` is the reducer (plan, one row per `system_result`, clarify, answer, usage,
+  fallback, error) and the status/confidence mapping; `ask.css` carries the status language (also defined in `post/post.css` for the mocks).
+- The fallback event renders the API's MVP links result with `InvestigationResults` under "AI query failed, check directly".
+- Modes (`utils/investigationMode.ts`): Links-Only, AI Assisted (`ai_assisted`, unlocks Ask and the agent settings) and AI Assisted RCA (not
+  available yet). Setup step 3 saves the product's mode; `readsTools(mode)` gates the Ask panel and the two Settings sections below.
+- **Settings → AI Model** (`components/settings/AiModelSection.tsx`, `GET/PUT /organizations/{id}/ai-model`): AI on/off per environment (off until
+  switched on), limits per investigation (time 5-600 s, reads 1-500), monthly spend cap (empty = no cap) and the read-only running total. It says
+  that models, gateway, retries, prices, concurrency and the logging level are agent-service configuration. **Settings → Connectors**
+  (`ConnectorsSection.tsx`, `/organizations/{id}/connectors`): one row per organization tool; the drawer sets CLI or MCP, version or address,
+  the secret *reference* (never a token; the API's 400 for a token-looking value is shown), the allowed reads (defaults per vendor,
+  Dynatrace all six), optional rate cap and searches at a time, Save, Remove and **Test read** (result shown once, not stored). A Links-Only
+  product sees `SwitchModeNote` (link to Setup step 3) instead. Both are real only when `!MOCK`; the mock builds keep their own canned sections.
+- The Ask answer has an **Incident summary** drawer (`IncidentSummary.tsx`, text from `incident.ts`): editable title and text, Copy and Download
+  as Markdown, nothing is posted. Fallbacks `ai_disabled`, `not_configured`, `spend_cap_reached` and `mode_links_only` show an explanation with a
+  link (Settings → AI model / Connectors, Setup step 3) instead of the red "AI query failed, check directly" banner, which stays for agent failures.
+- Not in this slice: region choice and links inside the AI rows (the fallback shows them).
+- Tests: `components/ask/ask.test.tsx` (SSE parser, reducer, panel with a streamed fake answer, clarification, fallback, cancel),
+  `components/ask/incidentFallback.test.tsx` (fallback help, incident draft, copy, download), `components/settings/agentSettings.test.tsx`
+  (AI model and Connectors sections, mode gate, validation, API errors, Test read, Remove).
+
 ## Integration and end-to-end tests
 
 - `src/integration/*.test.tsx`: the whole app (`App`) against a fake backend that answers from `src/mock/recorded.json` (real API

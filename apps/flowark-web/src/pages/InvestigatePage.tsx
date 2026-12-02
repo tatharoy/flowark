@@ -1,5 +1,9 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
-import { POST_MVP } from '../design/mode';
+import { useSearchParams } from 'react-router-dom';
+import { MOCK, POST_MVP } from '../design/mode';
+import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
+import { readsTools } from '../utils/investigationMode';
+import { TIME_RANGES } from './investigate/timeRanges';
 import { useEnvironments, useInvestigate, usePlatforms, useSystems, useWorkflows } from '../api/hooks';
 import type { AttributeRole, InvestigationRequest, InvestigationResult } from '../api/types';
 import { ErrorAlert, Field, PageHead } from '../components/common';
@@ -9,14 +13,7 @@ import { InvestigationResults, type RequestView } from './investigate/Investigat
 // Post-MVP mock only (mock-post build): ask in plain words above the fields.
 const AskPanel = lazy(() => import('../post/AskPanel').then((m) => ({ default: m.AskPanel })));
 
-export const TIME_RANGES: Array<{ label: string; minutes: number }> = [
-  { label: 'Last 30 min', minutes: 30 },
-  { label: 'Last 1 hr', minutes: 60 },
-  { label: 'Last 5 hrs', minutes: 300 },
-  { label: 'Last 24 hrs', minutes: 1440 },
-  { label: 'Last 3 days', minutes: 4320 },
-  { label: 'Last 7 days', minutes: 10080 },
-];
+export { TIME_RANGES };
 
 type IdentifierKind = 'none' | 'correlation_id' | 'object_id';
 
@@ -34,6 +31,10 @@ export function InvestigatePage() {
   const systems = useSystems(productId);
   const platforms = usePlatforms(productId);
   const investigate = useInvestigate(productId);
+  // Ask in plain words is the default screen against a real API; `?mode=fields` (or the mocks) shows the fields form.
+  const [params, setParams] = useSearchParams();
+  const mayAsk = readsTools(product.investigationModeDefault);
+  const askMode = !MOCK && mayAsk && params.get('mode') !== 'fields';
 
   const [identifierKind, setIdentifierKind] = useState<IdentifierKind>('correlation_id');
   const [identifier, setIdentifier] = useState('');
@@ -100,9 +101,20 @@ export function InvestigatePage() {
   const result = investigate.data;
   const names = result ? contextNames(result) : [];
 
+  if (askMode) {
+    return (
+      <div>
+        <PageHead title="Investigate" description="Ask in your own words, or use the fields. Flowark reads your tools with read-only access and answers per system; the links stay available." />
+        <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageHead title="Investigate" description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
+      {!MOCK && mayAsk && <p className="small"><button className="link small" onClick={() => setParams({})}>Ask in your own words instead</button></p>}
+      {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To ask in plain words, switch it to AI Assisted in Setup, step 3.</p>}
       {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
         <div className="grid query-grid">

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useEnvironments, useEssentialSettings, useOrganizations, useSaveEssentialSettings, useTools, useUpdateProduct } from '../api/hooks';
 import type { InvestigationMode } from '../api/types';
 import { Suspense, lazy } from 'react';
-import { POST_MVP } from '../design/mode';
+import { MOCK, POST_MVP } from '../design/mode';
+import { AiModelSection } from '../components/settings/AiModelSection';
+import { ConnectorsSection } from '../components/settings/ConnectorsSection';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { RowActions } from '../components/ui';
@@ -21,8 +23,8 @@ const POST_NAV: Array<{ group: string; items: Array<{ id: string; label: string;
 
 const NAV: Array<{ group: string; items: Array<{ id: string; label: string; mvp: boolean }> }> = [
   { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
-  { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: false }, { id: 'pii', label: 'PII Masking', mvp: false }] },
-  { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: false }, { id: 'keys', label: 'API Keys', mvp: false }, { id: 'deployment', label: 'Deployment', mvp: false }] },
+  { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: !MOCK }, { id: 'pii', label: 'PII Masking', mvp: false }] },
+  { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: !MOCK }, { id: 'keys', label: 'API Keys', mvp: false }, { id: 'deployment', label: 'Deployment', mvp: false }] },
 ];
 
 function ProductSection() {
@@ -66,7 +68,8 @@ function ProductSection() {
         <Field label="Investigation mode default">
           <select value={mode} onChange={(e) => setMode(e.target.value as InvestigationMode)}>
             <option value="links_only">Links only (safest: no data shared)</option>
-            <option value="ai_assisted" disabled>Deterministic and AI-assisted (post-MVP)</option>
+            <option value="ai_assisted">AI Assisted (reads your log and APM tools, answers in plain words)</option>
+            <option value="ai_assisted_rca" disabled>AI Assisted RCA (post-MVP)</option>
           </select>
         </Field>
       </div>
@@ -153,7 +156,7 @@ export function SettingsPage() {
                   className={`tab${section === i.id ? ' active' : ''}`}
                   style={{ display: 'block', width: '100%', textAlign: 'left', borderBottom: 'none', opacity: i.mvp ? 1 : 0.45, cursor: i.mvp ? 'pointer' : 'not-allowed' }}
                   disabled={!i.mvp}
-                  title={i.mvp ? undefined : 'Not available in the Links-Only MVP'}
+                  title={i.mvp ? undefined : 'Not available yet'}
                   onClick={() => i.mvp && setSection(i.id as Section)}
                 >
                   {i.label}{!i.mvp && <span className="badge warn" style={{ marginLeft: 6 }}>Post-MVP</span>}
@@ -165,6 +168,8 @@ export function SettingsPage() {
         <div>
           {section === 'product' && <ProductSection key={productId} />}
           {section === 'teams' && <TeamsSection key={productId} />}
+          {!MOCK && section === 'connectors' && <ConnectorsSection key={productId} />}
+          {!MOCK && section === 'ai' && <AiModelSection key={productId} />}
           {POST_MVP && section !== 'product' && section !== 'teams' && <Suspense fallback={null}><PostSettingsSection section={section} /></Suspense>}
         </div>
       </div>

@@ -1,0 +1,35 @@
+/* Investigate in plain words: status language, answer card and the ask box. Same look as the post-MVP design pages. */
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st i { width: 9px; height: 9px; border-radius: 50%; background: var(--fg-tertiary); display: inline-block; flex: none; }
+.st.ok { color: var(--success); } .st.ok i { background: var(--success); }
+.st.warn { color: var(--warning); } .st.warn i { background: var(--warning); }
+.st.err { color: var(--error); } .st.err i { background: var(--error); }
+.st.unk { color: var(--fg-secondary); } .st.unk i { background: transparent; border: 2px solid var(--fg-tertiary); }
+.conf { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+.conf.c { color: var(--success); } .conf.i { color: var(--warning); } .conf.u { color: var(--fg-tertiary); }
+.srcs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.srcs span { font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; color: var(--fg-secondary); background: var(--surface); }
+.evid { font-family: var(--font-mono); font-size: 11.5px; background: #1e293b; color: #e5e7eb; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
+.rules { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--fg-secondary); background: var(--surface-alt); border: 1px solid var(--border); border-left: 3px solid var(--success); border-radius: var(--radius-sm); padding: 8px 12px; margin: 16px 0 0; }
+.rules b { color: var(--success); white-space: nowrap; }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggest button { border-radius: 99px; font-size: 12px; padding: 5px 12px; text-align: left; }
+.askbox { display: flex; gap: 8px; align-items: stretch; } .askbox input { font-size: 15px; padding: 10px 12px; }
+.defaults { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-secondary); } .defaults select { width: auto; padding: 3px 6px; font-size: 12px; }
+.understood { font-size: 12px; color: var(--fg-secondary); margin-right: 2px; }
+.dr-sum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.answer { border: 1px solid var(--border); border-left: 4px solid var(--error); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; margin-bottom: 16px; }
+.answer.ok { border-left-color: var(--success); }
+.answer.warn { border-left-color: var(--warning); }
+.answer h2 { font-size: 16px; margin: 0 0 6px; }
+.answer .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-secondary); }
+.cause { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 10px 0; padding: 10px 12px; background: var(--surface-alt); border-radius: var(--radius-sm); }
+.cause dt { color: var(--fg-tertiary); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.cause dd { margin: 0; }
+.followups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+.contact { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface-alt); }
+.contact .kv { margin: 6px 0; }
+.ask-line { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ask-clarify { background: var(--accent-light); color: var(--fg); }
+@media (max-width: 760px) { .askbox { flex-direction: column; } }

@@ -31,7 +31,7 @@ const base = (extra: Parameters<typeof mockApi>[0] = []) =>
 describe('InvestigatePage', () => {
   it('shouldRequireAnIdentifierWorkflowOrSystem', async () => {
     const { calls } = base();
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('identifier, a workflow or a system');
@@ -40,7 +40,7 @@ describe('InvestigatePage', () => {
 
   it('shouldOfferRegionOnlyForMultiRegionEnvironments', async () => {
     base();
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Development' });
     expect(screen.queryByLabelText('Region')).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Environment'), '2');
@@ -66,7 +66,7 @@ describe('InvestigatePage', () => {
         workflowLinks: [{ kind: 'trace', toolName: 'Dynatrace', missing: 'identifier_required', detail: 'A trace follows one request' }],
       }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.type(screen.getByLabelText('Identifier value'), 'PAY-1');
     await userEvent.selectOptions(screen.getByLabelText('Workflow'), '200');
@@ -88,7 +88,7 @@ describe('InvestigatePage', () => {
     const { calls } = base([
       ['POST', /\/investigations$/, { mode: 'C', environmentId: 1, environmentName: 'dev', workflowId: 200, systems: [], links: [], healthRows: [], missingLinks: [] }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.type(screen.getByLabelText('Identifier value'), 'TO-BE-CLEARED');
     await userEvent.selectOptions(screen.getByLabelText('Identifier type'), 'none');
@@ -111,7 +111,7 @@ describe('InvestigatePage', () => {
         workflowLinks: [],
       }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Development' });
     await userEvent.selectOptions(screen.getByLabelText('Environment'), '2');
     await userEvent.selectOptions(await screen.findByLabelText('Region'), 'westus');
@@ -132,7 +132,7 @@ describe('InvestigatePage', () => {
         missingLinks: [{ systemId: 100, systemName: 'fraud-check', reason: 'System does not run in environment prod', code: 'not_deployed' }],
       }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.selectOptions(screen.getByLabelText('Workflow'), '200');
     await userEvent.selectOptions(screen.getByLabelText('Identifier type'), 'none');
@@ -155,7 +155,7 @@ describe('InvestigatePage', () => {
         ],
       }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.type(screen.getByLabelText('Identifier value'), 'c-1');
     await userEvent.selectOptions(screen.getByLabelText('Workflow'), '200');
@@ -174,7 +174,7 @@ describe('InvestigatePage', () => {
         dashboards: [{ name: 'Payment board', url: 'https://d/x', ownerType: 'system', ownerName: 'payment-svc' }],
       }],
     ]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.selectOptions(screen.getByLabelText('Workflow'), '200');
     await userEvent.selectOptions(screen.getByLabelText('Identifier type'), 'none');
@@ -186,7 +186,7 @@ describe('InvestigatePage', () => {
 
   it('shouldShowApiErrors', async () => {
     base([['POST', /\/investigations$/, { status: 400, message: 'Region not on platform', details: [{ field: 'region', message: 'unknown' }] }, 400]]);
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     await userEvent.selectOptions(screen.getByLabelText('Workflow'), '200');
     await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
@@ -467,12 +467,14 @@ describe('SettingsPage', () => {
       ...extra,
     ]);
 
-  it('shouldFollowTheOriginalWireframeWithPostMvpSectionsGreyedOut', () => {
+  it('shouldFollowTheOriginalWireframeWithOnlyTheNotYetBuiltSectionsGreyedOut', () => {
     settingsBase();
     renderPage(<SettingsPage />);
     const nav = screen.getByLabelText('Settings sections');
     for (const name of ['Product', 'Teams']) expect(within(nav).getByRole('button', { name })).toBeEnabled();
-    for (const name of ['Connectors', 'PII Masking', 'AI Model', 'API Keys', 'Deployment']) {
+    // Connectors and AI Model are real sections now (they ask a Links-Only product to switch mode)
+    for (const name of ['Connectors', 'AI Model']) expect(within(nav).getByRole('button', { name: new RegExp(name) })).toBeEnabled();
+    for (const name of ['PII Masking', 'API Keys', 'Deployment']) {
       expect(within(nav).getByRole('button', { name: new RegExp(name) })).toBeDisabled();
     }
     // tools, environments and the JSON configuration live in Setup and Organizations now
@@ -654,13 +656,25 @@ describe('SetupPage', () => {
     expect((calls.find((c) => c.method === 'PUT' && c.url.endsWith('/setup/state'))!.body as { step: number }).step).toBe(5);
   });
 
-  it('shouldShowModeCardsWithOnlyLinksOnlyAvailable', async () => {
+  it('shouldShowThreeModeCardsWithRcaNotAvailableYet', async () => {
     setupBase([], { ...state, currentStep: 3 });
     renderPage(<SetupPage />);
     await screen.findByText('Choose how Flowark works');
-    expect(screen.getByText('Links-Only')).toBeInTheDocument();
-    expect(screen.getByText('Deterministic')).toBeInTheDocument();
-    expect(screen.getAllByText('Post-MVP')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Links-Only mode' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'AI Assisted mode' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'AI Assisted RCA mode' })).toBeDisabled();
+    expect(screen.getAllByText('Post-MVP')).toHaveLength(1);
+  });
+
+  it('shouldSaveAiAssistedAsTheProductModeAndExplainWhatItNeeds', async () => {
+    const { calls } = setupBase([], { ...state, currentStep: 3 });
+    renderPage(<SetupPage />);
+    await screen.findByText('Choose how Flowark works');
+    await userEvent.click(screen.getByRole('button', { name: 'AI Assisted mode' }));
+    expect(screen.getByText('AI Assisted needs').parentElement).toHaveTextContent('dtctl');
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/products/1'))).toBe(true));
+    expect((calls.find((c) => c.method === 'PUT' && c.url.endsWith('/products/1'))!.body as { investigationModeDefault: string }).investigationModeDefault).toBe('ai_assisted');
   });
 
   it('shouldListReadinessChecksAndLinkBackToTheStep', async () => {

@@ -27,7 +27,7 @@ export type EntryType =
   | 'http' | 'grpc' | 'soap' | 'graphql' | 'websocket' | 'message' | 'schedule' | 'event' | 'file'
   | 'database_trigger' | 'manual';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-export type InvestigationMode = 'links_only' | 'ai_assisted';
+export type InvestigationMode = 'links_only' | 'ai_assisted' | 'ai_assisted_rca';
 
 export const TOOL_CATEGORIES: ToolCategory[] = ['logging', 'apm', 'metrics', 'tracing', 'other'];
 export const DEPLOYMENT_MODELS: DeploymentModel[] = ['cloud', 'saas', 'on-prem', 'other'];
