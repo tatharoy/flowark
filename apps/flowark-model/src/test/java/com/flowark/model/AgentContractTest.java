@@ -77,6 +77,8 @@ class AgentContractTest {
             Map.entry("ErrorEvent", AgentMessages.StreamEvent.class),
             Map.entry("PulseRequest", PulseMessages.PulseRequest.class),
             Map.entry("PulseResult", PulseMessages.PulseResult.class),
+            Map.entry("ConnectorTestRequest", AgentMessages.ConnectorTestRequest.class),
+            Map.entry("ConnectorTestResult", AgentMessages.ConnectorTestResult.class),
             Map.entry("LogEntry", AgentMessages.LogEntry.class));
 
     private JsonNode read(String path) throws IOException {

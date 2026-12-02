@@ -1,8 +1,10 @@
 package com.flowark.api.service;
 
 import com.flowark.api.catalog.EnvironmentCatalog;
-import com.flowark.api.config.AgentProperties;
+import com.flowark.api.catalog.ToolCatalog;
 import com.flowark.api.domain.model.Environment;
+import com.flowark.api.domain.model.Tool;
+import com.flowark.api.support.DashboardReferences;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.agent.AgentCommon.DashboardRef;
 import com.flowark.model.agent.AgentCommon.QueryRef;
@@ -57,18 +59,21 @@ public class AgentToolsService {
     private final EnvironmentCatalog environments;
     private final InvestigationService investigations;
     private final AttributesService attributes;
-    private final AgentProperties properties;
+    private final ConnectorResolver connectors;
+    private final ToolCatalog toolCatalog;
 
     public AgentToolsService(SystemService systems, WorkflowService workflows, PlatformService platforms,
                              EnvironmentCatalog environments, InvestigationService investigations,
-                             AttributesService attributes, AgentProperties properties) {
+                             AttributesService attributes, ConnectorResolver connectors,
+                             ToolCatalog toolCatalog) {
         this.systems = systems;
         this.workflows = workflows;
         this.platforms = platforms;
         this.environments = environments;
         this.investigations = investigations;
         this.attributes = attributes;
-        this.properties = properties;
+        this.connectors = connectors;
+        this.toolCatalog = toolCatalog;
     }
 
     public ListScopeResponse listScope(long productId, ListScopeRequest request) {
@@ -110,7 +115,7 @@ public class AgentToolsService {
         Map<Long, String> names = new LinkedHashMap<>();
         for (SystemLink link : orEmpty(result.links())) {
             names.put(link.systemId(), link.systemName());
-            if (link.query() != null && !link.query().isBlank()) {
+            if (isLogSearch(link) && link.query() != null && !link.query().isBlank()) {
                 bySystem.computeIfAbsent(link.systemId(), k -> new ArrayList<>()).add(new QueryRef(
                         queryId(link), link.toolName(), link.query(), link.url()));
             }
@@ -127,7 +132,8 @@ public class AgentToolsService {
                 .map(l -> new QueryRef("q-workflow-" + slug(l.toolName()) + "-" + l.kind(), l.toolName(), l.query(),
                         l.url())).toList();
         List<DashboardRef> dashboards = orEmpty(result.dashboards()).stream()
-                .map(d -> new DashboardRef(d.name(), d.toolName(), null, d.url())).toList();
+                .map(d -> new DashboardRef(d.name(), d.toolName(),
+                        DashboardReferences.ref(vendorOf(productId, null, d.toolName()), d.url()), d.url())).toList();
         List<MissingQuery> missing = orEmpty(result.missingLinks()).stream()
                 .map(m -> new MissingQuery(m.systemId(), m.systemName(), m.reason())).toList();
         return new GetQueriesResponse(AgentEnums.VERSION, request.runId(), result.mode().name(),
@@ -144,13 +150,13 @@ public class AgentToolsService {
                 ? null : r.role().toString().toLowerCase(Locale.ROOT), r.value(), r.layer())).toList();
         List<String> tools = view.queries().stream().map(q -> q.toolName()).distinct().toList();
         List<DashboardRef> dashboards = system.dashboards() == null ? List.of() : system.dashboards().stream()
-                .map(this::dashboard).toList();
+                .map(d -> dashboard(productId, d)).toList();
         return new GetSystemContextResponse(AgentEnums.VERSION, request.runId(), system.id(), system.name(),
                 system.type(), boundary(system), view.region(), tools, fields, dashboards, null);
     }
 
-    public GetConnectorsResponse getConnectors(String runId) {
-        return new GetConnectorsResponse(AgentEnums.VERSION, runId, properties.connectors());
+    public GetConnectorsResponse getConnectors(long productId, String runId) {
+        return new GetConnectorsResponse(AgentEnums.VERSION, runId, connectors.forProduct(productId));
     }
 
     /** Names of the environments a product uses, for the run request. */
@@ -189,8 +195,22 @@ public class AgentToolsService {
         return outcome.indicators().stream().map((LogIndicator i) -> i.field() + "=" + i.value()).toList();
     }
 
-    private DashboardRef dashboard(Dashboard d) {
-        return new DashboardRef(d.name(), d.tool(), null, d.url());
+    private DashboardRef dashboard(long productId, Dashboard d) {
+        return new DashboardRef(d.name(), d.tool(), DashboardReferences.ref(vendorOf(productId, d.toolId(), d.tool()), d.url()),
+                d.url());
+    }
+
+    /** The vendor of the tool a dashboard is on, which decides how its URL is read; null when the tool is not found. */
+    private String vendorOf(long productId, Long toolId, String toolName) {
+        if (toolId != null) {
+            return toolCatalog.find(productId, toolId).map(Tool::getVendor).orElse(null);
+        }
+        return toolName == null ? null : toolCatalog.findByName(productId, toolName).map(Tool::getVendor).orElse(null);
+    }
+
+    /** Only log searches are run as they are in M2; the trace, service and problems links are not queries for the log agent. */
+    private static boolean isLogSearch(SystemLink link) {
+        return link.kind() == null || link.kind() == com.flowark.model.enums.LinkKind.LOG_SEARCH;
     }
 
     private static String queryId(SystemLink link) {

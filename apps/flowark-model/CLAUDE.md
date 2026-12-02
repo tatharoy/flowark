@@ -20,7 +20,7 @@ Contracts-only Java 21 library. Produces `flowark-model.jar` (group `com.flowark
 
 ## Agent contracts
 
-`docs/schema/agents/*.schema.json` (packaged into the jar under `schema/agents`) and the fixtures in `docs/schema/agents/examples` (test resources under `agents/examples`) define the messages of the agent-driven Investigate. `com.flowark.model.agent` holds the records (`AgentCommon`, `AgentMessages`, `FlowarkTools`, `PulseMessages`, `AgentEnums`, `AskRequest`); `AgentContractTest` validates every fixture and round-trips the valid ones. The Python side generates its models from the same schemas. Additive changes only.
+`docs/schema/agents/*.schema.json` (packaged into the jar under `schema/agents`) and the fixtures in `docs/schema/agents/examples` (test resources under `agents/examples`) define the messages of the agent-driven Investigate. `com.flowark.model.agent` holds the records (`AgentCommon`, `AgentMessages`, `FlowarkTools`, `PulseMessages`, `AgentEnums`, `AskRequest`); `AgentContractTest` validates every fixture and round-trips the valid ones (including `ConnectorTestRequest`/`ConnectorTestResult`, the probe read of Settings → Connectors). The API-facing DTOs of Settings → Connectors are `settings/ConnectorDto`, `ConnectorRequest` and `ConnectorTestResult` (`ConnectorModelTest`: golden fixtures `connector-*.json`, validation); `ConnectorTestResult` there is {ok, message, durationMs}, not the agent contract record of the same name in `AgentMessages`. The Python side generates its models from the same schemas. Additive changes only.
 
 ## Product definition schema
 

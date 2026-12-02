@@ -131,6 +131,20 @@ Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java record
 - `/organizations/{id}/ai-model` (`AiModelSettingsService`): kill switch per environment, limits (time, reads), monthly cap and one running total per month (`ai_spend_months`, column `period`). Models, turns, tokens, retries, prices and the logging level are agent-service config.
 - Tests: `AskIT`, `AgentToolsIT`, `AiModelSettingsIT` (a `FakeAgentConfig` replaces the agent client and runs the question inline in the test transaction through `AskExecutor`), `RunTokenServiceTest`, `HttpAgentClientTest`.
 - Migration V14 is in h2, sqlite and postgresql; the MySQL and Oracle baselines were regenerated to include the tables.
+- **Connectors (M2c)**: `/organizations/{id}/connectors` (`ConnectorController`/`ConnectorService`, table `ai_connectors`, migration V15 in h2,
+  sqlite and postgresql; baselines regenerated). `GET` lists one `ConnectorDto` per tool of the organization (`configured:false` and no
+  capabilities for a tool without one), `PUT /{toolId}` saves a `ConnectorRequest` (transport cli|mcp, capabilities from the six read
+  operations, `mcpUrl` required for mcp, `secretRef` a REFERENCE: `env|file|vault|aws-sm|azure-kv|gcp-sm|cyberark:...`; a value that looks like a
+  token or key, `dt0s16.`/`dt0c01.`/`sk-`/`xox`/`ghp_`/`AKIA` or over 300 characters, is refused with 400 "never the secret" and never echoed),
+  `DELETE /{toolId}` (204), `POST /{toolId}/test` = the "Test read" through the agent service (`AgentClient.testConnector`,
+  `POST {agent}/v1/connectors/test`); the result is `ok/message/durationMs`, shown once, never stored, and a failure or an agent service
+  that is not set up is a 200 with `ok:false`.
+- `ConnectorResolver` gives a run its connectors: the saved ones of the tools the product uses (vendor from the tool), then the
+  `flowark.agent.connectors` properties only for tool names without a saved connector. `AgentToolsService` fills `DashboardRef.ref` from the
+  dashboard URL and the tool's vendor (`support/DashboardReferences`: Dynatrace id, Grafana uid, Datadog id, Splunk name).
+- Tests (M2c): `ConnectorIT`, `ConnectorNotConfiguredIT`, `ConnectorResolverIT`, `AskOverHttpIT` (the real `HttpAgentClient` against
+  `StubAgentServer`, a JDK `HttpServer` in `src/test`, with the stream cut mid-event, a 500, the spend total and the links fallback),
+  `HttpAgentClientServerTest` (stream, 500, nothing listening, cancel, clarification, test read), `DashboardReferencesTest`.
 
 ## Onboarding prompts
 

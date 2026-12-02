@@ -1,6 +1,8 @@
 package com.flowark.api.agent;
 
 import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
+import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
+import com.flowark.model.agent.AgentMessages.ConnectorTestResult;
 import com.flowark.model.agent.AgentMessages.RunRequest;
 import java.util.function.Consumer;
 
@@ -19,4 +21,7 @@ public interface AgentClient {
 
     /** Stops a run; the agent service stops reading tools. */
     void cancel(String runId) throws AgentUnavailableException;
+
+    /** Tries one read through a connector (Settings → Connectors, Test read). The answer is shown once, never stored. */
+    ConnectorTestResult testConnector(ConnectorTestRequest request) throws AgentUnavailableException;
 }

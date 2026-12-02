@@ -152,7 +152,7 @@ class OpenApiDocsIT extends AbstractApiIT {
             if (key.startsWith("POST") && !key.contains("/investigations") && !key.contains("/validate")
                     && !key.contains("/import") && !key.contains("/complete") && !key.contains("/setup")
                     && !key.contains("/attributes/") && !key.contains("/ask")
-                    && !key.contains("/agent-tools")) {
+                    && !key.contains("/agent-tools") && !key.contains("/connectors/")) {
                 assertThat(responses.has("409")).as(key + " documents 409").isTrue();
             }
         }

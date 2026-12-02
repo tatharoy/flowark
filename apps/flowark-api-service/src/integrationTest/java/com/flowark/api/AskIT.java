@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.flowark.api.FakeAgentConfig.FakeAgent;
 import com.flowark.api.agent.AgentUnavailableException;
 import com.flowark.model.agent.AskRequest;
+import com.flowark.model.enums.InvestigationMode;
+import com.flowark.model.product.ProductRequest;
 import com.flowark.model.settings.AiModelSettings;
 import com.flowark.model.settings.AiModelSettings.EnvironmentSwitch;
 import com.flowark.model.settings.AiModelSettings.InvestigationLimits;
@@ -59,7 +61,13 @@ class AskIT extends AbstractApiIT {
                 List.of(connection(api, db, true))));
     }
 
+    private void mode(InvestigationMode mode) throws Exception {
+        putJson("/api/v1/products/" + productId, new ProductRequest("Flowark", null, null, null, mode, null, null, null))
+                .andExpect(status().isOk());
+    }
+
     private void aiOn(BigDecimal cap) throws Exception {
+        mode(InvestigationMode.AI_ASSISTED);
         putJson("/api/v1/organizations/" + organizationId + "/ai-model", new AiModelSettings(
                 List.of(new EnvironmentSwitch(prod, null, true)), new InvestigationLimits(45, 25), cap, null, null))
                 .andExpect(status().isOk());
@@ -103,6 +111,7 @@ class AskIT extends AbstractApiIT {
 
     @Test
     void shouldFallBackToLinksWhenAiIsSwitchedOffForTheEnvironment() throws Exception {
+        mode(InvestigationMode.AI_ASSISTED);
         List<JsonNode> events = ask(question("ord-1", workflowId));
         assertThat(events).hasSize(1);
         JsonNode fallback = events.get(0);
@@ -110,6 +119,23 @@ class AskIT extends AbstractApiIT {
         assertThat(fallback.get("data").get("reason").asText()).isEqualTo("ai_disabled");
         assertThat(fallback.get("data").get("result").get("mode").asText()).isEqualTo("A");
         assertThat(agent.lastRun).isNull();
+    }
+
+    @Test
+    void shouldAnswerWithTheLinksWhenTheProductIsInLinksOnlyMode() throws Exception {
+        List<JsonNode> events = ask(question("ord-1", workflowId));
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).get("data").get("reason").asText()).isEqualTo("mode_links_only");
+        assertThat(events.get(0).get("data").get("message").asText()).contains("Links-Only").contains("AI Assisted");
+        assertThat(events.get(0).get("data").get("result").get("mode").asText()).isEqualTo("A");
+        assertThat(agent.lastRun).isNull();
+    }
+
+    @Test
+    void shouldGiveTheAgentTheToolsVendorSoItPicksTheAdapter() throws Exception {
+        aiOn(null);
+        ask(question("ord-1", workflowId));
+        assertThat(agent.lastRun.connectors().get(0).vendor()).isEqualTo("splunk");
     }
 
     @Test

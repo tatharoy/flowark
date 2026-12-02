@@ -57,12 +57,14 @@ public class AskService {
     private final AgentClient agent;
     private final EventValidator validator;
     private final AgentProperties properties;
+    private final ConnectorResolver connectors;
     private final ObjectMapper mapper;
     private final Clock clock;
 
     public AskService(ProductService products, EnvironmentCatalog environments, AiModelSettingsService settings,
                       InvestigationService investigations, RunTokenService tokens, AgentClient agent,
-                      EventValidator validator, AgentProperties properties, ObjectMapper mapper, Clock clock) {
+                      EventValidator validator, AgentProperties properties, ConnectorResolver connectors,
+                      ObjectMapper mapper, Clock clock) {
         this.products = products;
         this.environments = environments;
         this.settings = settings;
@@ -71,6 +73,7 @@ public class AskService {
         this.agent = agent;
         this.validator = validator;
         this.properties = properties;
+        this.connectors = connectors;
         this.mapper = mapper;
         this.clock = clock;
     }
@@ -93,7 +96,7 @@ public class AskService {
         Environment env = validate(productId, request);
         Long organizationId = products.organizationOf(productId);
         long[] seq = {0};
-        FallbackReason gate = gate(organizationId, env.getId());
+        FallbackReason gate = gate(productId, organizationId, env.getId());
         if (gate != null) {
             LOG.info("run {} for product {} answered with the links: {}", runId, productId, gate);
             fallback(productId, runId, request, gate, sink, seq);
@@ -124,7 +127,10 @@ public class AskService {
         agent.cancel(runId);
     }
 
-    private FallbackReason gate(Long organizationId, Long environmentId) {
+    private FallbackReason gate(Long productId, Long organizationId, Long environmentId) {
+        if ("links_only".equals(products.require(productId).getInvestigationModeDefault())) {
+            return FallbackReason.MODE_LINKS_ONLY;
+        }
         if (!properties.configured()) {
             return FallbackReason.NOT_CONFIGURED;
         }
@@ -144,7 +150,7 @@ public class AskService {
         return new RunRequest(AgentEnums.VERSION, runId, productId, env.getId(), env.getName(), request.question(),
                 new Window(from, to), tokens.issue(runId, productId, env.getId()), properties.callbackBaseUrl(),
                 new com.flowark.model.agent.AgentCommon.Limits(limits.timeSeconds(), limits.reads(), null, null, null,
-                        null), properties.connectors(), null, hints);
+                        null), connectors.forProduct(productId), null, hints);
     }
 
     private void relay(Long organizationId, String runId, String json, EventSink sink, long[] seq, boolean[] got) {
@@ -181,6 +187,8 @@ public class AskService {
 
     private static String messageFor(FallbackReason reason) {
         return switch (reason) {
+            case MODE_LINKS_ONLY -> "This product is in Links-Only mode. Switch it to AI Assisted in Setup to ask "
+                    + "in plain words; here are the links.";
             case AI_DISABLED -> "AI is switched off for this environment; here are the links.";
             case NOT_CONFIGURED -> "AI is not set up for this installation; here are the links.";
             case SPEND_CAP_REACHED -> "The monthly AI spend cap is reached; here are the links.";

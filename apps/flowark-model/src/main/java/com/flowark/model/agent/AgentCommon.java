@@ -78,7 +78,9 @@ public final class AgentCommon {
             @Schema(description = "Pinned CLI version.", example = "1.2.0") String cliVersion,
             @Schema(description = "MCP server address.", example = "https://dt-mcp.internal.example") String mcpUrl,
             @Schema(description = "Reference into the organization's secret store. Never the secret itself.",
-                    example = "vault:secret/flowark/splunk-ro") String secretRef) {
+                    example = "vault:secret/flowark/splunk-ro") String secretRef,
+            @Schema(description = "The tool's vendor from its own vendor field; it picks the adapter. Without it the "
+                    + "adapter is found by the tool name.", example = "dynatrace") String vendor) {
     }
 
     @Schema(description = "Model per role; a missing role uses the agent-service default.")

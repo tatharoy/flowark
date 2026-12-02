@@ -121,7 +121,7 @@ public class AgentToolsController {
                                                @RequestBody GetConnectorsRequest request) {
         Claims claims = claims(auth, request.runId());
         log.info("agent tool get_connectors for run {}", claims.runId());
-        return tools.getConnectors(claims.runId());
+        return tools.getConnectors(claims.productId(), claims.runId());
     }
 
     private Claims claims(String authorization, String runId) {

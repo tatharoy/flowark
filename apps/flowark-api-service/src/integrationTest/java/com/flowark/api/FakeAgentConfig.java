@@ -4,6 +4,8 @@ import com.flowark.api.agent.AgentClient;
 import com.flowark.api.agent.AgentUnavailableException;
 import com.flowark.api.config.AskExecutor;
 import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
+import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
+import com.flowark.model.agent.AgentMessages.ConnectorTestResult;
 import com.flowark.model.agent.AgentMessages.RunRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +25,8 @@ public class FakeAgentConfig {
         public RunRequest lastRun;
         public ClarificationAnswer lastAnswer;
         public String cancelled;
+        public ConnectorTestResult testResult;
+        public ConnectorTestRequest lastTest;
 
         public void reset() {
             events.clear();
@@ -30,6 +34,8 @@ public class FakeAgentConfig {
             lastRun = null;
             lastAnswer = null;
             cancelled = null;
+            testResult = null;
+            lastTest = null;
         }
 
         @Override
@@ -49,6 +55,15 @@ public class FakeAgentConfig {
         @Override
         public void cancel(String runId) {
             cancelled = runId;
+        }
+
+        @Override
+        public ConnectorTestResult testConnector(ConnectorTestRequest request) throws AgentUnavailableException {
+            lastTest = request;
+            if (failure != null) {
+                throw failure;
+            }
+            return testResult;
         }
     }
 

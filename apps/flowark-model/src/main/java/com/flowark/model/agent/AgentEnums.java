@@ -97,7 +97,7 @@ public final class AgentEnums {
     /** Why the links fallback is shown. */
     @Schema(description = "Why Investigate fell back to the links result.")
     public enum FallbackReason {
-        AGENT_UNAVAILABLE, AGENT_FAILED, AI_DISABLED, NOT_CONFIGURED, SPEND_CAP_REACHED;
+        AGENT_UNAVAILABLE, AGENT_FAILED, AI_DISABLED, NOT_CONFIGURED, SPEND_CAP_REACHED, MODE_LINKS_ONLY;
 
         @JsonValue
         public String value() {

@@ -12,6 +12,7 @@ import com.flowark.model.agent.FlowarkTools.GetQueriesRequest;
 import com.flowark.model.agent.FlowarkTools.GetSystemContextRequest;
 import com.flowark.model.agent.FlowarkTools.GetWorkflowRequest;
 import com.flowark.model.agent.FlowarkTools.ListScopeRequest;
+import com.flowark.model.context.Dashboard;
 import com.flowark.model.system.SystemRequest;
 import java.time.Instant;
 import java.util.List;
@@ -147,6 +148,24 @@ class AgentToolsIT extends AbstractApiIT {
         assertThat(context.get("fields")).isNotEmpty();
         call("get_system_context", token, new GetSystemContextRequest(V, "run-1", 999999L, null))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldGiveEachDashboardAMachineReadableRefFromItsUrlAndTheToolsVendor() throws Exception {
+        long grafana = tool(productId, "Grafana", "grafana", prod, "https://grafana.example.com/");
+        long aks = platform(productId, "AKS lag", prod);
+        long consumer = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Kafka Consumer", null, aks,
+                "application", null, List.of(
+                new Dashboard("Kafka lag", "https://grafana.example.com/d/kafka-lag-uid/kafka-lag?orgId=1", null, grafana, null,
+                        null, null, null, null),
+                new Dashboard("Notes", "https://wiki.example.com/page", null, null, "Grafana", null, null, null, null)), null));
+        JsonNode context = json(call("get_system_context", token, new GetSystemContextRequest(V, "run-1", consumer, null))
+                .andExpect(status().isOk()));
+        JsonNode lag = context.get("dashboards").get(0);
+        assertThat(lag.get("name").asText()).isEqualTo("Kafka lag");
+        assertThat(lag.get("ref").asText()).isEqualTo("kafka-lag-uid");
+        assertThat(lag.get("url").asText()).startsWith("https://grafana.example.com/d/");
+        assertThat(context.get("dashboards").get(1).has("ref")).as("a URL without a uid keeps no ref").isFalse();
     }
 
     @Test
