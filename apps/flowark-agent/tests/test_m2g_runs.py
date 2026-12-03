@@ -443,34 +443,6 @@ async def _ask_perf(question: str, adapter: Scripted) -> Any:
     )
 
 
-async def test_slower_than_yesterday_keeps_the_run_window_and_reads_yesterday_as_the_baseline() -> None:
-    adapter = _perf_adapter(840, 210)
-    out = await _ask_perf("Is Payment API slower than yesterday?", adapter)
-    now, before = adapter.requests
-    assert now.window.model_dump(mode="json", by_alias=True) == {
-        "from": "2026-11-05T09:00:00Z",
-        "to": "2026-11-05T10:00:00Z",
-    }
-    assert before.window.model_dump(mode="json", by_alias=True) == {
-        "from": "2026-11-04T09:00:00Z",
-        "to": "2026-11-04T10:00:00Z",
-    }
-    assert out.row("Payment API")["summary"].startswith("Payment API: p95 840 ms (yesterday 210 ms)")
-    assert out.answer["scope"]["window"] == {"from": "2026-11-05T09:00:00Z", "to": "2026-11-05T10:00:00Z"}
-    assert not any(a.startswith("Window:") for a in out.answer["assumptions"])
-
-
-async def test_compared_to_last_week_reads_the_window_seven_days_back_and_says_last_week() -> None:
-    adapter = _perf_adapter(900, 300)
-    out = await _ask_perf("Is Payment API slow compared to last week?", adapter)
-    _, before = adapter.requests
-    assert before.window.model_dump(mode="json", by_alias=True) == {
-        "from": "2026-10-29T09:00:00Z",
-        "to": "2026-10-29T10:00:00Z",
-    }
-    assert "(last week 300 ms)" in out.row("Payment API")["summary"]
-
-
 async def test_yesterday_as_the_subject_still_replaces_the_window() -> None:
     adapter = _perf_adapter(300, 290)
     out = await _ask_perf("Was Payment API slow yesterday?", adapter)

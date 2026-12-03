@@ -200,6 +200,9 @@ def parity(answer: dict[str, Any], investigation: dict[str, Any]) -> Parity:
         | {x["systemName"] for x in investigation.get("systems") or []}
     )
     rows = {r["systemName"] for r in answer.get("systems") or []}
+    if not manual and investigation.get("aggregatedLink"):
+        # Manual search mode B (an id alone): one aggregated link and no per-system table, so there is nothing to compare rows with.
+        return Parity(links=1, manual_systems=[], agent_only=[], manual_only=[])
     return Parity(
         links=len(links) + (1 if investigation.get("aggregatedLink") else 0),
         manual_systems=sorted(manual),

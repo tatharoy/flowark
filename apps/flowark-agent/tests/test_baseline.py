@@ -42,3 +42,28 @@ def test_the_window_phrase_and_the_baseline_can_both_be_in_one_question() -> Non
     assert phrase is not None and phrase.label == "last 30 minutes"
     baseline = parse_baseline(question)
     assert baseline is not None and baseline.label == "yesterday"
+
+
+async def test_a_comparison_between_two_time_frames_is_a_limitation_and_reads_nothing() -> None:
+    """Decided: no baseline comparison; the answer asks the user to check each time frame on its own."""
+    from evals.runner import base_tools
+    from flowark_agent.adapters import ReplayAdapter
+    from flowark_agent.config import AgentConfig
+    from flowark_agent.harness import connectors, run_offline, run_request
+    from flowark_agent.llm import FakeModel
+
+    adapter = ReplayAdapter("Splunk", [])
+    out = await run_offline(
+        request=run_request(
+            "Is order placement slower than yesterday?", connectors=connectors(("Splunk", ["search_logs"]))
+        ),
+        tool_responses=base_tools(),
+        model=FakeModel({}, strict=False),
+        adapters=[adapter],
+        config=AgentConfig(),
+    )
+    assert out.answer["verdict"] == "unclear"
+    assert "cannot compare two time frames" in out.answer["headline"]
+    assert out.answer["systems"] == []
+    assert any("yesterday" in f for f in out.answer["followUps"])
+    assert out.of("clarify") == []

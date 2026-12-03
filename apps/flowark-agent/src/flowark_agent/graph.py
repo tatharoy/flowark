@@ -375,6 +375,34 @@ async def ask_node(state: State, config: RunnableConfig) -> State:
     return {"qa": [*qa, entry]}
 
 
+def route_scope(state: State, config: RunnableConfig) -> str:
+    """A question that compares two time frames is a known limitation: answer it without reading anything."""
+    return "limit" if _ctx(config).baseline is not None else "focus"
+
+
+async def limit_node(state: State, config: RunnableConfig) -> State:
+    """Comparing two time frames ("slower than yesterday") is not supported: ask the user to check each time frame on its own."""
+    ctx = _ctx(config)
+    label = ctx.baseline_label
+    answer = Answer.model_validate(
+        {
+            "version": VERSION,
+            "runId": ctx.run_id,
+            "verdict": "unclear",
+            "headline": "I cannot compare two time frames. Ask for each time frame on its own and compare the answers.",
+            "systems": [],
+            "followUps": [
+                "Ask again for the time frame you care about, e.g. the last hour.",
+                f"Then ask the same question for {label}.",
+            ],
+            "assumptions": [f"The question compares with {label}; nothing was read."],
+        }
+    )
+    await ctx.emit("answer", dump(answer))
+    await ctx.emit("usage", usage_payload(ctx))
+    return {"final": []}
+
+
 async def unclear_node(state: State, config: RunnableConfig) -> State:
     """The question stayed unclear after the last allowed question: say so, with what to name; nothing was read."""
     ctx = _ctx(config)
@@ -1427,7 +1455,9 @@ def build_graph() -> Any:
     g.add_node("externals", externals_node)
     g.add_node("answer", answer_node)
     g.add_edge(START, "scope")
-    g.add_edge("scope", "focus")
+    g.add_node("limit", limit_node)
+    g.add_conditional_edges("scope", route_scope, {"focus": "focus", "limit": "limit"})
+    g.add_edge("limit", END)
     g.add_conditional_edges("focus", route_focus, {"ask": "ask", "resolve": "resolve", "unclear": "unclear"})
     g.add_edge("ask", "focus")
     g.add_edge("unclear", END)

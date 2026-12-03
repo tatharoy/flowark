@@ -30,7 +30,7 @@ tokens, and nothing is written to any tool.
 | B1 | Why was order ORD-F58611 slow? | Trace spans per service: slowest span and where time went; "no trace found" when none | Partly: trace agent reads spans; the trace id comes from the logs and often has no spans (known) |
 | B2 | Which system is slowest in Place Order right now? | Service health per system: p95/failure from spans, slowest first | Gap: no duration percentiles in the health template |
 | B3 | Are requests to Product API slow in the last 30 minutes? | Health read: response-time panel or spans summary; verdict from the panel threshold, else value and trend | Gap (same) |
-| B4 | Is order placement slower than yesterday? | Baseline comparison (same window yesterday), Inferred | Built for dashboard panels; Gap for spans |
+| B4 | Is order placement slower than yesterday? | Decided limitation: no comparison between time frames. Says "I cannot compare two time frames" and asks the user to ask for each time frame on its own; nothing is read | Built |
 
 ## C. Problems and traces
 
@@ -112,7 +112,7 @@ every question marked "Built" and prints the verdict, the rows, the tokens and t
 | A5, C3 | An id with no workflow or system: 0 reads, unclear | The aggregated query runs once, lines are mapped to systems; one workflow holding them becomes the scope (links equal Manual search), else rows come from the aggregated lines |
 | D4 | Listed Kafka and Orders DB too | One named system is one row |
 | F1, F3 | Listed Fulfillment Worker and Orders DB too | One row; "Kafka Order Events health was not read: no system dashboard is attached." (unclear), or the panel verdict |
-| B4 | "than yesterday" replaced the window | A comparison is the baseline (24 h or 7 d back); the window stays |
+| B4 | "than yesterday" replaced the window | Decided: comparing two time frames is out of scope; the agent answers with the limitation and reads nothing |
 | B3 | p95 of 7,911 ms came from 1,490 health checks | Probe spans are left out: "p95 210 ms of 12 requests (health checks excluded)"; fewer than 5 requests: not judged |
 | B1 | A slowness question about an id answered as a plain success | Trace read once, "Product API: slowest span POST /reserve 840 ms"; no spans: service view and one assumption; no durations: "response time could not be judged" |
 | G1, G4, G5, G6 | One clarifying question at most | Up to 4 questions (buttons or typed words); after the cap the run assumes or says what to name |

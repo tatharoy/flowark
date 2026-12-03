@@ -132,7 +132,8 @@
     "group": "B",
     "text": "Is order placement slower than yesterday?",
     "expect": {
-      "rowsLack": "no requests in the window"
+      "verdict": "unclear",
+      "exactRows": 0
     }
   },
   {

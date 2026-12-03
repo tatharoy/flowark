@@ -341,3 +341,9 @@ def test_the_new_expectations_count_rows_reads_and_check_wording() -> None:
         "headlineNotContains": "slowest",
     }
     assert len(check_expectations(bad, answer, events)) == 6
+
+
+def test_an_id_alone_has_only_an_aggregated_link_in_manual_search_so_rows_are_not_compared() -> None:
+    """Manual search mode B has one aggregated link and no per-system table; the agent's rows come from the aggregated lines."""
+    p = parity({"systems": [{"systemName": "A"}, {"systemName": "B"}]}, {"aggregatedLink": {"url": "x"}})
+    assert p.ok and p.links == 1
