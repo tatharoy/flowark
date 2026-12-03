@@ -110,7 +110,7 @@ class PulsePanel(BaseModel):
     ] = None
 
 
-class Verdict1(Enum):
+class Verdict2(Enum):
     ok = "ok"
     amber = "amber"
     red = "red"
@@ -132,7 +132,7 @@ class PulseStepResult(BaseModel):
 class PulseDashboardResult(BaseModel):
     systemId: int | None = None
     dashboard: common_schema.DashboardRef
-    verdict: Verdict1
+    verdict: Verdict2
     panels: list[PulsePanel]
     checkError: common_schema.CheckError | None = None
 

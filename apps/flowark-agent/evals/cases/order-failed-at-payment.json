@@ -95,33 +95,6 @@
         ]
       }
     ],
-    "log:1": [
-      {
-        "status": "ok",
-        "confidence": "confirmed",
-        "summary": "Order API accepted the order and called Payment API.",
-        "evidence": []
-      }
-    ],
-    "log:2": [
-      {
-        "status": "failed",
-        "confidence": "confirmed",
-        "summary": "Payment failed: the fraud check timed out.",
-        "evidence": [
-          "ERROR fraud check timeout after 30000 ms"
-        ],
-        "reason": "fraud check timeout after 30 s"
-      }
-    ],
-    "log:3": [
-      {
-        "status": "affected",
-        "confidence": "inferred",
-        "summary": "Fraud Check received the call but never answered in time.",
-        "evidence": []
-      }
-    ],
     "answer": [
       {
         "headline": "Order failed at Payment API",
@@ -148,7 +121,8 @@
     "rows": {
       "Order API": {
         "status": "ok",
-        "confidence": "confirmed"
+        "confidence": "inferred",
+        "evidence.0": "2 log lines, 0 errors"
       },
       "Payment API": {
         "status": "failed",
@@ -156,17 +130,24 @@
         "reason~": "timeout",
         "linkIds": [
           "q-payment"
-        ]
+        ],
+        "evidence.0": "3 log lines, 2 errors"
       },
       "Fraud Check Lambda": {
-        "status": "affected",
-        "confidence": "inferred"
+        "status": "ok",
+        "confidence": "inferred",
+        "evidence.0": "1 log line, 0 errors"
       },
       "Customer API": {
         "status": "not_reached"
       }
     },
-    "headline~": "Payment API"
+    "headline~": "Payment API",
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "order-failed-at-payment"
 }

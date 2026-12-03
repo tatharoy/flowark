@@ -97,7 +97,7 @@ reason `mode_links_only`.
 - **Investigate** opens on the question box (as in the approved mock) when the product is AI Assisted or above: environment and
   time selectors, example chips, "Use fields instead" (and back). Systems fill in as they are checked; the answer card shows
   headline, cause and impact with confidence labels, evidence, sources, the external-system contact block and "AI: tokens · cost".
-  One clarifying question with buttons, Cancel, and the fallback banner with the MVP links.
+  Clarifying questions with buttons and a text box (as many as needed, up to 4 per run), Cancel, and the fallback banner with the MVP links.
 - **Incident summary** drawer: editable, Copy, Download as Markdown; nothing is posted anywhere.
 - **Setup step 3** now saves the product's mode (three cards). **Settings → AI Model** and **Settings → Connectors** are real
   screens (kill switch per environment, limits, spend cap; connector drawer with CLI/MCP, secret reference, allowed reads, Test read).

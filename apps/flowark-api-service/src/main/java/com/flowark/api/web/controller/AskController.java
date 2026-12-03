@@ -44,8 +44,9 @@ public class AskController {
             description = "Natural-language Investigate. Send the question and the environment; optionally the "
                     + "identifier, workflow and system to pre-fill. The response is a stream of server-sent events, "
                     + "each named by its type with the JSON event as data: `plan`, `progress`, `system_result` (one "
-                    + "typed finding per system, as soon as it is checked), `clarify` (at most one question with "
-                    + "buttons; answer it at `/ask/{runId}/clarification`), `answer`, `usage` (tokens and cost), "
+                    + "typed finding per system, as soon as it is checked), `clarify` (a question with "
+                    + "buttons; there may be several in one run, at most four; answer each at "
+                    + "`/ask/{runId}/clarification`), `answer`, `usage` (tokens and cost), "
                     + "`fallback` and `error`. Every event has `version`, `runId` and an increasing `seq`, and was "
                     + "validated against the `flowark/v1` contract before it was sent.\n\n"
                     + "The run id is returned in the `X-Flowark-Request` header and appears in every log line of "
@@ -87,9 +88,11 @@ public class AskController {
     }
 
     @PostMapping("/{runId}/clarification")
-    @Operation(operationId = "answerClarification", summary = "Answer the one clarifying question",
-            description = "Sends the id of the button the user chose to the run that asked, and the run continues on "
-                    + "its open stream. Only the run's own id is accepted; there is at most one question per run.")
+    @Operation(operationId = "answerClarification", summary = "Answer a clarifying question",
+            description = "Sends the id of the button the user chose, or typed text (up to 300 characters, HTML removed, "
+                    + "never logged), to the run that asked, and the run continues on its open stream. A run may ask "
+                    + "several questions (at most four): call this once per question. An answer with neither a "
+                    + "button nor text is refused with 400.")
     @Errors({400, 404})
     public ResponseEntity<Void> answer(@PathVariable Long productId, @PathVariable String runId,
                                        @Valid @RequestBody ClarificationAnswer answer) throws AgentUnavailableException {

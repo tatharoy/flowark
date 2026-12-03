@@ -50,6 +50,7 @@
         "dashboards": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/DashboardRef"}},
         "successIndicators": {"type": "array", "items": {"type": "string"}},
         "failureIndicators": {"type": "array", "items": {"type": "string"}},
+        "successCodes": {"type": "array", "items": {"type": "integer"}, "description": "Status codes the workflow connections touching this system define as success (for example 200, 201). A log line with such a status confirms an OK row."},
         "window": {"$ref": "common.schema.json#/$defs/Window"},
         "budgets": {"$ref": "#/$defs/Budgets"}
       }
@@ -89,7 +90,10 @@
         "version": {"$ref": "common.schema.json#/$defs/Version"},
         "runId": {"$ref": "common.schema.json#/$defs/RunId"},
         "question": {"type": "string", "minLength": 1, "maxLength": 300},
-        "options": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/ClarifyOption"}}
+        "options": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/ClarifyOption"}},
+        "index": {"type": "integer", "minimum": 1, "description": "Which question of the run this is (1 for the first)."},
+        "max": {"type": "integer", "minimum": 1, "description": "How many questions the run may ask at most (agent.clarify.max)."},
+        "allowText": {"type": "boolean", "description": "The UI may offer Something else with a text box; the answer then carries `text` and optionId `other`."}
       }
     },
     "ClarificationAnswer": {
@@ -98,8 +102,11 @@
       "properties": {
         "version": {"$ref": "common.schema.json#/$defs/Version"},
         "runId": {"$ref": "common.schema.json#/$defs/RunId"},
-        "optionId": {"type": "string", "minLength": 1}
-      }
+        "optionId": {"type": "string", "minLength": 1, "description": "The chosen option, or the reserved value `other` when `text` is given."},
+        "text": {"type": "string", "minLength": 1, "maxLength": 300, "description": "The user's own words, when none of the buttons fits (Something else)."}
+      },
+      "if": {"required": ["text"]},
+      "then": {"properties": {"optionId": {"const": "other"}}}
     }
   }
 }

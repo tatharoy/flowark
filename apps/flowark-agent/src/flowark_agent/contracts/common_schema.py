@@ -37,6 +37,16 @@ class Window(BaseModel):
     to: Annotated[AwareDatetime, Field(description="End of the window.")]
 
 
+class IdentifierRole(Enum):
+    """
+    How an identifier is searched: object_id (the primary key of a business resource such as an order, payment or customer), correlation_id (an id that follows one request through the systems, matched in the correlation field) or any (as typed, wherever it can be: the correlation field OR free text in the log message, in one query; what the agent asks first).
+    """
+
+    correlation_id = "correlation_id"
+    object_id = "object_id"
+    any = "any"
+
+
 class Signal(Enum):
     """
     What a plan step reads: logs, trace or health.
@@ -49,7 +59,7 @@ class Signal(Enum):
 
 class Status(Enum):
     """
-    Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (checked, cannot tell), not_reached (an external system the caller never reached) or not_checked (budget reached, skipped or no readable tool).
+    Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (an application that should have evidence and has none), not_reached (an external system the caller never reached), not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker, storage or similar system that is judged only from its dashboards, and none is attached: not a problem).
     """
 
     ok = "ok"
@@ -58,6 +68,7 @@ class Status(Enum):
     unknown = "unknown"
     not_reached = "not_reached"
     not_checked = "not_checked"
+    not_applicable = "not_applicable"
 
 
 class Confidence(Enum):

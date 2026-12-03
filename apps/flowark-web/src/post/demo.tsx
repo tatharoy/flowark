@@ -84,6 +84,6 @@ export const Rules = ({ label, children }: { label: string; children: ReactNode 
   <div className="rules"><b>{label}</b><span>{children}</span></div>
 );
 
-export const St = ({ s, label }: { s: 'ok' | 'warn' | 'err' | 'unk' | 'run'; label?: string }) => (
-  <span className={`st ${s}`}><i />{label ?? { ok: 'OK', warn: 'Degraded', err: 'Failed', unk: 'No data', run: 'Checking…' }[s]}</span>
+export const St = ({ s, label }: { s: 'ok' | 'warn' | 'err' | 'unk' | 'na' | 'run'; label?: string }) => (
+  <span className={`st ${s}`}><i />{label ?? { ok: 'OK', warn: 'Degraded', err: 'Failed', unk: 'No data', na: 'Not read', run: 'Checking…' }[s]}</span>
 );

@@ -8,6 +8,7 @@ from typing import Any
 
 from evals.runner import base_tools
 from flowark_agent.adapters import FakeAdapter
+from flowark_agent.config import AgentConfig, Subagents
 from flowark_agent.harness import connectors, run_offline, run_request
 from flowark_agent.llm import FakeModel
 from flowark_agent.reduce_signals import (
@@ -20,6 +21,10 @@ from flowark_agent.reduce_signals import (
     reduce_spans,
     trend_of,
 )
+
+# What the model is asked and what is read are checked with the model judge (`agent.subagents.judge: model`, kept for
+# experiments); the default rules judge has its own tests in test_rules.py and test_rules_runs.py.
+MODEL_JUDGE = AgentConfig(subagents=Subagents(judge="model"))
 
 TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
 DASH_URL = (
@@ -84,7 +89,9 @@ async def run(
     responses = json.loads(
         json.dumps(responses).replace('"Splunk"', '"Dynatrace"').replace('"Datadog"', '"Dynatrace"')
     )
-    return await run_offline(request=request, tool_responses=responses, model=m, adapters=[adapter])
+    return await run_offline(
+        request=request, tool_responses=responses, model=m, adapters=[adapter], config=MODEL_JUDGE
+    )
 
 
 def reads(adapter: FakeAdapter) -> list[str]:
@@ -390,6 +397,6 @@ async def test_health_falls_back_to_the_system_name_and_the_task_dashboards_when
     tools = copy.deepcopy(base_tools())
     tools["get_queries"]["dashboards"] = [{"name": "Overview", "tool": "Dynatrace", "ref": "dash-1"}]
     request = run_request("q", connectors=connectors(("Dynatrace", HEALTH_CAPS)))
-    await run_offline(request=request, tool_responses=tools, model=m, adapters=[adapter])
+    await run_offline(request=request, tool_responses=tools, model=m, adapters=[adapter], config=MODEL_JUDGE)
     assert adapter.requests[0].services == ["Payment API"]
     assert adapter.requests[2].dashboardRef == "dash-1"

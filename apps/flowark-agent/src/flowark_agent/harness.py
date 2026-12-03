@@ -18,7 +18,7 @@ from .context import EventSink, RunContext, TurnBudget
 from .contracts.common_schema import Connector
 from .contracts.run_schema import RunRequest
 from .flowark_tools import FlowarkTools
-from .graph import AskUser, run_orchestrator
+from .graph import AskUser, Reply, run_orchestrator
 from .llm import ChatModel
 from .runlog import RunLogger
 
@@ -51,7 +51,9 @@ def run_request(
     )
 
 
-def tools_transport(responses: dict[str, Any]) -> httpx.MockTransport:
+def tools_transport(
+    responses: dict[str, Any], seen: list[tuple[str, dict[str, Any]]] | None = None
+) -> httpx.MockTransport:
     """Serves recorded tool responses. A value is the response body, a list of bodies (one per call, the last repeats), or
     {"by": "systemId", "responses": {"6": body}} to pick by a request field; {"status": 503, "body": {...}} is an error."""
     counters: dict[str, int] = {}
@@ -61,6 +63,8 @@ def tools_transport(responses: dict[str, Any]) -> httpx.MockTransport:
 
         tool = request.url.path.rsplit("/", 1)[1]
         body = json.loads(request.content)
+        if seen is not None:
+            seen.append((tool, body))
         spec = responses.get(tool)
         if spec is None:
             return httpx.Response(
@@ -96,6 +100,9 @@ class RunOutcome:
     logs: str = ""
     hub: AdapterHub | None = None
     model_calls: list[tuple[str, str, str, str]] = field(default_factory=list)
+    queries_requests: list[dict[str, Any]] = field(
+        default_factory=list
+    )  # the get_queries bodies the agent sent
 
     def of(self, kind: str) -> list[dict[str, Any]]:
         return [e["data"] for e in self.events if e["type"] == kind]
@@ -115,7 +122,7 @@ async def run_offline(
     model: ChatModel,
     adapters: list[VendorAdapter],
     config: AgentConfig | None = None,
-    choose: str | None = None,
+    choose: str | list[str] | None = None,
     log_level: str = "off",
     sleeps: list[float] | None = None,
 ) -> RunOutcome:
@@ -145,11 +152,12 @@ async def run_offline(
         deadline=deadline,
         sleep=sleep,
     )
+    seen: list[tuple[str, dict[str, Any]]] = []
     tools = FlowarkTools(
         request.callbackBaseUrl,
         request.runToken,
         request.runId.root,
-        httpx.AsyncClient(transport=tools_transport(tool_responses)),
+        httpx.AsyncClient(transport=tools_transport(tool_responses, seen)),
     )
     orch = config.limits.orchestrator
     ctx = RunContext(
@@ -166,12 +174,19 @@ async def run_offline(
         ),
     )
 
-    async def ask(clarification: Any) -> str:
-        return choose or clarification.options[0].id
+    script = [choose] if isinstance(choose, str) else list(choose or [])
+
+    async def ask(clarification: Any) -> str | Reply:
+        # a scripted answer per question: an option id, "text:<words>" (Something else) or "first"; the first option when the script ran out
+        step = script.pop(0) if script else "first"
+        if step.startswith("text:"):
+            return Reply("other", step[5:])
+        return clarification.options[0].id if step == "first" else step
 
     ask_user: AskUser = ask
     await run_orchestrator(ctx, ask_user)
     await tools.aclose()
+    outcome.queries_requests = [b for name, b in seen if name == "get_queries"]
     outcome.logs = log_stream.getvalue()
     outcome.hub = hub
     outcome.model_calls = getattr(model, "calls", [])

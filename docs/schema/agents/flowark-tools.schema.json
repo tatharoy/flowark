@@ -104,6 +104,7 @@
         "version": {"$ref": "common.schema.json#/$defs/Version"},
         "runId": {"$ref": "common.schema.json#/$defs/RunId"},
         "identifier": {"type": "string", "maxLength": 500},
+        "identifierRole": {"$ref": "common.schema.json#/$defs/IdentifierRole", "description": "How the identifier is searched: any (correlation field or free text in the log message, in one query), correlation_id or object_id; without it Flowark searches as a correlation id."},
         "workflowId": {"type": "integer"},
         "systemId": {"type": "integer"},
         "region": {"type": "string"},

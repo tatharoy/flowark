@@ -23,6 +23,7 @@ READ_OPERATIONS = frozenset(
     {"search_logs", "get_trace", "list_problems", "service_health", "get_dashboard", "run_panel_query"}
 )
 VERSION = "flowark/v1"
+HARD_CALL_LIMIT_SECONDS = 30.0
 
 
 class ReadOnlyAllowlist:
@@ -217,10 +218,23 @@ class AdapterHub:
                 await self._sleep(self._config.retries.backoff_base_seconds * (2**attempt))
         return result
 
+    def _call_limit(self) -> float:
+        """No single read may outlive the run: the hard limit is what is left of the run's time (plus a short grace),
+        at most `HARD_CALL_LIMIT_SECONDS`, so a call that hangs becomes a timeout error instead of a run that never ends."""
+        left = (self.deadline - self._clock() + 5.0) if self.deadline is not None else HARD_CALL_LIMIT_SECONDS
+        return max(1.0, min(HARD_CALL_LIMIT_SECONDS, left))
+
     async def _execute_once(self, adapter: VendorAdapter, request: AdapterRequest) -> AdapterResult:
         try:
-            raw: Any = await adapter.execute(request)
+            raw: Any = await asyncio.wait_for(adapter.execute(request), timeout=self._call_limit())
             return AdapterResult.model_validate(raw.model_dump(mode="json", by_alias=True))
+        except TimeoutError:
+            self._log.log(
+                "error", tool=request.tool, status="timeout", content="the read did not finish in time"
+            )
+            return error_result(
+                request, "timeout", f"{request.tool}: timed out", retryable=True, transport=adapter.transport
+            )
         except PermissionError as exc:
             self._log.log("error", tool=request.tool, status="refused", content=str(exc))
             return error_result(request, "not_allowed", str(exc), transport=adapter.transport)

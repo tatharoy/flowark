@@ -24,7 +24,7 @@ const ask = async (route: () => Response) => {
   const api = mockApi([['GET', /\/environments$/, ENVS], ['POST', /\/products\/1\/ask$/, route]]);
   renderPage(<AskPanel onUseFields={() => undefined} />);
   await userEvent.type(screen.getByLabelText('Ask Flowark'), 'what happened?');
-  await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
   return api;
 };
 

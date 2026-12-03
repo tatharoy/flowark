@@ -92,7 +92,11 @@ success message on the connection.
 - Calls `list_scope` and `get_workflow`.
 - Decides the plan: which systems, which signals (logs, trace, health), what runs in parallel and what waits. For example: read the
   entry system first, then fan out to its downstream systems.
-- Asks at most **one** clarifying question, as a LangGraph `interrupt` that the UI shows with buttons.
+- When it cannot turn the question into queries, it **asks the user**, one question at a time, as a LangGraph `interrupt` that the UI shows with
+  buttons (and "Something else" with a text box). It may ask **as many as it needs, up to 4 per run**, each narrowing the question toward a
+  query that is easy to run: which system or workflow, which environment, which identifier or id type, which time window, errors or
+  slowness. It never asks what it already knows (the product, the environment selected on screen, ids and time phrases in the question),
+  never repeats a question, and after the cap it states its assumptions and proceeds, or says plainly what it could not understand.
 - Writes the final answer from the subagents' structured findings: headline, cause, impact, per-system rows, suggested follow-ups.
 
 **Subagents (smaller model, default Haiku), each with a narrow job and its own small context:**
@@ -190,6 +194,59 @@ The `Plan` never contains log, trace or health steps on an external system, and 
 **Contracts.** `Finding` gets an optional `contact` object (`ownerTeam`, `pointOfContact`, `escalationChannel`, `docsUrl`, `sla`,
 `statusPageUrl`) and `observedFrom: <caller system>`, saying the finding was observed from the caller (section 10).
 
+## 4c. What a question names, and which signal fits which system
+
+Decided 2026-12-02 after the first live runs on ShopFlark and Dynatrace. Two things were wrong: a question like "what happened to order
+ORD-F58611" was searched as a correlation id, so every system answered "no log lines"; and databases and Kafka, which do not push
+logs, were reported as Unknown, so a healthy order read like an incident.
+
+**Searching an identifier (revised 2026-12-02, after the user's review).** People type any id: an order, payment, customer or client
+number, or a correlation id. Flowark does not guess one kind and hope:
+
+1. **Search it as typed, wherever it can be.** The first query per system looks for the id in the correlation field (exact) **or** as
+   free text in the log message (a `contains`/like search, because object ids are usually only in the text and are not indexed fields).
+   The id's kind (object id or correlation id) is still decided in the `focus` step from the words and the shape of the id (as in the
+   classifier), and it decides which field is used first; the free-text alternative is always part of the same query, so one read
+   covers both. `get_queries` takes `identifierRole` (`correlation_id`, `object_id` or `any`); `any` builds the combined filter.
+2. **Follow the chain.** The lines found in the first systems usually carry the correlation id (a structured field such as
+   `correlationId`, `trace_id`, or text such as `corr=...`). The agent takes it from those lines and searches the systems that returned
+   nothing with it, exactly (the exact match is indexed and fast). The answer says which ids were used ("AI Assist searched order id
+   ORD-F58611 and followed correlation id ui-zfsjp8yt").
+3. **The other way round.** If an id given as a correlation id finds no lines anywhere, search it as free text; if it finds nothing
+   either, say so plainly. The agent never reports "nothing found" after trying only one form.
+4. The kind goes into the answer's `scope` (`identifierRole`, plus the followed `correlationId`), so Manual search shows the same links.
+5. A system with no field of the role gets the free-text search (as built in the linking engine). All of it is read-only, spends no
+   tokens (it is code and Flowark's own queries) and counts against the reads of the run.
+
+**Which signal fits which system.** The type of a system says where its evidence is:
+
+| System type | Read | When there is no source |
+|---|---|---|
+| application, gateway, worker, function | logs, trace and health (as in section 3) | `unknown` "No log lines found." |
+| database, messaging (Kafka, queues), storage (buckets), cache, cluster, load balancer | **health only**: the dashboards attached to it, its monitors and open problems, and its own metrics (consumer lag, CPU, memory, connections, disk). No log search. | `not_applicable` |
+| external | the caller's side only (section 4b) | `not_reached` or the caller's error |
+
+- `not_applicable` is a new status (additive in `flowark/v1`). It means "this kind of system is judged from its dashboards and none is
+  attached": grey, "Not read", with the one line "No logs for this system. Attach a system dashboard to see its health." It is **not a
+  problem** and never counts as Unknown in the headline, the assumptions or the counts.
+- `unknown` is only for a system that should have evidence and has none (an application with no log lines for the identifier).
+- A database or broker with a dashboard that shows a problem (lag over the panel's threshold, CPU high, connections exhausted, an open
+  problem) is `affected` or `failed` with that evidence, as in section 4a. A dashboard with no problem is `ok`.
+
+**How the answer reads.** The overall verdict is computed in code from the findings and the model only words it:
+
+- **Failed**: any system failed. The headline names it and the cause in one line.
+- **Success**: at least one application is `ok` and none failed or is affected. The headline says so plainly, with the evidence: for
+  example "Success: Order Gateway accepted the order and got a 201 from Product API; no system with logs shows an error." Systems that
+  were not read are not mentioned as a problem (at most one neutral sentence: "Database and Kafka health was not read: no dashboard is attached.").
+- **Unclear**: no application has evidence either way. Only then is "could not be confirmed" the headline.
+- The note "several systems returned no log lines" counts application systems only.
+- Likely cause and impact are written only when something failed or is affected; for a success they are left out.
+
+Contracts (all additive): `Status` gains `not_applicable`; `get_queries` request gains `identifierRole` (`correlation_id`, `object_id`
+or `any`) and an optional second identifier (`correlationId`, the followed one); `AnswerScope` gains `identifierRole` and
+`correlationId`; `Answer` gains `verdict` (`success`, `failed`, `unclear`).
+
 ## 5. Budgets, retries and failure
 
 | Limit | Where set | What happens when reached |
@@ -258,7 +315,7 @@ is **not stored in Flowark and not shown in the UI**. It is written to the appli
    give the readable view.
 9. **Evals before release:** a golden set of questions per demo product, with **recorded tool outputs replayed** (no live tools in
    CI). They check the plan, the findings, the fallback paths and the budgets, and run on every change to prompts or adapters.
-10. **Human in the loop:** one clarifying question at most. Flowark never acts on its own: no writes and no posting.
+10. **Human in the loop:** it asks when it does not understand, up to 4 questions per run, each with buttons. Flowark never acts on its own: no writes and no posting.
 
 ## 9. Changes to the Java API (later, when built)
 

@@ -16,7 +16,10 @@ variables:
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
+    # an object id with no mapped field is searched as plain text in the log message
+    freeText: { format: '{value}' }
     queryPrefix: "search "
+    emptyQuery: "search *"
     clause:
       format: "{field}={value}"
       quote: '"'

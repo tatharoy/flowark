@@ -12,6 +12,16 @@ class Model(RootModel[Any]):
     root: Any
 
 
+class Verdict(Enum):
+    """
+    Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way).
+    """
+
+    success = "success"
+    failed = "failed"
+    unclear = "unclear"
+
+
 class FollowUp(RootModel[str]):
     root: Annotated[str, Field(max_length=200)]
 
@@ -38,6 +48,30 @@ class Cost(BaseModel):
     ]
 
 
+class AnswerScope(BaseModel):
+    """
+    What the question was about, as the agent resolved it: the same scope the fields form would send to the links (identifier, workflow, system, environment, window). Present only when the question named something; the UI shows the links of this scope next to the answer.
+    """
+
+    identifier: Annotated[str | None, Field(description="The identifier investigated, as typed.")] = None
+    identifierRole: Annotated[
+        common_schema.IdentifierRole | None,
+        Field(
+            description="How the identifier was searched (any: as typed, in the correlation field or as free text); the fields form uses the same, so it shows the same links."
+        ),
+    ] = None
+    correlationId: Annotated[
+        str | None,
+        Field(
+            description="The correlation id the agent followed: found in the first systems' log lines and used, exactly, for the systems that returned nothing."
+        ),
+    ] = None
+    workflowId: int | None = None
+    systemId: int | None = None
+    environmentId: Annotated[int, Field(description="The environment of the run.")]
+    window: common_schema.Window | None = None
+
+
 class AgentUsage(BaseModel):
     agent: Annotated[str, Field(description="orchestrator, log, trace or health.")]
     model: str | None = None
@@ -56,6 +90,13 @@ class Usage(BaseModel):
 class Answer(BaseModel):
     version: common_schema.Version
     runId: common_schema.RunId
+    scope: AnswerScope | None = None
+    verdict: Annotated[
+        Verdict | None,
+        Field(
+            description="Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way)."
+        ),
+    ] = None
     headline: Annotated[str, Field(max_length=300, min_length=1)]
     cause: Annotated[str | None, Field(max_length=1000)] = None
     impact: Annotated[str | None, Field(max_length=1000)] = None

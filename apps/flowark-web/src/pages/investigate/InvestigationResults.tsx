@@ -20,6 +20,8 @@ export interface RequestView {
   minutes: number;
   /** True when the request asked for links of systems that are not deployed too. */
   showUndeployed?: boolean;
+  /** AI Assist: how the identifier was searched, so the summary says "AI Assist searched: ..." (and the id it followed). */
+  assist?: { kind: 'object id' | 'correlation id' | 'id'; followed?: string };
 }
 
 type Case = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
@@ -75,9 +77,11 @@ const MISSING_TEXT: Record<string, string> = {
 
 /** The results of an investigation for each of the six requests (identifier, workflow, system, in any combination). */
 /** Post-MVP: what Flowark found in one system (the Investigate answer); the table gets a Status column when given. */
-export interface Finding { st: 'ok' | 'warn' | 'err' | 'unk'; label?: string; txt: string; src?: string[]; conf?: 'c' | 'i' | 'u'; ev?: string; extra?: ReactNode }
+export interface Finding { st: 'ok' | 'warn' | 'err' | 'unk' | 'na'; label?: string; txt: string; src?: string[]; conf?: 'c' | 'i' | 'u'; ev?: string; extra?: ReactNode }
 const CONF = { c: 'Confirmed', i: 'Inferred', u: 'Unknown' } as const;
-const STATUS_LABEL = { ok: 'OK', warn: 'Affected', err: 'Failed', unk: 'Not reached' } as const;
+/** The topology draws a system that was not read like one that could not be told: neutral, dashed. */
+const topologyStatus = (st: Finding['st']): 'ok' | 'warn' | 'err' | 'unk' => (st === 'na' ? 'unk' : st);
+const STATUS_LABEL = { ok: 'OK', warn: 'Affected', err: 'Failed', unk: 'Not reached', na: 'Not read' } as const;
 
 export function InvestigationResults({ productId, result, request, errorsOnly, onErrorsOnly, onShowUndeployed, onPickWorkflow, findings }: {
   findings?: Record<string, Finding>;
@@ -206,12 +210,14 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
   // ---- pieces ---------------------------------------------------------------------------------------------------------
   const summary = (
     <div className="dr-sum">
+      {request.assist && <span className="understood">AI Assist searched:</span>}
       <span className="badge">{request.environmentName}</span>
       {result.regionUsed && <span className="badge info">region {result.regionUsed}</span>}
       <span className="badge">last {request.minutes >= 60 ? `${request.minutes / 60} h` : `${request.minutes} min`}</span>
       {workflow && <span className="badge info">{workflow.name}</span>}
       {request.systemId && <span className="badge info">{names[request.systemId]}</span>}
-      {request.identifier && <><span className="badge">{request.role === 'object_id' ? 'object id' : 'correlation id'}</span><span className="mono">{request.identifier}</span></>}
+      {request.identifier && <><span className="badge">{request.assist ? request.assist.kind : request.role === 'object_id' ? 'object id' : 'correlation id'}</span><span className="mono">{request.identifier}</span></>}
+      {request.assist?.followed && <><span className="understood">and followed correlation id</span><span className="mono">{request.assist.followed}</span></>}
       <span className="dr-sp" />
       <label className="inline-check" title="Adds the error clause to every log search">
         <input type="checkbox" checked={errorsOnly} onChange={(e) => onErrorsOnly(e.target.checked)} /> Errors only
@@ -387,7 +393,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
             onChange={setTab}
           />
           <div role="tabpanel" hidden={tab !== 'topology' || !(topology && workflow)}>
-            {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} status={findings ? Object.fromEntries(systems.filter((x) => findings[x.name]).map((x) => [x.id, findings[x.name].st])) : undefined} />}
+            {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} status={findings ? Object.fromEntries(systems.filter((x) => findings[x.name]).map((x) => [x.id, topologyStatus(findings[x.name].st)])) : undefined} />}
           </div>
           <div role="tabpanel" hidden={tab !== 'links'}>{workflowCards()}</div>
           <div role="tabpanel" hidden={tab !== 'systems' && !(tab === 'topology' && !(topology && workflow))}>

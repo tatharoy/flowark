@@ -14,11 +14,14 @@ import com.flowark.model.agent.AgentEnums.Confidence;
 import com.flowark.model.agent.AgentEnums.ErrorCode;
 import com.flowark.model.agent.AgentEnums.EventType;
 import com.flowark.model.agent.AgentEnums.FallbackReason;
+import com.flowark.model.agent.AgentEnums.IdentifierRole;
 import com.flowark.model.agent.AgentEnums.Operation;
 import com.flowark.model.agent.AgentEnums.Signal;
 import com.flowark.model.agent.AgentEnums.Status;
 import com.flowark.model.agent.AgentEnums.Transport;
+import com.flowark.model.agent.AgentEnums.Verdict;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 
@@ -139,6 +142,8 @@ public final class AgentMessages {
             @Schema(description = "Dashboards to read.") List<DashboardRef> dashboards,
             @Schema(description = "Log text that means success.") List<String> successIndicators,
             @Schema(description = "Log text that means failure.") List<String> failureIndicators,
+            @Schema(description = "Status codes the workflow defines as success; one in a log line confirms an OK row.",
+                    example = "[200, 201]") List<Integer> successCodes,
             @Schema(description = "Time window.") Window window,
             @Schema(description = "Budgets of the task.") Budgets budgets) {
     }
@@ -172,19 +177,38 @@ public final class AgentMessages {
             @Schema(description = "Button label.", example = "production") String label) {
     }
 
-    @Schema(description = "The one clarifying question, shown with buttons.")
+    @Schema(description = "A clarifying question, shown with buttons. The orchestrator may ask several in one run (at most "
+            + "four), one at a time, each narrowing the question toward a query that is easy to run.")
     public record Clarification(
             @Schema(description = "Contract version.", example = "flowark/v1") String version,
             @Schema(description = "Run id.", example = "run-7f3a") String runId,
             @Schema(description = "The question.", example = "Which environment?") String question,
-            @Schema(description = "Two to six buttons.") List<ClarifyOption> options) {
+            @Schema(description = "Two to six buttons.") List<ClarifyOption> options,
+            @Schema(description = "Position of this question in the run, from 1.", example = "2") Integer index,
+            @Schema(description = "The most questions the run may ask.", example = "4") Integer max,
+            @Schema(description = "True when the user may also type an answer instead of choosing a button "
+                    + "(\"Something else\").", example = "true") Boolean allowText) {
+
+        /** A question without a position, as the first contract version had it. */
+        public Clarification(String version, String runId, String question, List<ClarifyOption> options) {
+            this(version, runId, question, options, null, null, null);
+        }
     }
 
-    @Schema(description = "The user's chosen button.")
+    @Schema(description = "The user's answer to a clarifying question: the chosen button, or typed text.")
     public record ClarificationAnswer(
             @Schema(description = "Contract version.", example = "flowark/v1") String version,
             @Schema(description = "Run id.", example = "run-7f3a") String runId,
-            @Schema(description = "Id of the chosen option.", example = "prod") String optionId) {
+            @Schema(description = "Id of the chosen option; `other` when the user typed an answer instead.",
+                    example = "prod") String optionId,
+            @Schema(description = "The typed answer, at most 300 characters. Free text from the user: tags are stripped, "
+                    + "it is never logged.", example = "the nightly settlement batch")
+            @Size(max = 300) String text) {
+
+        /** A button answer, as the first contract version had it. */
+        public ClarificationAnswer(String version, String runId, String optionId) {
+            this(version, runId, optionId, null);
+        }
     }
 
     @Schema(description = "The final answer: headline, cause, impact and one row per system.")
@@ -197,7 +221,24 @@ public final class AgentMessages {
             @Schema(description = "How sure the cause is.") Confidence causeConfidence,
             @Schema(description = "One row per system, in flow order.") List<Finding> systems,
             @Schema(description = "Suggested follow-ups.") List<String> followUps,
-            @Schema(description = "Assumptions the answer made.") List<String> assumptions) {
+            @Schema(description = "Assumptions the answer made.") List<String> assumptions,
+            @Schema(description = "What the question was resolved to (identifier, workflow, system, environment, window), "
+                    + "so the UI can show the same links as the fields form for the same scope.") AnswerScope scope,
+            @Schema(description = "The overall result, computed in code from the rows: failed, success or unclear.")
+            Verdict verdict) {
+    }
+
+    @Schema(description = "What a question was resolved to: the same parameters the fields form of Investigate takes.")
+    public record AnswerScope(
+            @Schema(description = "Identifier looked for.", example = "ord-2026-7f3a") String identifier,
+            @Schema(description = "Workflow looked at.", example = "1") Long workflowId,
+            @Schema(description = "System looked at.", example = "2") Long systemId,
+            @Schema(description = "Environment id.", example = "3") Long environmentId,
+            @Schema(description = "Time window that was read.") Window window,
+            @Schema(description = "What kind of identifier it is: the fields form uses the same kind, so it shows the same "
+                    + "links.") IdentifierRole identifierRole,
+            @Schema(description = "The correlation id the agent followed: found in the first systems' log lines and used, "
+                    + "exactly, for the systems that returned nothing.", example = "ui-zfsjp8yt") String correlationId) {
     }
 
     @Schema(description = "Tokens used by one agent role.")

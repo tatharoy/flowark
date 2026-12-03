@@ -20,6 +20,10 @@
   "failureIndicators": [
     "payment failed"
   ],
+  "successCodes": [
+    200,
+    201
+  ],
   "window": {
     "from": "2026-11-05T09:00:00Z",
     "to": "2026-11-05T10:00:00Z"

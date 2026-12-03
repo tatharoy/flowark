@@ -1,25 +1,40 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { answerClarification, cancelAsk, streamAsk } from '../../api/ask';
-import type { AgentFinding } from '../../api/askTypes';
-import { useEnvironments } from '../../api/hooks';
+import { CLARIFY_TEXT_MAX, answerClarification, cancelAsk, streamAsk } from '../../api/ask';
+import type { AgentAnswer, AgentFinding } from '../../api/askTypes';
+import { useEnvironments, useInvestigate } from '../../api/hooks';
 import type { InvestigationResult } from '../../api/types';
-import { TIME_RANGES } from '../../pages/investigate/timeRanges';
-import { InvestigationResults, type RequestView } from '../../pages/investigate/InvestigationResults';
+import { DEFAULT_TIMEFRAME, resolveTimeframe, type Timeframe } from '../../pages/investigate/timeRanges';
+import { TimeframePicker } from '../../pages/investigate/TimeframePicker';
+import { InvestigationResults, type Finding, type RequestView } from '../../pages/investigate/InvestigationResults';
 import { useProduct } from '../../product';
 import { ErrorAlert } from '../common';
-import { askReducer, confOf, findingText, initialAsk, statusOf, tokensLine } from './askState';
+import {
+  askReducer, confOf, findingText, hasScope, initialAsk, investigationBody, statusOf, tokensLine, windowMinutes,
+} from './askState';
 import { IncidentSummary } from './IncidentSummary';
+import { StatusLegend } from './StatusLegend';
 import './ask.css';
 
 const EXAMPLES = [
+  'What happened to order ORD-F58611?',
   'What happened to payment PAY-20261109-4829?',
   'Was order ORD-88213 created in every system?',
   'Is something wrong in us-east-1?',
-  'Payment PAY-20261109-4829 is stuck in pending, why?',
   'Are settlements slow right now?',
   'Did anything fail in Create Payment in the last hour?',
 ];
+
+/** The sparkle that marks AI Assist. */
+export const Spark = ({ size = 16 }: { size?: number }) => (
+  <span className="spark" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z" /></svg>
+  </span>
+);
+
+/** What kind of id the answer searched, in words. */
+const kindLabel = (role?: string): 'object id' | 'correlation id' | 'id' =>
+  role === 'object_id' ? 'object id' : role === 'correlation_id' ? 'correlation id' : 'id';
 
 /** Why Investigate showed only the links, and where to change it. An agent failure has no help: the banner says to check directly. */
 const FALLBACK_HELP: Record<string, { text: string; to: string; link: string }> = {
@@ -36,31 +51,114 @@ function Status({ finding }: { finding: AgentFinding }) {
   return <span className={`st ${s.st}`}><i />{s.label}</span>;
 }
 
+/** Handing a system over to its owner: our side ends at that call. */
+function ContactBlock({ f }: { f: AgentFinding }) {
+  if (!f.contact) return null;
+  return (
+    <div className="contact" data-testid="contact-block">
+      <b>Handed over to {f.contact.ownerTeam ?? 'the owning team'}</b>
+      <dl className="kv">
+        {f.contact.pointOfContact && <><dt>Point of contact</dt><dd>{f.contact.pointOfContact}</dd></>}
+        {f.contact.escalationChannel && <><dt>Escalate</dt><dd>{f.contact.escalationChannel}</dd></>}
+        {f.contact.docsUrl && <><dt>Docs</dt><dd>{f.contact.docsUrl}</dd></>}
+        {f.contact.sla && <><dt>SLA</dt><dd>{f.contact.sla}</dd></>}
+        {f.contact.statusPageUrl && <><dt>Status page</dt><dd>{f.contact.statusPageUrl}</dd></>}
+      </dl>
+      <div className="small muted">Flowark stops at our side of that call: it does not read this system&apos;s own logs, traces or dashboards.</div>
+    </div>
+  );
+}
+
+/** What the agent found in one system, in the shape the per-system table of the fields form draws as its Status column. */
+export function toFinding(f: AgentFinding): Finding {
+  const s = statusOf(f.status);
+  const check: ReactNode = f.checkError ? <div className="small muted">{f.checkError.message}</div> : null;
+  return {
+    st: s.st,
+    label: s.label,
+    txt: findingText(f),
+    src: (f.sources ?? []).map((x) => `${x.tool} · ${x.kind}`),
+    conf: f.status === 'not_applicable' ? undefined : confOf(f.confidence),
+    ev: (f.evidence ?? []).join('\n') || undefined,
+    extra: (check || f.contact) ? <>{check}<ContactBlock f={f} /></> : undefined,
+  };
+}
+
 function FindingRow({ f }: { f: AgentFinding }) {
   const conf = confOf(f.confidence);
   return (
     <tr data-testid={`ask-row-${f.systemName ?? f.systemId}`}>
       <td className="keep"><b>{f.systemName ?? `System ${f.systemId}`}</b>{f.observedFrom && <div className="dr-sysmeta">seen from {f.observedFrom}</div>}</td>
       <td className="stc">
-        <Status finding={f} /> <span className={`conf ${conf}`}>{CONF_LABEL[conf]}</span>
-        <div>{findingText(f)}</div>
+        <Status finding={f} />{f.status !== 'not_applicable' && <> <span className={`conf ${conf}`}>{CONF_LABEL[conf]}</span></>}
+        <div title={f.summary}>{findingText(f)}</div>
+        {f.checkError && <div className="small muted">{f.checkError.message}</div>}
         {(f.sources ?? []).length > 0 && <div className="srcs">{(f.sources ?? []).map((s) => <span key={`${s.tool}${s.queryId ?? s.kind}`}>{s.tool} · {s.kind}</span>)}</div>}
         {(f.evidence ?? []).length > 0 && <div className="evid">{(f.evidence ?? []).join('\n')}</div>}
-        {f.contact && (
-          <div className="contact" data-testid="contact-block">
-            <b>Handed over to {f.contact.ownerTeam ?? 'the owning team'}</b>
-            <dl className="kv">
-              {f.contact.pointOfContact && <><dt>Point of contact</dt><dd>{f.contact.pointOfContact}</dd></>}
-              {f.contact.escalationChannel && <><dt>Escalate</dt><dd>{f.contact.escalationChannel}</dd></>}
-              {f.contact.docsUrl && <><dt>Docs</dt><dd>{f.contact.docsUrl}</dd></>}
-              {f.contact.sla && <><dt>SLA</dt><dd>{f.contact.sla}</dd></>}
-              {f.contact.statusPageUrl && <><dt>Status page</dt><dd>{f.contact.statusPageUrl}</dd></>}
-            </dl>
-            <div className="small muted">Flowark stops at our side of that call: it does not read this system&apos;s own logs, traces or dashboards.</div>
-          </div>
-        )}
+        <ContactBlock f={f} />
       </td>
     </tr>
+  );
+}
+
+function FindingsTable({ rows, title }: { rows: AgentFinding[]; title?: string }) {
+  return (
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+      {title && <div className="small muted" style={{ padding: '10px 14px 0' }}>{title}</div>}
+      <table className="dr-res" data-testid="ask-systems">
+        <thead><tr><th>System</th><th>Status</th></tr></thead>
+        <tbody>{rows.map((f) => <FindingRow key={f.systemId} f={f} />)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Names of every system the investigation lists, in any of its tables. */
+function listedNames(result: InvestigationResult): Set<string> {
+  const names = new Set<string>();
+  (result.systems ?? []).forEach((s) => names.add(s.systemName));
+  (result.links ?? []).forEach((l) => names.add(l.systemName));
+  (result.healthRows ?? []).forEach((h) => names.add(h.systemName));
+  (result.missingLinks ?? []).forEach((m) => names.add(m.systemName));
+  return names;
+}
+
+/** The card's colour follows the agent's verdict: success green, failure red (amber when only systems are affected), unclear grey. */
+export function verdictClass(answer: AgentAnswer, rows: AgentFinding[]): string {
+  const failed = rows.some((r) => r.status === 'failed');
+  const affected = rows.some((r) => r.status === 'affected');
+  switch (answer.verdict) {
+    case 'success': return ' ok';
+    case 'unclear': return ' unclear';
+    case 'failed': return failed ? '' : affected ? ' warn' : '';
+    default: return failed ? '' : affected ? ' warn' : ' ok';
+  }
+}
+
+/** The summary of a finished run: the headline on top, then cause, impact, usage, assumptions and the follow-up buttons. */
+function Summary({ answer, rows, usage, runId, onSummary, onAsk }: {
+  answer: AgentAnswer; rows: AgentFinding[]; usage?: Parameters<typeof tokensLine>[0]; runId?: string; onSummary: () => void; onAsk: (q: string) => void;
+}) {
+  return (
+    <div className={`answer${verdictClass(answer, rows)}`} data-testid="ask-answer">
+      <div className="meta">
+        <span>{rows.length} system{rows.length === 1 ? '' : 's'}</span>
+        <span style={{ flex: 1 }} />
+        {usage && <span className="usage" title={`Run ${runId ?? ''} · ${usage.reads} reads`}>{tokensLine(usage)}</span>}
+      </div>
+      <h2 style={{ marginTop: 8 }}>{answer.headline}</h2>
+      {(answer.cause || answer.impact) && (
+        <dl className="cause">
+          {answer.cause && <><dt>Likely cause</dt><dd>{answer.cause}{answer.causeConfidence && <> <span className={`conf ${confOf(answer.causeConfidence)}`}>{CONF_LABEL[confOf(answer.causeConfidence)]}</span></>}</dd></>}
+          {answer.impact && <><dt>Impact</dt><dd>{answer.impact}</dd></>}
+        </dl>
+      )}
+      {(answer.assumptions ?? []).length > 0 && <div className="dr-sum"><span className="understood">Assumed:</span>{(answer.assumptions ?? []).map((a) => <span key={a} className="badge">{a}</span>)}</div>}
+      <div className="followups">
+        <button onClick={onSummary}>Incident summary</button>
+        {(answer.followUps ?? []).map((f) => <button key={f} onClick={() => onAsk(f)}>{f}</button>)}
+      </div>
+    </div>
   );
 }
 
@@ -68,33 +166,54 @@ function FindingRow({ f }: { f: AgentFinding }) {
 export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
   const { product, productId } = useProduct();
   const environments = useEnvironments(productId);
+  const investigate = useInvestigate(productId);
   const [state, dispatch] = useReducer(askReducer, initialAsk);
   const [text, setText] = useState('');
   const [environmentId, setEnvironmentId] = useState('');
-  const [minutes, setMinutes] = useState(60);
+  const [timeframe, setTimeframe] = useState<Timeframe>(DEFAULT_TIMEFRAME);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const resolved = resolveTimeframe(timeframe);
+  const minutes = 'error' in resolved ? 60 : resolved.minutes;
   const [failure, setFailure] = useState<unknown>(null);
   const [summary, setSummary] = useState(false);
+  const [errorsOnly, setErrorsOnly] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const runId = useRef<string | undefined>(undefined);
+  const investigated = useRef<AgentAnswer | undefined>(undefined);
   runId.current = state.runId;
   useEffect(() => () => abort.current?.abort(), []);
 
   const envId = Number(environmentId || product.defaultEnvironmentId || environments.data?.[0]?.id || 0);
   const envName = environments.data?.find((e) => e.id === envId)?.label || environments.data?.find((e) => e.id === envId)?.name;
   const working = state.phase === 'working';
+  const scope = state.answer?.scope;
+  const scoped = hasScope(scope);
+
+  // When the answer says what it was about, ask the API for the same links the fields form shows for that scope.
+  const { mutate } = investigate;
+  useEffect(() => {
+    if (state.phase !== 'done' || !state.answer || !hasScope(state.answer.scope) || investigated.current === state.answer) return;
+    investigated.current = state.answer;
+    mutate(investigationBody(state.answer.scope));
+  }, [state.phase, state.answer, mutate]);
 
   const ask = (question: string) => {
     const q = question.trim();
     if (!q || !envId) return;
+    const range = resolveTimeframe(timeframe);
+    if ('error' in range) { setRangeError(range.error); return; }
+    setRangeError(null);
     setText(q);
     setFailure(null);
     setSummary(false);
+    setErrorsOnly(false);
+    investigate.reset();
+    investigated.current = undefined;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
     dispatch({ type: 'start' });
-    const to = new Date();
-    const body = { question: q, environmentId: envId, timeFrom: new Date(to.getTime() - minutes * 60_000).toISOString(), timeTo: to.toISOString() };
+    const body = { question: q, environmentId: envId, timeFrom: range.from.toISOString(), timeTo: range.to.toISOString() };
     streamAsk(productId, body, (event) => dispatch({ type: 'event', event }), controller.signal)
       .then(() => dispatch({ type: 'end' }))
       .catch((error: unknown) => { setFailure(error); dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'The question failed.' }); });
@@ -106,10 +225,16 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     dispatch({ type: 'cancelled' });
   };
 
-  const choose = (optionId: string) => {
+  const [typed, setTyped] = useState('');
+  const choose = (optionId: string, label: string, text?: string) => {
     if (!state.runId) return;
-    dispatch({ type: 'resume' });
-    void answerClarification(productId, state.runId, optionId);
+    dispatch({ type: 'resume', label });
+    setTyped('');
+    void answerClarification(productId, state.runId, optionId, text);
+  };
+  const sendText = () => {
+    const t = typed.trim();
+    if (t) choose('other', t, t);
   };
 
   const planned = new Set((state.plan?.steps ?? []).map((s) => s.systemId));
@@ -120,39 +245,47 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     environmentId: links.environmentId ?? envId, environmentName: links.environmentName ?? envName, minutes,
   } : null;
 
+  // The results of the answer: the same table as the fields form, with the agent's status in each row.
+  const scopedResult = scoped ? investigate.data : undefined;
+  const scopedView: RequestView | null = scoped && scopedResult ? {
+    identifier: scope.identifier?.trim() || undefined, role: scope.identifier?.trim() ? (scope.identifierRole === 'object_id' ? 'object_id' : 'correlation_id') : 'none',
+    workflowId: scope.workflowId, systemId: scope.systemId, environmentId: scope.environmentId,
+    environmentName: scopedResult.environmentName ?? envName, minutes: windowMinutes(scope, minutes),
+    assist: { kind: kindLabel(scope.identifierRole), ...(scope.correlationId ? { followed: scope.correlationId } : {}) },
+  } : null;
+  const findings: Record<string, Finding> = Object.fromEntries(answerRows.filter((r) => r.systemName).map((r) => [r.systemName as string, toFinding(r)]));
+  const agentOnly = scopedResult ? answerRows.filter((r) => !listedNames(scopedResult).has(r.systemName ?? '')) : [];
+
   return (
     <div data-testid="ask-panel">
-      <div className="card stack">
-        <p className="muted small" style={{ margin: 0 }}>
-          Ask in your own words, or paste an identifier. Flowark finds the workflow and the systems, reads them with read-only access and tells you what it found. The tool links are still there.
-        </p>
+      <div className="rules" data-testid="read-only-rule" style={{ marginTop: 0, marginBottom: 16 }}><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div className="assist">
+        <div className="assist-head">
+          <Spark /><h2>AI Assist</h2><span className="assist-badge">AI Assisted mode</span>
+          <span style={{ flex: 1 }} />
+          <button className="link small" type="button" onClick={onUseFields}>Manual search</button>
+        </div>
         <form className="askbox" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
-          <input aria-label="Ask Flowark" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. What happened to payment PAY-20261109-4829?" />
-          <button className="primary" type="submit" disabled={working || !text.trim()}>{working ? 'Investigating…' : 'Investigate'}</button>
+          <input aria-label="Ask Flowark" value={text} onChange={(e) => setText(e.target.value)} placeholder="AI Assist, e.g. What happened to order ORD-F58611?" />
+          <button className="primary" type="submit" disabled={working || !text.trim()}>{working ? 'Asking…' : <><Spark />Ask</>}</button>
         </form>
-        <div className="defaults">
+        <div className="defaults" style={{ marginTop: 8 }}>
           Unless you say otherwise:
           <select aria-label="Environment" value={envId || ''} onChange={(e) => setEnvironmentId(e.target.value)}>
             {(environments.data ?? []).map((e) => <option key={e.id} value={e.id}>{e.label || e.name}</option>)}
           </select>
-          <select aria-label="Time range" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-            {TIME_RANGES.map((t) => <option key={t.minutes} value={t.minutes}>{t.label}</option>)}
-          </select>
-          <span style={{ flex: 1 }} />
-          <button className="link small" type="button" onClick={onUseFields}>Use fields instead</button>
+          <TimeframePicker value={timeframe} onChange={(t) => { setTimeframe(t); setRangeError(null); }} />
         </div>
+        {rangeError && <div className="alert err" role="alert" style={{ marginTop: 8 }}>{rangeError}</div>}
+        {state.phase === 'idle' && (
+          <>
+            <div className="chips">{EXAMPLES.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
+            <p className="small muted" style={{ margin: '10px 0 0' }}>
+              Ask about one id (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).
+            </p>
+          </>
+        )}
       </div>
-
-      {state.phase === 'idle' && (
-        <div className="card">
-          <h2>Try one of these</h2>
-          <div className="suggest">{EXAMPLES.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
-          <p className="small muted" style={{ margin: '10px 0 0' }}>
-            Ask about one identifier (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).
-          </p>
-          <div className="rules"><b>Read-only</b> Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</div>
-        </div>
-      )}
 
       <ErrorAlert error={failure} />
 
@@ -160,12 +293,13 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
         <div className="card" data-testid="ask-working">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <strong>{planned.size ? `Checking ${planned.size} system${planned.size === 1 ? '' : 's'} · ${state.findings.length} done` : 'Working out what to check…'}</strong>
-            {working && <button className="small" onClick={cancel}>Cancel</button>}
+            {state.phase === 'clarify' && <span className="small muted">Waiting for your answer</span>}
+            {(working || state.phase === 'clarify') && <button className="small" onClick={cancel}>Cancel</button>}
           </div>
           <div style={{ marginTop: 8 }}>
             {state.findings.map((f) => (
               <div key={f.systemId} className="row ask-line">
-                <strong style={{ width: 180 }}>{f.systemName ?? `System ${f.systemId}`}</strong><Status finding={f} /><span className="small muted">{findingText(f)}</span>
+                <strong style={{ width: 180 }}>{f.systemName ?? `System ${f.systemId}`}</strong><Status finding={f} /><span className="small muted" title={f.summary}>{findingText(f)}</span>
               </div>
             ))}
           </div>
@@ -174,10 +308,24 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
 
       {state.phase === 'clarify' && state.clarification && (
         <div className="alert ask-clarify" role="group" aria-label="Question from Flowark">
+          {state.clarification.index && state.clarification.max ? <div className="small muted">Question {state.clarification.index} of up to {state.clarification.max}</div> : null}
           <b>{state.clarification.question}</b>
           <div className="followups">
-            {state.clarification.options.map((o, i) => <button key={o.id} className={i === 0 ? 'primary' : undefined} onClick={() => choose(o.id)}>{o.label}</button>)}
+            {state.clarification.options.map((o, i) => <button key={o.id} className={i === 0 ? 'primary' : undefined} onClick={() => choose(o.id, o.label)}>{o.label}</button>)}
           </div>
+          {state.clarification.allowText && (
+            <form className="ask-else" onSubmit={(e) => { e.preventDefault(); sendText(); }}>
+              <input aria-label="Something else" placeholder="Something else…" value={typed} maxLength={CLARIFY_TEXT_MAX} onChange={(e) => setTyped(e.target.value)} />
+              <span className="small muted">{typed.length}/{CLARIFY_TEXT_MAX}</span>
+              <button type="submit" disabled={!typed.trim()}>Send</button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {state.history.length > 0 && (state.phase === 'clarify' || working) && (
+        <div className="ask-history" data-testid="ask-history">
+          {state.history.map((h, i) => <span key={i} className="badge" title={h.question}>You answered: {h.answer}</span>)}
         </div>
       )}
 
@@ -198,41 +346,44 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
           )}
           {links && view
             ? <InvestigationResults productId={productId} result={links} request={view} errorsOnly={false} onErrorsOnly={() => undefined} onShowUndeployed={() => undefined} onPickWorkflow={() => undefined} />
-            : <div className="card"><p className="small muted" style={{ margin: 0 }}>This question names no identifier, workflow or system, so there are no links to build. <button className="link small" onClick={onUseFields}>Use the fields</button> to choose them.</p></div>}
+            : <div className="card"><p className="small muted" style={{ margin: 0 }}>This question names no identifier, workflow or system, so there are no links to build. <button className="link small" onClick={onUseFields}>Use Manual search</button> to choose them.</p></div>}
         </>
       )}
 
       {state.phase === 'done' && state.answer && (
-        <div className={`answer${answerRows.some((r) => r.status === 'failed') ? '' : answerRows.some((r) => r.status === 'affected') ? ' warn' : ' ok'}`} data-testid="ask-answer">
-          <div className="meta">
-            <span>{answerRows.length} system{answerRows.length === 1 ? '' : 's'}</span>
-            <span style={{ flex: 1 }} />
-            {state.usage && <span className="usage" title={`Run ${state.runId ?? ''} · ${state.usage.reads} reads`}>{tokensLine(state.usage)}</span>}
-          </div>
-          <h2 style={{ marginTop: 8 }}>{state.answer.headline}</h2>
-          {(state.answer.cause || state.answer.impact) && (
-            <dl className="cause">
-              {state.answer.cause && <><dt>Likely cause</dt><dd>{state.answer.cause}{state.answer.causeConfidence && <> <span className={`conf ${confOf(state.answer.causeConfidence)}`}>{CONF_LABEL[confOf(state.answer.causeConfidence)]}</span></>}</dd></>}
-              {state.answer.impact && <><dt>Impact</dt><dd>{state.answer.impact}</dd></>}
-            </dl>
-          )}
-          {(state.answer.assumptions ?? []).length > 0 && <div className="dr-sum"><span className="understood">Assumed:</span>{(state.answer.assumptions ?? []).map((a) => <span key={a} className="badge">{a}</span>)}</div>}
-          <div className="followups">
-            <button onClick={() => setSummary(true)}>Incident summary</button>
-            {(state.answer.followUps ?? []).map((f) => <button key={f} onClick={() => ask(f)}>{f}</button>)}
-          </div>
-        </div>
+        <Summary answer={state.answer} rows={answerRows} usage={state.usage} runId={state.runId} onSummary={() => setSummary(true)} onAsk={ask} />
       )}
+
+      {state.phase === 'done' && state.answer && <StatusLegend />}
 
       {summary && state.answer && <IncidentSummary answer={state.answer} onClose={() => setSummary(false)} />}
 
-      {(state.phase === 'done' || (state.phase === 'error' && answerRows.length > 0)) && answerRows.length > 0 && (
-        <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table className="dr-res" data-testid="ask-systems">
-            <thead><tr><th>System</th><th>Status</th></tr></thead>
-            <tbody>{answerRows.map((f) => <FindingRow key={f.systemId} f={f} />)}</tbody>
-          </table>
-        </div>
+      {state.phase === 'done' && scoped && (
+        <>
+          {investigate.isPending && <div className="empty">Loading the systems and links…</div>}
+          <ErrorAlert error={investigate.error} />
+          {scopedResult && scopedView && (
+            <InvestigationResults
+              productId={productId} result={scopedResult} request={scopedView} findings={findings} errorsOnly={errorsOnly}
+              onErrorsOnly={(v) => { setErrorsOnly(v); investigate.mutate(investigationBody(scope, v)); }}
+              onShowUndeployed={() => investigate.mutate({ ...investigationBody(scope, errorsOnly), showUndeployed: true })}
+              onPickWorkflow={(id) => investigate.mutate({ ...investigationBody(scope, errorsOnly), workflowId: id })}
+            />
+          )}
+          {agentOnly.length > 0 && <FindingsTable rows={agentOnly} title="Also checked by the agent, not in the table above" />}
+          {investigate.isError && answerRows.length > 0 && <FindingsTable rows={answerRows} />}
+        </>
+      )}
+
+      {((state.phase === 'done' && !scoped) || (state.phase === 'error' && answerRows.length > 0)) && answerRows.length > 0 && (
+        <>
+          <FindingsTable rows={answerRows} />
+          {state.phase === 'done' && (
+            <p className="small muted" data-testid="ask-no-scope">
+              Links need an identifier, a workflow or a system. <button className="link small" onClick={onUseFields}>Use Manual search</button> to choose one.
+            </p>
+          )}
+        </>
       )}
     </div>
   );

@@ -5,6 +5,8 @@
 .st.warn { color: var(--warning); } .st.warn i { background: var(--warning); }
 .st.err { color: var(--error); } .st.err i { background: var(--error); }
 .st.unk { color: var(--fg-secondary); } .st.unk i { background: transparent; border: 2px solid var(--fg-tertiary); }
+/* not read: a system judged from its dashboards, with none attached. Muted and neutral, not a problem and not Unknown. */
+.st.na { color: var(--fg-tertiary); font-weight: 500; } .st.na i { width: 9px; height: 3px; border-radius: 2px; background: var(--fg-tertiary); opacity: .7; }
 .conf { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
 .conf.c { color: var(--success); } .conf.i { color: var(--warning); } .conf.u { color: var(--fg-tertiary); }
 .srcs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
@@ -21,6 +23,7 @@
 .answer { border: 1px solid var(--border); border-left: 4px solid var(--error); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; margin-bottom: 16px; }
 .answer.ok { border-left-color: var(--success); }
 .answer.warn { border-left-color: var(--warning); }
+.answer.unclear { border-left-color: var(--fg-tertiary); }
 .answer h2 { font-size: 16px; margin: 0 0 6px; }
 .answer .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-secondary); }
 .cause { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 10px 0; padding: 10px 12px; background: var(--surface-alt); border-radius: var(--radius-sm); }
@@ -33,3 +36,24 @@
 .ask-line { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .ask-clarify { background: var(--accent-light); color: var(--fg); }
 @media (max-width: 760px) { .askbox { flex-direction: column; } }
+
+/* AI Assist card (same look as the approved mock) */
+.assist { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; margin-bottom: 16px; }
+.assist-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.assist-head h2 { margin: 0; font-size: 16px; }
+.spark { color: var(--accent); display: inline-flex; }
+.assist-badge { font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-light); color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.assist .askbox button.primary { display: inline-flex; align-items: center; gap: 6px; }
+.assist .askbox button.primary .spark { color: #fff; }
+.assist .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.assist .chips button { border-radius: 6px; font-size: 12px; padding: 5px 12px; }
+
+.legend { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 14px; margin: 0 0 16px; font-size: 13px; }
+.legend summary { cursor: pointer; font-weight: 600; color: var(--fg-secondary); }
+.legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 28px; margin-top: 10px; }
+.legend h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-tertiary); margin: 0 0 6px; }
+.legend dl { margin: 0; display: grid; gap: 6px; }
+.legend dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: start; }
+.legend dt { margin: 0; } .legend dd { margin: 0; color: var(--fg-secondary); }
+.ask-else { display: flex; gap: 8px; align-items: center; margin-top: 10px; } .ask-else input { flex: 1; font-size: 13px; padding: 6px 10px; }
+.ask-history { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }

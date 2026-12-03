@@ -149,28 +149,6 @@
         ]
       }
     ],
-    "log:2": [
-      {
-        "status": "failed",
-        "confidence": "confirmed",
-        "summary": "The payment logged a fraud check timeout.",
-        "evidence": [
-          "ERROR fraud check timeout after 30000 ms"
-        ],
-        "reason": "fraud check timeout"
-      }
-    ],
-    "trace:2": [
-      {
-        "status": "failed",
-        "confidence": "confirmed",
-        "summary": "The request stopped at the fraud-check span.",
-        "evidence": [
-          "the request stopped at fraud-check: fraud-check"
-        ],
-        "reason": "fraud-check span failed"
-      }
-    ],
     "answer": [
       {
         "headline": "Order stopped at the fraud check",
@@ -200,20 +178,16 @@
       "Payment API": {
         "status": "failed",
         "confidence": "confirmed",
+        "evidence~": "3 spans, 2 failed",
         "reason~": "fraud check"
       }
     },
     "headline~": "fraud check",
-    "model_calls": {
-      "trace:2": 1
-    },
-    "prompt_contains": {
-      "trace:2": [
-        "3 spans, 2 failed",
-        "the request stopped at fraud-check: fraud-check",
-        "slow span: POST /payments"
-      ]
-    }
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "dynatrace-trace-shows-where-the-request-stopped"
 }

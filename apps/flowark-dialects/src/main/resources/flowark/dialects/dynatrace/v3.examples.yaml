@@ -26,3 +26,22 @@ examples:
     identifier: { role: correlation_id, value: c-1 }
     expect:
       missing: kind_not_supported
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name="order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name="order-gateway" AND loglevel="ERROR"'

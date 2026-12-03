@@ -69,6 +69,10 @@ def test_schemas_are_valid_draft_2020_12() -> None:
         Draft202012Validator.check_schema(json.loads(path.read_text(encoding="utf-8")))
 
 
+# invalid fixtures that break an if/then rule: the generated models cannot express it, test_fixture_matches_schema rejects them
+SCHEMA_ONLY = {"ClarificationAnswer.text-without-other.json"}
+
+
 @pytest.mark.parametrize("entry", MANIFEST, ids=lambda e: e["file"])
 def test_fixture_matches_schema(entry: dict[str, Any]) -> None:
     document = json.loads((SCHEMAS / "examples" / entry["file"]).read_text(encoding="utf-8"))
@@ -94,5 +98,7 @@ def test_invalid_fixture_is_rejected_by_generated_model_or_schema(entry: dict[st
     module = importlib.import_module(f"flowark_agent.contracts.{MODULES[entry['schema']]}")
     model = getattr(module, entry["def"])
     document = json.loads((SCHEMAS / "examples" / entry["file"]).read_text(encoding="utf-8"))
+    if entry["file"] in SCHEMA_ONLY:  # a conditional rule (if/then): only the schema enforces it
+        return
     with pytest.raises(Exception):  # noqa: B017, PT011
         model.model_validate(document)

@@ -134,18 +134,6 @@
         ]
       }
     ],
-    "health:2": [
-      {
-        "status": "affected",
-        "confidence": "confirmed",
-        "summary": "Failed requests are above the panel's own threshold and a problem is open.",
-        "evidence": [
-          "212 of 1198 requests failed",
-          "Failure rate increase on payment-api"
-        ],
-        "reason": "failed requests 21 per minute, threshold 10"
-      }
-    ],
     "answer": [
       {
         "headline": "Payment API is degraded: failed requests are above the dashboard's threshold",
@@ -166,30 +154,25 @@
       2
     ],
     "plan_signals": [
-      "health"
+      "health",
+      "logs"
     ],
     "reads": 4,
     "rows": {
       "Payment API": {
         "status": "affected",
-        "confidence": "confirmed"
+        "confidence": "confirmed",
+        "summary~": "threshold 10",
+        "evidence.0~": "1 panel, 1 open problem",
+        "evidence~": "Failed requests per minute is 21"
       }
     },
     "headline~": "degraded",
-    "prompt_contains": {
-      "health:2": [
-        "1 open problems mention payment-api (2 open in total)",
-        "\"verdictSource\": \"panel_threshold\"",
-        "\"verdict\": \"red\"",
-        "\"value\": 21.0",
-        "\"trend\": \"rising\""
-      ]
-    },
-    "prompt_excludes": {
-      "health:2": [
-        "Disk usage on orders-db-host"
-      ]
-    }
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "dynatrace-health-dashboard-panel-above-its-threshold"
 }

@@ -23,13 +23,17 @@
         "to": {"type": "string", "format": "date-time", "description": "End of the window."}
       }
     },
+    "IdentifierRole": {
+      "description": "How an identifier is searched: object_id (the primary key of a business resource such as an order, payment or customer), correlation_id (an id that follows one request through the systems, matched in the correlation field) or any (as typed, wherever it can be: the correlation field OR free text in the log message, in one query; what the agent asks first).",
+      "enum": ["correlation_id", "object_id", "any"]
+    },
     "Signal": {
       "description": "What a plan step reads: logs, trace or health.",
       "enum": ["logs", "trace", "health"]
     },
     "Status": {
-      "description": "Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (checked, cannot tell), not_reached (an external system the caller never reached) or not_checked (budget reached, skipped or no readable tool).",
-      "enum": ["ok", "failed", "affected", "unknown", "not_reached", "not_checked"]
+      "description": "Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (an application that should have evidence and has none), not_reached (an external system the caller never reached), not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker, storage or similar system that is judged only from its dashboards, and none is attached: not a problem).",
+      "enum": ["ok", "failed", "affected", "unknown", "not_reached", "not_checked", "not_applicable"]
     },
     "Confidence": {
       "description": "How sure a claim is: confirmed (read from a tool), inferred (concluded from related evidence) or unknown.",

@@ -1,6 +1,18 @@
 {
   "version": "flowark/v1",
   "runId": "run-7f3a",
+  "scope": {
+    "identifier": "ord-2026-7f3a",
+    "identifierRole": "any",
+    "correlationId": "ui-zfsjp8yt",
+    "workflowId": 1,
+    "environmentId": 3,
+    "window": {
+      "from": "2026-11-05T09:00:00Z",
+      "to": "2026-11-05T10:00:00Z"
+    }
+  },
+  "verdict": "failed",
   "headline": "Order ord-2026-7f3a failed at Payment API",
   "cause": "The fraud check timed out.",
   "impact": "The order was not charged.",

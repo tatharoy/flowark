@@ -102,7 +102,7 @@ describe('AskPanel', () => {
     const api = mockApi([['GET', /\/environments$/, ENVS], ['POST', /\/products\/1\/ask$/, () => sse(answerEvents)]]);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await userEvent.type(screen.getByLabelText('Ask Flowark'), 'what happened to ord-1?');
-    await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
 
     const answer = await screen.findByTestId('ask-answer');
     expect(within(answer).getByText('Order failed at Payment API')).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('AskPanel', () => {
     ]);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await userEvent.type(screen.getByLabelText('Ask Flowark'), 'are my platforms ok?');
-    await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     const group = await screen.findByRole('group', { name: 'Question from Flowark' });
     await userEvent.click(within(group).getByRole('button', { name: 'staging' }));
     await waitFor(() => expect(api.calls.some((c) => /clarification$/.test(c.url))).toBe(true));
@@ -140,7 +140,7 @@ describe('AskPanel', () => {
     ]);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await userEvent.type(screen.getByLabelText('Ask Flowark'), 'what happened?');
-    await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     const banner = await screen.findByTestId('ai-fallback');
     expect(banner).toHaveTextContent('AI query failed, check directly');
     expect(screen.getByText(/names no identifier, workflow or system/)).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('AskPanel', () => {
     mockApi([['GET', /\/environments$/, ENVS], ['POST', /\/products\/1\/ask$/, { status: 404, message: 'Environment 9 was not found' }, 404]]);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await userEvent.type(screen.getByLabelText('Ask Flowark'), 'hi');
-    await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(await screen.findByTestId('ask-error')).toHaveTextContent('Environment 9 was not found');
   });
 
@@ -174,7 +174,7 @@ describe('AskPanel', () => {
     ]);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await userEvent.type(screen.getByLabelText('Ask Flowark'), 'slow one');
-    await userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     await screen.findByText(/Checking 1 system/);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE')).toBe(true));
@@ -185,9 +185,9 @@ describe('AskPanel', () => {
   it('shouldOfferTheFieldsFormInsteadAndComeBack', async () => {
     mockApi([['GET', /\/environments$/, ENVS], ['GET', /\/workflows/, { content: [] }], ['GET', /\/systems/, { content: [] }], ['GET', /\/platforms$/, []]]);
     renderPage(<InvestigatePage />, '/', undefined, { ...PRODUCT, investigationModeDefault: 'ai_assisted' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Use fields instead' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Manual search' }));
     expect(await screen.findByLabelText('Identifier value')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Ask in your own words instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'AI Assist' }));
     expect(await screen.findByLabelText('Ask Flowark')).toBeInTheDocument();
   });
 

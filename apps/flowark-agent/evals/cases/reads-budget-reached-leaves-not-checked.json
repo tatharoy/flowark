@@ -98,14 +98,6 @@
         ]
       }
     ],
-    "log:1": [
-      {
-        "status": "ok",
-        "confidence": "confirmed",
-        "summary": "Order API fine.",
-        "evidence": []
-      }
-    ],
     "answer": [
       {
         "headline": "Only the entry system was checked"
@@ -126,7 +118,12 @@
         "status": "not_checked",
         "checkError.code": "budget_reached"
       }
-    }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "reads-budget-reached-leaves-not-checked"
 }

@@ -70,14 +70,6 @@
         ]
       }
     ],
-    "log:3": [
-      {
-        "status": "ok",
-        "confidence": "confirmed",
-        "summary": "Fraud Check answered normally.",
-        "evidence": []
-      }
-    ],
     "answer": [
       {
         "headline": "Splunk could not be read; other systems answer normally"
@@ -104,7 +96,12 @@
       "Fraud Check Lambda": {
         "status": "ok"
       }
-    }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "splunk-down-gives-unknown-not-red"
 }

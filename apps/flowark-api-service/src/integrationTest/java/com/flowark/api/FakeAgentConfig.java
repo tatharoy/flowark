@@ -24,6 +24,7 @@ public class FakeAgentConfig {
         public AgentUnavailableException failure;
         public RunRequest lastRun;
         public ClarificationAnswer lastAnswer;
+        public final List<ClarificationAnswer> answers = new ArrayList<>();
         public String cancelled;
         public ConnectorTestResult testResult;
         public ConnectorTestRequest lastTest;
@@ -33,6 +34,7 @@ public class FakeAgentConfig {
             failure = null;
             lastRun = null;
             lastAnswer = null;
+            answers.clear();
             cancelled = null;
             testResult = null;
             lastTest = null;
@@ -50,6 +52,7 @@ public class FakeAgentConfig {
         @Override
         public void answer(String runId, ClarificationAnswer answer) {
             lastAnswer = answer;
+            answers.add(answer);
         }
 
         @Override

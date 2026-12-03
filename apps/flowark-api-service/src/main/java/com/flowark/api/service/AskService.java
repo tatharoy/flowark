@@ -11,6 +11,8 @@ import com.flowark.api.catalog.EnvironmentCatalog;
 import com.flowark.api.config.AgentProperties;
 import com.flowark.api.domain.model.Environment;
 import com.flowark.api.support.RunTokenService;
+import com.flowark.api.support.TextSanitizer;
+import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.agent.AgentCommon.Window;
 import com.flowark.model.agent.AgentEnums;
 import com.flowark.model.agent.AgentEnums.FallbackReason;
@@ -120,7 +122,14 @@ public class AskService {
     }
 
     public void answer(String runId, ClarificationAnswer answer) throws AgentUnavailableException {
-        agent.answer(runId, new ClarificationAnswer(AgentEnums.VERSION, runId, answer.optionId()));
+        String text = TextSanitizer.clean(answer.text());
+        String option = answer.optionId() == null || answer.optionId().isBlank() ? null : answer.optionId();
+        if (option == null && text == null) {
+            throw new BadRequestException("Answer with a button (optionId) or with typed text");
+        }
+        LOG.info("run {} got a clarification answer{}", runId,
+                text == null ? "" : " of " + text.length() + " characters");
+        agent.answer(runId, new ClarificationAnswer(AgentEnums.VERSION, runId, option == null ? "other" : option, text));
     }
 
     public void cancel(String runId) throws AgentUnavailableException {
@@ -160,7 +169,7 @@ public class AskService {
             return;
         }
         String type = event.path("type").asText();
-        if ("system_result".equals(type) || "answer".equals(type) || "clarify".equals(type)) {
+        if ("system_result".equals(type) || "answer".equals(type)) {
             got[0] = true;
         }
         if ("usage".equals(type)) {

@@ -27,9 +27,10 @@ public final class AgentEnums {
     /** Result for one system. */
     @Schema(description = "Result for one system: ok, failed, affected (healthy itself but hurt by another system), "
             + "unknown (checked, cannot tell), not_reached (an external system the caller never reached) or "
-            + "not_checked (budget reached, skipped or no readable tool).")
+            + "not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker or other system "
+            + "judged from its dashboards, with none attached: not a problem).")
     public enum Status {
-        OK, FAILED, AFFECTED, UNKNOWN, NOT_REACHED, NOT_CHECKED;
+        OK, FAILED, AFFECTED, UNKNOWN, NOT_REACHED, NOT_CHECKED, NOT_APPLICABLE;
 
         @JsonValue
         public String value() {
@@ -87,6 +88,30 @@ public final class AgentEnums {
     @Schema(description = "Type of a stream event sent to the UI.")
     public enum EventType {
         PLAN, PROGRESS, SYSTEM_RESULT, CLARIFY, ANSWER, USAGE, FALLBACK, ERROR;
+
+        @JsonValue
+        public String value() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Which field an identifier is searched in. */
+    @Schema(description = "What kind of identifier a question names: a correlation id (follows one request through the "
+            + "systems), an object id (the primary key of an order, payment, customer...) or any (not known: searched "
+            + "in the correlation field or as free text in the log message, in one query).")
+    public enum IdentifierRole {
+        CORRELATION_ID, OBJECT_ID, ANY;
+
+        @JsonValue
+        public String value() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** The overall result of an answer. */
+    @Schema(description = "The overall result of an answer, computed in code from the rows: failed, success or unclear.")
+    public enum Verdict {
+        SUCCESS, FAILED, UNCLEAR;
 
         @JsonValue
         public String value() {

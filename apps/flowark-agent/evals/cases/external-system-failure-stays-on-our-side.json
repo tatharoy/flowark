@@ -21,6 +21,10 @@
         {
           "_time": "2026-11-05T09:14:01Z",
           "message": "payment requested"
+        },
+        {
+          "_time": "2026-11-05T09:14:02Z",
+          "message": "ERROR customer-api 503 after 30000 ms"
         }
       ]
     },
@@ -95,32 +99,6 @@
         ]
       }
     ],
-    "log:1": [
-      {
-        "status": "failed",
-        "confidence": "confirmed",
-        "summary": "Order API could not load the customer.",
-        "evidence": [
-          "ERROR customer-api 503 after 30000 ms"
-        ],
-        "reason": "Customer API answered 503 after 30 s",
-        "externalCalls": [
-          {
-            "systemId": 6,
-            "status": "failed",
-            "reason": "Customer API answered 503 after 30 s"
-          }
-        ]
-      }
-    ],
-    "log:2": [
-      {
-        "status": "ok",
-        "confidence": "confirmed",
-        "summary": "Payment API fine.",
-        "evidence": []
-      }
-    ],
     "answer": [
       {
         "headline": "Order API's call to Customer API failed with 503; contact the Customer 360 team (#cust-360-oncall)"
@@ -143,9 +121,19 @@
         "contact.ownerTeam": "Customer 360",
         "contact.escalationChannel": "#cust-360-oncall",
         "reason~": "503"
+      },
+      "Order API": {
+        "status": "failed",
+        "confidence": "confirmed",
+        "evidence.0~": "3 log lines, 1 error"
       }
     },
-    "headline~": "Customer 360"
+    "headline~": "Customer 360",
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "external-system-failure-stays-on-our-side"
 }

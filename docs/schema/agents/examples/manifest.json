@@ -206,6 +206,18 @@
       "valid": true
     },
     {
+      "file": "ClarificationAnswerText.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": true
+    },
+    {
+      "file": "NotApplicableFinding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
       "file": "StreamEvent.system-result.json",
       "schema": "events.schema.json",
       "def": "StreamEvent",
@@ -230,9 +242,51 @@
       "valid": false
     },
     {
+      "file": "Answer.scope-without-environment.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
+      "file": "Answer.invalid-verdict.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
+      "file": "GetQueriesRequest.invalid-identifier-role.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetQueriesRequest",
+      "valid": false
+    },
+    {
+      "file": "Answer.scope-bad-correlation-id.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
       "file": "Clarification.one-option.json",
       "schema": "agents.schema.json",
       "def": "Clarification",
+      "valid": false
+    },
+    {
+      "file": "Clarification.index-zero.json",
+      "schema": "agents.schema.json",
+      "def": "Clarification",
+      "valid": false
+    },
+    {
+      "file": "ClarificationAnswer.text-without-other.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": false
+    },
+    {
+      "file": "ClarificationAnswer.text-too-long.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
       "valid": false
     },
     {

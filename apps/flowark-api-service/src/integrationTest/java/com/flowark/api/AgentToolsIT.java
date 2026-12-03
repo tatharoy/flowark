@@ -7,12 +7,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.flowark.api.support.RunTokenService;
 import com.flowark.model.agent.AgentCommon.Window;
+import com.flowark.model.agent.AgentEnums.IdentifierRole;
 import com.flowark.model.agent.FlowarkTools.GetConnectorsRequest;
 import com.flowark.model.agent.FlowarkTools.GetQueriesRequest;
 import com.flowark.model.agent.FlowarkTools.GetSystemContextRequest;
 import com.flowark.model.agent.FlowarkTools.GetWorkflowRequest;
 import com.flowark.model.agent.FlowarkTools.ListScopeRequest;
 import com.flowark.model.context.Dashboard;
+import com.flowark.model.context.AttributeEntry;
+import com.flowark.model.context.AttributeField;
+import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.system.SystemRequest;
 import java.time.Instant;
 import java.util.List;
@@ -117,7 +121,7 @@ class AgentToolsIT extends AbstractApiIT {
     void shouldReturnTheExactQueriesTheLinkingEngineBuilds() throws Exception {
         JsonNode queries = json(call("get_queries", token, new GetQueriesRequest(V, "run-1", "ord-2026-7f3a",
                 workflowId, null, null, new Window(Instant.parse("2026-10-28T10:00:00Z"),
-                Instant.parse("2026-10-28T11:00:00Z")), false)).andExpect(status().isOk()));
+                Instant.parse("2026-10-28T11:00:00Z")), false, null)).andExpect(status().isOk()));
         assertThat(queries.get("mode").asText()).isEqualTo("A");
         assertThat(queries.get("environment").asText()).isEqualTo("production");
         JsonNode first = queries.get("systems").get(0);
@@ -133,7 +137,7 @@ class AgentToolsIT extends AbstractApiIT {
     @Test
     void shouldReturnQueriesForAnIdentifierOnly() throws Exception {
         JsonNode queries = json(call("get_queries", token, new GetQueriesRequest(V, "run-1", "ord-1", null, null,
-                null, null, true)).andExpect(status().isOk()));
+                null, null, true, null)).andExpect(status().isOk()));
         assertThat(queries.get("mode").asText()).isEqualTo("B");
         assertThat(queries.get("aggregated").get("tool").asText()).isEqualTo("Splunk");
     }
@@ -177,5 +181,30 @@ class AgentToolsIT extends AbstractApiIT {
         assertThat(splunk.get("transport").asText()).isEqualTo("cli");
         assertThat(splunk.get("capabilities").get(0).asText()).isEqualTo("search_logs");
         assertThat(splunk.get("secretRef").asText()).isEqualTo("vault:secret/flowark/splunk-ro");
+    }
+
+    @Test
+    void shouldSearchAnObjectIdAsFreeTextWhenOnlyTheServiceIsMapped() throws Exception {
+        long dynatrace = tool(productId, "Dynatrace Logs", "dynatrace", prod, "https://abc12345.apps.dynatrace.com");
+        long platform = platform(productId, "Minikube", prod);
+        long gateway = createdId("/api/v1/products/" + productId + "/systems", new SystemRequest("Order Gateway", null,
+                platform, "application", List.of(new AttributeEntry(null, dynatrace, null, List.of(
+                new AttributeField(null, null, null, "service.name", "order-gateway", AttributeRole.SERVICE)))), null,
+                null));
+        JsonNode queries = json(call("get_queries", token, new GetQueriesRequest(V, "run-1", "ORD-F58611", null, gateway,
+                null, new Window(Instant.parse("2026-10-28T10:00:00Z"), Instant.parse("2026-10-28T11:00:00Z")), false,
+                IdentifierRole.OBJECT_ID)).andExpect(status().isOk()));
+        String query = null;
+        for (JsonNode q : queries.get("systems").get(0).get("queries")) {
+            if ("Dynatrace Logs".equals(q.get("tool").asText())) {
+                query = q.get("query").asText();
+            }
+        }
+        assertThat(query).contains("service.name == \"order-gateway\"").contains("contains(content, \"ORD-F58611\")")
+                .doesNotContain("correlationId").doesNotContain("objectId");
+        JsonNode asCorrelation = json(call("get_queries", token, new GetQueriesRequest(V, "run-1", "gen-1-5-order", null,
+                gateway, null, null, false, IdentifierRole.CORRELATION_ID)).andExpect(status().isOk()));
+        assertThat(asCorrelation.get("systems").get(0).get("queries").toString()).contains("correlationId ==")
+                .doesNotContain("contains(content");
     }
 }

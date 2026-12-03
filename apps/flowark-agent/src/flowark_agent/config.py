@@ -76,8 +76,22 @@ class Dynatrace(BaseModel):
     config_file: str | None = (
         None  # a `dtctl config init` file with ${DT_...} placeholders and safety level readonly
     )
-    timeout_seconds: float = 30.0
+    timeout_seconds: float = 20.0
     max_rows: int = 50
+
+
+class Subagents(BaseModel):
+    """How the log, trace and health subagents judge what the tools returned. `rules` (default): in code, no model call, no
+    tokens (the dtctl reads need no AI). `model`: a small model judges each system (kept for experiments)."""
+
+    judge: Literal["rules", "model"] = "rules"
+
+
+class Clarify(BaseModel):
+    """The clarifying questions of a run: the orchestrator asks the user when it cannot turn the question into queries, one
+    question at a time, each with buttons; `max` is the most it may ask in one run (then it states its assumptions)."""
+
+    max: int = Field(default=4, ge=1, le=8)
 
 
 class Price(BaseModel):
@@ -102,6 +116,8 @@ class AgentConfig(BaseModel):
     llm: Llm = Llm()
     pricing: dict[str, Price] = Field(default_factory=_default_pricing)
     dynatrace: Dynatrace = Dynatrace()
+    subagents: Subagents = Subagents()
+    clarify: Clarify = Clarify()
 
 
 class Settings(BaseSettings):

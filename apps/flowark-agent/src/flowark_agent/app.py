@@ -60,7 +60,9 @@ def create_app(settings: Settings | None = None, manager: RunManager | None = No
     async def clarification(run_id: str, body: ClarificationAnswer) -> dict[str, str]:
         if body.runId.root != run_id:
             raise HTTPException(400, "runId in the body does not match the path")
-        if not manager.answer_clarification(run_id, body.optionId):
+        if body.text and body.optionId != "other":
+            raise HTTPException(422, "typed text needs optionId other")
+        if not manager.answer_clarification(run_id, body.optionId, body.text):
             raise HTTPException(404, "no run is waiting for an answer")
         return {"status": "accepted"}
 

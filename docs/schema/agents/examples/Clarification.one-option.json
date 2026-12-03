@@ -7,5 +7,8 @@
       "id": "a",
       "label": "A"
     }
-  ]
+  ],
+  "index": 1,
+  "max": 4,
+  "allowText": true
 }

@@ -36,34 +36,30 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 1. EMPTY ===================================== -->
     <section class="panel" id="start" data-title="Start">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
-      <div class="card stack">
-        <p class="muted small" style="margin:0">Ask in your own words, or paste an identifier. Flowark finds the workflow and the systems, reads them with read-only access and tells you what it found. The tool links are still there.</p>
-        <div class="askbox"><input placeholder="e.g. What happened to payment PAY-20261109-4829?"><button class="primary" data-go="working">Investigate</button></div>
-        <div class="defaults">Unless you say otherwise:
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="assist">
+        <div class="assist-head"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span><span class="dr-sp"></span><button class="link small" data-go="fields">Manual search</button></div>
+        <div class="askbox"><input placeholder="AI Assist, e.g. What happened to order ORD-F58611?"><button class="primary" data-go="working"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span>Ask</button></div>
+        <div class="defaults" style="margin-top:8px">Unless you say otherwise:
           <select><option>Production</option><option>Staging</option><option>Development</option></select>
-          <select><option>region: platform default</option><option>us-east-1</option><option>eu-west-1</option></select>
           <select><option>Last 1 hr</option><option>Last 24 hrs</option></select>
-          <span class="dr-sp"></span><button class="link small" data-go="fields">Use fields instead</button>
         </div>
-      </div>
-      <div class="card">
-        <h2>Try one of these</h2>
-        <div class="suggest">
+        <div class="chips">
+          <button data-go="success">What happened to order ORD-F58611?</button>
           <button data-go="working">What happened to payment PAY-20261109-4829?</button>
           <button data-go="created">Was order ORD-88213 created in every system?</button>
           <button data-go="region">Is something wrong in us-east-1?</button>
-          <button data-go="working">Payment PAY-20261109-4829 is stuck in pending, why?</button>
           <button data-go="clarify">Are settlements slow right now?</button>
           <button data-go="region">Did anything fail in Create Payment in the last hour?</button>
         </div>
-        <p class="small muted" style="margin:10px 0 0">Ask about one identifier (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).</p>
+        <p class="small muted" style="margin:10px 0 0">Ask about one id (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).</p>
       </div>
-      <div class="rules"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
     </section>
 
     <!-- ===================================== 2. FIELDS ===================================== -->
     <section class="panel" id="fields" data-title="Fields (as today)">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
       <div class="card stack">
         <div class="row" style="justify-content:space-between"><p class="muted small" style="margin:0">Choose an environment and any of identifier, workflow and system.</p><button class="link small" data-go="start">Ask in plain words instead</button></div>
         <div class="grid"><label class="field">Identifier<span><select aria-label="Identifier type"><option>Correlation id</option></select><input value="PAY-20261109-4829"></span></label><label class="field">Workflow<select><option>Settle Payment</option></select></label><label class="field">System<select><option>— none —</option></select></label><label class="field">Environment<select><option>Production</option></select></label><label class="field">Region<select><option>platform default</option></select></label><label class="field">Time range<select><option>Last 1 hr</option></select></label></div>
@@ -75,7 +71,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 3. WORKING ===================================== -->
     <section class="panel" id="working" data-title="Working">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span><button data-go="start">Cancel</button></div>
-      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary" disabled>Investigating…</button></div></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary" disabled>Asking…</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span><button class="link small" data-go="clarify">Change</button><span class="dr-sp"></span><span class="st run"><i></i>Checking 6 systems · 4 s</span></div>
       <div class="card"><div class="topo-scroll" data-topo="working"></div></div>
       <div class="card"><table class="dr-res" data-table="working"></table></div>
@@ -85,7 +81,7 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 4. ANSWER: FAILED ===================================== -->
     <section class="panel" id="answer" data-title="Answer: what failed">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span><button data-go="summary">Incident summary</button></div>
-      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Investigate</button></div></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Ask</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span><button class="link small" data-go="clarify">Change</button><span class="dr-sp"></span><label class="inline-check"><input type="checkbox"> Errors only</label><button class="small" data-toast="Copied every link.">Copy all links</button></div>
 
       <div class="answer">
@@ -120,7 +116,8 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 5. ANSWER: CREATED? ===================================== -->
     <section class="panel" id="created" data-title="Answer: was it created?">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
-      <div class="card stack"><div class="askbox"><input value="Was order ORD-88213 created in every system?"><button class="primary">Investigate</button></div></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Was order ORD-88213 created in every system?"><button class="primary">Ask</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 24 h</span><span class="badge info">Place Order</span><span class="badge">order id</span><span class="mono">ORD-88213</span><button class="link small" data-go="clarify">Change</button></div>
       <div class="answer ok">
         <div class="meta"><span class="st ok"><i></i>Created everywhere</span><span>&middot; 4 systems &middot; checked in 6 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c2a">AI: 9,410 tokens in &middot; 520 out &middot; $0.05</span></div>
@@ -130,10 +127,34 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
       <div class="card"><table class="dr-res" data-table="created"></table></div>
     </section>
 
+    <!-- ===================================== 5b. ANSWER: SUCCESS ===================================== -->
+    <section class="panel" id="success" data-title="Answer: success (not read rows)">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="assist"><div class="assist-head"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span><span class="dr-sp"></span><button class="link small" data-go="fields">Manual search</button></div>
+        <div class="askbox"><input value="What happened to order ORD-F58611"><button class="primary"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span>Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">AI Assist searched:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Place Order</span><span class="badge">order id</span><span class="mono">ORD-F58611</span><span class="understood">and followed correlation id</span><span class="mono">ui-zfsjp8yt</span></div>
+      <div class="answer ok">
+        <div class="meta"><span class="st ok"><i></i>Success</span><span>&middot; 6 systems &middot; 3 read, 3 not read</span><span class="dr-sp"></span><span class="usage">AI: 2,900 tokens in &middot; 1,284 out &middot; $0.03</span></div>
+        <h2 style="margin-top:8px">Success: Order Gateway placed ORD-F58611 and got a 201; no system with logs shows an error.</h2>
+        <p class="small muted" style="margin:0">Databases and Kafka do not log here, so they were not read. Attach a system dashboard to see their health.</p>
+        <div class="followups"><button data-toast="Opens the incident summary drawer.">Incident summary</button><button data-toast="Asking: Is Kafka lag normal right now?">Is Kafka lag normal right now?</button></div>
+      </div>
+      <div class="card" style="padding:0;overflow-x:auto"><table class="dr-res"><thead><tr><th>System</th><th>Status</th><th>Logs</th><th>Health</th><th>Trace</th></tr></thead><tbody>
+        <tr><td class="keep"><b>Order Gateway</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Order Gateway: 4 log lines, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; query</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Product API</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Product API: 1 log line, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; by correlation id</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Fulfillment Worker</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Fulfillment Worker: 4 log lines, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; query</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Orders DB</b><div class="dr-sysmeta">database, Docker PostgreSQL</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+        <tr><td class="keep"><b>Products DB</b><div class="dr-sysmeta">database, Docker PostgreSQL</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+        <tr><td class="keep"><b>Kafka Order Events</b><div class="dr-sysmeta">messaging, Docker Kafka</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+      </tbody></table></div>
+    </section>
+
     <!-- ===================================== 6. ANSWER: REGION ===================================== -->
     <section class="panel" id="region" data-title="Answer: region / outage">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
-      <div class="card stack"><div class="askbox"><input value="Is something wrong in us-east-1?"><button class="primary">Investigate</button></div></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Is something wrong in us-east-1?"><button class="primary">Ask</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge">all workflows</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
       <div class="answer warn">
         <div class="meta"><span class="st warn"><i></i>1 degraded</span><span class="st ok"><i></i>8 OK</span><span>&middot; 9 systems in us-east-1 &middot; 2 external</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c31">AI: 26,900 tokens in &middot; 1,640 out &middot; $0.16</span></div>
@@ -147,7 +168,8 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 6b. ANSWER: SLOW, DASHBOARD + EXTERNAL ===================================== -->
     <section class="panel" id="lag" data-title="Answer: dashboard + external system">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
-      <div class="card stack"><div class="askbox"><input value="Why is order processing slow?"><button class="primary">Investigate</button></div></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Why is order processing slow?"><button class="primary">Ask</button></div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Place Order</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
       <div class="answer warn">
         <div class="meta"><span class="st warn"><i></i>2 affected</span><span class="st err"><i></i>1 failed (external)</span><span class="st ok"><i></i>1 OK</span><span class="st unk"><i></i>1 not checked</span><span>&middot; checked 13:41, stopped at the 30 s limit</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway &middot; run fwk-7c2b">AI: 23,870 tokens in &middot; 1,420 out &middot; $0.09 (price list)</span></div>
@@ -166,7 +188,8 @@ details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; pa
     <!-- ===================================== 6c. FALLBACK ===================================== -->
     <section class="panel" id="fallback" data-title="AI unavailable: links only">
       <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
-      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Investigate</button></div></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Ask</button></div></div>
       <div class="alert err"><b>AI query failed, check directly.</b> Flowark could not check the systems automatically; use the links below. Nothing is shown as failed or OK that was not checked.
         <div class="small" style="margin-top:4px">Run fwk-7c30 &middot; written to the logs &middot; no tokens used</div></div>
       <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span></div>
@@ -200,7 +223,7 @@ Next: stop or move the report export, then retry failed payments.</textarea></la
     <!-- ===================================== 8. CLARIFY ===================================== -->
     <section class="panel" id="clarify" data-title="Needs a detail">
       <div class="page-head"><h1>Investigate</h1></div>
-      <div class="card stack"><div class="askbox"><input value="Are settlements slow right now?"><button class="primary">Investigate</button></div>
+      <div class="card stack"><div class="askbox"><input value="Are settlements slow right now?"><button class="primary">Ask</button></div>
         <div class="alert" style="background:var(--accent-light);color:var(--fg);margin:0">
           <b>Which workflow do you mean?</b> Two workflows settle payments.
           <div class="followups"><button class="primary" data-go="answer">Settle Payment</button><button data-go="answer">Nightly Settlement Report</button><button data-go="answer">Both</button></div>
@@ -219,7 +242,7 @@ Next: stop or move the report export, then retry failed payments.</textarea></la
         <p>Datadog APM shows 30 s spans to Payments DB, so a database problem is likely.</p>
         <div class="alert err" style="margin:0"><b>Splunk: 401 Unauthorized.</b> The read-only token expired on 12 Nov. <button class="small" data-toast="Opens Settings → Connectors → Splunk (Flowark Admins).">Renew token</button> <button class="small" data-toast="Retrying Splunk only.">Retry Splunk</button></div></div>
       <p class="state-title" style="margin-top:20px">AI is unavailable: the page works like the MVP</p>
-      <div class="alert warn"><b>Flowark cannot read your question right now.</b> Use the fields, you get the links per system as before. <button class="small" data-go="fields">Use fields</button> <button class="small" data-toast="Retrying.">Try again</button></div>
+      <div class="alert warn"><b>Flowark cannot read your question right now.</b> Use Manual search, you get the links per system as before. <button class="small" data-go="fields">Manual search</button> <button class="small" data-toast="Retrying.">Try again</button></div>
       <p class="state-title" style="margin-top:20px">Took too long</p>
       <div class="alert warn"><b>Stopped after 30 s.</b> 4 of 6 systems answered; the others are shown as not checked, with their links. <button class="small" data-toast="Continuing.">Keep checking</button></div>
       <p class="state-title" style="margin-top:20px">Nothing found</p>
@@ -231,7 +254,7 @@ Next: stop or move the report export, then retry failed payments.</textarea></la
     <!-- ===================================== 10. NOT ALLOWED ===================================== -->
     <section class="panel" id="denied" data-title="Not allowed / not set up">
       <div class="page-head"><h1>Investigate</h1></div>
-      <div class="card" style="max-width:680px"><h2>Checking systems is not set up</h2><p class="muted small">A Flowark Admin has to choose an AI model and give Flowark read-only access to your tools first. Until then Investigate builds links, as today.</p><div class="row"><button class="primary" data-toast="Opens Settings → Advanced → AI Model (Flowark Admins).">Set up (Flowark Admins)</button><button data-go="fields">Use fields</button></div></div>
+      <div class="card" style="max-width:680px"><h2>Checking systems is not set up</h2><p class="muted small">A Flowark Admin has to choose an AI model and give Flowark read-only access to your tools first. Until then Investigate builds links, as today.</p><div class="row"><button class="primary" data-toast="Opens Settings → Advanced → AI Model (Flowark Admins).">Set up (Flowark Admins)</button><button data-go="fields">Manual search</button></div></div>
       <div class="card" style="max-width:680px"><h2>You have no role in this product</h2><p class="muted small">None of your groups has a role in Logistics Platform. Ask a Flowark Admin to map one of your groups, for example as Product Investigator.</p><button data-toast="Request sent.">Request access</button></div>
       <div class="card" style="max-width:680px"><h2>One system is restricted</h2><p class="muted small">Payments DB metrics are visible to the Payments team only. Flowark checked the other 5 systems; that row shows only its links.</p></div>
     </section>

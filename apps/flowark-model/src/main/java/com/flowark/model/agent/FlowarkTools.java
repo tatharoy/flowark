@@ -5,6 +5,7 @@ import com.flowark.model.agent.AgentCommon.Contact;
 import com.flowark.model.agent.AgentCommon.DashboardRef;
 import com.flowark.model.agent.AgentCommon.QueryRef;
 import com.flowark.model.agent.AgentCommon.Window;
+import com.flowark.model.agent.AgentEnums.IdentifierRole;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -121,7 +122,9 @@ public final class FlowarkTools {
             @Schema(description = "System.", example = "2") Long systemId,
             @Schema(description = "Region for multi-region environments.", example = "eastus") String region,
             @Schema(description = "Time window; defaults to the run's window.") Window window,
-            @Schema(description = "Only errors.", example = "false") Boolean errorsOnly) {
+            @Schema(description = "Only errors.", example = "false") Boolean errorsOnly,
+            @Schema(description = "Which kind of identifier it is: correlation_id or object_id. Absent keeps Flowark's "
+                    + "default (a correlation id).") IdentifierRole identifierRole) {
     }
 
     @Schema(description = "The queries for one system.")

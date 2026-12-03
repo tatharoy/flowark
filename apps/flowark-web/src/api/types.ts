@@ -763,6 +763,8 @@ export interface SystemLink { kind?: LinkKind; query?: string }
 export interface MissingLink { code?: MissingReason; kind?: LinkKind; toolName?: string }
 export interface InvestigationRequest {
   identifierRole?: AttributeRole;
+  /** Search the identifier in the correlation field or as free text in the message (AI Assist, kind unknown). */
+  searchAnywhere?: boolean;
   errorsOnly?: boolean;
   showUndeployed?: boolean;
 }

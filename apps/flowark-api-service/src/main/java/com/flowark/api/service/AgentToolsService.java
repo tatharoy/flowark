@@ -10,6 +10,7 @@ import com.flowark.model.agent.AgentCommon.DashboardRef;
 import com.flowark.model.agent.AgentCommon.QueryRef;
 import com.flowark.model.agent.AgentCommon.Window;
 import com.flowark.model.agent.AgentEnums;
+import com.flowark.model.agent.AgentEnums.IdentifierRole;
 import com.flowark.model.agent.FlowarkTools.ContextField;
 import com.flowark.model.agent.FlowarkTools.GetConnectorsResponse;
 import com.flowark.model.agent.FlowarkTools.GetQueriesRequest;
@@ -29,6 +30,8 @@ import com.flowark.model.agent.FlowarkTools.WorkflowConnection;
 import com.flowark.model.agent.FlowarkTools.WorkflowEntry;
 import com.flowark.model.attributes.SystemAttributeView;
 import com.flowark.model.context.Dashboard;
+import com.flowark.model.investigation.AggregatedLink;
+import com.flowark.model.enums.AttributeRole;
 import com.flowark.model.investigation.InvestigationRequest;
 import com.flowark.model.investigation.InvestigationResult;
 import com.flowark.model.investigation.SystemLink;
@@ -110,7 +113,8 @@ public class AgentToolsService {
         Instant to = request.window() == null ? null : request.window().to();
         InvestigationResult result = investigations.investigate(productId, new InvestigationRequest(
                 request.identifier(), request.workflowId(), request.systemId(), environmentId, request.region(), null,
-                from, to, null, request.errorsOnly(), null));
+                from, to, role(request.identifierRole()), request.errorsOnly(), null,
+                request.identifierRole() == IdentifierRole.ANY ? Boolean.TRUE : null));
         Map<Long, List<QueryRef>> bySystem = new LinkedHashMap<>();
         Map<Long, String> names = new LinkedHashMap<>();
         for (SystemLink link : orEmpty(result.links())) {
@@ -122,11 +126,7 @@ public class AgentToolsService {
         }
         List<SystemQueries> list = names.entrySet().stream().map(e -> new SystemQueries(e.getKey(), e.getValue(), false,
                 bySystem.getOrDefault(e.getKey(), List.of()))).toList();
-        QueryRef aggregated = result.aggregatedLink() == null ? null : new QueryRef("q-all-"
-                + slug(result.aggregatedLink().toolName()), result.aggregatedLink().toolName(),
-                result.aggregatedLink().filters() == null || result.aggregatedLink().filters().isBlank()
-                        ? result.aggregatedLink().url() : result.aggregatedLink().filters(),
-                result.aggregatedLink().url());
+        QueryRef aggregated = aggregated(result);
         List<QueryRef> flowQueries = orEmpty(result.workflowLinks()).stream()
                 .filter(l -> l.query() != null && !l.query().isBlank())
                 .map(l -> new QueryRef("q-workflow-" + slug(l.toolName()) + "-" + l.kind(), l.toolName(), l.query(),
@@ -139,6 +139,15 @@ public class AgentToolsService {
         return new GetQueriesResponse(AgentEnums.VERSION, request.runId(), result.mode().name(),
                 result.environmentName(), new Window(result.timeFrom(), result.timeTo()), list, aggregated, flowQueries,
                 dashboards, missing);
+    }
+
+    /** Absent keeps Flowark's default; the agent names the kind when it knows it. */
+    private static AttributeRole role(IdentifierRole role) {
+        if (role == null) {
+            return null;
+        }
+        // any: searched as a correlation id in its field, plus free text (searchAnywhere), so the role stays the default
+        return role == IdentifierRole.OBJECT_ID ? AttributeRole.OBJECT_ID : AttributeRole.CORRELATION_ID;
     }
 
     public GetSystemContextResponse getSystemContext(long productId, long environmentId,
@@ -166,6 +175,25 @@ public class AgentToolsService {
                         + productId));
     }
 
+    /** Mode B: the one search over every system, with the query text the fields form shows (filters or url as a last resort). */
+    private static QueryRef aggregated(InvestigationResult result) {
+        AggregatedLink link = result.aggregatedLink();
+        if (link == null) {
+            return null;
+        }
+        String text = firstNonBlank(link.query(), link.filters(), link.url());
+        return new QueryRef("q-all-" + slug(link.toolName()), link.toolName(), text, link.url());
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return "";
+    }
+
     private ScopeSystem scopeSystem(SystemDto s) {
         return new ScopeSystem(s.id(), s.name(), s.type(), s.platformId(), boundary(s), false, List.of());
     }
@@ -180,19 +208,46 @@ public class AgentToolsService {
                 : c.logHints().response().success());
         List<String> failure = indicators(c.logHints() == null || c.logHints().response() == null ? null
                 : c.logHints().response().failure());
+        com.flowark.model.workflow.LogOutcome successHints = c.logHints() == null || c.logHints().response() == null
+                ? null : c.logHints().response().success();
+        com.flowark.model.workflow.LogOutcome failureHints = c.logHints() == null || c.logHints().response() == null
+                ? null : c.logHints().response().failure();
         return new WorkflowConnection(c.fromSystemId(), c.toSystemId(),
                 c.protocol() == null ? null : c.protocol().toString().toLowerCase(Locale.ROOT),
                 c.mode() == null ? null : c.mode().toString().toLowerCase(Locale.ROOT), c.label(),
-                c.response() == null ? null : c.response().successCodes(),
-                c.response() == null ? null : c.response().errorCodes(), success, failure, null,
+                codes(c.response() == null ? null : c.response().successCodes(), successHints),
+                codes(c.response() == null ? null : c.response().errorCodes(), failureHints), success, failure, null,
                 c.correlationMapping() == null ? null : c.correlationMapping().downstreamField());
     }
 
+    /** The codes of the connection's response plus the ones its log hints name, without repeats, in order. */
+    private static List<Integer> codes(List<Integer> response, com.flowark.model.workflow.LogOutcome hints) {
+        java.util.LinkedHashSet<Integer> all = new java.util.LinkedHashSet<>();
+        if (response != null) {
+            all.addAll(response);
+        }
+        if (hints != null && hints.statusCodes() != null) {
+            all.addAll(hints.statusCodes());
+        }
+        return all.isEmpty() && response == null ? null : List.copyOf(all);
+    }
+
+    /**
+     * Log text that tells an outcome: each indicator as {@code field=value}, and its value alone when it is a plain text
+     * (not {@code *}), so a log line that only contains the text still matches.
+     */
     private static List<String> indicators(com.flowark.model.workflow.LogOutcome outcome) {
         if (outcome == null || outcome.indicators() == null) {
             return List.of();
         }
-        return outcome.indicators().stream().map((LogIndicator i) -> i.field() + "=" + i.value()).toList();
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (LogIndicator i : outcome.indicators()) {
+            out.add(i.field() + "=" + i.value());
+            if (i.value() != null && !i.value().isBlank() && !"*".equals(i.value())) {
+                out.add(i.value());
+            }
+        }
+        return List.copyOf(out);
     }
 
     private DashboardRef dashboard(long productId, Dashboard d) {

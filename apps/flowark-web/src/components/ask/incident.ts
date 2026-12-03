@@ -6,7 +6,7 @@ export interface IncidentDraft {
 }
 
 const LABEL: Record<AgentFinding['status'], string> = {
-  ok: 'OK', failed: 'Failed', affected: 'Affected', unknown: 'Unknown', not_reached: 'Not reached', not_checked: 'Not checked',
+  ok: 'OK', failed: 'Failed', affected: 'Affected', unknown: 'Unknown', not_applicable: 'Not read', not_reached: 'Not reached', not_checked: 'Not checked',
 };
 const CONF = { confirmed: 'Confirmed', inferred: 'Inferred', unknown: 'Unknown' } as const;
 
@@ -17,10 +17,17 @@ const line = (f: AgentFinding) => `- ${name(f)} (${LABEL[f.status]}, ${CONF[f.co
 export function draftIncident(answer: AgentAnswer): IncidentDraft {
   const rows = answer.systems ?? [];
   const failed = rows.filter((f) => f.status === 'failed' || f.status === 'affected');
+  const ok = rows.filter((f) => f.status === 'ok');
+  // systems judged from dashboards with none attached: neutral, never a problem and never "not checked"
+  const notRead = rows.filter((f) => f.status === 'not_applicable');
   const unchecked = rows.filter((f) => f.status === 'unknown' || f.status === 'not_checked' || f.status === 'not_reached');
   const handed = rows.filter((f) => f.contact);
   const sources = [...new Set(rows.flatMap((f) => (f.sources ?? []).map((s) => `${s.tool} (${s.kind})`)))];
   const parts: string[] = [];
+  if (!failed.length && answer.verdict !== 'unclear') {
+    parts.push('No failure found.');
+    if (ok.length) parts.push(`Checked: ${ok.map(name).join(', ')}.`);
+  }
   if (answer.impact) parts.push(`Impact: ${answer.impact}`);
   if (failed.length) parts.push(`What failed:\n${failed.map(line).join('\n')}`);
   if (answer.cause) parts.push(`Likely cause${answer.causeConfidence ? ` (${CONF[answer.causeConfidence]})` : ''}: ${answer.cause}`);
@@ -33,6 +40,7 @@ export function draftIncident(answer: AgentAnswer): IncidentDraft {
     }).join('\n')}`);
   }
   if (unchecked.filter((f) => !f.contact).length) parts.push(`Not checked: ${unchecked.filter((f) => !f.contact).map(name).join(', ')}.`);
+  if (notRead.length) parts.push(`Not read: ${notRead.map(name).join(', ')} (no logs expected; attach a system dashboard to see their health).`);
   if ((answer.assumptions ?? []).length) parts.push(`Assumed: ${(answer.assumptions ?? []).join(', ')}.`);
   return { title: answer.headline, text: parts.join('\n\n') };
 }

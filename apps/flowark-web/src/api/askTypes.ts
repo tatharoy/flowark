@@ -11,7 +11,10 @@ export interface AskRequest {
   systemId?: number;
 }
 
-export type AgentStatus = 'ok' | 'failed' | 'affected' | 'unknown' | 'not_reached' | 'not_checked';
+/** `not_applicable`: a system judged from dashboards only (database, broker, storage...) with none attached: shown as "Not read". */
+export type AgentStatus = 'ok' | 'failed' | 'affected' | 'unknown' | 'not_applicable' | 'not_reached' | 'not_checked';
+/** The overall verdict, computed by the agent from the findings. */
+export type AgentVerdict = 'success' | 'failed' | 'unclear';
 export type AgentConfidence = 'confirmed' | 'inferred' | 'unknown';
 
 export interface AgentContact {
@@ -51,10 +54,30 @@ export interface AgentPlan {
 export interface AgentClarification {
   runId: string;
   question: string;
+  /** Which question of the run this is (1-based) and the most the agent may ask; absent from older agents. */
+  index?: number;
+  max?: number;
+  /** True when the user may type "something else" (sent as optionId `other` with `text`). */
+  allowText?: boolean;
   options: Array<{ id: string; label: string }>;
+}
+/** What the question was about, resolved by the agent: the same scope the fields form would send to /investigations. */
+export interface AgentScope {
+  identifier?: string;
+  /** What kind of identifier it is: the primary key of a resource (object id, the default) or one id that follows a request (correlation id). */
+  identifierRole?: 'correlation_id' | 'object_id' | 'any';
+  /** The correlation id the agent found in the first lines and followed to the other systems. */
+  correlationId?: string;
+  workflowId?: number;
+  systemId?: number;
+  environmentId: number;
+  window?: { from: string; to: string };
 }
 export interface AgentAnswer {
   runId: string;
+  /** Present when the question named an identifier, workflow or system: the links of that scope are shown with the answer. */
+  scope?: AgentScope;
+  verdict?: AgentVerdict;
   headline: string;
   cause?: string;
   impact?: string;

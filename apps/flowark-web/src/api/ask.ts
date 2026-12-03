@@ -67,11 +67,14 @@ export async function streamAsk(productId: number, body: AskRequest, onEvent: (e
   }
 }
 
-export async function answerClarification(productId: number, runId: string, optionId: string): Promise<void> {
+export const CLARIFY_TEXT_MAX = 300;
+
+/** Answers the pending question with a button (`optionId`) or with typed text (`optionId` `other` and `text`). */
+export async function answerClarification(productId: number, runId: string, optionId: string, text?: string): Promise<void> {
   await fetch(`${BASE}/products/${productId}/ask/${encodeURIComponent(runId)}/clarification`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ version: 'flowark/v1', runId, optionId }),
+    body: JSON.stringify({ version: 'flowark/v1', runId, optionId, ...(text ? { text: text.slice(0, CLARIFY_TEXT_MAX) } : {}) }),
   });
 }
 

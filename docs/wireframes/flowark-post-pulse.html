@@ -532,6 +532,18 @@ tr.click { cursor: pointer; } tr.click:hover > td { background: var(--surface-al
 .steps li { min-width: 0; }
 .steps li .evid { margin-top: 4px; background: #1e293b; color: #e5e7eb; }
 
+/* AI Assist card (Investigate) and the neutral "Not read" status */
+.assist { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; }
+.assist-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.assist-head h2 { margin: 0; font-size: 16px; }
+.assist-head .spark { color: var(--accent); display: inline-flex; }
+.assist-badge { font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-light); color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.assist .askbox button.primary { display: inline-flex; align-items: center; gap: 6px; }
+.assist .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.assist .chips button { border-radius: 6px; font-size: 12px; padding: 5px 12px; }
+.st.na { color: var(--fg-tertiary); font-weight: 500; } .st.na i { width: 9px; height: 3px; border-radius: 2px; background: var(--fg-tertiary); opacity: .7; }
+.assist .askbox button.primary .spark { color: #fff; }
+
 .grp > td { background: var(--surface-alt); font-size: 12px; font-weight: 700; color: var(--fg-secondary); padding: 6px 10px; }
 .dash-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .dash-name svg { width: 14px; height: 14px; flex: none; }

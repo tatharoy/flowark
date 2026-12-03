@@ -22,12 +22,16 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
 /** Ask: gates, relaying validated events, the links fallback, spend and the run token. The agent service is a fake. */
+@ExtendWith(OutputCaptureExtension.class)
 @Import(FakeAgentConfig.class)
 @TestPropertySource(properties = {"flowark.agent.url=http://agent.invalid", "flowark.agent.callback-base-url="
         + "http://flowark-api:8080", "flowark.agent.connectors[0].tool=Splunk", "flowark.agent.connectors[0].transport=cli",
@@ -238,6 +242,87 @@ class AskIT extends AbstractApiIT {
                 null)).andExpect(status().isNotFound());
         send(post("/api/v1/products/" + productId + "/ask"), new AskRequest(" ", prod, null, null, null, null,
                 null)).andExpect(status().isBadRequest());
+    }
+
+    private ObjectNode clarify(int seq, String question, int index) {
+        ObjectNode data = mapper.createObjectNode().put("version", "flowark/v1").put("runId", "x").put("question", question)
+                .put("index", index).put("max", 4).put("allowText", true);
+        data.putArray("options").addObject().put("id", "a").put("label", "Payment API");
+        data.withArray("options").addObject().put("id", "b").put("label", "Order API");
+        return event(seq, "clarify", data);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions answerTo(String runId, String body) throws Exception {
+        return mvc.perform(post("/api/v1/products/" + productId + "/ask/" + runId + "/clarification")
+                .contentType("application/json").content(body));
+    }
+
+    @Test
+    void shouldRelayTwoClarifyingQuestionsOfOneRunInOrder() throws Exception {
+        aiOn(null);
+        script(clarify(0, "Which workflow?", 1), clarify(1, "Which system?", 2));
+        List<JsonNode> events = ask(question(null, null));
+        assertThat(events).extracting(e -> e.get("type").asText()).containsExactly("clarify", "clarify");
+        assertThat(events.get(0).get("data").get("question").asText()).isEqualTo("Which workflow?");
+        assertThat(events.get(1).get("data").get("question").asText()).isEqualTo("Which system?");
+        assertThat(events.get(1).get("data").get("index").asInt()).isEqualTo(2);
+        assertThat(events.get(1).get("data").get("max").asInt()).isEqualTo(4);
+        assertThat(events.get(1).get("data").get("allowText").asBoolean()).isTrue();
+    }
+
+    @Test
+    void shouldForwardEveryAnswerOfARunWithTheOptionIdOrTheText() throws Exception {
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"optionId\":\"a\"}")
+                .andExpect(status().isAccepted());
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"optionId\":\"other\","
+                + "\"text\":\"the nightly settlement batch\"}").andExpect(status().isAccepted());
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"text\":\"only text\"}")
+                .andExpect(status().isAccepted());
+        assertThat(agent.answers).hasSize(3);
+        assertThat(agent.answers.get(0).optionId()).isEqualTo("a");
+        assertThat(agent.answers.get(0).text()).isNull();
+        assertThat(agent.answers.get(1).optionId()).isEqualTo("other");
+        assertThat(agent.answers.get(1).text()).isEqualTo("the nightly settlement batch");
+        assertThat(agent.answers.get(2).optionId()).isEqualTo("other");
+        assertThat(agent.answers.get(2).text()).isEqualTo("only text");
+        assertThat(agent.answers).allSatisfy(a -> assertThat(a.runId()).isEqualTo("run-1"));
+    }
+
+    @Test
+    void shouldRefuseAnAnswerWithNeitherAnOptionNorText() throws Exception {
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\"}").andExpect(status().isBadRequest());
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"optionId\":\"  \",\"text\":\"   \"}")
+                .andExpect(status().isBadRequest());
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"text\":\"<b></b>\"}")
+                .andExpect(status().isBadRequest());
+        assertThat(agent.answers).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseATypedAnswerOfMoreThan300Characters() throws Exception {
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"optionId\":\"other\",\"text\":\""
+                + "x".repeat(301) + "\"}").andExpect(status().isBadRequest());
+        assertThat(agent.answers).isEmpty();
+    }
+
+    @Test
+    void shouldStripHtmlFromTheTypedAnswerAndNeverLogIt(CapturedOutput output) throws Exception {
+        answerTo("run-1", "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"optionId\":\"other\","
+                + "\"text\":\"<b>the</b> secret batch <script>alert(1)</script>\"}").andExpect(status().isAccepted());
+        assertThat(agent.lastAnswer.text()).isEqualTo("the secret batch alert(1)");
+        assertThat(output.getAll()).doesNotContain("secret batch").contains("clarification answer of 25 characters");
+    }
+
+    @Test
+    void shouldFallBackToLinksWhenTheAgentFailsAfterAClarifyingQuestionWithoutAnyResult() throws Exception {
+        aiOn(null);
+        script(clarify(0, "Which workflow?", 1));
+        agent.failure = new AgentUnavailableException("connection reset");
+        List<JsonNode> events = ask(question("ord-1", workflowId));
+        assertThat(events).extracting(e -> e.get("type").asText()).containsExactly("clarify", "fallback");
+        assertThat(events.get(1).get("data").get("reason").asText()).isEqualTo("agent_unavailable");
+        assertThat(events.get(1).get("seq").asInt()).isEqualTo(1);
+        assertThat(events.get(1).get("data").get("result").get("links")).isNotEmpty();
     }
 
     @Test

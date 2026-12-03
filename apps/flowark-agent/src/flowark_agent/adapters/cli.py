@@ -55,7 +55,8 @@ async def _kill_tree(process: asyncio.subprocess.Process) -> None:
             pass
         with contextlib.suppress(ProcessLookupError):
             process.kill()
-    await process.wait()
+    with contextlib.suppress(TimeoutError):  # never wait forever for a process that was just killed
+        await asyncio.wait_for(process.wait(), timeout=5)
 
 
 class SubprocessCliRunner:

@@ -7,6 +7,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -131,7 +132,34 @@ class RunContext:
         None  # the investigated identifier: kept unmasked so the answer points at the record
     )
     trace_ids: list[str] = field(default_factory=list)  # trace ids that log reads found, for the trace agent
+    log_rows: dict[int, list[dict[str, Any]]] = field(
+        default_factory=dict
+    )  # rows the log reads found, per system (follow the chain)
     contexts: dict[int, Any] = field(default_factory=dict)  # get_system_context answers, one per system
+    window: dict[str, str] | None = (
+        None  # a time phrase of the question replaces the request's window (windowphrase.py)
+    )
+    window_label: str | None = None  # "yesterday (UTC)": what the phrase said, for the assumptions
+    p95_ms: dict[int, float] = field(
+        default_factory=dict
+    )  # performance reads: p95 per system id, to rank the slowest
+    baseline: timedelta | None = (
+        None  # "than yesterday" / "compared to last week": how far back the comparison window is
+    )
+    baseline_label: str = "yesterday"
+    discovered: dict[int, list[dict[str, Any]]] = field(
+        default_factory=dict
+    )  # mode B: the lines of the one aggregated read, per matched system
+    discovery_source: dict[str, Any] | None = (
+        None  # the aggregated query (tool, queryId) those lines came from
+    )
+    notes: list[str] = field(default_factory=list)  # code-made lines for the answer's assumptions
+    spans: dict[str, list[dict[str, Any]]] = field(
+        default_factory=dict
+    )  # get_trace rows by trace id (one read per trace)
+    slow: dict[int, tuple[float, str]] = field(
+        default_factory=dict
+    )  # slowness questions with an id: per system the slowest duration in ms and what it was
 
     @property
     def run_id(self) -> str:

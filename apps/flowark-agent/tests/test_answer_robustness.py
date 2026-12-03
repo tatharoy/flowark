@@ -25,7 +25,7 @@ def _finding(status: str, summary: str) -> dict:
 def test_a_confirmed_ok_beats_a_signal_that_could_not_tell() -> None:
     merged = merge_findings([_finding("ok", "logs fine"), _finding("unknown", "trace had no spans")])
     assert merged["status"] == "ok"
-    assert "logs fine" in merged["summary"] and "trace had no spans" in merged["summary"]
+    assert merged["summary"] == "logs fine"  # one line: the row that decided, not a paragraph of both
 
 
 def test_a_failure_beats_everything_and_an_effect_beats_ok() -> None:

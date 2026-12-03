@@ -103,6 +103,12 @@ class GetQueriesRequest(BaseModel):
     version: common_schema.Version
     runId: common_schema.RunId
     identifier: Annotated[str | None, Field(max_length=500)] = None
+    identifierRole: Annotated[
+        common_schema.IdentifierRole | None,
+        Field(
+            description="How the identifier is searched: any (correlation field or free text in the log message, in one query), correlation_id or object_id; without it Flowark searches as a correlation id."
+        ),
+    ] = None
     workflowId: int | None = None
     systemId: int | None = None
     region: str | None = None

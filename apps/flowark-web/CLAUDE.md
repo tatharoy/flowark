@@ -126,10 +126,36 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
 - The Ask answer has an **Incident summary** drawer (`IncidentSummary.tsx`, text from `incident.ts`): editable title and text, Copy and Download
   as Markdown, nothing is posted. Fallbacks `ai_disabled`, `not_configured`, `spend_cap_reached` and `mode_links_only` show an explanation with a
   link (Settings → AI model / Connectors, Setup step 3) instead of the red "AI query failed, check directly" banner, which stays for agent failures.
-- Not in this slice: region choice and links inside the AI rows (the fallback shows them).
+- **Result layout (M2d):** a finished run shows the summary card on top (headline, cause, impact, "AI: tokens in/out cost", follow-ups, Incident
+  summary), then the same per-system table as the fields form. The `answer` event carries an optional `scope` {identifier, workflowId, systemId,
+  environmentId, window{from,to}} (`AgentScope` in `api/askTypes.ts`); when it names something the panel POSTs the same `/investigations` request the
+  fields form would (`investigationBody`: identifierRole correlation_id, window as timeFrom/timeTo) and renders `InvestigationResults` with
+  `findings` mapped from the answer rows by system name (`toFinding`: Status + Confirmed/Inferred chip, ONE line, source chips, evidence, contact
+  block), so each system shows its status AND the original logs, health, trace and dashboard links. Agent rows the investigation does not list
+  appear under "Also checked by the agent". No scope (e.g. "are my platforms OK?"): the own table plus "Links need an identifier, a workflow or a
+  system". A system seen by several signals keeps its best row (priority failed, affected, ok, not_applicable, unknown, not_reached, not_checked).
+- **One line per system:** rows show only `summary` cut at 140 characters (`oneLine`, full text in the title; the reason and check error are not
+  appended, a check error is a small muted note); the incident summary drawer keeps the detail.
+- **Not read (M2e, design `docs/design/ai-agents.md` section 4c, PR-19):** status `not_applicable` is a database, broker, storage, cache... judged from
+  dashboards with none attached. It renders as a muted "Not read" (`Finding.st` `na`, `.st.na`, no confidence chip, the agent's one line
+  "No logs for this system. Attach a system dashboard to see its health."), is neutral in the topology, and is never Unknown, never a problem in the
+  summary, and never counted as a problem in the incident draft (listed under "Not read").
+- **Identifier kind:** the answer's `scope.identifierRole` (`object_id` or `correlation_id`) is what `investigationBody` sends as `identifierRole` to
+  `/investigations` (correlation_id when absent) and what the "object id" / "correlation id" chip says, so the links are the fields form's for the same kind.
+- **Verdict:** `Answer.verdict` (`success`, `failed`, `unclear`) colours the card (`verdictClass`: green, red, amber when only systems are affected, grey);
+  without a verdict the rows decide as before. A success has no Likely cause/Impact block when the agent sends none. The incident draft for a success
+  starts "No failure found." then "Checked: ..." and lists not-read systems under "Not read".
+- **AI Assist card (M2f, as in `docs/wireframes/flowark-post-investigate.html`)**: the question box is the **AI Assist** card (sparkle icon, "AI Assisted mode" badge, an **Ask** button with a sparkle, the six example chips, "Manual search" at the right); the fields form is **Manual search** and its way back is the "AI Assist" link. The placeholder is "AI Assist, e.g. What happened to order ORD-F58611?"; there is no helper paragraph. The **Read-only** rule box is the first element of the panel (under the page title, above the card) in every state. After an answer the results summary says "AI Assist searched: env, window, workflow, id kind, id" and "and followed correlation id X" when `scope.correlationId` exists (`RequestView.assist`).
+- **Links call after an answer**: `investigationBody(scope)`: `scope.identifierRole` `correlation_id`/`object_id` is sent as `identifierRole`; `any` or missing is sent as `searchAnywhere: true` (new optional field of `InvestigationRequest`). Tests: `components/ask/aiAssist.test.tsx`.
+- Not in this slice: region choice.
 - Tests: `components/ask/ask.test.tsx` (SSE parser, reducer, panel with a streamed fake answer, clarification, fallback, cancel),
-  `components/ask/incidentFallback.test.tsx` (fallback help, incident draft, copy, download), `components/settings/agentSettings.test.tsx`
+  `components/ask/askVerdict.test.tsx` (Not read rows, merge priority, identifierRole in the request and chips, verdict styling, success without cause, incident draft for a success), `components/ask/askResults.test.tsx` (summary on top, status plus links per system, PARITY with the fields form for the same scope, agent-only rows, no scope, one-line cut), `components/ask/incidentFallback.test.tsx` (fallback help, incident draft, copy, download), `components/settings/agentSettings.test.tsx`
   (AI model and Connectors sections, mode gate, validation, API errors, Test read, Remove).
+
+- **Several clarifying questions** (M2h): the agent may ask up to 4 per run (`Clarification.index/max/allowText`). Each `clarify` event replaces the pending question
+  ("Question 2 of up to 4", buttons, and a "Something else" text row when `allowText`: sent as `optionId` `other` with `text`, max 300 characters, Enter or Send,
+  blank disabled); `AskState.history` keeps the answered questions as "You answered: ..." chips while the run continues; the working card says
+  "Waiting for your answer" and Cancel stays available. Tests: `components/ask/askClarify.test.tsx`.
 
 ## Integration and end-to-end tests
 

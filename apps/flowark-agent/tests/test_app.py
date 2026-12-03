@@ -128,6 +128,55 @@ async def test_clarification_pauses_the_stream_until_answered() -> None:
     assert names.count("clarify") == 1 and names[-2:] == ["answer", "usage"]
 
 
+async def test_several_clarifications_in_one_run_each_with_a_button_or_typed_text() -> None:
+    case = json.loads(json.dumps(VAGUE))
+    case["model"]["focus"] = [
+        {
+            "clarify": {
+                "question": "Which area?",
+                "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+            }
+        },
+        {
+            "clarify": {
+                "question": "Since when?",
+                "options": [{"id": "h", "label": "Last hour"}, {"id": "d", "label": "Today"}],
+            }
+        },
+        {"workflowId": 1, "summary": "Create Payment"},
+    ]
+    app, manager = make_app(case)
+    sent: list[dict[str, Any]] = []
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as client:
+        post = asyncio.create_task(client.post("/v1/runs", json=body(case, "api-5")))
+        for payload in ({"optionId": "a"}, {"optionId": "other", "text": "the payment one"}):
+            for _ in range(200):  # wait until the run waits for the next answer
+                session = manager.sessions.get("api-5")
+                if session and session.answer is not None and not session.answer.done():
+                    break
+                await asyncio.sleep(0.02)
+            sent.append(payload)
+            answered = await client.post(
+                "/v1/runs/api-5/clarification", json={"version": "flowark/v1", "runId": "api-5", **payload}
+            )
+            assert answered.status_code == 202
+        response = await post
+    events = parse_sse(response.text)
+    clarify = [e["data"] for n, e in events if n == "clarify"]
+    assert [(c["index"], c["max"], c["allowText"]) for c in clarify] == [(1, 4, True), (2, 4, True)]
+    assert [n for n, _ in events][-2:] == ["answer", "usage"] and len(sent) == 2
+
+
+async def test_a_typed_answer_without_other_is_refused() -> None:
+    app, _ = make_app(VAGUE)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as client:
+        refused = await client.post(
+            "/v1/runs/x/clarification",
+            json={"version": "flowark/v1", "runId": "x", "optionId": "a", "text": "hello"},
+        )
+    assert refused.status_code == 422
+
+
 async def test_cancel_stops_a_waiting_run_and_unknown_run_is_404() -> None:
     app, manager = make_app(VAGUE)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as client:

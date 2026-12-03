@@ -127,8 +127,11 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java records in `flowark-model` package `agent`).
 
 - `POST /products/{id}/ask` (`AskController`/`AskService`): kill switch per environment, monthly cap and "agent not configured" answer with a `fallback` event (and the MVP links in `data.result` when the question names an identifier, workflow or system). Otherwise it signs a run token (`RunTokenService`, HMAC, 10 min), starts the run through `AgentClient` (`HttpAgentClient`, SSE) and relays each event after `EventValidator` checked it against `events.schema.json`; invalid events are dropped and logged. Agent failure before any result gives `fallback`; after results an `error` event. Nothing about a run is stored.
+- **Search anywhere**: `get_queries` with `identifierRole: any` sets `InvestigationRequest.searchAnywhere`, and the linking engine builds ONE log query that matches the identifier in its field or as free text (see `docs/design/linking-engine.md`); `AgentToolsParityIT` checks `get_queries` against `/investigations` (with `searchAnywhere`) for modes A, B, a system, errors only, a region, an external system and a multi-kind tool.
 - `/api/v1/internal/agent-tools/*` (`AgentToolsController`/`AgentToolsService`): the Flowark tools, bearer run token, built on `InvestigationService`, `WorkflowService`, `SystemService`, `AttributesService`. Connectors come from `flowark.agent.connectors` (`AgentProperties`) in M1; they move to organization settings in M4.
 - `/organizations/{id}/ai-model` (`AiModelSettingsService`): kill switch per environment, limits (time, reads), monthly cap and one running total per month (`ai_spend_months`, column `period`). Models, turns, tokens, retries, prices and the logging level are agent-service config.
+- **Identifier kind and free text (M2e)**: `get_queries` takes an optional `identifierRole` (`correlation_id` | `object_id`; absent keeps Flowark's default) and passes it to `InvestigationService`, exactly as the fields form's `identifierRole` does, so both give the same queries and links (`AgentToolsParityIT` compares them for both kinds, every mode, errors only and regions). An **object id** with no mapped object-id field (and no standard field in the dialect) is searched as free text in the log message (`freeText` in the dialect's `log_search`: Dynatrace `contains(content, ...)`, Splunk and Elastic a plain quoted term, CloudWatch `@message like ...`) and the link warns `identifier searched as free text`; a correlation id keeps its field. `Answer` gained `verdict`, `AnswerScope` `identifierRole`, `Status` `not_applicable` (all additive, in the model).
+- **Several clarifying questions (M2h)**: `Clarification` carries `index`, `max` (4) and `allowText`; `ClarificationAnswer` carries an optional `text` (max 300). The relay passes every `clarify` event of a run and a clarify is NOT a result for the fallback (an agent failure after only clarifies still gives the links fallback). `POST .../ask/{runId}/clarification` strips HTML from `text` (`TextSanitizer`), never logs it (only its length), defaults `optionId` to `other` when only text is sent, and answers 400 when there is neither a non-blank optionId nor text. Tests: `AskIT` (`shouldRelayTwoClarifyingQuestionsOfOneRunInOrder`, `shouldForwardEveryAnswerOfARunWithTheOptionIdOrTheText`, ...), `HttpAgentClientServerTest`.
 - Tests: `AskIT`, `AgentToolsIT`, `AiModelSettingsIT` (a `FakeAgentConfig` replaces the agent client and runs the question inline in the test transaction through `AskExecutor`), `RunTokenServiceTest`, `HttpAgentClientTest`.
 - Migration V14 is in h2, sqlite and postgresql; the MySQL and Oracle baselines were regenerated to include the tables.
 - **Connectors (M2c)**: `/organizations/{id}/connectors` (`ConnectorController`/`ConnectorService`, table `ai_connectors`, migration V15 in h2,
@@ -145,6 +148,22 @@ Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java record
 - Tests (M2c): `ConnectorIT`, `ConnectorNotConfiguredIT`, `ConnectorResolverIT`, `AskOverHttpIT` (the real `HttpAgentClient` against
   `StubAgentServer`, a JDK `HttpServer` in `src/test`, with the stream cut mid-event, a 500, the spend total and the links fallback),
   `HttpAgentClientServerTest` (stream, 500, nothing listening, cancel, clarification, test read), `DashboardReferencesTest`.
+
+### Ask and the fields form show the same data (M2d)
+
+- **No identifier (M2g)**: a question about a system or a workflow sends no identifier, so `get_queries` returns the scope filters only (with `errorsOnly`, the tool's error level), and every dialect now builds a valid query for it (`emptyQuery` in the dialect, `NoIdentifierQueriesTest`): Dynatrace v2 is `fetch logs | filter ...` or just `fetch logs`, CloudWatch starts `fields @timestamp, @message`, Splunk `search *`. `AgentToolsParityIT` compares it with `/investigations` for one system, a workflow, errors only, a region and an external system. `get_workflow` connections carry `successCodes` (the response's plus the log hints' status codes) and `successIndicators` (`field=value` and the plain value), which the agent uses to confirm an OK row.
+
+- `AgentToolsParityIT` calls `POST /investigations` (the fields form) and `POST /internal/agent-tools/get_queries` with the same parameters and
+  asserts they agree: mode, environment, window, the log-search (systemId, tool, query, url) tuples in order, the order of systems, the missing
+  list, the dashboards (name, tool, url), the workflow-wide queries and the aggregated search; for identifier + workflow, identifier + one system,
+  identifier only, workflow only, errors only, a multi-region environment with and without a region, an external system, and a tool with several
+  link kinds (the agent gets only the log-search queries, the fields form keeps service, trace and problems links). `get_workflow` is compared with
+  `GET /workflows/{id}` and `list_scope` with the systems and workflows lists.
+- Found by it: `AggregatedLink` (identifier only) had no `query`, so the agent received the filters text; it now carries `query` (additive) and
+  `get_queries.aggregated.query` is that text. Not a divergence but worth knowing: without an identifier (mode C) the fields form also builds
+  log-search links, and their queries have no identifier filter (for example `fetch logs | filter`), so an agent should not run them as searches.
+- `Answer.scope` (identifier, workflowId, systemId, environmentId, window) is an optional field of the answer, so the UI can show the links of the
+  same scope.
 
 ## Onboarding prompts
 

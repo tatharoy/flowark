@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 # --- traces -------------------------------------------------------------------------------------------------------
@@ -63,6 +63,10 @@ class SpanSummary:
     services: dict[str, dict[str, int]]
     lines: list[str]
     stopped_at: str | None
+    failed_spans: list[tuple[str, str]] = field(default_factory=list)  # (service, span name), in start order
+    slowest: dict[str, tuple[str, float]] = field(
+        default_factory=dict
+    )  # per service: (span name, duration as the tool gave it; nanoseconds in the DQL templates)
 
 
 def reduce_spans(rows: list[dict[str, Any]], focus_service: str | None = None) -> SpanSummary:
@@ -94,7 +98,14 @@ def reduce_spans(rows: list[dict[str, Any]], focus_service: str | None = None) -
     lines += [f"failed span: {s.get('span.name', '?')} in {_service_of(s)}" for s in failed[:3]]
     if stopped:
         lines.append(f"the request stopped at {stopped}")
-    return SpanSummary(len(ordered), len(failed), services, lines, stopped)
+    failed_spans = [(_service_of(s), str(s.get("span.name", "a span"))) for s in failed]
+    slowest: dict[str, tuple[str, float]] = {}
+    for span in ordered:
+        duration = _number(span.get("duration"))
+        service = _service_of(span)
+        if duration is not None and (service not in slowest or duration > slowest[service][1]):
+            slowest[service] = (str(span.get("span.name", "a span")), duration)
+    return SpanSummary(len(ordered), len(failed), services, lines, stopped, failed_spans, slowest)
 
 
 # --- dashboards ---------------------------------------------------------------------------------------------------

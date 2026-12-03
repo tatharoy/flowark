@@ -1,9 +1,10 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MOCK, POST_MVP } from '../design/mode';
-import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
+import { AskPanel as LiveAskPanel, Spark } from '../components/ask/AskPanel';
 import { readsTools } from '../utils/investigationMode';
-import { TIME_RANGES } from './investigate/timeRanges';
+import { DEFAULT_TIMEFRAME, TIME_RANGES, resolveTimeframe, type Timeframe } from './investigate/timeRanges';
+import { TimeframePicker } from './investigate/TimeframePicker';
 import { useEnvironments, useInvestigate, usePlatforms, useSystems, useWorkflows } from '../api/hooks';
 import type { AttributeRole, InvestigationRequest, InvestigationResult } from '../api/types';
 import { ErrorAlert, Field, PageHead } from '../components/common';
@@ -42,7 +43,7 @@ export function InvestigatePage() {
   const [systemId, setSystemId] = useState('');
   const [environmentId, setEnvironmentId] = useState('');
   const [region, setRegion] = useState('');
-  const [minutes, setMinutes] = useState(60);
+  const [timeframe, setTimeframe] = useState<Timeframe>(DEFAULT_TIMEFRAME);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,9 +64,13 @@ export function InvestigatePage() {
       setFormError('Provide an identifier, a workflow or a system.');
       return;
     }
+    const range = resolveTimeframe(timeframe);
+    if ('error' in range) {
+      setFormError(range.error);
+      return;
+    }
     setFormError(null);
-    const to = new Date();
-    const from = new Date(to.getTime() - minutes * 60_000);
+    const { from, to, minutes } = range;
     const exclude = opts.exclude ?? excluded;
     const errors = opts.errors ?? errorsOnly;
     const body: InvestigationRequest = {
@@ -104,7 +109,7 @@ export function InvestigatePage() {
   if (askMode) {
     return (
       <div>
-        <PageHead title="Investigate" description="Ask in your own words, or use the fields. Flowark reads your tools with read-only access and answers per system; the links stay available." />
+        <PageHead title="Investigate" description="Ask AI Assist, or use Manual search." />
         <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />
       </div>
     );
@@ -113,7 +118,7 @@ export function InvestigatePage() {
   return (
     <div>
       <PageHead title="Investigate" description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
-      {!MOCK && mayAsk && <p className="small"><button className="link small" onClick={() => setParams({})}>Ask in your own words instead</button></p>}
+      {!MOCK && mayAsk && <p className="small"><button className="link small" onClick={() => setParams({})} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spark size={13} />AI Assist</button><span className="muted"> · Manual search below: choose an environment and any of identifier, workflow and system.</span></p>}
       {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To ask in plain words, switch it to AI Assisted in Setup, step 3.</p>}
       {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
@@ -157,9 +162,7 @@ export function InvestigatePage() {
             </Field>
           )}
           <Field label="Time range">
-            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-              {TIME_RANGES.map((t) => <option key={t.minutes} value={t.minutes}>{t.label}</option>)}
-            </select>
+            <TimeframePicker value={timeframe} onChange={setTimeframe} />
           </Field>
         </div>
         {formError && <div className="alert err" role="alert">{formError}</div>}

@@ -152,6 +152,38 @@ class AgentContractTest {
     }
 
     @Test
+    void shouldCarryTheScopeOfTheAnswerSoTheLinksCanBeBuiltForIt() throws IOException {
+        String json = "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"headline\":\"H\",\"systems\":[],"
+                + "\"scope\":{\"identifier\":\"ord-1\",\"workflowId\":4,\"systemId\":2,\"environmentId\":3,"
+                + "\"window\":{\"from\":\"2026-11-05T09:00:00Z\",\"to\":\"2026-11-05T10:00:00Z\"}}}";
+        AgentMessages.Answer answer = mapper.readValue(json, AgentMessages.Answer.class);
+        assertThat(answer.scope().identifier()).isEqualTo("ord-1");
+        assertThat(answer.scope().workflowId()).isEqualTo(4L);
+        assertThat(answer.scope().systemId()).isEqualTo(2L);
+        assertThat(answer.scope().environmentId()).isEqualTo(3L);
+        assertThat(answer.scope().window().to()).isEqualTo(java.time.Instant.parse("2026-11-05T10:00:00Z"));
+        JsonNode again = mapper.readTree(mapper.writeValueAsString(answer));
+        assertThat(again.equals(NUMBERS, mapper.readTree(json))).isTrue();
+        AgentMessages.Answer without = mapper.readValue("{\"version\":\"flowark/v1\",\"runId\":\"r\","
+                + "\"headline\":\"H\",\"systems\":[]}", AgentMessages.Answer.class);
+        assertThat(without.scope()).isNull();
+    }
+
+    @Test
+    void shouldWriteTheIdentifierKindTheVerdictAndTheNotApplicableStatusInWireForm() throws IOException {
+        assertThat(mapper.writeValueAsString(AgentEnums.Status.NOT_APPLICABLE)).isEqualTo("\"not_applicable\"");
+        assertThat(mapper.writeValueAsString(AgentEnums.IdentifierRole.OBJECT_ID)).isEqualTo("\"object_id\"");
+        assertThat(mapper.writeValueAsString(AgentEnums.IdentifierRole.CORRELATION_ID)).isEqualTo("\"correlation_id\"");
+        assertThat(mapper.writeValueAsString(AgentEnums.Verdict.UNCLEAR)).isEqualTo("\"unclear\"");
+        FlowarkTools.GetQueriesRequest request = mapper.readValue(
+                "{\"version\":\"flowark/v1\",\"runId\":\"r\",\"identifier\":\"ORD-1\",\"identifierRole\":\"object_id\"}",
+                FlowarkTools.GetQueriesRequest.class);
+        assertThat(request.identifierRole()).isEqualTo(AgentEnums.IdentifierRole.OBJECT_ID);
+        assertThat(mapper.readValue("{\"version\":\"flowark/v1\",\"runId\":\"r\"}",
+                FlowarkTools.GetQueriesRequest.class).identifierRole()).isNull();
+    }
+
+    @Test
     void shouldUseTheContractVersionConstant() {
         assertThat(AgentEnums.VERSION).isEqualTo("flowark/v1");
     }
@@ -162,6 +194,46 @@ class AgentContractTest {
         } catch (NoSuchFieldException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void shouldCarryTheIndexMaxAndAllowTextOfAClarifyingQuestion() throws IOException {
+        String json = "{\"version\":\"flowark/v1\",\"runId\":\"run-1\",\"question\":\"Which system?\","
+                + "\"options\":[{\"id\":\"a\",\"label\":\"Order API\"},{\"id\":\"b\",\"label\":\"Payment API\"}],"
+                + "\"index\":2,\"max\":4,\"allowText\":true}";
+        AgentMessages.Clarification question = mapper.readValue(json, AgentMessages.Clarification.class);
+        assertThat(question.index()).isEqualTo(2);
+        assertThat(question.max()).isEqualTo(4);
+        assertThat(question.allowText()).isTrue();
+        assertThat(mapper.readTree(mapper.writeValueAsString(question)).equals(NUMBERS, mapper.readTree(json))).isTrue();
+        AgentMessages.Clarification plain = mapper.readValue("{\"version\":\"flowark/v1\",\"runId\":\"r\","
+                + "\"question\":\"Q?\",\"options\":[]}", AgentMessages.Clarification.class);
+        assertThat(plain.index()).isNull();
+        assertThat(plain.max()).isNull();
+        assertThat(plain.allowText()).isNull();
+        // the old four-argument form still builds a question without them
+        AgentMessages.Clarification old = new AgentMessages.Clarification("flowark/v1", "r", "Q?", java.util.List.of());
+        assertThat(old.allowText()).isNull();
+    }
+
+    @Test
+    void shouldCarryATypedAnswerAsTextAndStayCompatibleWithAButtonAnswer() throws IOException {
+        AgentMessages.ClarificationAnswer typed = mapper.readValue("{\"version\":\"flowark/v1\",\"runId\":\"r\","
+                + "\"optionId\":\"other\",\"text\":\"the settlement batch\"}", AgentMessages.ClarificationAnswer.class);
+        assertThat(typed.optionId()).isEqualTo("other");
+        assertThat(typed.text()).isEqualTo("the settlement batch");
+        AgentMessages.ClarificationAnswer button = new AgentMessages.ClarificationAnswer("flowark/v1", "r", "prod");
+        assertThat(button.text()).isNull();
+        assertThat(mapper.writeValueAsString(button)).doesNotContain("text");
+    }
+
+    @Test
+    void shouldRefuseATypedAnswerOfMoreThan300Characters() {
+        jakarta.validation.Validator validator = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
+        assertThat(validator.validate(new AgentMessages.ClarificationAnswer("flowark/v1", "r", "other", "x".repeat(300))))
+                .isEmpty();
+        assertThat(validator.validate(new AgentMessages.ClarificationAnswer("flowark/v1", "r", "other", "x".repeat(301))))
+                .hasSize(1);
     }
 
     @Test

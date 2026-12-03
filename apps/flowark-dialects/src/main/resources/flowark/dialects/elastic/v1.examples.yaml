@@ -27,3 +27,39 @@ examples:
     window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
     expect:
       url: "https://kibana.example.com/app/apm/services/payment-service/overview?environment=prod&rangeFrom=2026-11-09T10%3A00%3A00Z&rangeTo=2026-11-09T11%3A00%3A00Z"
+
+  - name: An object id with no mapped field is searched as free text
+    kind: log_search
+    tool: { address: "https://kibana.example.com" }
+    fields: [ { name: kubernetes.namespace, value: payments } ]
+    identifier: { role: object_id, value: ORD-F58611 }
+    expect:
+      query: 'kubernetes.namespace:"payments" AND "ORD-F58611"'
+
+  - name: Search anywhere matches the correlation field or the plain phrase
+    kind: log_search
+    tool: { address: "https://kibana.example.com" }
+    fields: [ { name: kubernetes.namespace, value: shopflark } ]
+    identifier: { role: object_id, value: ORD-F58611 }
+    searchAnywhere: true
+    expect:
+      query: 'kubernetes.namespace:"shopflark" AND (correlationId:"ORD-F58611" OR "ORD-F58611")'
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name:"order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name:"order-gateway" AND log.level:"error"'

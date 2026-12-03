@@ -138,5 +138,10 @@
       }
     }
   },
-  "name": "invalid-model-output-retries-once-then-unknown"
+  "name": "invalid-model-output-retries-once-then-unknown",
+  "config": {
+    "subagents": {
+      "judge": "model"
+    }
+  }
 }

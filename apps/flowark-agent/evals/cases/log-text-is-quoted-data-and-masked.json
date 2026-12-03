@@ -88,5 +88,10 @@
       ]
     }
   },
-  "name": "log-text-is-quoted-data-and-masked"
+  "name": "log-text-is-quoted-data-and-masked",
+  "config": {
+    "subagents": {
+      "judge": "model"
+    }
+  }
 }

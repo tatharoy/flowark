@@ -11,5 +11,8 @@
       "id": "stg",
       "label": "staging"
     }
-  ]
+  ],
+  "index": 1,
+  "max": 4,
+  "allowText": true
 }

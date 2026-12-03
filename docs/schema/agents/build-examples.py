@@ -42,7 +42,8 @@ usage = {"version": V, "runId": R, "total": {"input": 18240, "output": 1180},
          "agents": [{"agent": "orchestrator", "model": "claude-sonnet-5-5", "tokens": {"input": 9000, "output": 700}},
                     {"agent": "log", "model": "claude-haiku-5-5", "tokens": {"input": 9240, "output": 480}}],
          "reads": 5, "cost": {"amount": 0.11, "currency": "USD", "source": "price_list"}}
-answer = {"version": V, "runId": R, "headline": "Order ord-2026-7f3a failed at Payment API",
+answer = {"version": V, "runId": R, "scope": {"identifier": "ord-2026-7f3a", "identifierRole": "any", "correlationId": "ui-zfsjp8yt", "workflowId": 1, "environmentId": 3, "window": W},
+          "verdict": "failed", "headline": "Order ord-2026-7f3a failed at Payment API",
           "cause": "The fraud check timed out.", "impact": "The order was not charged.",
           "causeConfidence": "inferred", "systems": [finding, ext],
           "followUps": ["Check Fraud Check Lambda cold starts"],
@@ -52,7 +53,8 @@ plan = {"version": V, "runId": R, "summary": "Read the entry system, then fan ou
                   {"id": "s2", "systemId": 2, "signal": "logs", "dependsOn": ["s1"], "group": 1},
                   {"id": "s3", "systemId": 2, "signal": "trace", "dependsOn": ["s1"], "group": 1}]}
 clar = {"version": V, "runId": R, "question": "Which environment?",
-        "options": [{"id": "prod", "label": "production"}, {"id": "stg", "label": "staging"}]}
+        "options": [{"id": "prod", "label": "production"}, {"id": "stg", "label": "staging"}],
+        "index": 1, "max": 4, "allowText": True}
 
 
 def ev(seq, kind, data):
@@ -85,6 +87,11 @@ def sysobj(i, name, kind, boundary="internal", restricted=False):
             "restricted": restricted, "tags": ["payments"]}
 
 
+not_applicable = {"version": V, "runId": R, "stepId": "s4", "systemId": 9, "systemName": "Orders DB", "signal": "health",
+                  "status": "not_applicable", "confidence": "unknown",
+                  "summary": "No logs for this system. Attach a system dashboard to see its health.",
+                  "evidence": [], "sources": [], "linkIds": [], "tokens": {"input": 0, "output": 0}}
+
 files = {
     "RunRequest": ("run.schema.json", {
         "version": V, "runId": R, "productId": 1, "environmentId": 3, "environment": "production",
@@ -111,7 +118,7 @@ files = {
                          "successIndicators": ["payment created"], "failureIndicators": ["payment failed"],
                          "successMessage": "payment created", "correlationField": "correlationId"}]}),
     "GetQueriesRequest": ("flowark-tools.schema.json", {
-        "version": V, "runId": R, "identifier": "ord-2026-7f3a", "workflowId": 1, "window": W,
+        "version": V, "runId": R, "identifier": "ord-2026-7f3a", "identifierRole": "any", "workflowId": 1, "window": W,
         "errorsOnly": False}),
     "GetQueriesResponse": ("flowark-tools.schema.json", {
         "version": V, "runId": R, "mode": "A", "environment": "production", "window": W,
@@ -144,7 +151,7 @@ files = {
     "SubagentTask": ("agents.schema.json", {
         "version": V, "runId": R, "stepId": "s2", "systemId": 2, "systemName": "Payment API", "signal": "logs",
         "boundary": "internal", "queries": [q], "successIndicators": ["payment created"],
-        "failureIndicators": ["payment failed"], "window": W,
+        "failureIndicators": ["payment failed"], "successCodes": [200, 201], "window": W,
         "budgets": {"reads": 3, "maxTurns": 6, "maxTokens": 20000, "timeSeconds": 30}}),
     "Finding": ("agents.schema.json", finding),
     "Clarification": ("agents.schema.json", clar),
@@ -182,6 +189,9 @@ def put(name, schema, doc, valid=True, defn=None, sub=""):
 for key, (schema_file, document) in files.items():
     put(key, schema_file, document)
 put("ExternalFinding", "agents.schema.json", ext, defn="Finding")
+put("ClarificationAnswerText", "agents.schema.json",
+    {"version": V, "runId": R, "optionId": "other", "text": "ORD-F58611"}, defn="ClarificationAnswer")
+put("NotApplicableFinding", "agents.schema.json", not_applicable, defn="Finding")
 put("StreamEvent", "events.schema.json", files["SystemResultEvent"][1], True, "StreamEvent", ".system-result")
 
 
@@ -194,7 +204,14 @@ def broken(key, mutate, sub, defn=None, schema=None):
 broken("Finding", lambda d: d.update(status="green"), ".invalid-status")
 broken("Finding", lambda d: d.pop("confidence"), ".missing-confidence")
 broken("RunRequest", lambda d: d.update(version="flowark/v2"), ".wrong-version")
+broken("Answer", lambda d: d["scope"].pop("environmentId"), ".scope-without-environment")
+broken("Answer", lambda d: d.update(verdict="great"), ".invalid-verdict")
+broken("GetQueriesRequest", lambda d: d.update(identifierRole="customer_id"), ".invalid-identifier-role")
+broken("Answer", lambda d: d["scope"].update(correlationId=7), ".scope-bad-correlation-id")
 broken("Clarification", lambda d: d.update(options=[{"id": "a", "label": "A"}]), ".one-option")
+broken("Clarification", lambda d: d.update(index=0), ".index-zero")
+broken("ClarificationAnswer", lambda d: d.update(text="ORD-F58611"), ".text-without-other")
+broken("ClarificationAnswer", lambda d: d.update(optionId="other", text="x" * 301), ".text-too-long")
 broken("AdapterResult", lambda d: d.update(transport="http"), ".bad-transport")
 broken("ConnectorTestResult", lambda d: d.pop("ok"), ".missing-ok")
 broken("ErrorEvent", lambda d: d.update(type="unknown_kind"), ".unknown-type", "StreamEvent")

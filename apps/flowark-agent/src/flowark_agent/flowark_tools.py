@@ -96,6 +96,7 @@ class FlowarkTools:
         self,
         *,
         identifier: str | None = None,
+        identifier_role: str | None = None,
         workflow_id: int | None = None,
         system_id: int | None = None,
         window: dict[str, str] | None = None,
@@ -104,6 +105,7 @@ class FlowarkTools:
     ) -> t.GetQueriesResponse:
         body = {
             "identifier": identifier,
+            "identifierRole": identifier_role,
             "workflowId": workflow_id,
             "systemId": system_id,
             "window": window,

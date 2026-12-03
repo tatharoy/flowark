@@ -79,14 +79,6 @@
         ]
       }
     ],
-    "health": [
-      {
-        "status": "ok",
-        "confidence": "confirmed",
-        "summary": "No open problems.",
-        "evidence": []
-      }
-    ],
     "answer": [
       {
         "headline": "No problems found on the platforms",
@@ -99,7 +91,8 @@
   "expect": {
     "clarifications": 1,
     "plan_signals": [
-      "health"
+      "health",
+      "logs"
     ],
     "plan_systems": [
       1,
@@ -116,7 +109,12 @@
       "Payment API": {
         "status": "ok"
       }
-    }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
   },
   "name": "vague-platforms-asks-one-question"
 }

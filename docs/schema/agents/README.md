@@ -7,12 +7,12 @@ these files, and both have a contract test over the fixtures in `examples/`.
 
 | File | Definitions |
 |---|---|
-| `common.schema.json` | `Version`, `RunId`, `Window`, `Signal`, `Status`, `Confidence`, `Transport`, `Operation`, `Tokens`, `Source`, `Contact`, `CheckError`, `ErrorCode`, `ErrorEnvelope`, `Limits`, `Connector`, `ModelChoice`, `QueryRef`, `DashboardRef` |
+| `common.schema.json` | `Version`, `RunId`, `Window`, `Signal`, `Status` (ok, failed, affected, unknown, not_reached, not_checked and `not_applicable`: a database, broker or similar system with no dashboard attached, not a problem), `IdentifierRole` (`object_id`, `correlation_id` or `any`: as typed, in the correlation field or as free text), `Confidence`, `Transport`, `Operation`, `Tokens`, `Source`, `Contact`, `CheckError`, `ErrorCode`, `ErrorEnvelope`, `Limits`, `Connector`, `ModelChoice`, `QueryRef`, `DashboardRef` |
 | `run.schema.json` | `RunRequest` |
-| `flowark-tools.schema.json` | request and response of `list_scope`, `get_workflow`, `get_queries`, `get_system_context`, `get_connectors` |
+| `flowark-tools.schema.json` | request and response of `list_scope`, `get_workflow`, `get_queries` (the request takes an optional `identifierRole`), `get_system_context`, `get_connectors` |
 | `adapter.schema.json` | `AdapterRequest`, `AdapterResult`, `ConnectorTestRequest`, `ConnectorTestResult` (`POST /v1/connectors/test`: one probe read through a connector) |
-| `agents.schema.json` | `Plan`, `SubagentTask`, `Finding`, `Clarification`, `ClarificationAnswer` |
-| `answer.schema.json` | `Answer`, `Usage` |
+| `agents.schema.json` | `Plan`, `SubagentTask` (with `successIndicators`, `failureIndicators` and `successCodes`, the success status codes of the workflow connections touching the system), `Finding`, `Clarification` (`index`, `max`, `allowText`: the run may ask several questions, each numbered, and the UI may offer a text box), `ClarificationAnswer` (`optionId`, or `other` with the user's own `text`, at most 300 characters) |
+| `answer.schema.json` | `Answer` (with the optional `verdict`: `success`, `failed` or `unclear`, computed in code, and the optional `scope`: identifier, `identifierRole`, workflowId, systemId, environmentId, window, the same scope the fields form would send, so the UI can show the links next to the answer), `AnswerScope`, `Usage` |
 | `events.schema.json` | the eight stream events and `StreamEvent` (`plan`, `progress`, `system_result`, `clarify`, `answer`, `usage`, `fallback`, `error`) |
 | `pulse.schema.json` | `PulseRequest`, `PulseResult` |
 | `log-entry.schema.json` | `LogEntry` |

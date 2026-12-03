@@ -8,11 +8,15 @@ import pytest
 
 from evals.runner import base_tools
 from flowark_agent.adapters import FakeAdapter
-from flowark_agent.config import AgentConfig, AgentLimits, Limits
+from flowark_agent.config import AgentConfig, AgentLimits, Limits, Subagents
 from flowark_agent.context import AgentFailedError
 from flowark_agent.graph import merge_findings
 from flowark_agent.harness import connectors, run_offline, run_request
 from flowark_agent.llm import FakeModel
+
+# These tests exercise the graph with a scripted model judging each system (`agent.subagents.judge: model`, kept for
+# experiments); the default rules judge is covered in test_rules.py and test_rules_runs.py.
+MODEL_JUDGE = Subagents(judge="model")
 
 FOCUS = {"identifier": "ord-1", "workflowId": 1}
 JUDGE_OK = {"status": "ok", "confidence": "confirmed", "summary": "fine", "evidence": []}
@@ -61,7 +65,7 @@ async def run(
         tool_responses=tools or base_tools(),
         model=m,
         adapters=[adapter or splunk()],
-        config=config,
+        config=(config or AgentConfig()).model_copy(update={"subagents": MODEL_JUDGE}),
     )
 
 
@@ -91,7 +95,8 @@ async def test_orchestrator_token_limit_makes_the_answer_deterministic() -> None
     config = AgentConfig(limits=Limits(orchestrator=AgentLimits(max_turns=12, max_tokens=130)))
     m = model(focus=[(json.dumps(FOCUS), 60, 10)], plan=[(json.dumps(PLAN1), 60, 10)])
     out = await run(m, config=config)
-    assert out.answer["headline"].startswith("No failure found") and "answer" not in [c[1] for c in m.calls]
+    assert out.answer["headline"].startswith("Success:") and "answer" not in [c[1] for c in m.calls]
+    assert out.answer["verdict"] == "success"
 
 
 async def test_subagent_turn_and_token_limits_give_unknown_with_what_it_has() -> None:
@@ -204,7 +209,13 @@ async def test_health_step_reads_dashboards_and_counts_each_panel_as_a_read() ->
         },
     )
     m = model(plan=[{"steps": [{"id": "h", "systemId": 2, "signal": "health"}]}])
-    out = await run_offline(request=request, tool_responses=tools, model=m, adapters=[adapter])
+    out = await run_offline(
+        request=request,
+        tool_responses=tools,
+        model=m,
+        adapters=[adapter],
+        config=AgentConfig(subagents=MODEL_JUDGE),
+    )
     assert out.hub.reads == 4 and "lag" in m.calls[2][3]  # type: ignore[union-attr]  # problems, dashboard, panel, panel a day earlier
 
 
@@ -228,6 +239,9 @@ def test_merge_findings_worst_status_wins() -> None:
     merged = merge_findings([f("ok"), f("failed"), f("unknown")])
     assert merged["status"] == "failed" and merged["tokens"] == {"input": 3, "output": 6}
     assert merge_findings([f("not_checked"), f("ok")])["status"] == "ok"
+    assert (
+        merge_findings([f("ok"), f("failed")])["summary"] == "failed"
+    )  # one line: the winning row's, not a paragraph
 
 
 async def test_hints_prefill_the_scope() -> None:

@@ -56,6 +56,12 @@ class SubagentTask(BaseModel):
     dashboards: list[common_schema.DashboardRef] | None = None
     successIndicators: list[str] | None = None
     failureIndicators: list[str] | None = None
+    successCodes: Annotated[
+        list[int] | None,
+        Field(
+            description="Status codes the workflow connections touching this system define as success (for example 200, 201). A log line with such a status confirms an OK row."
+        ),
+    ] = None
     window: common_schema.Window
     budgets: Budgets
 
@@ -65,12 +71,37 @@ class Clarification(BaseModel):
     runId: common_schema.RunId
     question: Annotated[str, Field(max_length=300, min_length=1)]
     options: Annotated[list[ClarifyOption], Field(max_length=6, min_length=2)]
+    index: Annotated[
+        int | None, Field(description="Which question of the run this is (1 for the first).", ge=1)
+    ] = None
+    max: Annotated[
+        int | None, Field(description="How many questions the run may ask at most (agent.clarify.max).", ge=1)
+    ] = None
+    allowText: Annotated[
+        bool | None,
+        Field(
+            description="The UI may offer Something else with a text box; the answer then carries `text` and optionId `other`."
+        ),
+    ] = None
 
 
 class ClarificationAnswer(BaseModel):
     version: common_schema.Version
     runId: common_schema.RunId
-    optionId: Annotated[str, Field(min_length=1)]
+    optionId: Annotated[
+        str,
+        Field(
+            description="The chosen option, or the reserved value `other` when `text` is given.", min_length=1
+        ),
+    ]
+    text: Annotated[
+        str | None,
+        Field(
+            description="The user's own words, when none of the buttons fits (Something else).",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = None
 
 
 class Finding(BaseModel):

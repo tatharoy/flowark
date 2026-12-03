@@ -119,6 +119,13 @@ class HttpAgentClientServerTest {
         assertThat(mapper.readTree(stub.lastClarificationBody).get("optionId").asText()).isEqualTo("staging");
     }
 
+    @Test
+    void shouldSendTheTypedTextOfAClarificationAnswerToTheRun() throws Exception {
+        client(stub.url()).answer("run-1", new ClarificationAnswer("flowark/v1", "run-1", "other", "the nightly batch"));
+        assertThat(mapper.readTree(stub.lastClarificationBody).get("text").asText()).isEqualTo("the nightly batch");
+        assertThat(mapper.readTree(stub.lastClarificationBody).get("optionId").asText()).isEqualTo("other");
+    }
+
     private ConnectorTestRequest testRequest() {
         return new ConnectorTestRequest("flowark/v1", "test-1", new Connector("Dynatrace Logs", Transport.CLI,
                 List.of(Operation.SEARCH_LOGS), null, null, "0.40.0", null, "env:FLOWARK_DT_READ_TOKEN", "dynatrace"), null);

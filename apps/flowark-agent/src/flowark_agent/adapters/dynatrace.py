@@ -49,9 +49,30 @@ _PROBLEMS_DQL = (
     'fetch dt.davis.problems | filter event.status == "ACTIVE" | sort event.start desc | limit {limit}'
     " | fields event.start, event.name, event.category, display_id, affected_entity_ids"  # UNVERIFIED
 )
+# Probe spans (health checks, actuator, readiness and liveness, ping, metrics scrapes, favicon) are left out of every count and
+# percentile: a service that is polled every few seconds would otherwise show the probes' latency instead of its requests'.
+PROBE_WORDS = (
+    "health",
+    "actuator",
+    "readiness",
+    "liveness",
+    "/ready",
+    "/live",
+    "/ping",
+    "metrics",
+    "favicon",
+)
+_NOT_PROBE = (
+    "isNull(span.name) or not ("
+    + " or ".join(f'contains(span.name, "{w}", caseSensitive: false)' for w in PROBE_WORDS)
+    + ")"
+)
 _HEALTH_DQL = (
     "fetch spans | filter request.is_root_span == true and in(service.name, array({services}))"
-    " | summarize requests = count(), failed = countIf(request.is_failed == true), by: {{service.name}}"  # UNVERIFIED
+    " | filter "
+    + _NOT_PROBE.replace("{", "{{").replace("}", "}}")
+    + " | summarize requests = count(), failed = countIf(request.is_failed == true),"
+    " p50 = percentile(duration, 50), p95 = percentile(duration, 95), by: {{service.name}}"  # UNVERIFIED; duration is in ns
 )
 
 

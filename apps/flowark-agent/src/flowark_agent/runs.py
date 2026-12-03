@@ -17,7 +17,7 @@ from .context import AgentFailedError, EventSink, RunContext, TurnBudget
 from .contracts.agents_schema import Clarification
 from .contracts.run_schema import RunRequest
 from .flowark_tools import FlowarkTools
-from .graph import run_orchestrator
+from .graph import Reply, run_orchestrator
 from .llm import ChatModel, ModelError, ModelReply
 from .runlog import RunLogger
 
@@ -44,7 +44,7 @@ def default_model_factory(settings: Settings) -> ChatModel:
 class RunSession:
     request: RunRequest
     events: asyncio.Queue[dict[str, Any] | None] = field(default_factory=asyncio.Queue)
-    answer: asyncio.Future[str] | None = None
+    answer: asyncio.Future[Reply] | None = None
     task: asyncio.Task[None] | None = None
 
 
@@ -88,11 +88,11 @@ class RunManager:
         finally:  # the client went away: stop the run
             self.cancel(session.request.runId.root)
 
-    def answer_clarification(self, run_id: str, option_id: str) -> bool:
+    def answer_clarification(self, run_id: str, option_id: str, text: str | None = None) -> bool:
         session = self.sessions.get(run_id)
         if session is None or session.answer is None or session.answer.done():
             return False
-        session.answer.set_result(option_id)
+        session.answer.set_result(Reply(option_id, text))
         return True
 
     def cancel(self, run_id: str) -> bool:
@@ -137,7 +137,7 @@ class RunManager:
             ),
         )
 
-        async def ask(clarification: Clarification) -> str:
+        async def ask(clarification: Clarification) -> Reply:
             session.answer = asyncio.get_running_loop().create_future()
             return await session.answer
 

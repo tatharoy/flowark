@@ -132,7 +132,8 @@ public class InvestigationService {
         Identifier id = identifier == null ? null : new Identifier(request.identifierRole(), identifier);
         Context ctx = new Context(product, env, id, from, to, request.region(), excluded(request.excludeFields()),
                 platformsById(productId), toolsById(productId), workflow, single != null,
-                Boolean.TRUE.equals(request.errorsOnly()), Boolean.TRUE.equals(request.showUndeployed()));
+                Boolean.TRUE.equals(request.errorsOnly()), Boolean.TRUE.equals(request.showUndeployed()),
+                Boolean.TRUE.equals(request.searchAnywhere()));
         log.debug("investigation for product {} runs in mode {}: environment {}, workflow {}, system {}, {} system(s) in "
                 + "scope, window {} to {}", productId, mode, env.getId(), workflow == null ? null : workflow.getId(),
                 single == null ? null : single.getId(), scope.size(), from, to);
@@ -160,7 +161,7 @@ public class InvestigationService {
         Workflow workflow = workflowId == null ? null : workflows.findByIdAndProductId(workflowId, productId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Workflow", workflowId));
         Context ctx = new Context(product, env, null, Instant.now(), Instant.now(), region, Set.of(),
-                platformsById(productId), toolsById(productId), workflow, true, false, false);
+                platformsById(productId), toolsById(productId), workflow, true, false, false, false);
         Platform platform = ctx.platforms().get(system.getPlatformId());
         if (platform == null || !resolver.deployed(system, platform, env)) {
             throw new BadRequestException("System '" + system.getName() + "' is not available in environment "
@@ -186,7 +187,7 @@ public class InvestigationService {
     private record Context(Product product, Environment env, Identifier identifier, Instant from, Instant to,
                            String requestedRegion, Set<String> excluded, Map<Long, Platform> platforms,
                            Map<Long, Tool> tools, Workflow workflow, boolean singleSystem, boolean errorsOnly,
-                           boolean showUndeployed) {
+                           boolean showUndeployed, boolean searchAnywhere) {
         String identifierValue() {
             return identifier == null ? null : identifier.value();
         }
@@ -390,7 +391,8 @@ public class InvestigationService {
                             Resolved resolved) {
         List<ContextField> context = withUse(resolved.fields(), built.used());
         return new SystemLink(system.getId(), system.getName(), system.getType(), tool.getName(), tool.getCategory(), region,
-                built.url(), address, built.filters(), context, built.unresolved(), resolved.warnings(), kind, built.query());
+                built.url(), address, built.filters(), context, built.unresolved(), withBuilt(resolved.warnings(), built), kind,
+                built.query());
     }
 
     private BuildRequest.Builder request(Context ctx, Tool tool, LinkKind kind, String address, List<ResolvedField> fields,
@@ -399,7 +401,8 @@ public class InvestigationService {
         return BuildRequest.builder(kind).vendor(tool.getVendor())
                 .toolPattern(kind == LinkKind.LOG_SEARCH ? tool.getSearchUrlTemplate() : null).address(address)
                 .fields(fields).identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly()).window(ctx.from(), ctx.to())
-                .region(region).environment(ctx.env().getName()).systemName(systemName).variables(variables)
+                .searchAnywhere(ctx.searchAnywhere()).region(region).environment(ctx.env().getName())
+                .systemName(systemName).variables(variables)
                 .excluded(ctx.excluded());
     }
 
@@ -444,7 +447,8 @@ public class InvestigationService {
                 Built built = builder.build(BuildRequest.builder(LinkKind.LOG_SEARCH).vendor(entry.tool.getVendor())
                         .toolPattern(entry.tool.getSearchUrlTemplate()).address(entry.address).groups(entry.groups)
                         .services(List.copyOf(entry.services)).identifier(ctx.identifier()).errorsOnly(ctx.errorsOnly())
-                        .window(ctx.from(), ctx.to()).region(ctx.requestedRegion()).environment(ctx.env().getName())
+                        .searchAnywhere(ctx.searchAnywhere()).window(ctx.from(), ctx.to()).region(ctx.requestedRegion())
+                        .environment(ctx.env().getName())
                         .variables(json.read(entry.tool.getVariables(), STRING_MAP)).excluded(ctx.excluded()).build());
                 out.add(workflowLink(entry.tool, LinkKind.LOG_SEARCH, entry.address, built, entry.systemIds, List.of()));
             }
@@ -479,7 +483,17 @@ public class InvestigationService {
     private static WorkflowLink workflowLink(Tool tool, LinkKind kind, String address, Built built, Set<Long> systemIds,
                                              List<String> services) {
         return new WorkflowLink(kind, tool.getName(), tool.getCategory(), built.url(), address, built.query(),
-                new ArrayList<>(systemIds), services, built.unresolved(), built.missing(), built.detail());
+                new ArrayList<>(systemIds), services, withBuilt(built.unresolved(), built), built.missing(), built.detail());
+    }
+
+    /** The warnings of the context plus what the link builder said about this link (for example free text search). */
+    private static List<String> withBuilt(List<String> warnings, Built built) {
+        if (built.warnings() == null || built.warnings().isEmpty()) {
+            return warnings;
+        }
+        List<String> all = new ArrayList<>(warnings == null ? List.of() : warnings);
+        built.warnings().stream().filter(w -> !all.contains(w)).forEach(all::add);
+        return all;
     }
 
     // ------------------------------------------------------------------ mode B: identifier only
@@ -519,7 +533,8 @@ public class InvestigationService {
                 extra.add(workflowLink(tool, LinkKind.LOG_SEARCH, address, built, Set.of(), List.of()));
             } else if (tool == chosen) {
                 aggregated = new AggregatedLink(tool.getName(), tool.getCategory(), choice.region(), built.url(), address,
-                        built.filters(), withUse(resolved.fields(), built.used()), built.unresolved(), resolved.warnings());
+                        built.filters(), withUse(resolved.fields(), built.used()), built.unresolved(),
+                        withBuilt(resolved.warnings(), built), built.query());
             } else {
                 extra.add(workflowLink(tool, LinkKind.LOG_SEARCH, address, built, Set.of(), List.of()));
             }
