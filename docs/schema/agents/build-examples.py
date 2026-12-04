@@ -44,6 +44,7 @@ usage = {"version": V, "runId": R, "total": {"input": 18240, "output": 1180},
          "reads": 5, "cost": {"amount": 0.11, "currency": "USD", "source": "price_list"}}
 answer = {"version": V, "runId": R, "scope": {"identifier": "ord-2026-7f3a", "identifierRole": "any", "correlationId": "ui-zfsjp8yt", "workflowId": 1, "environmentId": 3, "window": W},
           "verdict": "failed", "headline": "Order ord-2026-7f3a failed at Payment API",
+          "flow": "Trace: Order Gateway → Payment API → Fraud Check. Span failed in Fraud Check: POST /score.",
           "cause": "The fraud check timed out.", "impact": "The order was not charged.",
           "causeConfidence": "inferred", "systems": [finding, ext],
           "followUps": ["Check Fraud Check Lambda cold starts"],

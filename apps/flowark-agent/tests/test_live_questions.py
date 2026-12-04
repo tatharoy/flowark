@@ -21,6 +21,7 @@ from evals.run_live_questions import (
     parse_sse,
     render,
     selected,
+    without_traces,
 )
 
 GROUPS = set("ABCDEFGH")
@@ -347,3 +348,25 @@ def test_an_id_alone_has_only_an_aggregated_link_in_manual_search_so_rows_are_no
     """Manual search mode B has one aggregated link and no per-system table; the agent's rows come from the aggregated lines."""
     p = parity({"systems": [{"systemName": "A"}, {"systemName": "B"}]}, {"aggregatedLink": {"url": "x"}})
     assert p.ok and p.links == 1
+
+
+def test_questions_that_need_traces_expect_not_checked_when_the_vendor_has_none() -> None:
+    questions = [
+        {
+            "id": "B3",
+            "needs": "traces",
+            "expect": {"summaryContains": "x"},
+            "expectWithoutTraces": {"verdict": "unclear"},
+        },
+        {"id": "A1", "expect": {"verdict": "success"}},
+    ]
+    out = without_traces(questions)
+    assert out[0]["expect"] == {"verdict": "unclear"}
+    assert out[1]["expect"] == {"verdict": "success"}
+
+
+def test_a_minimum_number_of_clarifying_questions_can_be_expected() -> None:
+    one = [{"type": "clarify", "data": {}}]
+    answer = {"headline": "Could not be confirmed", "rows": []}
+    assert check_expectations({"minClarifications": 1}, answer, one) == []
+    assert check_expectations({"minClarifications": 2}, answer, one) != []

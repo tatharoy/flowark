@@ -98,6 +98,17 @@ describe('askState helpers', () => {
 });
 
 describe('Ask results', () => {
+  it('shouldShowTheOneLineTraceFlowUnderTheHeadlineWhenTheAnswerHasOne', async () => {
+    const withFlow = event(3, 'answer', {
+      headline: 'Success: order went through', flow: 'Trace: Order Gateway → Product API. No span failed.',
+      scope: SCOPE, systems: [finding(100, 'payment-svc', 'ok')],
+    });
+    routes([['POST', /\/products\/1\/ask$/, () => sse([event(0, 'plan', { steps: [] }), withFlow, usage])]]);
+    renderPage(<AskPanel onUseFields={() => undefined} />, '/', undefined, { ...PRODUCT, investigationModeDefault: 'ai_assisted' });
+    await ask();
+    expect(await screen.findByTestId('ask-flow')).toHaveTextContent('Trace: Order Gateway → Product API. No span failed.');
+  });
+
   it('shouldShowTheSummaryOnTopThenTheSystemTableWithStatusAndTheOriginalLinks', async () => {
     const api = routes([['POST', /\/products\/1\/ask$/, () => sse([event(0, 'plan', { steps: [] }), event(1, 'system_result', finding(100, 'payment-svc', 'failed')), answer(SCOPE), usage])]]);
     renderPage(<AskPanel onUseFields={() => undefined} />, '/', undefined, { ...PRODUCT, investigationModeDefault: 'ai_assisted' });

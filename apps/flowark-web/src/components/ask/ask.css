@@ -29,6 +29,7 @@
 .cause { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 10px 0; padding: 10px 12px; background: var(--surface-alt); border-radius: var(--radius-sm); }
 .cause dt { color: var(--fg-tertiary); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
 .cause dd { margin: 0; }
+.flow { margin: 4px 0 8px; font-size: 13px; color: var(--fg-secondary, var(--fg)); }
 .followups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
 .contact { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface-alt); }

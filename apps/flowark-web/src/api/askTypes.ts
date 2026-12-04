@@ -79,6 +79,8 @@ export interface AgentAnswer {
   scope?: AgentScope;
   verdict?: AgentVerdict;
   headline: string;
+  /** One line from the trace: how the request moved through the systems and where a span failed. */
+  flow?: string;
   cause?: string;
   impact?: string;
   causeConfidence?: AgentConfidence;

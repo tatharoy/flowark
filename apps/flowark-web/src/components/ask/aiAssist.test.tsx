@@ -169,4 +169,13 @@ describe('The links call after an answer', () => {
     expect(investigationBody({ ...base, identifierRole: 'object_id' })).toEqual({ environmentId: 1, identifier: 'X', identifierRole: 'object_id', workflowId: 5 });
     expect(investigationBody({ environmentId: 1, systemId: 3 })).toEqual({ environmentId: 1, systemId: 3 });
   });
+
+  it('shouldSendTheResolvedCorrelationIdSoTraceLinksSearchIt', () => {
+    const scope = { identifier: 'ORD-1', identifierRole: 'any' as const, environmentId: 1, workflowId: 5 };
+    expect(investigationBody({ ...scope, correlationId: ' gen-1-order ' })).toEqual({
+      environmentId: 1, identifier: 'ORD-1', searchAnywhere: true, workflowId: 5, correlationId: 'gen-1-order',
+    });
+    // the same id as the identifier adds nothing
+    expect(investigationBody({ ...scope, identifier: 'gen-1-order', correlationId: 'gen-1-order' })).not.toHaveProperty('correlationId');
+  });
 });

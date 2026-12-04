@@ -104,12 +104,15 @@ def default_registry() -> AdapterRegistry:
 
 
 def build_registry(settings: Any) -> AdapterRegistry:
-    """The registry of real adapters for this installation. Datadog and Splunk join in later milestones."""
+    """The registry of real adapters for this installation. Splunk joins in a later milestone."""
+    from .datadog import DatadogAdapter  # noqa: PLC0415 - avoids an import cycle
     from .dynatrace import DynatraceAdapter  # noqa: PLC0415 - avoids an import cycle
 
     registry = AdapterRegistry()
     if settings.agent.dynatrace.enabled:
         registry.register(DynatraceAdapter(settings.agent.dynatrace))
+    if settings.agent.datadog.enabled:
+        registry.register(DatadogAdapter(settings.agent.datadog))
     return registry
 
 

@@ -79,6 +79,18 @@ services:
       FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_2: service_health
       FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_3: get_dashboard
       FLOWARK_AGENT_CONNECTORS_1_SECRET_REF: env:FLOWARK_DT_READ_TOKEN
+      # Datadog: the secret reference is the API key; the app key is read by the agent service (see below).
+      FLOWARK_AGENT_CONNECTORS_2_TOOL: Datadog Logs
+      FLOWARK_AGENT_CONNECTORS_2_TRANSPORT: cli
+      FLOWARK_AGENT_CONNECTORS_2_CAPABILITIES_0: search_logs
+      FLOWARK_AGENT_CONNECTORS_2_SECRET_REF: env:FLOWARK_DD_API_KEY
+      FLOWARK_AGENT_CONNECTORS_3_TOOL: Datadog APM
+      FLOWARK_AGENT_CONNECTORS_3_TRANSPORT: cli
+      FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_0: list_problems
+      FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_1: get_dashboard
+      FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_2: run_panel_query
+      FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_3: get_trace
+      FLOWARK_AGENT_CONNECTORS_3_SECRET_REF: env:FLOWARK_DD_API_KEY
     volumes:
       - ./dialects:/dialects:ro
     ports:
@@ -105,6 +117,8 @@ services:
       dockerfile: apps/flowark-agent/Dockerfile
       args:
         DTCTL_VERSION: ${FLOWARK_DTCTL_VERSION:-0.40.0}
+        PUP_VERSION: ${FLOWARK_PUP_VERSION:-2.7.5}
+        PUP_SHA256: ${FLOWARK_PUP_SHA256:-c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b}
     image: flowark-agent:${FLOWARK_VERSION:-local}
     environment:
       FLOWARK_AGENT__LLM__KEY_REF: env:ANTHROPIC_API_KEY
@@ -112,6 +126,10 @@ services:
       FLOWARK_DT_READ_TOKEN: ${FLOWARK_DT_READ_TOKEN:-}
       DT_ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
       FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
+      # Datadog (pup): site, API key and app key (read scopes only). Never written to the database, logs or the image.
+      FLOWARK_DD_API_KEY: ${FLOWARK_DD_API_KEY:-}
+      FLOWARK_DD_APP_KEY: ${FLOWARK_DD_APP_KEY:-}
+      FLOWARK_AGENT__DATADOG__SITE: ${FLOWARK_DD_SITE:-datadoghq.com}
       # off, metadata or full: every AI step is a JSON log line on stdout (docker compose logs agent)
       FLOWARK_AGENT__LOGGING__LEVEL: ${FLOWARK_AGENT_LOG_LEVEL:-full}
     restart: unless-stopped

@@ -67,6 +67,7 @@ class SpanSummary:
     slowest: dict[str, tuple[str, float]] = field(
         default_factory=dict
     )  # per service: (span name, duration as the tool gave it; nanoseconds in the DQL templates)
+    order: list[str] = field(default_factory=list)  # the services in the order their first span started
 
 
 def reduce_spans(rows: list[dict[str, Any]], focus_service: str | None = None) -> SpanSummary:
@@ -105,7 +106,9 @@ def reduce_spans(rows: list[dict[str, Any]], focus_service: str | None = None) -
         service = _service_of(span)
         if duration is not None and (service not in slowest or duration > slowest[service][1]):
             slowest[service] = (str(span.get("span.name", "a span")), duration)
-    return SpanSummary(len(ordered), len(failed), services, lines, stopped, failed_spans, slowest)
+    return SpanSummary(
+        len(ordered), len(failed), services, lines, stopped, failed_spans, slowest, order=list(services)
+    )
 
 
 # --- dashboards ---------------------------------------------------------------------------------------------------
@@ -113,17 +116,20 @@ def reduce_spans(rows: list[dict[str, Any]], focus_service: str | None = None) -
 BASELINE_FACTOR = 2.0
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _GRAFANA = re.compile(r"/d/([A-Za-z0-9_-]+)")
+_DATADOG = re.compile(r"/dashboard/([a-z0-9]{3}-[a-z0-9]{3}-[a-z0-9]{3})(?![A-Za-z0-9-])")
 
 
 def dashboard_ref(ref: str | None, url: str | None) -> str | None:
-    """The machine-readable dashboard reference: the stored one, else parsed from the URL (a Dynatrace document id or a
-    Grafana uid). None when the URL does not carry one."""
+    """The machine-readable dashboard reference: the stored one, else parsed from the URL (a Dynatrace document id, a Datadog
+    dashboard id or a Grafana uid). None when the URL does not carry one."""
     if ref:
         return ref
     if not url:
         return None
     if match := _UUID.search(url):
         return match.group(0)
+    if match := _DATADOG.search(url):
+        return match.group(1)
     if match := _GRAFANA.search(url):
         return match.group(1)
     return None

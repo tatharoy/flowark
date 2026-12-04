@@ -42,7 +42,8 @@ from .identifier import classify_identifier
 from .intent import INTENTS, NO_IDENTIFIER_INTENTS, detect_intent, is_ranking, is_slowness
 from .llm import ModelError
 from .reduce_signals import extract_trace_ids
-from .subagents import _context_of, _service_name, run_step
+from .rules import flow_line
+from .subagents import _context_of, _service_name, read_flow, run_step
 from .systemkind import is_infrastructure
 from .windowphrase import parse_baseline, parse_window_phrase
 
@@ -131,6 +132,7 @@ class State(TypedDict, total=False):
     done: Annotated[list[str], operator.add]
     findings: Annotated[list[dict[str, Any]], operator.add]
     final: list[dict[str, Any]]
+    flow: Any  # the trace of the request (a SpanSummary), read once after the logs
 
 
 def _ctx(config: RunnableConfig) -> RunContext:
@@ -1027,6 +1029,18 @@ async def externals_node(state: State, config: RunnableConfig) -> State:
     return {"findings": found}
 
 
+async def flow_node(state: State, config: RunnableConfig) -> State:
+    """With an identifier, a trace id in the log lines and a tool that reads traces: one trace read for the path of the request."""
+    ctx = _ctx(config)
+    focus = state.get("focus") or {}
+    if not focus.get("identifier") or focus.get("intent") in ("vague", "infra"):
+        return {}
+    found = await read_flow(ctx, _window(ctx))
+    if not found:
+        return {}
+    return {"flow": found["spans"]}
+
+
 # A system seen by several signals: a failure beats everything, then an effect, then a confirmed ok; "could not tell" and
 # "not checked" only stand when nothing better was read (logs say ok, the trace had no spans: the row says ok).
 MERGE_PRIORITY = {
@@ -1385,6 +1399,11 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
         if len(unread) < len(rows):  # when every row is unread the headline already says it
             notes.append(f"Health of {_names(unread)} was not read: no system dashboard is attached.")
     answer["assumptions"] = [*notes, *[a for a in answer["assumptions"] if a not in notes]][:6]
+    if (spans := state.get("flow")) is not None:
+        names = [s["name"] for s in systems.values()]
+        problems = [r["systemName"] for r in rows if r["status"] in ("failed", "affected")]
+        if line := flow_line(spans, names, problems):
+            answer["flow"] = line
     if draft and verdict != "success":  # a success has nothing to blame: no likely cause, no impact
         answer.update(
             {
@@ -1466,7 +1485,9 @@ def build_graph() -> Any:
     g.add_edge("subagent", "join")
     g.add_conditional_edges("join", route_waves)
     g.add_edge("follow", "externals")
-    g.add_edge("externals", "answer")
+    g.add_node("flow", flow_node)
+    g.add_edge("externals", "flow")
+    g.add_edge("flow", "answer")
     g.add_edge("answer", END)
     return g.compile(checkpointer=MemorySaver())
 

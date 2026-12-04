@@ -266,6 +266,36 @@ def judge_trace(system: str, spans: SpanSummary) -> Verdict:
     )
 
 
+def flow_line(
+    spans: SpanSummary, system_names: list[str], problem_systems: list[str], limit: int = 400
+) -> str | None:
+    """How the request moved, from its trace, in one line: the systems in the order they were first seen and where a span
+    failed. "Trace: Order Gateway → Product API → Fulfillment Worker. Span failed in Product API: POST /reserve."
+    A trace with no failed span says so and, when the logs show a failing system, that the error is in its logs."""
+    if spans.spans == 0 or not spans.order:
+        return None
+
+    def shown(
+        service: str,
+    ) -> (
+        str
+    ):  # a service no system is named after is shown readable: notification-service -> Notification Service
+        return next(
+            (n for n in system_names if _same_system(service, n)), re.sub(r"[-_]+", " ", service).title()
+        )
+
+    path = " → ".join(dict.fromkeys(shown(s) for s in spans.order))
+    if spans.failed_spans:
+        service, name = spans.failed_spans[0]
+        tail = f"Span failed in {shown(service)}: {name}."
+    else:
+        tail = "No span failed."
+        if problem_systems:
+            tail += f" The error is in the logs of {', '.join(problem_systems)}."
+    line = f"Trace: {path}. {tail}"
+    return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
+
+
 def slowest_span_of(system: str, spans: SpanSummary) -> tuple[str, float] | None:
     """The slowest span of the system's service in the trace: (name, milliseconds). Durations of the spans templates are nanoseconds."""
     for service, (name, duration) in spans.slowest.items():

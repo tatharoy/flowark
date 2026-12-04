@@ -80,6 +80,18 @@ class Dynatrace(BaseModel):
     max_rows: int = 50
 
 
+class Datadog(BaseModel):
+    """How the Datadog CLI (`pup`) is run. Neither key is here: the API key comes from the connector's secret reference and
+    the app key (a service account's, with read scopes only) from `app_key_ref`."""
+
+    enabled: bool = True
+    binary: str = "pup"  # pinned in the image; a path or a name on PATH
+    site: str = "datadoghq.com"  # your Datadog site: datadoghq.com, datadoghq.eu, us3.datadoghq.com ...
+    app_key_ref: str = "env:FLOWARK_DD_APP_KEY"
+    timeout_seconds: float = 20.0
+    max_rows: int = 50
+
+
 class Subagents(BaseModel):
     """How the log, trace and health subagents judge what the tools returned. `rules` (default): in code, no model call, no
     tokens (the dtctl reads need no AI). `model`: a small model judges each system (kept for experiments)."""
@@ -116,6 +128,7 @@ class AgentConfig(BaseModel):
     llm: Llm = Llm()
     pricing: dict[str, Price] = Field(default_factory=_default_pricing)
     dynatrace: Dynatrace = Dynatrace()
+    datadog: Datadog = Datadog()
     subagents: Subagents = Subagents()
     clarify: Clarify = Clarify()
 

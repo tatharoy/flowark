@@ -765,6 +765,8 @@ export interface InvestigationRequest {
   identifierRole?: AttributeRole;
   /** Search the identifier in the correlation field or as free text in the message (AI Assist, kind unknown). */
   searchAnywhere?: boolean;
+  /** The correlation id the agent resolved from the identifier: trace links search it (traces carry it, rarely the object id). */
+  correlationId?: string;
   errorsOnly?: boolean;
   showUndeployed?: boolean;
 }

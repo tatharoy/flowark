@@ -114,6 +114,8 @@ export function investigationBody(scope: AgentScope, errorsOnly = false): Invest
     ...(scope.identifier?.trim() ? { identifier: scope.identifier.trim(), ...identifierPart(scope) } : {}),
     ...(scope.workflowId ? { workflowId: scope.workflowId } : {}),
     ...(scope.systemId ? { systemId: scope.systemId } : {}),
+    // an object id is followed to its correlation id (the one traces carry): trace links search that one
+    ...(scope.correlationId?.trim() && scope.correlationId.trim() !== scope.identifier?.trim() ? { correlationId: scope.correlationId.trim() } : {}),
     ...(errorsOnly ? { errorsOnly: true } : {}),
     ...(scope.window ? { timeFrom: scope.window.from, timeTo: scope.window.to } : {}),
   };

@@ -14,6 +14,7 @@
   },
   "verdict": "failed",
   "headline": "Order ord-2026-7f3a failed at Payment API",
+  "flow": "Trace: Order Gateway \u2192 Payment API \u2192 Fraud Check. Span failed in Fraud Check: POST /score.",
   "cause": "The fraud check timed out.",
   "impact": "The order was not charged.",
   "causeConfidence": "inferred",

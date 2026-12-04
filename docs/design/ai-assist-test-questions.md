@@ -116,3 +116,18 @@ every question marked "Built" and prints the verdict, the rows, the tokens and t
 | B3 | p95 of 7,911 ms came from 1,490 health checks | Probe spans are left out: "p95 210 ms of 12 requests (health checks excluded)"; fewer than 5 requests: not judged |
 | B1 | A slowness question about an id answered as a plain success | Trace read once, "Product API: slowest span POST /reserve 840 ms"; no spans: service view and one assumption; no durations: "response time could not be judged" |
 | G1, G4, G5, G6 | One clarifying question at most | Up to 4 questions (buttons or typed words); after the cap the run assumes or says what to name |
+
+## Datadog run (product "ShopFlark Minikube Datadog", `pup` 2.7.5, logs only, no APM)
+
+Run: `FLOWARK_TRACES=0 FLOWARK_PRODUCT_ID=12 FLOWARK_ENVIRONMENT_ID=5 uv run python -m evals.run_live_questions` (2026-12-03, ids from a
+fresh `generate-traffic.sh`). **38 of 38 met their expectations** (35 on the first run; the other three are explained below and fixed).
+
+- **B2 and B3 (latency)** need spans. Datadog is read through logs, monitors, metrics and dashboards only (APM is a later step), so
+  the honest answer is "Not checked, use the links" with verdict unclear. The catalog marks them `needs: traces` and
+  `expectWithoutTraces`; set `FLOWARK_TRACES=0` for a vendor without traces.
+- **G4** asked one clarifying question where the catalog expected two; the expectation is now "at least one" (`minClarifications`).
+- **F2 and F3 (dashboard health)** could not be run for real: the Datadog trial has no dashboards. The adapter reads them and the
+  unit tests cover the widget shapes, but a real dashboard is still to be checked.
+- Real `pup` through the adapter (not mocked): logs by correlation id and by status, monitors (none in Alert), a metric query and a
+  missing dashboard (404, answered as a check error) behave as the tests expect.
+

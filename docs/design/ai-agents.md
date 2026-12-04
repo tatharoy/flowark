@@ -434,6 +434,42 @@ installation through Helm values or `.env`.
 | `agent.llm.key-ref` | none | **secret reference** to the provider or gateway key, never the key |
 | `agent.pricing.<model>.input` / `.output` | shipped price list | price per million tokens, used when the gateway reports no cost |
 
+## Access each read needs (Dynatrace token, Datadog keys)
+
+Every credential is read-only and only a **reference** to it is stored (`env:` or `file:`). Give the agent exactly these and no
+more; a missing one shows up as that system being Unknown with "not allowed" (never red), and the links stay.
+
+**Dynatrace (`dtctl`)**: one platform token (`dt0s16.`) in `DT_API_TOKEN`, plus the platform address (`.apps.dynatrace.com`, not `.live.`).
+
+| Flowark read | dtctl command | Scope the token needs |
+|---|---|---|
+| `search_logs` | `query` (`fetch logs`) | `storage:logs:read` |
+| `get_trace`, `service_health` | `query` (`fetch spans`) | `storage:spans:read` |
+| `list_problems` | `query` (`dt.davis.problems`) | `storage:events:read` |
+| `service_health` and `get_trace` entity names | `query` | `storage:entities:read` |
+| `run_panel_query` on a metric tile | `query` (`timeseries`) | `storage:metrics:read` |
+| `get_dashboard` | `get dashboard` | `document:documents:read` |
+
+Grail reads may also ask for `storage:buckets:read`; add it only if a read answers "bucket permission denied". Never add a
+scope that ends in `:write` or `:delete`; `dtctl` runs with safety level `readonly` as well.
+
+**Datadog (`pup`)**: two keys, passed as `DD_API_KEY` (the connector's secret reference) and `DD_APP_KEY` (`agent.datadog.app-key-ref`,
+default `env:FLOWARK_DD_APP_KEY`), plus the site (`agent.datadog.site`). The **API key has no scopes**; every permission is on the
+**application key**, best created under a dedicated service account (Organization Settings, Service Accounts) with only these scopes:
+
+| Flowark read | pup command | Scope on the application key |
+|---|---|---|
+| `search_logs` | `logs search --storage=indexes` | `logs_read_data`, `logs_read_index_data` |
+| `list_problems` | `monitors list` | `monitors_read` |
+| `run_panel_query` | `metrics query` | `timeseries_query` |
+| `get_dashboard` | `dashboards get` | `dashboards_read` |
+| later: `get_trace`, `service_health` (APM) | `traces search`, `traces get` | `apm_read` |
+| optional, not used yet: SLO health | `slos list` | `slos_read` |
+
+`pup` is always started with `--read-only`. A key without a scope answers 403 Forbidden for that command only (checked: the
+trial key without `slos_read` gets 403 on `slos list` and works for the rows above). Flex log storage is not needed: the adapter
+always passes `--storage=indexes`, which avoids the "Flex unavailable, retried" warning.
+
 ## Answered since
 
 1. **CLI sign-in on a server:** non-interactive, read-only credentials from the secret store, no browser login. Per vendor:

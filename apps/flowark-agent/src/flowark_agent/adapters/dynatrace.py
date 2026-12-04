@@ -43,7 +43,7 @@ PROBE_DQL = "fetch logs | limit 1"  # what Settings -> Connectors "Test read" ru
 _TRACE_DQL = (
     "fetch spans | filter trace.id == {trace_id} | sort start_time asc | limit {limit}"
     " | fields start_time, trace.id, span.id, span.parent_id, span.name, duration,"
-    " request.is_failed, span.status_code, dt.entity.service"  # UNVERIFIED field names on a real tenant
+    " request.is_failed, span.status_code, service.name, dt.entity.service"  # UNVERIFIED field names on a real tenant
 )
 _PROBLEMS_DQL = (
     'fetch dt.davis.problems | filter event.status == "ACTIVE" | sort event.start desc | limit {limit}'

@@ -147,6 +147,7 @@ function Summary({ answer, rows, usage, runId, onSummary, onAsk }: {
         {usage && <span className="usage" title={`Run ${runId ?? ''} · ${usage.reads} reads`}>{tokensLine(usage)}</span>}
       </div>
       <h2 style={{ marginTop: 8 }}>{answer.headline}</h2>
+      {answer.flow && <p className="flow" data-testid="ask-flow">{answer.flow}</p>}
       {(answer.cause || answer.impact) && (
         <dl className="cause">
           {answer.cause && <><dt>Likely cause</dt><dd>{answer.cause}{answer.causeConfidence && <> <span className={`conf ${confOf(answer.causeConfidence)}`}>{CONF_LABEL[confOf(answer.causeConfidence)]}</span></>}</dd></>}

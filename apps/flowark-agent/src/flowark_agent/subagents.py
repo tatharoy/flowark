@@ -313,6 +313,41 @@ async def _collect_trace(ctx: RunContext, task: dict[str, Any], state: dict[str,
     return ev
 
 
+async def read_flow(ctx: RunContext, window: dict[str, Any]) -> dict[str, Any] | None:
+    """After the log reads: when they found a trace id and a tool can read traces, one `get_trace` (shared with the trace agent
+    through `ctx.spans`) gives the path of the request through the systems. None when there is nothing to read or the read
+    failed: the answer then simply has no flow line."""
+    tools = _tools_with(ctx, "get_trace")
+    if not tools or not ctx.trace_ids:
+        return None
+    trace_id = ctx.trace_ids[0]
+    rows = ctx.spans.get(trace_id)
+    if rows is None:
+        if ctx.hub.budget_exhausted() is not None:
+            return None
+        result = await ctx.hub.call(
+            AdapterRequest.model_validate(
+                {
+                    "version": VERSION,
+                    "runId": ctx.run_id,
+                    "stepId": "flow",
+                    "window": window,
+                    "operation": "get_trace",
+                    "tool": tools[0],
+                    "traceId": trace_id,
+                }
+            )
+        )
+        if result.error:
+            return None
+        rows = result.rows or []
+        ctx.spans[trace_id] = rows
+    spans = reduce_spans(rows)
+    if spans.spans == 0:
+        return None
+    return {"spans": spans, "tool": tools[0], "traceId": trace_id}
+
+
 async def _context_of(ctx: RunContext, system_id: int) -> Any:
     if system_id not in ctx.contexts:
         try:

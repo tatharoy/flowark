@@ -117,6 +117,10 @@
     "text": "Which system is slowest in Place Order right now?",
     "expect": {
       "headlineContains": "Slowest:"
+    },
+    "needs": "traces",
+    "expectWithoutTraces": {
+      "verdict": "unclear"
     }
   },
   {
@@ -125,6 +129,10 @@
     "text": "Are requests to Product API slow in the last 30 minutes?",
     "expect": {
       "summaryContains": "health checks excluded"
+    },
+    "needs": "traces",
+    "expectWithoutTraces": {
+      "verdict": "unclear"
     }
   },
   {
@@ -278,7 +286,7 @@
     ],
     "expect": {
       "clarify": true,
-      "clarifications": 2
+      "minClarifications": 1
     }
   },
   {

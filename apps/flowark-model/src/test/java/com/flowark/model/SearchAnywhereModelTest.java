@@ -46,4 +46,14 @@ class SearchAnywhereModelTest {
         assertThat(scope.correlationId()).isEqualTo("ui-1");
         assertThat(mapper.writeValueAsString(IdentifierRole.ANY)).isEqualTo("\"any\"");
     }
+
+    @Test
+    void shouldCarryTheResolvedCorrelationIdForTraceLinks() throws Exception {
+        InvestigationRequest request = mapper.readValue("{\"identifier\":\"ORD-1\",\"environmentId\":1,"
+                + "\"searchAnywhere\":true,\"correlationId\":\"gen-1-order\"}", InvestigationRequest.class);
+        assertThat(request.correlationId()).isEqualTo("gen-1-order");
+        assertThat(mapper.readTree(mapper.writeValueAsString(request)).get("correlationId").asText())
+                .isEqualTo("gen-1-order");
+        assertThat(mapper.readValue("{\"environmentId\":1}", InvestigationRequest.class).correlationId()).isNull();
+    }
 }

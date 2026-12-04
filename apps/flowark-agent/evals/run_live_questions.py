@@ -14,6 +14,8 @@ Environment:
   FLOWARK_API_URL         the API, default http://localhost:8090
   FLOWARK_PRODUCT_ID      required; FLOWARK_ENVIRONMENT_ID required
   FLOWARK_QUESTION_IDS    optional, comma separated, for example A1,A2,D1
+  FLOWARK_TRACES          0 when the vendor's traces are not read (Datadog without APM): questions that need traces expect
+                          "Not checked" instead of a latency answer. Default 1.
   FLOWARK_WINDOW_HOURS    how far back the window starts, default 24
   FLOWARK_ORDER_IDS       the ids the questions use, `name=value` pairs separated by commas; unnamed ones keep the defaults below
                           (success_order, failed_order, stock_order, correlation_id, refund_id, unknown_order, created_order)
@@ -72,6 +74,15 @@ def render(question: dict[str, Any], ids: dict[str, str]) -> str:
     if question.get("generate") == "long":
         return LONG_QUESTION
     return re.sub(r"\{(\w+)\}", lambda m: ids.get(m.group(1), m.group(0)), str(question["text"]))
+
+
+def without_traces(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """For a vendor whose traces are not read (Datadog without APM): a question marked `needs: traces` keeps its text but is
+    judged by `expectWithoutTraces` (the honest answer: Not checked, links only) instead of `expect`."""
+    return [
+        {**q, "expect": q.get("expectWithoutTraces", q.get("expect"))} if q.get("needs") == "traces" else q
+        for q in questions
+    ]
 
 
 def selected(questions: list[dict[str, Any]], only: str | None) -> list[dict[str, Any]]:
@@ -235,6 +246,10 @@ def check_expectations(
             return bad
     if "clarifications" in expect and types.count("clarify") != expect["clarifications"]:
         bad.append(f"{types.count('clarify')} clarifying questions, expected {expect['clarifications']}")
+    if "minClarifications" in expect and types.count("clarify") < expect["minClarifications"]:
+        bad.append(
+            f"{types.count('clarify')} clarifying questions, expected at least {expect['minClarifications']}"
+        )
     if answer is None:
         if "clarify" not in types:
             fallback = next((e["data"] for e in events if e["type"] == "fallback"), None)
@@ -390,6 +405,8 @@ def format_block(result: Result) -> str:
     if result.answer:
         a = result.answer
         lines.append(f"  verdict: {a.get('verdict')} | headline: {a['headline']}")
+        if a.get("flow"):
+            lines.append(f"  flow: {a['flow']}")
         if a.get("assumptions"):
             lines.append(f"  assumptions: {a['assumptions']}")
         for row in a.get("systems") or []:
@@ -439,6 +456,7 @@ def format_table(results: list[Result]) -> str:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # the answers hold arrows and quotes; a Windows console is cp1252
     product = os.environ.get("FLOWARK_PRODUCT_ID")
     environment = os.environ.get("FLOWARK_ENVIRONMENT_ID")
     if not product or not environment:
@@ -451,7 +469,10 @@ def main() -> int:
     base = os.environ.get("FLOWARK_API_URL", DEFAULT_API).rstrip("/")
     hours = int(os.environ.get("FLOWARK_WINDOW_HOURS", "24"))
     ids = order_ids()
-    questions = selected(load_questions(), os.environ.get("FLOWARK_QUESTION_IDS"))
+    loaded = load_questions()
+    if os.environ.get("FLOWARK_TRACES", "1") == "0":
+        loaded = without_traces(loaded)
+    questions = selected(loaded, os.environ.get("FLOWARK_QUESTION_IDS"))
     results: list[Result] = []
     with httpx.Client(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
         for question in questions:

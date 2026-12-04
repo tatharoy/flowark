@@ -98,6 +98,13 @@ class Answer(BaseModel):
         ),
     ] = None
     headline: Annotated[str, Field(max_length=300, min_length=1)]
+    flow: Annotated[
+        str | None,
+        Field(
+            description="One line on how the request moved through the systems and where a span failed, from the trace (for example: Trace: Order Gateway → Product API → Fulfillment Worker. No span failed.). Absent when no trace was read.",
+            max_length=400,
+        ),
+    ] = None
     cause: Annotated[str | None, Field(max_length=1000)] = None
     impact: Annotated[str | None, Field(max_length=1000)] = None
     causeConfidence: common_schema.Confidence | None = None

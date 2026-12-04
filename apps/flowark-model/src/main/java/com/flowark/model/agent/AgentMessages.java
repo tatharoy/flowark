@@ -225,7 +225,11 @@ public final class AgentMessages {
             @Schema(description = "What the question was resolved to (identifier, workflow, system, environment, window), "
                     + "so the UI can show the same links as the fields form for the same scope.") AnswerScope scope,
             @Schema(description = "The overall result, computed in code from the rows: failed, success or unclear.")
-            Verdict verdict) {
+            Verdict verdict,
+            @Schema(description = "One line on how the request moved through the systems and where a span failed, from "
+                    + "the trace. Absent when no trace was read.",
+                    example = "Trace: Order Gateway → Product API → Fulfillment Worker. No span failed.")
+            @Size(max = 400) String flow) {
     }
 
     @Schema(description = "What a question was resolved to: the same parameters the fields form of Investigate takes.")
