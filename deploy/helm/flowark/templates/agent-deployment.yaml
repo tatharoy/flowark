@@ -1,0 +1,181 @@
+{{- if .Values.agent.enabled }}
+{{- $a := .Values.agent }}
+{{- $s := $a.secrets }}
+{{- $fileVolume := include "flowark.agent.fileVolume" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flowark.agent.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "agent") | nindent 4 }}
+spec:
+  # One replica: a run and its clarifying questions live in this process's memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with $a.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with (merge (dict) $a.podAnnotations .Values.podAnnotations) }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "flowark.agent.serviceAccountName" . }}
+      automountServiceAccountToken: {{ $a.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $a.podSecurityContext | nindent 8 }}
+      containers:
+        - name: agent
+          image: {{ include "flowark.image" (dict "ctx" $ "image" $a.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8090
+              protocol: TCP
+          env:
+            # The model key is read from this variable (the agent resolves only env: references for it).
+            - name: FLOWARK_AGENT__LLM__KEY_REF
+              value: {{ printf "env:%s" $s.keys.anthropicApiKey | quote }}
+            {{- if $s.existingSecret }}
+            - name: {{ $s.keys.anthropicApiKey }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s.existingSecret }}
+                  key: {{ $s.keys.anthropicApiKey }}
+                  optional: true
+            {{- end }}
+            {{- if eq $s.mode "env" }}
+            {{- if $s.existingSecret }}
+            {{- range $logical, $key := $s.keys }}
+            {{- if ne $logical "anthropicApiKey" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s.existingSecret }}
+                  key: {{ $key }}
+                  optional: true
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            # Datadog's app key is read by the agent itself, not through a connector.
+            - name: FLOWARK_AGENT__DATADOG__APP_KEY_REF
+              value: {{ include "flowark.agent.secretRef" (dict "ctx" $ "key" "datadogAppKey") | quote }}
+            - name: FLOWARK_AGENT__LLM__ROUTE
+              value: {{ $a.llm.route | quote }}
+            - name: FLOWARK_AGENT__LLM__PROVIDER
+              value: {{ $a.llm.provider | quote }}
+            {{- with $a.llm.gateway.url }}
+            - name: FLOWARK_AGENT__LLM__GATEWAY__URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $a.llm.gateway.apiStyle }}
+            - name: FLOWARK_AGENT__LLM__GATEWAY__API_STYLE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $a.llm.gateway.headers }}
+            - name: FLOWARK_AGENT__LLM__GATEWAY__HEADERS
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- range $role, $model := $a.llm.models }}
+            {{- if $model }}
+            - name: FLOWARK_AGENT__MODELS__{{ upper $role }}
+              value: {{ $model | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with $a.dynatrace.environmentUrl }}
+            # The entrypoint writes dtctl's read-only context from DT_ENVIRONMENT_URL.
+            - name: DT_ENVIRONMENT_URL
+              value: {{ . | quote }}
+            - name: FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: FLOWARK_AGENT__DATADOG__SITE
+              value: {{ $a.datadog.site | quote }}
+            {{- with $a.splunk.url }}
+            - name: FLOWARK_AGENT__SPLUNK__URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: FLOWARK_AGENT__SPLUNK__INSECURE
+              value: {{ $a.splunk.insecure | quote }}
+            - name: FLOWARK_AGENT__LOGGING__LEVEL
+              value: {{ $a.logLevel | quote }}
+            {{- with $a.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $a.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if $fileVolume }}
+            - name: credentials
+              mountPath: {{ $s.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- with $a.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if eq $fileVolume "csi" }}
+        - name: credentials
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "flowark.agent.fullname" . }}
+        {{- else if eq $fileVolume "secret" }}
+        - name: credentials
+          secret:
+            secretName: {{ $s.existingSecret }}
+            # Readable by the pod's fsGroup (the agent user), nobody else.
+            defaultMode: 0440
+        {{- end }}
+        {{- with $a.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $a.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $a.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $a.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
