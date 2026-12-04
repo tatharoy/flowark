@@ -1,4 +1,4 @@
-<!-- TODO verify: helm lint/template not run yet -->
+<!-- Verified 2026-12-04 with Helm 4.3.2: helm lint and helm template pass for values.yaml, values-minikube.yaml, values-aks.yaml and values-eks.yaml. TODO verify: not yet installed on a running cluster. -->
 <p>Flowark ships a Helm chart in <code>deploy/helm/flowark</code> (chart 1.0.0, Flowark 1.0.0, Kubernetes 1.25 or later). It deploys the web app, the API and, if you want AI Assist, the agent service. Three example values files cover minikube, Azure Kubernetes Service (AKS) and Amazon EKS. Every value is listed in the chart's <code>README.md</code>.</p>
 
 <figure data-diagram="kubernetes">What the chart deploys: the ingress reaches only the web app, the web app proxies the API, and only the agent service calls out.</figure>
