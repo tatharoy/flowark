@@ -470,6 +470,21 @@ default `env:FLOWARK_DD_APP_KEY`), plus the site (`agent.datadog.site`). The **A
 trial key without `slos_read` gets 403 on `slos list` and works for the rows above). Flex log storage is not needed: the adapter
 always passes `--storage=indexes`, which avoids the "Flex unavailable, retried" warning.
 
+**Splunk (`splunkctl`, experimental)**: one Splunk authentication token (Settings, Tokens; the JWT) in `SPLUNKCTL_TOKEN`, the management
+address in `agent.splunk.url` (`https://<host>:8089`, not the Splunk Web address), and `agent.splunk.insecure: true` only for a self-signed
+certificate (`splunkctl` has no CA option). Token authentication must be enabled in Splunk, and the token should belong to a user whose
+role can only search the indexes in question. **Experimental, not GA:** `splunkctl` is labelled experimental by Splunk and is not covered by
+support contracts, so Flowark labels Splunk reads experimental too (Settings, Connectors, and an assumption in every answer that read Splunk)
+until `splunkctl` is GA. Splunk also offers an MCP server (Splunkbase app 7931, described as beta); Flowark has no MCP transport yet, and
+that server needs its own MCP tokens (regular Splunk tokens do not work), so it is the later route, not the first.
+
+| Flowark read | splunkctl command | What the token's role needs |
+|---|---|---|
+| `search_logs`, `run_panel_query` | `search export` | the `search` capability and access to the index (a search is a POST, so `--read-only` cannot be used: the agent only lets reading search commands through) |
+| `list_problems` | `fired-alert list` | read access to alerts |
+| `get_dashboard` | `dashboard show` | read access to the dashboard's app |
+| not read through Splunk | `get_trace`, `service_health` | traces live in Splunk Observability or Tempo |
+
 ## Answered since
 
 1. **CLI sign-in on a server:** non-interactive, read-only credentials from the secret store, no browser login. Per vendor:

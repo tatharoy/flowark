@@ -37,6 +37,7 @@ from typing import Any  # noqa: E402
 
 from evals.runner import base_tools  # noqa: E402
 from flowark_agent.adapters import ReplayAdapter  # noqa: E402
+from flowark_agent.graph import WHAT_TO_CHECK, WHICH_ID, WHICH_SYSTEM, WHICH_WORKFLOW  # noqa: E402
 from flowark_agent.harness import connectors, run_offline, run_request  # noqa: E402
 from flowark_agent.llm import FakeModel  # noqa: E402
 
@@ -108,7 +109,7 @@ async def test_two_questions_then_the_run_goes_on_with_the_answers() -> None:
 
 async def test_three_questions_are_asked_one_after_the_other() -> None:
     out, _ = await go(
-        "Check the thing that broke",
+        "Show the open problems for the thing that broke",
         [
             ask("Which area?", QUESTION_OPTIONS),
             ask("Since when?", [{"id": "h", "label": "Last hour"}, {"id": "d", "label": "Today"}]),
@@ -126,7 +127,7 @@ async def test_three_questions_are_asked_one_after_the_other() -> None:
 
 async def test_a_question_that_repeats_an_earlier_one_is_not_asked_again() -> None:
     out, _ = await go(
-        "Check it",
+        "Show the open problems",
         [
             ask("Which area should I check?"),
             ask("Which area should I check?", workflowId=1),
@@ -139,7 +140,7 @@ async def test_a_question_that_repeats_an_earlier_one_is_not_asked_again() -> No
 
 async def test_a_question_whose_options_were_offered_before_is_not_asked_again() -> None:
     out, _ = await go(
-        "Check it",
+        "Show the open problems",
         [ask("Which area should I check?"), ask("Pick one of these please", workflowId=1), {"workflowId": 1}],
         ["a"],
     )
@@ -172,17 +173,81 @@ async def test_after_the_cap_with_nothing_understood_the_answer_says_what_to_nam
     out, _ = await go(
         "Check the thing that broke",
         [{"summary": "nothing"}],
-        ["text:no idea", "text:whatever"],
+        ["kind-workflow", "text:whatever"],
         max_questions=2,
     )
-    assert [c["question"] for c in out.of("clarify")] == [
-        "Which workflow should I look at?",
-        "Which system should I look at?",
-    ]
+    assert [c["question"] for c in out.of("clarify")] == [WHAT_TO_CHECK, WHICH_WORKFLOW]
     answer = out.answer
     assert answer["verdict"] == "unclear" and answer["systems"] == []
     assert "Name an order id, a system or a workflow." in answer["headline"]
     assert out.queries_requests == []  # nothing was read
+
+
+async def test_a_vague_question_first_asks_what_the_user_has_whatever_the_model_wrote() -> None:
+    out, _ = await go(
+        "try anything", [ask("What would you like me to look at?")], ["text:no idea"], max_questions=1
+    )
+    first = out.of("clarify")[0]
+    assert first["question"] == WHAT_TO_CHECK
+    assert [o["id"] for o in first["options"]] == ["kind-workflow", "kind-system", "kind-id"]
+    assert first["allowText"] is True and len(first["question"]) <= 300
+
+
+async def test_choosing_a_workflow_lists_the_workflows_and_the_chosen_one_is_investigated() -> None:
+    out, _ = await go(
+        "try anything",
+        [{"summary": "nothing named"}, {"summary": "still nothing"}],
+        ["kind-workflow", "workflow-2"],
+    )
+    second = out.of("clarify")[1]
+    assert second["question"] == WHICH_WORKFLOW
+    assert [o["id"] for o in second["options"]] == ["workflow-1", "workflow-2"]
+    assert out.answer["scope"]["workflowId"] == 2
+
+
+async def test_choosing_a_system_lists_the_systems() -> None:
+    out, _ = await go(
+        "try anything",
+        [{"summary": "nothing named"}, {"summary": "still nothing"}],
+        ["kind-system", "system-1"],
+    )
+    second = out.of("clarify")[1]
+    assert second["question"] == WHICH_SYSTEM
+    assert all(o["id"].startswith("system-") for o in second["options"])
+    assert out.answer["scope"]["systemId"] == 1
+
+
+async def test_choosing_an_id_asks_for_the_id_and_a_typed_id_is_looked_up() -> None:
+    out, _ = await go(
+        "try anything",
+        [{"summary": "nothing named"}, {"summary": "still nothing"}],
+        ["kind-id", "text:ORD-AB12CD"],
+    )
+    second = out.of("clarify")[1]
+    assert second["question"] == WHICH_ID
+    assert [o["id"] for o in second["options"]] == [
+        "kind-workflow",
+        "kind-system",
+    ]  # a way back if there is no id
+    assert out.queries_requests[0]["identifier"] == "ORD-AB12CD"
+
+
+async def test_a_question_that_names_something_is_still_asked_by_the_model_when_only_details_are_missing() -> (
+    None
+):
+    out, _ = await go(
+        "Errors in Create Payment",
+        [
+            ask(
+                "Since when?",
+                [{"id": "h", "label": "Last hour"}, {"id": "d", "label": "Today"}],
+                workflowId=1,
+            ),
+            {"workflowId": 1},
+        ],
+        ["h"],
+    )
+    assert [c["question"] for c in out.of("clarify")] == ["Since when?"]
 
 
 async def test_a_typed_answer_fills_the_identifier_and_the_window() -> None:

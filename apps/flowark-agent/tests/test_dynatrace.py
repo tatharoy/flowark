@@ -311,7 +311,7 @@ def test_the_registry_picks_the_adapter_by_the_tools_vendor_not_its_name() -> No
         assert registry.get("Prod Observability", vendor) is not None
     assert registry.get("Dynatrace") is not None  # no vendor: the exact tool name
     assert registry.get("Dynatrace Logs") is None  # a name alone is never guessed
-    assert registry.get("Prod Observability", "splunk") is None
+    assert registry.get("Prod Observability", "grafana-loki") is None  # a vendor with no adapter yet
 
 
 def test_the_classic_live_address_is_converted_to_the_platform_address() -> None:

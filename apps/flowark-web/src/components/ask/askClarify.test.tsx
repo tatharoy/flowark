@@ -74,40 +74,40 @@ describe('several clarifying questions (panel)', () => {
     let group = await screen.findByRole('group', { name: 'Question from Flowark' });
     expect(group).toHaveTextContent('Question 1 of up to 4');
     expect(screen.getByText('Waiting for your answer')).toBeInTheDocument();
-    expect(within(group).getAllByRole('button')[0]).toHaveClass('primary');
+    expect(within(group).getAllByRole('button')).toHaveLength(2);  // the choices are buttons inside Flowark's question
     await userEvent.click(within(group).getByRole('button', { name: 'Place Order' }));
 
     group = await screen.findByText('Which time window?').then(() => screen.getByRole('group', { name: 'Question from Flowark' }));
     expect(group).toHaveTextContent('Question 2 of up to 4');
-    expect(screen.getByTestId('ask-history')).toHaveTextContent('You answered: Place Order');
+    expect(screen.getByTestId('ask-chat')).toHaveTextContent('Place Order');
     await userEvent.click(within(group).getByRole('button', { name: 'Last 24 hours' }));
 
     await waitFor(() => expect(answers).toHaveLength(2));
     expect(answers[0]).toMatchObject({ version: 'flowark/v1', runId: RUN, optionId: 'w1' });
     expect(answers[1]).toMatchObject({ optionId: 'h24' });
     expect(answers[0]).not.toHaveProperty('text');
-    expect(screen.getByTestId('ask-history')).toHaveTextContent('Place Order');
-    expect(screen.getByTestId('ask-history')).toHaveTextContent('Last 24 hours');
+    expect(screen.getByTestId('ask-chat')).toHaveTextContent('Place Order');
+    expect(screen.getByTestId('ask-chat')).toHaveTextContent('Last 24 hours');
   });
 
   it('shouldSendSomethingElseAsOtherWithTheTypedText', async () => {
     const { answers } = setup(false);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await ask();
-    const group = await screen.findByRole('group', { name: 'Question from Flowark' });
-    await userEvent.type(within(group).getByLabelText('Something else'), 'the nightly settlement report');
-    await userEvent.click(within(group).getByRole('button', { name: 'Send' }));
+    await screen.findByRole('group', { name: 'Question from Flowark' });
+    await userEvent.type(screen.getByLabelText('Your answer'), 'the nightly settlement report');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(answers).toHaveLength(1));
     expect(answers[0]).toMatchObject({ optionId: 'other', text: 'the nightly settlement report' });
-    expect(await screen.findByTestId('ask-history')).toHaveTextContent('You answered: the nightly settlement report');
+    expect(await screen.findByTestId('ask-chat')).toHaveTextContent('the nightly settlement report');
   });
 
   it('shouldSubmitTheTextWithEnter', async () => {
     const { answers } = setup(false);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await ask();
-    const group = await screen.findByRole('group', { name: 'Question from Flowark' });
-    await userEvent.type(within(group).getByLabelText('Something else'), 'payments only{Enter}');
+    await screen.findByRole('group', { name: 'Question from Flowark' });
+    await userEvent.type(screen.getByLabelText('Your answer'), 'payments only{Enter}');
     await waitFor(() => expect(answers).toHaveLength(1));
     expect(answers[0]).toMatchObject({ optionId: 'other', text: 'payments only' });
   });
@@ -116,9 +116,9 @@ describe('several clarifying questions (panel)', () => {
     setup(false);
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await ask();
-    const group = await screen.findByRole('group', { name: 'Question from Flowark' });
-    const send = within(group).getByRole('button', { name: 'Send' });
-    const box = within(group).getByLabelText('Something else') as HTMLInputElement;
+    await screen.findByRole('group', { name: 'Question from Flowark' });
+    const send = screen.getByRole('button', { name: 'Send' });
+    const box = screen.getByLabelText('Your answer') as HTMLInputElement;
     expect(send).toBeDisabled();
     await userEvent.type(box, '   ');
     expect(send).toBeDisabled();
@@ -126,7 +126,6 @@ describe('several clarifying questions (panel)', () => {
     await userEvent.clear(box);
     await userEvent.type(box, 'abc');
     expect(send).toBeEnabled();
-    expect(group).toHaveTextContent('3/300');
   });
 
   it('shouldNotOfferTheTextBoxWhenTheQuestionDoesNotAllowIt', async () => {
@@ -138,7 +137,7 @@ describe('several clarifying questions (panel)', () => {
     renderPage(<AskPanel onUseFields={() => undefined} />);
     await ask();
     const group = await screen.findByRole('group', { name: 'Question from Flowark' });
-    expect(within(group).queryByLabelText('Something else')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Your answer')).toBeDisabled();  // only the buttons answer this question
     expect(group).not.toHaveTextContent('Question 1 of');
   });
 

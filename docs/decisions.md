@@ -399,6 +399,25 @@ PostgreSQL, MySQL (and variants) or Oracle.
 | What is never logged | Bodies, query strings, investigation identifiers, attribute values, URLs, secrets. Request text goes through `LogText.safe` (one line, 200 characters). |
 | Switching on DEBUG | `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`. The request id is in every line (`RequestLoggingFilter`). |
 
+## AI agents in Flowark 1.0.0: which tools (decided 2026-12-04)
+
+For **Flowark 1.0.0, the first version, AI Assist (the agents that read your tools) supports only three tools**:
+
+| Tool | Read through | Status in 1.0.0 |
+|---|---|---|
+| Dynatrace | `dtctl` | supported |
+| Datadog | `pup` | supported |
+| Splunk | `splunkctl` | **supported as experimental**: `splunkctl` is not GA (Splunk labels it experimental, no support contract), so Flowark labels Splunk reads experimental and "not GA" (Settings -> Connectors badge and note, and an assumption in every answer that read Splunk) until `splunkctl` is GA |
+
+**Everything else is links only in 1.0.0**: Grafana (Loki, Tempo, Prometheus), Elastic and Kibana, Jaeger, CloudWatch and every other tool and
+profile that was tested with ShopFlark. Their direct links keep working and a product that uses them can still use Investigate by fields
+(Manual search); the agents do not read them, so asking in plain words about such a product answers from links only ("not supported, use the
+links", the rows are Not checked). Adding another tool later is a new adapter (CLI or MCP) with its own live test, not a setting.
+
+A team that has Splunk as its logging tool and turns AI Assist on gets the Splunk reads with the experimental label. Splunk's own MCP
+server (Splunkbase app 7931, described as beta) is the later, supported route once Flowark has an MCP transport; until `splunkctl` or that
+server is GA the Splunk label stays.
+
 ## Post-MVP UI (designed in mocks, not built)
 
 The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Settings sections, sign-in and roles, audit log) are in

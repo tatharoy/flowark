@@ -327,7 +327,7 @@ async def test_a_performance_question_without_a_spans_tool_is_not_checked_not_un
 # --- vague ------------------------------------------------------------------------------------------------------
 
 
-async def test_a_vague_question_asks_which_workflow_in_code_when_the_model_did_not_ask() -> None:
+async def test_a_vague_question_asks_what_to_check_in_code_when_the_model_did_not_ask() -> None:
     tools = copy.deepcopy(base_tools())
     tools["list_scope"]["workflows"].append(
         {"id": 2, "name": "Refund", "description": "Refunds", "systemIds": [1]}
@@ -346,7 +346,7 @@ async def test_a_vague_question_asks_which_workflow_in_code_when_the_model_did_n
     )
     clarify = out.of("clarify")
     assert len(clarify) == 1
-    assert [o["id"] for o in clarify[0]["options"]] == ["workflow-1", "workflow-2"]
+    assert [o["id"] for o in clarify[0]["options"]] == ["kind-workflow", "kind-system", "kind-id"]
 
 
 # --- a database named in a question -------------------------------------------------------------------------

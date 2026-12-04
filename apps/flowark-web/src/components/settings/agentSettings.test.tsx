@@ -122,7 +122,65 @@ describe('Settings → Connectors', () => {
     expect(s).toHaveTextContent('CLI');
     expect(s).toHaveTextContent('vault:secret/flowark/splunk-ro');
     expect(s).toHaveTextContent('search_logs');
+    expect(s).toHaveTextContent('Experimental');  // splunkctl is not GA
+    expect(d).not.toHaveTextContent('Experimental');
     expect(screen.getByText(/only makes read and query calls with a read-only credential/)).toBeInTheDocument();
+  });
+
+  const datadog: ConnectorDto = { toolId: 9, toolName: 'Datadog Logs', vendor: 'datadog', capabilities: [], configured: false };
+  const grafana: ConnectorDto = { toolId: 10, toolName: 'Grafana', vendor: 'grafana', capabilities: [], configured: false };
+
+  async function drawerOf(connector: ConnectorDto) {
+    mockApi([['GET', re(CONN), [connector]]]);
+    renderPage(<ConnectorsSection />, '/', undefined, ASSISTED);
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    return screen.findByLabelText(`${connector.toolName}: connection`);
+  }
+
+  it('shouldShowEachDynatraceReadWithTheScopeItNeedsAndHowToCreateTheToken', async () => {
+    const drawer = await drawerOf(dynatrace);
+    expect(within(drawer).getAllByRole('checkbox').filter((b) => (b as HTMLInputElement).type === 'checkbox')).toHaveLength(6);
+    expect(within(drawer).getByTestId('needs-search_logs')).toHaveTextContent('Needs: storage:logs:read');
+    expect(within(drawer).getByTestId('needs-get_dashboard')).toHaveTextContent('document:documents:read');
+    const guide = within(drawer).getByTestId('credential-guide');
+    expect(guide).toHaveTextContent('How to create the Dynatrace credential');
+    expect(guide).toHaveTextContent('Platform tokens');
+    expect(guide).toHaveTextContent('FLOWARK_DT_URL');
+    expect(guide).toHaveTextContent(':write or :delete');  // never a write scope
+  });
+
+  it('shouldOfferOnlyWhatDatadogCanReadAndSayWhichKeysAreNeeded', async () => {
+    const drawer = await drawerOf(datadog);
+    expect(within(drawer).queryByText('service_health')).not.toBeInTheDocument();  // not read through Datadog
+    expect(within(drawer).getByTestId('needs-get_trace')).toHaveTextContent('apm_read');
+    expect(within(drawer).getByTestId('needs-list_problems')).toHaveTextContent('monitors_read');
+    expect(within(drawer).getByText(/Service health is not read through Datadog yet/)).toBeInTheDocument();
+    const guide = within(drawer).getByTestId('credential-guide');
+    expect(guide).toHaveTextContent('Service Accounts');
+    expect(guide).toHaveTextContent('FLOWARK_DD_APP_KEY');
+    expect(within(drawer).getByLabelText('Secret reference')).toHaveAttribute('placeholder', 'env:FLOWARK_DD_API_KEY');
+  });
+
+  it('shouldOfferOnlySplunkSearchesAlertsAndDashboardsAndExplainThePort', async () => {
+    const drawer = await drawerOf({ ...splunk, configured: false, capabilities: [] });
+    expect(within(drawer).queryByText('get_trace')).not.toBeInTheDocument();
+    expect(within(drawer).getByTestId('needs-search_logs')).toHaveTextContent('search capability');
+    expect(within(drawer).getByTestId('credential-guide')).toHaveTextContent('port 8089');
+    expect(within(drawer).getByText(/Traces and service health are not read through Splunk/)).toBeInTheDocument();
+  });
+
+  it('shouldKeepEveryReadAndNoGuideForAToolWithoutAnAgentAdapter', async () => {
+    const drawer = await drawerOf(grafana);
+    expect(within(drawer).getAllByRole('checkbox')).toHaveLength(6);
+    expect(within(drawer).queryByTestId('credential-guide')).not.toBeInTheDocument();
+  });
+
+  it('shouldSayInTheSplunkDrawerThatItIsExperimentalUntilSplunkctlIsGa', async () => {
+    mockApi([['GET', re(CONN), [dynatrace, splunk]]]);
+    renderPage(<ConnectorsSection />, '/', undefined, ASSISTED);
+    const s = await screen.findByTestId('connector-Splunk');
+    await userEvent.click(within(s).getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByTestId('experimental-note')).toHaveTextContent(/splunkctl.*not released as generally available/);
   });
 
   it('shouldStartDynatraceWithAllSixReadsAndSaveOnlyAReference', async () => {
@@ -205,6 +263,15 @@ describe('Settings → Connectors', () => {
     expect(await within(drawer).findByTestId('test-result')).toHaveTextContent('Read failed');
   });
 
+  it('shouldPointAFailedTestWithAMissingPermissionToTheNeedsListAndTheSteps', async () => {
+    mockApi([['GET', re(CONN), [splunk]], ['POST', re(`${CONN}/8/test`), { ok: false, message: 'Splunk: not allowed (no permission)', durationMs: 90 }]]);
+    renderPage(<ConnectorsSection />, '/', undefined, ASSISTED);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const drawer = await screen.findByLabelText('Splunk: connection');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Test read' }));
+    expect(await within(drawer).findByTestId('scope-hint')).toHaveTextContent('Compare it with the Needs lines');
+  });
+
   it('shouldRemoveAConnectionAfterConfirming', async () => {
     const api = mockApi([['GET', re(CONN), [splunk]], ['DELETE', re(`${CONN}/8`), undefined]]);
     renderPage(<ConnectorsSection />, '/', undefined, ASSISTED);
@@ -217,7 +284,10 @@ describe('Settings → Connectors', () => {
 
   it('shouldDefaultCapabilitiesByVendor', () => {
     expect(defaultCapabilities('dynatrace')).toHaveLength(6);
-    expect(defaultCapabilities('Splunk')).toEqual(['search_logs', 'get_dashboard']);
+    expect(defaultCapabilities('Splunk')).toEqual(['search_logs', 'list_problems', 'get_dashboard', 'run_panel_query']);
+    expect(defaultCapabilities('datadog')).not.toContain('service_health');
+    expect(defaultCapabilities('datadog')).toContain('get_trace');
+    expect(defaultCapabilities('grafana')).toEqual(['search_logs']);
     expect(defaultCapabilities(undefined)).toEqual(['search_logs']);
   });
 });

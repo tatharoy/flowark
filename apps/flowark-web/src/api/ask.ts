@@ -51,10 +51,12 @@ export async function streamAsk(productId: number, body: AskRequest, onEvent: (e
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let lastByteAt = Date.now();
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      lastByteAt = Date.now();
       buffer += decoder.decode(value, { stream: true });
       const parsed = parseSse(buffer);
       buffer = parsed.rest;
@@ -63,8 +65,16 @@ export async function streamAsk(productId: number, body: AskRequest, onEvent: (e
     parseSse(`${buffer}\n\n`).events.forEach(onEvent);
   } catch (cause) {
     if (signal?.aborted) return;
-    throw new ApiError(0, `The answer stopped (${cause instanceof Error ? cause.message : 'connection lost'}).`);
+    throw new ApiError(0, streamFailureMessage(Date.now() - lastByteAt));
   }
+}
+
+/** The web server closes an Ask stream that has been silent for two minutes (while a question waits for the user, or a tool is slow). */
+export const SILENCE_LIMIT_MS = 120_000;
+
+/** What to tell the user when the stream broke: after about a minute of silence it is the 60 second limit, else a lost connection. */
+export function streamFailureMessage(silentMs: number): string {
+  return silentMs >= SILENCE_LIMIT_MS - 10_000 ? 'Connection closed. Please start a new question.' : 'The connection was lost. Please start a new question.';
 }
 
 export const CLARIFY_TEXT_MAX = 300;

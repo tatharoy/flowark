@@ -90,6 +90,14 @@ services:
       FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_1: get_dashboard
       FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_2: run_panel_query
       FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_3: get_trace
+      # Splunk: the secret reference is the Splunk token; the address and the TLS setting are agent-service config (see below).
+      FLOWARK_AGENT_CONNECTORS_4_TOOL: Splunk
+      FLOWARK_AGENT_CONNECTORS_4_TRANSPORT: cli
+      FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_0: search_logs
+      FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_1: list_problems
+      FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_2: get_dashboard
+      FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_3: run_panel_query
+      FLOWARK_AGENT_CONNECTORS_4_SECRET_REF: env:FLOWARK_SPLUNK_TOKEN
       FLOWARK_AGENT_CONNECTORS_3_SECRET_REF: env:FLOWARK_DD_API_KEY
     volumes:
       - ./dialects:/dialects:ro
@@ -119,6 +127,8 @@ services:
         DTCTL_VERSION: ${FLOWARK_DTCTL_VERSION:-0.40.0}
         PUP_VERSION: ${FLOWARK_PUP_VERSION:-2.7.5}
         PUP_SHA256: ${FLOWARK_PUP_SHA256:-c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b}
+        SPLUNKCTL_VERSION: ${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}
+        SPLUNKCTL_SHA256: ${FLOWARK_SPLUNKCTL_SHA256:-8344a81c33a87c7809655fd02cb93eaed88c7528f6cbf6d03a26f6e9433a592b}
     image: flowark-agent:${FLOWARK_VERSION:-local}
     environment:
       FLOWARK_AGENT__LLM__KEY_REF: env:ANTHROPIC_API_KEY
@@ -130,6 +140,11 @@ services:
       FLOWARK_DD_API_KEY: ${FLOWARK_DD_API_KEY:-}
       FLOWARK_DD_APP_KEY: ${FLOWARK_DD_APP_KEY:-}
       FLOWARK_AGENT__DATADOG__SITE: ${FLOWARK_DD_SITE:-datadoghq.com}
+      # Splunk (splunkctl): the management address https://<host>:8089 and a token of a search-only user. A self-signed
+      # certificate (the ShopFlark Splunk container) needs FLOWARK_SPLUNK_INSECURE=true; the default verifies.
+      FLOWARK_SPLUNK_TOKEN: ${FLOWARK_SPLUNK_TOKEN:-}
+      FLOWARK_AGENT__SPLUNK__URL: ${FLOWARK_SPLUNK_URL:-}
+      FLOWARK_AGENT__SPLUNK__INSECURE: ${FLOWARK_SPLUNK_INSECURE:-false}
       # off, metadata or full: every AI step is a JSON log line on stdout (docker compose logs agent)
       FLOWARK_AGENT__LOGGING__LEVEL: ${FLOWARK_AGENT_LOG_LEVEL:-full}
     restart: unless-stopped

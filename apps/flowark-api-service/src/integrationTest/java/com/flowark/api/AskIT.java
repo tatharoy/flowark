@@ -166,6 +166,7 @@ class AskIT extends AbstractApiIT {
         MvcResult started = send(post("/api/v1/products/" + productId + "/ask"), question("ord-1", workflowId))
                 .andReturn();
         assertThat(started.getResponse().getHeader("X-Flowark-Request")).startsWith("run-");
+        assertThat(started.getResponse().getHeader("X-Accel-Buffering")).as("a proxy must not buffer the stream").isEqualTo("no");
         assertThat(agent.lastRun.runId()).isEqualTo(started.getResponse().getHeader("X-Flowark-Request"));
     }
 

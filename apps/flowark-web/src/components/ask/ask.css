@@ -58,3 +58,12 @@
 .legend dt { margin: 0; } .legend dd { margin: 0; color: var(--fg-secondary); }
 .ask-else { display: flex; gap: 8px; align-items: center; margin-top: 10px; } .ask-else input { flex: 1; font-size: 13px; padding: 6px 10px; }
 .ask-history { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+
+/* The conversation inside the AI Assist box: the user's words in the accent colour, Flowark's questions in its tint. */
+.chat { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
+.chat-turn { display: contents; }
+.bubble { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.bubble.you { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.bubble.bot { align-self: flex-start; background: var(--accent-light); color: var(--fg); border-bottom-left-radius: 4px; }
+.bubble.bot .chips { margin: 8px 0 6px; }
+

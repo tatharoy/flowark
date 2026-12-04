@@ -149,7 +149,7 @@ async def test_several_clarifications_in_one_run_each_with_a_button_or_typed_tex
     sent: list[dict[str, Any]] = []
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as client:
         post = asyncio.create_task(client.post("/v1/runs", json=body(case, "api-5")))
-        for payload in ({"optionId": "a"}, {"optionId": "other", "text": "the payment one"}):
+        for payload in ({"optionId": "kind-workflow"}, {"optionId": "other", "text": "the payment one"}):
             for _ in range(200):  # wait until the run waits for the next answer
                 session = manager.sessions.get("api-5")
                 if session and session.answer is not None and not session.answer.done():

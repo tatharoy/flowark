@@ -257,9 +257,12 @@ async def focus_node(state: State, config: RunnableConfig) -> State:
         hint=focus.intent if focus.intent in INTENTS else None,
     )
     focus.slow = is_slowness(words)
-    focus.clarify = _admit(focus.clarify, focus, qa)
-    if focus.intent == "vague" and not focus.clarify:
+    if (
+        focus.intent == "vague"
+    ):  # nothing named: the same three ways to say what to check, whatever the model asked
         focus.clarify = _vague_clarification(scope, qa)
+    else:
+        focus.clarify = _admit(focus.clarify, focus, qa)
     if focus.clarify and len(qa) >= limit:  # the last allowed question was asked
         focus.clarify = None
         if focus.intent != "vague":
@@ -334,18 +337,46 @@ def _admit(clarify: ClarifyOut | None, focus: FocusOut, qa: list[dict[str, Any]]
     return clarify
 
 
+KIND_WORKFLOW, KIND_SYSTEM, KIND_ID = "kind-workflow", "kind-system", "kind-id"
+WHAT_TO_CHECK = "What should I check? Pick one, or type a workflow, a system or an id (an order, refund or correlation id)."
+WHICH_WORKFLOW = "Which workflow should I look at?"
+WHICH_SYSTEM = "Which system should I look at?"
+WHICH_ID = "What is the id? Type it below: an order id (ORD-...), a refund id (RFD-...) or a correlation id."
+
+
 def _vague_clarification(scope: dict[str, Any], qa: list[dict[str, Any]]) -> ClarifyOut | None:
-    """Nothing to investigate was named and the model did not ask: ask in code which workflow, then which system. None when
-    there is nothing to offer or both were asked."""
-    asked = " ".join(str(q["question"]).lower() for q in qa)
+    """Nothing to investigate was named (no workflow, system or id): ask in code, always the same way, whatever the model wrote.
+    First "what do you have": a workflow, a system or an id (the user may also type any of them); then the list of workflows or of
+    systems, or the id to type. None when the question is answered enough or was asked: the run then gives up politely."""
     workflows = scope.get("workflows") or []
-    if len(workflows) >= 2 and "workflow" not in asked:
-        options = [Option(id=f"workflow-{w['id']}", label=str(w["name"])[:100]) for w in workflows[:6]]
-        return ClarifyOut(question="Which workflow should I look at?", options=options)
     systems = [s for s in scope.get("systems") or [] if s.get("boundary") != "external"]
-    if len(systems) >= 2 and "system" not in asked:
+    asked = {str(q["question"]) for q in qa}
+    last = str(qa[-1].get("optionId") or "") if qa else ""
+    if not qa:
+        options = [
+            *([Option(id=KIND_WORKFLOW, label="A workflow")] if workflows else []),
+            *([Option(id=KIND_SYSTEM, label="A system")] if systems else []),
+            Option(id=KIND_ID, label="An id (order, refund, correlation id)"),
+        ]
+        return ClarifyOut(question=WHAT_TO_CHECK, options=options) if len(options) >= 2 else None
+    if last == KIND_WORKFLOW and workflows and WHICH_WORKFLOW not in asked:
+        options = [Option(id=f"workflow-{w['id']}", label=str(w["name"])[:100]) for w in workflows[:6]]
+        if len(options) < 2:
+            options.append(Option(id=KIND_SYSTEM, label="A system instead"))
+        return ClarifyOut(question=WHICH_WORKFLOW, options=options)
+    if last == KIND_SYSTEM and systems and WHICH_SYSTEM not in asked:
         options = [Option(id=f"system-{s['id']}", label=str(s["name"])[:100]) for s in systems[:6]]
-        return ClarifyOut(question="Which system should I look at?", options=options)
+        if len(options) < 2:
+            options.append(Option(id=KIND_WORKFLOW, label="A workflow instead"))
+        return ClarifyOut(question=WHICH_SYSTEM, options=options)
+    if last == KIND_ID and WHICH_ID not in asked:
+        return ClarifyOut(
+            question=WHICH_ID,
+            options=[
+                Option(id=KIND_WORKFLOW, label="Pick a workflow instead"),
+                Option(id=KIND_SYSTEM, label="Pick a system instead"),
+            ],
+        )
     return None
 
 
@@ -1388,7 +1419,7 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
         notes.append(f"Window: {ctx.window_label}")
     if focus.get("assumed"):
         notes.append(str(focus["assumed"]))
-    notes += [n for n in ctx.notes if n not in notes]
+    notes += [n for n in [*ctx.notes, *ctx.hub.experimental] if n not in notes]
     if (followed := state.get("followed")) and followed.get("ran"):
         notes.append(
             f"Followed correlation id {followed['correlationId']} found in {followed['from']}'s logs."

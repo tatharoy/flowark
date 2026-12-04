@@ -7,7 +7,7 @@
     ]
   },
   "choose": [
-    "a",
+    "kind-workflow",
     "text:whatever"
   ],
   "tools": {

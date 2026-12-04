@@ -23,7 +23,9 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
 - Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
 
-- `apps/flowark-agent` (Python 3.12, uv, FastAPI, LangGraph) is the phase-two agent service for natural-language Investigate (milestone 1: graph, contracts, fake/replay adapters, offline evals; real Dynatrace/Datadog adapters are M2). Design in `docs/design/ai-agents.md`, contracts in `docs/schema/agents`, its own `CLAUDE.md`. The API side is `/ask`, `/internal/agent-tools/*` and `/organizations/{id}/ai-model`.
+- `apps/flowark-agent` (Python 3.12, uv, FastAPI, LangGraph) is the phase-two agent service for natural-language Investigate (graph, contracts, fake/replay adapters, offline evals, and real adapters for Dynatrace (`dtctl`), Datadog (`pup`) and Splunk (`splunkctl`, experimental)). Design in `docs/design/ai-agents.md`, contracts in `docs/schema/agents`, its own `CLAUDE.md`. The API side is `/ask`, `/internal/agent-tools/*` and `/organizations/{id}/ai-model`.
+
+- **Flowark 1.0.0 supports AI agents only for Dynatrace, Datadog and Splunk (experimental, `splunkctl` is not GA).** Grafana and every other tool or profile tested with ShopFlark (Elastic, Loki, Tempo, Jaeger, Prometheus, CloudWatch...) do not support AI agents in 1.0.0: they stay links-only. Decision in `docs/decisions.md` ("AI agents in Flowark 1.0.0"). Do not add an agent adapter for another vendor without a new decision.
 
 ## Product principles that constrain code
 

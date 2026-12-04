@@ -6,6 +6,7 @@ import { readsTools } from '../../utils/investigationMode';
 import { ErrorAlert } from '../common';
 import { useConfirm } from '../ConfirmDialog';
 import { SwitchModeNote } from './AiModelSection';
+import { guideOf } from './connectorGuides';
 
 export const OPS: Array<[ConnectorOp, string]> = [
   ['search_logs', 'Search logs'],
@@ -17,18 +18,18 @@ export const OPS: Array<[ConnectorOp, string]> = [
 ];
 const ALL = OPS.map(([o]) => o);
 
-/** What a tool's vendor can be asked to read, as the starting point of a new connection. */
+/** What a tool's vendor can be asked to read, as the starting point of a new connection: every read its adapter supports. */
 export function defaultCapabilities(vendor?: string | null): ConnectorOp[] {
-  switch ((vendor ?? '').toLowerCase()) {
-    case 'dynatrace': return ALL;
-    case 'datadog': return ALL;
-    case 'splunk': return ['search_logs', 'get_dashboard'];
-    default: return ['search_logs'];
-  }
+  const guide = guideOf(vendor);
+  return guide ? ALL.filter((o) => o in guide.reads) : ['search_logs'];
 }
 
 const CLI_OF: Record<string, string> = { dynatrace: 'dtctl', datadog: 'pup', splunk: 'splunkctl', grafana: 'gcx', elastic: 'elastic', cloudwatch: 'aws' };
-const EXAMPLE_REF = 'env:FLOWARK_DT_READ_TOKEN';
+/** Vendors whose CLI is not generally available: Flowark's reads of them are experimental until it is. */
+export const EXPERIMENTAL: Record<string, string> = {
+  splunk: 'Splunk is read through splunkctl, which Splunk has not released as generally available (GA). The Splunk reads of Flowark are experimental, and answers that use them say so, until it is.',
+};
+const EXAMPLE_REF = 'env:FLOWARK_TOKEN';
 
 interface Draft {
   transport: ConnectorTransport;
@@ -61,6 +62,9 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const toggle = (op: ConnectorOp) => set({ capabilities: draft.capabilities.includes(op) ? draft.capabilities.filter((x) => x !== op) : [...draft.capabilities, op] });
   const cli = CLI_OF[(connector.vendor ?? '').toLowerCase()];
+  const experimental = EXPERIMENTAL[(connector.vendor ?? '').toLowerCase()];
+  const guide = guideOf(connector.vendor);
+  const offered = guide ? OPS.filter(([o]) => o in guide.reads) : OPS;  // only the reads this vendor's adapter can do
 
   const problems: string[] = [];
   if (draft.capabilities.length === 0) problems.push('Tick at least one thing Flowark may read.');
@@ -101,6 +105,7 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
             <span><b>Official CLI</b><small>The vendor&apos;s command-line tool{cli ? ` (${cli})` : ''}, bundled in the agent image at a fixed version.</small></span>
           </label>
         </div>
+        {experimental && <div className="alert" role="note" data-testid="experimental-note"><b>Experimental.</b> {experimental}</div>}
         {draft.transport === 'mcp' ? (
           <label className="field">MCP server address
             <input aria-label="MCP server address" value={draft.mcpUrl} onChange={(e) => set({ mcpUrl: e.target.value })} placeholder="https://dynatrace-mcp.example.internal" />
@@ -111,22 +116,36 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
           </label>
         )}
         <label className="field">Secret reference
-          <input aria-label="Secret reference" value={draft.secretRef} onChange={(e) => set({ secretRef: e.target.value })} placeholder={EXAMPLE_REF} />
+          <input aria-label="Secret reference" value={draft.secretRef} onChange={(e) => set({ secretRef: e.target.value })} placeholder={guide?.refExample ?? EXAMPLE_REF} />
         </label>
         <p className="small muted" style={{ margin: 0 }}>
-          Flowark stores only a reference into your secret store, never the token. Examples: <code>env:FLOWARK_DT_READ_TOKEN</code>,{' '}
-          <code>file:/run/secrets/dt-read</code>, <code>vault:secret/flowark/dynatrace-ro</code>. Flowark refuses anything that looks like a real
+          Flowark stores only a reference into your secret store, never the token. Examples: <code>{guide?.refExample ?? 'env:FLOWARK_TOKEN'}</code>,{' '}
+          <code>file:/run/secrets/tool-read</code>, <code>vault:secret/flowark/tool-ro</code>. Flowark refuses anything that looks like a real
           token, and the credential must be read-only.
         </p>
+        {guide && (
+          <details className="guide" data-testid="credential-guide" open={!connector.configured}>
+            <summary><b>How to create the {guide.name} credential</b></summary>
+            <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 20 }}>{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+            <div className="small" style={{ marginTop: 8 }}>
+              <b>Settings of the agent service that go with it</b>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{guide.agentSettings.map((line) => <li key={line}><code>{line.split(':')[0]}</code>{line.slice(line.indexOf(':'))}</li>)}</ul>
+            </div>
+          </details>
+        )}
         <div>
           <b className="small">What Flowark may do</b>
           <div className="stack" style={{ marginTop: 6, gap: 4 }}>
-            {OPS.map(([o, label]) => (
-              <label key={o} className="inline-check">
-                <input type="checkbox" checked={draft.capabilities.includes(o)} onChange={() => toggle(o)} /> {label} <span className="mono small muted">{o}</span>
+            {offered.map(([o, label]) => (
+              <label key={o} className="inline-check" style={{ alignItems: 'flex-start' }}>
+                <input type="checkbox" checked={draft.capabilities.includes(o)} onChange={() => toggle(o)} />
+                <span>{label} <span className="mono small muted">{o}</span>
+                  {guide?.reads[o] && <span className="small muted" data-testid={`needs-${o}`} style={{ display: 'block' }}>Needs: {guide.reads[o]}</span>}
+                </span>
               </label>
             ))}
           </div>
+          {guide?.notRead && <p className="small muted" style={{ margin: '6px 0 0' }}>{guide.notRead}</p>}
           <p className="small muted" style={{ margin: '6px 0 0' }}>
             Reading a dashboard and running its panel queries is how Flowark explains things like consumer lag; without them a dashboard stays a link.
           </p>
@@ -142,10 +161,13 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
         <p className="small muted" style={{ margin: 0 }}>
           Retries, backoff and the circuit breaker are agent-service configuration with tested defaults.
         </p>
-        <div className="note"><b>Test read</b> saves nothing: it runs one read through the saved connection now and shows the result once. Save first after a change.</div>
+        <div className="note"><b>Test read</b> saves nothing: it runs one read through the saved connection now and shows the result once. It proves the address and the token work and that the log search is allowed; the other reads need the scopes listed above. Save first after a change.</div>
         {test.data && (
           <div className={`alert ${test.data.ok ? 'ok' : 'err'}`} role="status" data-testid="test-result" style={{ margin: 0 }}>
             <b>{test.data.ok ? 'Read worked' : 'Read failed'}</b>: {test.data.message} <span className="muted small">({test.data.durationMs} ms, not stored)</span>
+            {!test.data.ok && guide && /not allowed|permission|scope|forbidden|40[13]/i.test(test.data.message) && (
+              <div className="small" data-testid="scope-hint" style={{ marginTop: 4 }}>The credential is missing a permission. Compare it with the <b>Needs</b> lines above and the steps under "How to create the {guide.name} credential".</div>
+            )}
           </div>
         )}
         <ErrorAlert error={test.error} />
@@ -206,7 +228,7 @@ export function ConnectorsSection() {
               <tbody>
                 {list.map((c) => (
                   <tr key={c.toolId} data-testid={`connector-${c.toolName}`}>
-                    <td><b>{c.toolName}</b>{c.vendor && <div className="small muted">{c.vendor}</div>}</td>
+                    <td><b>{c.toolName}</b>{c.vendor && <div className="small muted">{c.vendor}{EXPERIMENTAL[c.vendor.toLowerCase()] && <> · <span className="badge warn" title={EXPERIMENTAL[c.vendor.toLowerCase()]}>Experimental</span></>}</div>}</td>
                     <td>{c.configured && c.transport ? (
                       <div><span className="badge">{c.transport === 'mcp' ? 'MCP server' : 'CLI'}</span>
                         <div className="small mono" style={{ marginTop: 4 }}>{c.transport === 'mcp' ? c.mcpUrl : c.cliVersion ?? ''}</div></div>

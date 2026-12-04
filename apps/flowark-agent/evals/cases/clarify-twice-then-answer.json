@@ -7,8 +7,8 @@
     ]
   },
   "choose": [
-    "a",
-    "text:the payment one"
+    "kind-workflow",
+    "workflow-1"
   ],
   "tools": {
     "get_queries": {

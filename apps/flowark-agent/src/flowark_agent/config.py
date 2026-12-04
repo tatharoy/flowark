@@ -92,6 +92,19 @@ class Datadog(BaseModel):
     max_rows: int = 50
 
 
+class Splunk(BaseModel):
+    """How the Splunk CLI (`splunkctl`) is run. The token is never here: it comes from the connector's secret reference."""
+
+    enabled: bool = True
+    binary: str = "splunkctl"  # pinned in the image; a path or a name on PATH
+    url: str | None = None  # the management address, https://<host>:8089, passed as SPLUNKCTL_HOST
+    insecure: bool = (
+        False  # skip TLS verification: only for a self-signed certificate (splunkctl has no CA option)
+    )
+    timeout_seconds: float = 25.0
+    max_rows: int = 50
+
+
 class Subagents(BaseModel):
     """How the log, trace and health subagents judge what the tools returned. `rules` (default): in code, no model call, no
     tokens (the dtctl reads need no AI). `model`: a small model judges each system (kept for experiments)."""
@@ -129,6 +142,7 @@ class AgentConfig(BaseModel):
     pricing: dict[str, Price] = Field(default_factory=_default_pricing)
     dynatrace: Dynatrace = Dynatrace()
     datadog: Datadog = Datadog()
+    splunk: Splunk = Splunk()
     subagents: Subagents = Subagents()
     clarify: Clarify = Clarify()
 

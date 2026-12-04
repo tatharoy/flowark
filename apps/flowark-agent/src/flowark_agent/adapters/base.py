@@ -48,6 +48,9 @@ class VendorAdapter(ABC):
     supports: frozenset[str] = frozenset()
     # The cheap reads Settings -> Connectors "Test read" may use: operation -> request fields (query, services, ...).
     probes: dict[str, dict[str, Any]] = {}  # noqa: RUF012 - read-only class data
+    # Set when the vendor's CLI is not generally available yet (for example splunkctl): one sentence the answer shows as an
+    # assumption whenever a read went through this adapter, so nobody takes the result for more than it is.
+    experimental: str | None = None
 
     @abstractmethod
     async def execute(self, request: AdapterRequest) -> AdapterResult:
@@ -104,15 +107,18 @@ def default_registry() -> AdapterRegistry:
 
 
 def build_registry(settings: Any) -> AdapterRegistry:
-    """The registry of real adapters for this installation. Splunk joins in a later milestone."""
+    """The registry of real adapters for this installation. Datadog and Splunk are registered the same way."""
     from .datadog import DatadogAdapter  # noqa: PLC0415 - avoids an import cycle
     from .dynatrace import DynatraceAdapter  # noqa: PLC0415 - avoids an import cycle
+    from .splunk import SplunkAdapter  # noqa: PLC0415 - avoids an import cycle
 
     registry = AdapterRegistry()
     if settings.agent.dynatrace.enabled:
         registry.register(DynatraceAdapter(settings.agent.dynatrace))
     if settings.agent.datadog.enabled:
         registry.register(DatadogAdapter(settings.agent.datadog))
+    if settings.agent.splunk.enabled:
+        registry.register(SplunkAdapter(settings.agent.splunk))
     return registry
 
 
@@ -148,6 +154,9 @@ class AdapterHub:
         self._semaphores: dict[str, asyncio.Semaphore] = {}
         self._failures: dict[str, int] = {}
         self._open: set[str] = set()
+        self.experimental: list[
+            str
+        ] = []  # the notes of the experimental adapters that were read in this run, once each
 
     def connector(self, tool: str) -> Connector | None:
         return self._connectors.get(tool)
@@ -190,6 +199,8 @@ class AdapterHub:
                 adapter = adapter.for_connector(connector)
         self.reads += 1
         result = await self._with_retries(adapter, request)
+        if adapter.experimental and adapter.experimental not in self.experimental:
+            self.experimental.append(adapter.experimental)
         if result.error is None:
             self._failures[tool] = 0
         else:

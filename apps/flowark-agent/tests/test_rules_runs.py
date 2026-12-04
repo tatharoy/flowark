@@ -182,13 +182,15 @@ async def test_the_answer_carries_the_scope_the_fields_form_would_have_sent() ->
     }
 
 
-async def test_a_question_that_named_nothing_asks_which_system_and_the_scope_is_the_answer() -> None:
+async def test_a_question_that_named_nothing_asks_what_to_check_then_which_workflow_and_the_scope_is_the_answer() -> (
+    None
+):
     spec = case()
     spec["model"]["focus"] = [{"summary": "no focus"}]
     spec["model"]["plan"] = [{"steps": []}]
     out, _, _ = await run(spec)
-    assert [c["question"] for c in out.of("clarify")] == ["Which system should I look at?"]
-    assert "systemId" in out.answer["scope"]
+    assert [c["question"] for c in out.of("clarify")][0].startswith("What should I check?")
+    assert "workflowId" in out.answer["scope"]
 
 
 # --- mode C: no identifier ---------------------------------------------------------------------------------------

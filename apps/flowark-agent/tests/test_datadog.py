@@ -510,3 +510,7 @@ async def test_shouldNameAnHttpClientSpanByMethodAndPath() -> None:
     )
     result = await adapter(ScriptedRunner(envelope([client]))).execute(request("get_trace", traceId=TRACE))
     assert (result.rows or [])[0]["span.name"] == "POST /api/products/3/reserve"
+
+
+def test_shouldNotCarryAnExperimentalNote() -> None:
+    assert DatadogAdapter.experimental is None

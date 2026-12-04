@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { parseSse } from '../../api/ask';
+import { parseSse, SILENCE_LIMIT_MS, streamFailureMessage } from '../../api/ask';
 import type { StreamEvent } from '../../api/askTypes';
 import { mockApi, PRODUCT, renderPage } from '../../test/helpers';
 import { InvestigatePage } from '../../pages/InvestigatePage';
@@ -180,6 +180,48 @@ describe('AskPanel', () => {
     await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE')).toBe(true));
     expect(await screen.findByTestId('ask-error')).toHaveTextContent('Stopped');
     release();
+  });
+
+  it('shouldSayConnectionClosedAfterTheSilenceLimitAndOtherwiseConnectionLost', () => {
+    expect(streamFailureMessage(SILENCE_LIMIT_MS)).toBe('Connection closed. Please start a new question.');
+    expect(streamFailureMessage(115_000)).toBe('Connection closed. Please start a new question.');
+    expect(streamFailureMessage(3_000)).toBe('The connection was lost. Please start a new question.');
+  });
+
+  it('shouldShowOneClearMessageWhenTheStreamBreaksNotTwoRawOnes', async () => {
+    mockApi([
+      ['GET', /\/environments$/, ENVS],
+      ['POST', /\/products\/1\/ask$/, () => new Response(new ReadableStream<Uint8Array>({ start(c) { c.error(new TypeError('network error')); } }), { status: 200 })],
+    ]);
+    renderPage(<AskPanel onUseFields={() => undefined} />);
+    await userEvent.type(screen.getByLabelText('Ask Flowark'), 'q');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    const error = await screen.findByTestId('ask-error');
+    expect(error).toHaveTextContent('The connection was lost. Please start a new question.');
+    expect(error).not.toHaveTextContent('The answer stopped');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('shouldSayConnectionClosedAndOfferTheSuggestionsAgainWhenTheQuestionWentUnanswered', async () => {
+    const clarify = event(1, 'clarify', { question: 'What should I look into?', options: [{ id: 'wf-1', label: 'Place Order' }] });
+    mockApi([
+      ['GET', /\/environments$/, ENVS],
+      ['POST', /\/products\/1\/ask$/, () => new Response(new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ version: 'flowark/v1', ...clarify })}
+
+`));
+          setTimeout(() => c.error(new TypeError('network error')), 30);
+        },
+      }), { status: 200 })],
+    ]);
+    renderPage(<AskPanel onUseFields={() => undefined} />);
+    await userEvent.type(screen.getByLabelText('Ask Flowark'), 'try anything');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    const error = await screen.findByTestId('ask-error');
+    expect(error).toHaveTextContent('Connection closed. Please start a new question.');
+    expect(error.textContent).not.toMatch(/Flowark asked/);  // short, not a paragraph
+    expect(screen.getByRole('button', { name: /What happened to order/ })).toBeInTheDocument();  // the suggestions are back
   });
 
   it('shouldOfferTheFieldsFormInsteadAndComeBack', async () => {

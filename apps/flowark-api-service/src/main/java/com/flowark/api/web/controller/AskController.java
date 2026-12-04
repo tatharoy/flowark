@@ -84,6 +84,8 @@ public class AskController {
             }
         });
         return ResponseEntity.ok().header("X-Flowark-Request", runId).header(HttpHeaders.CACHE_CONTROL, "no-cache")
+                // a proxy in front (nginx) must pass each event on at once: a buffered stream shows nothing until it ends
+                .header("X-Accel-Buffering", "no")
                 .contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
     }
 

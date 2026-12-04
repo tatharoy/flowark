@@ -169,6 +169,8 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
   const environments = useEnvironments(productId);
   const investigate = useInvestigate(productId);
   const [state, dispatch] = useReducer(askReducer, initialAsk);
+  const latest = useRef(state);  // what the stream's catch handler needs to know: was a question waiting for the user?
+  latest.current = state;
   const [text, setText] = useState('');
   const [environmentId, setEnvironmentId] = useState('');
   const [timeframe, setTimeframe] = useState<Timeframe>(DEFAULT_TIMEFRAME);
@@ -187,6 +189,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
   const envId = Number(environmentId || product.defaultEnvironmentId || environments.data?.[0]?.id || 0);
   const envName = environments.data?.find((e) => e.id === envId)?.label || environments.data?.find((e) => e.id === envId)?.name;
   const working = state.phase === 'working';
+  const clarifying = state.phase === 'clarify' && !!state.clarification;
   const scope = state.answer?.scope;
   const scoped = hasScope(scope);
 
@@ -217,7 +220,12 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     const body = { question: q, environmentId: envId, timeFrom: range.from.toISOString(), timeTo: range.to.toISOString() };
     streamAsk(productId, body, (event) => dispatch({ type: 'event', event }), controller.signal)
       .then(() => dispatch({ type: 'end' }))
-      .catch((error: unknown) => { setFailure(error); dispatch({ type: 'fail', message: error instanceof Error ? error.message : 'The question failed.' }); });
+      .catch((error: unknown) => {
+        setFailure(error);
+        const waiting = latest.current.phase === 'clarify';  // the question was on screen and nobody answered in time
+        const message = waiting ? 'Connection closed. Please start a new question.' : error instanceof Error ? error.message : 'The question failed.';
+        dispatch({ type: 'fail', message });
+      });
   };
 
   const cancel = () => {
@@ -266,9 +274,35 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
           <span style={{ flex: 1 }} />
           <button className="link small" type="button" onClick={onUseFields}>Manual search</button>
         </div>
-        <form className="askbox" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
-          <input aria-label="Ask Flowark" value={text} onChange={(e) => setText(e.target.value)} placeholder="AI Assist, e.g. What happened to order ORD-F58611?" />
-          <button className="primary" type="submit" disabled={working || !text.trim()}>{working ? 'Asking…' : <><Spark />Ask</>}</button>
+        {(clarifying || state.history.length > 0) && (
+          <div className="chat" data-testid="ask-chat" aria-live="polite">
+            <div className="bubble you">{text}</div>
+            {state.history.map((h, i) => (
+              <div key={i} className="chat-turn">
+                <div className="bubble bot">{h.question}</div>
+                <div className="bubble you">{h.answer}</div>
+              </div>
+            ))}
+            {state.clarification && clarifying && (
+              <div className="bubble bot" role="group" aria-label="Question from Flowark">
+                <b>{state.clarification.question}</b>
+                <div className="chips">
+                  {state.clarification.options.map((o) => <button key={o.id} type="button" onClick={() => choose(o.id, o.label)}>{o.label}</button>)}
+                </div>
+                <div className="small muted">Please answer within 2 minutes, after that start a new question.{state.clarification.index && state.clarification.max ? ` Question ${state.clarification.index} of up to ${state.clarification.max}.` : ''}</div>
+              </div>
+            )}
+          </div>
+        )}
+        <form className="askbox" onSubmit={(e) => { e.preventDefault(); if (clarifying) sendText(); else ask(text); }}>
+          {clarifying ? (
+            <input aria-label="Your answer" value={typed} maxLength={CLARIFY_TEXT_MAX} disabled={!state.clarification?.allowText} onChange={(e) => setTyped(e.target.value)} placeholder={state.clarification?.allowText ? 'Or type your answer here' : 'Choose one of the buttons above'} autoFocus />
+          ) : (
+            <input aria-label="Ask Flowark" value={text} onChange={(e) => setText(e.target.value)} placeholder="AI Assist, e.g. What happened to order ORD-F58611?" />
+          )}
+          <button className="primary" type="submit" disabled={working || !(clarifying ? typed : text).trim()}>
+            {working ? 'Asking…' : clarifying ? 'Send' : <><Spark />Ask</>}
+          </button>
         </form>
         <div className="defaults" style={{ marginTop: 8 }}>
           Unless you say otherwise:
@@ -278,7 +312,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
           <TimeframePicker value={timeframe} onChange={(t) => { setTimeframe(t); setRangeError(null); }} />
         </div>
         {rangeError && <div className="alert err" role="alert" style={{ marginTop: 8 }}>{rangeError}</div>}
-        {state.phase === 'idle' && (
+        {(state.phase === 'idle' || state.phase === 'error') && (
           <>
             <div className="chips">{EXAMPLES.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
             <p className="small muted" style={{ margin: '10px 0 0' }}>
@@ -288,7 +322,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
         )}
       </div>
 
-      <ErrorAlert error={failure} />
+      {state.phase !== 'error' && <ErrorAlert error={failure} />}
 
       {(working || state.phase === 'clarify') && (
         <div className="card" data-testid="ask-working">
@@ -304,29 +338,6 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {state.phase === 'clarify' && state.clarification && (
-        <div className="alert ask-clarify" role="group" aria-label="Question from Flowark">
-          {state.clarification.index && state.clarification.max ? <div className="small muted">Question {state.clarification.index} of up to {state.clarification.max}</div> : null}
-          <b>{state.clarification.question}</b>
-          <div className="followups">
-            {state.clarification.options.map((o, i) => <button key={o.id} className={i === 0 ? 'primary' : undefined} onClick={() => choose(o.id, o.label)}>{o.label}</button>)}
-          </div>
-          {state.clarification.allowText && (
-            <form className="ask-else" onSubmit={(e) => { e.preventDefault(); sendText(); }}>
-              <input aria-label="Something else" placeholder="Something else…" value={typed} maxLength={CLARIFY_TEXT_MAX} onChange={(e) => setTyped(e.target.value)} />
-              <span className="small muted">{typed.length}/{CLARIFY_TEXT_MAX}</span>
-              <button type="submit" disabled={!typed.trim()}>Send</button>
-            </form>
-          )}
-        </div>
-      )}
-
-      {state.history.length > 0 && (state.phase === 'clarify' || working) && (
-        <div className="ask-history" data-testid="ask-history">
-          {state.history.map((h, i) => <span key={i} className="badge" title={h.question}>You answered: {h.answer}</span>)}
         </div>
       )}
 
