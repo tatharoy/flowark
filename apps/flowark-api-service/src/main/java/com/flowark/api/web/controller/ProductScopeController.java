@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The organization environments and tools a product uses. */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/scope")
 @Tag(name = "Products")
@@ -37,7 +39,11 @@ public class ProductScopeController {
                     + "build an 'environments and tools of this product' screen.")
     @Errors(404)
     public ProductScopeDto get(@PathVariable Long productId) {
-        return service.get(productId);
+        log.info("get what product {} uses", productId);
+        ProductScopeDto scope = service.get(productId);
+        log.debug("product {} scope has {} environments, {} tools and {} platforms", productId,
+                scope.environments().size(), scope.tools().size(), scope.platforms().size());
+        return scope;
     }
 
     @PutMapping("/environments/{environmentId}")
@@ -51,7 +57,10 @@ public class ProductScopeController {
     @Errors({400, 404})
     public ProductScopeDto useEnvironment(@PathVariable Long productId, @PathVariable Long environmentId,
                                           @Valid @RequestBody(required = false) ScopeItemRequest request) {
-        return service.useEnvironment(productId, environmentId, request);
+        log.info("use environment {} for product {}", environmentId, productId);
+        ProductScopeDto scope = service.useEnvironment(productId, environmentId, request);
+        log.info("product {} now uses environment {}", productId, environmentId);
+        return scope;
     }
 
     @DeleteMapping("/environments/{environmentId}")
@@ -60,7 +69,10 @@ public class ProductScopeController {
                     + "while a platform of the product lists it. Clears it as the default environment.")
     @Errors({404, 409})
     public ProductScopeDto stopUsingEnvironment(@PathVariable Long productId, @PathVariable Long environmentId) {
-        return service.stopUsingEnvironment(productId, environmentId);
+        log.info("stop using environment {} for product {}", environmentId, productId);
+        ProductScopeDto scope = service.stopUsingEnvironment(productId, environmentId);
+        log.info("product {} no longer uses environment {}", productId, environmentId);
+        return scope;
     }
 
     @PutMapping("/tools/{toolId}")
@@ -74,7 +86,10 @@ public class ProductScopeController {
     @Errors({400, 404})
     public ProductScopeDto useTool(@PathVariable Long productId, @PathVariable Long toolId,
                                    @Valid @RequestBody(required = false) ScopeItemRequest request) {
-        return service.useTool(productId, toolId, request);
+        log.info("use tool {} for product {}", toolId, productId);
+        ProductScopeDto scope = service.useTool(productId, toolId, request);
+        log.info("product {} now uses tool {}", productId, toolId);
+        return scope;
     }
 
     @DeleteMapping("/tools/{toolId}")
@@ -84,7 +99,10 @@ public class ProductScopeController {
                     + "tool.")
     @Errors({404, 409})
     public ProductScopeDto stopUsingTool(@PathVariable Long productId, @PathVariable Long toolId) {
-        return service.stopUsingTool(productId, toolId);
+        log.info("stop using tool {} for product {}", toolId, productId);
+        ProductScopeDto scope = service.stopUsingTool(productId, toolId);
+        log.info("product {} no longer uses tool {}", productId, toolId);
+        return scope;
     }
 
     @PutMapping("/platforms/{platformId}")
@@ -99,7 +117,10 @@ public class ProductScopeController {
     @Errors({400, 404})
     public ProductScopeDto usePlatform(@PathVariable Long productId, @PathVariable Long platformId,
                                        @Valid @RequestBody(required = false) ScopeItemRequest request) {
-        return service.usePlatform(productId, platformId, request);
+        log.info("use platform {} for product {}", platformId, productId);
+        ProductScopeDto scope = service.usePlatform(productId, platformId, request);
+        log.info("product {} now uses platform {}", productId, platformId);
+        return scope;
     }
 
     @DeleteMapping("/platforms/{platformId}")
@@ -109,6 +130,9 @@ public class ProductScopeController {
                     + "instead).")
     @Errors({404, 409})
     public ProductScopeDto stopUsingPlatform(@PathVariable Long productId, @PathVariable Long platformId) {
-        return service.stopUsingPlatform(productId, platformId);
+        log.info("stop using platform {} for product {}", platformId, productId);
+        ProductScopeDto scope = service.stopUsingPlatform(productId, platformId);
+        log.info("product {} no longer uses platform {}", productId, platformId);
+        return scope;
     }
 }

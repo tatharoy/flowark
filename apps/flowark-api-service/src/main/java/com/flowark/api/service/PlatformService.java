@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * starts using the shared one with that name), updating a shared platform changes it for every product that uses it,
  * and deleting a shared one under a product only stops using it. Names are unique within the organization.
  */
+@Slf4j
 @Service
 @Transactional
 public class PlatformService {
@@ -236,10 +238,12 @@ public class PlatformService {
         List<String> using = systems.findByPlatformId(id).stream().filter(s -> productId.equals(s.getProductId()))
                 .map(SystemEntity::getName).toList();
         if (!using.isEmpty()) {
+            log.debug("product {} cannot stop using platform {}: {} system(s) run on it", productId, id, using.size());
             throw new ConflictException("Platform '" + platform.getName() + "' is used by " + using.size()
                     + " system(s): " + String.join(", ", using) + ". Move or delete them first.", using);
         }
         links.findByProductIdAndPlatformId(productId, id).ifPresent(links::delete);
+        log.debug("product {} stopped using platform {}", productId, id);
     }
 
     /** Writes the product's own attribute entries (already canonical JSON) for a shared platform it uses. */

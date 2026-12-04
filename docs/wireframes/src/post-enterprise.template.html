@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark Next: Sign-in, roles and audit log (design review)</title>
+<style>
+/*APP_STYLES*/
+/*POST_STYLES*/
+.matrix td, .matrix th { text-align: center; } .matrix td:first-child, .matrix th:first-child { text-align: left; }
+.matrix .y { color: var(--success); font-weight: 700; } .matrix .n { color: var(--fg-tertiary); }
+.role { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--surface-alt); color: var(--fg-secondary); white-space: nowrap; }
+.role.fa { background: #ede9fe; color: #6d28d9; } .role.pa { background: var(--warning-light); color: var(--warning); } .role.pi { background: var(--accent-light); color: var(--accent); }
+@media (prefers-color-scheme: dark) { .role.fa { background: #2e1065; color: #c4b5fd; } }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.filters select, .filters input { width: auto; }
+.diff { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.diff div { padding: 3px 10px; white-space: pre-wrap; word-break: break-all; }
+.diff .del { background: var(--error-light); } .diff .add { background: var(--success-light); } .diff .ctx { color: var(--fg-secondary); }
+.kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-tertiary); }
+.method { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.method .radio-card { margin: 0; }
+.sub { display: none; } .sub.on { display: block; }
+.danger-banner { background: var(--error-light); color: var(--error); border: 1px solid var(--error); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; margin-bottom: 14px; }
+/* sign-in screens: no sidebar */
+.shell.bare .sidebar, .shell.bare .mock-ribbon { display: none; }
+.login-wrap { min-height: 80vh; display: grid; place-items: center; }
+.login { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow); }
+.login .logo { font-size: 22px; font-weight: 700; margin-bottom: 2px; }
+.login button.wide { width: 100%; padding: 10px; }
+.login .or { text-align: center; font-size: 12px; color: var(--fg-tertiary); margin: 12px 0; }
+</style>
+</head>
+<body data-active="members">
+<div class="shell" id="shell">
+  <nav class="sidebar" id="nav" aria-label="Main"></nav>
+  <main class="main">
+    <div class="mock-ribbon">Design: post-MVP sign-in, roles and audit log &middot; static mock on demo data &middot; nothing is built</div>
+    <div class="review-banner" id="review"></div>
+
+    <!-- ============ SIGN-IN SETUP ============ -->
+    <section class="panel" id="signin" data-title="Sign-in setup" data-nav="members">
+      <div class="page-head"><h1>Sign-in &amp; roles</h1><span class="spacer"></span></div>
+      <div class="tabs"><button class="tab active" data-go="signin">Sign-in</button><button class="tab" data-go="groups">Groups and roles</button><button class="tab" data-go="restricted">Restricted systems</button></div>
+      <div class="card stack"><h2>How people sign in</h2>
+        <div class="method">
+          <label class="radio-card selected"><input type="radio" name="m" value="sso" checked><span><b>Company sign-in (SSO)</b><small>Your identity provider: Okta, Entra ID, Google, Ping, Keycloak. Groups come from it. Recommended.</small></span></label>
+          <label class="radio-card"><input type="radio" name="m" value="basic"><span><b>Username and password</b><small>Against a directory you already have, or Flowark's own small user list.</small></span></label>
+          <label class="radio-card"><input type="radio" name="m" value="none"><span><b>Not set up</b><small>No sign-in. Everyone can do everything. For a trial only.</small></span></label>
+        </div>
+      </div>
+
+      <div class="sub on" data-m="sso">
+        <div class="card stack"><h2>Identity provider</h2>
+          <div class="grid"><label class="field">Protocol<select><option>OpenID Connect</option><option>SAML 2.0</option></select></label><label class="field">Issuer<input class="secret" value="https://acme.okta.com"></label><label class="field">Client id<input class="secret" value="0oa9flowark"></label><label class="field">Client secret (secret reference)<input class="secret" value="secret/flowark/oidc#client_secret"></label><label class="field">Groups come from<input class="secret" value="claim: groups"></label></div>
+          <div class="row"><button class="small" data-go="login-sso">Preview the sign-in screen</button><button class="small" data-toast="Test sign-in opened in a new window. Your groups: sre, flowark-admins. Nothing saved.">Test sign-in</button></div>
+        </div>
+      </div>
+
+      <div class="sub" data-m="basic">
+        <div class="card stack"><h2>Where usernames and passwords are checked</h2>
+          <div class="method">
+            <label class="radio-card selected"><input type="radio" name="b" value="ldap" checked><span><b>Your directory (LDAP / Active Directory)</b><small>Flowark asks the directory to check the password and reads the person's groups. Flowark keeps no passwords. Recommended if you have no SSO.</small></span></label>
+            <label class="radio-card"><input type="radio" name="b" value="proxy"><span><b>Your existing sign-in service</b><small>A sign-in proxy in front of Flowark (oauth2-proxy, Authelia, your gateway) checks the user and passes the name and groups in headers. Flowark trusts only that proxy.</small></span></label>
+            <label class="radio-card"><input type="radio" name="b" value="local"><span><b>Flowark's own user list</b><small>Built in, for small teams or air-gapped installs. Flowark stores password hashes (Argon2), never the passwords.</small></span></label>
+          </div>
+          <div class="sub on" data-b="ldap"><div class="grid"><label class="field">Directory URL<input class="secret" value="ldaps://ad.acme.internal:636"></label><label class="field">Search base<input class="secret" value="OU=People,DC=acme,DC=internal"></label><label class="field">Bind account (secret reference)<input class="secret" value="secret/flowark/ldap#bind"></label><label class="field">Groups from<input class="secret" value="memberOf"></label></div></div>
+          <div class="sub" data-b="proxy"><div class="grid"><label class="field">User header<input class="secret" value="X-Forwarded-User"></label><label class="field">Groups header<input class="secret" value="X-Forwarded-Groups"></label><label class="field">Trust only requests from<input class="secret" value="10.20.0.0/24 (the sign-in proxy)"></label><label class="field">Sign-out URL<input class="secret" value="https://auth.acme.internal/oauth2/sign_out"></label></div>
+            <p class="small muted" style="margin:6px 0 0">Flowark shows no sign-in screen of its own in this mode: the proxy does.</p></div>
+          <div class="sub" data-b="local"><table><thead><tr><th>Username</th><th>Group</th><th></th></tr></thead><tbody><tr><td class="mono">priya</td><td class="mono">flowark-admins</td><td><button class="small" data-toast="Sends a one-time link to set a new password.">Reset password</button></td></tr><tr><td class="mono">sam</td><td class="mono">payments-oncall</td><td><button class="small" data-toast="Sends a one-time link to set a new password.">Reset password</button></td></tr></tbody></table>
+            <button class="small" data-toast="Asks for a username, e-mail and group; the person sets a password through a one-time link.">+ Add user</button>
+            <p class="small muted" style="margin:6px 0 0">Passwords of at least 12 characters, locked for 15 minutes after 5 failed tries. The groups here work like a directory's groups in "Groups and roles".</p></div>
+          <div class="row" style="margin-top:6px"><button class="small" data-go="login-basic">Preview the sign-in screen</button></div>
+        </div>
+      </div>
+
+      <div class="sub" data-m="none">
+        <div class="danger-banner"><b>Not for production.</b> Without sign-in anyone who can open Flowark is a Flowark Admin: they can change tools, connectors, the AI model and every product, and let Flowark read your tools. Every page shows a red bar until sign-in is set up.</div>
+      </div>
+      <div class="actions"><button data-toast="Saved. Recorded in the audit log.">Save</button></div>
+    </section>
+
+    <!-- ============ GROUPS AND ROLES ============ -->
+    <section class="panel" id="groups" data-title="Groups and roles" data-nav="members">
+      <div class="page-head"><h1>Sign-in &amp; roles</h1><span class="spacer"></span></div>
+      <div class="tabs"><button class="tab" data-go="signin">Sign-in</button><button class="tab active" data-go="groups">Groups and roles</button><button class="tab" data-go="restricted">Restricted systems</button></div>
+      <p class="lead">People are not managed here, only groups. Whoever is in a group gets its role at sign-in; someone in several groups gets all of their roles.</p>
+      <div class="card stack"><h2>Groups to roles</h2>
+        <table><thead><tr><th>Group</th><th>Role</th><th>Products</th><th></th></tr></thead><tbody>
+          <tr><td class="mono">flowark-admins</td><td><span class="role fa">Flowark Admin</span></td><td class="muted small">whole installation</td><td><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></td></tr>
+          <tr><td class="mono">payments-leads</td><td><span class="role pa">Product Admin</span></td><td>Flowark Demo</td><td><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></td></tr>
+          <tr><td class="mono">logistics-leads</td><td><span class="role pa">Product Admin</span></td><td>Logistics Platform</td><td><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></td></tr>
+          <tr><td class="mono">sre</td><td><span class="role pi">Product Investigator</span></td><td>all products</td><td><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></td></tr>
+          <tr><td class="mono">payments-oncall</td><td><span class="role pi">Product Investigator</span></td><td>Flowark Demo</td><td><button class="icon-btn" title="Remove" data-toast="Row removed.">&#10005;</button></td></tr>
+        </tbody></table>
+        <button class="small" data-toast="Adds a row: group name, role, and products for the two product roles.">+ Add group</button>
+      </div>
+      <div class="card"><h2>What each role can do</h2><div class="table-scroll"><table class="matrix" id="matrix"></table></div></div>
+      <p class="muted small">Anyone who signs in but is in none of these groups sees a "no access" page.</p>
+    </section>
+
+    <!-- ============ RESTRICTED ============ -->
+    <section class="panel" id="restricted" data-title="Restricted systems" data-nav="members">
+      <div class="page-head"><h1>Sign-in &amp; roles</h1><span class="spacer"></span><button class="primary" data-toast="Pick a system and the groups that may see its details.">+ Restrict a system</button></div>
+      <div class="tabs"><button class="tab" data-go="signin">Sign-in</button><button class="tab" data-go="groups">Groups and roles</button><button class="tab active" data-go="restricted">Restricted systems</button></div>
+      <p class="lead">Set by the Product Admin. For people outside the listed groups Flowark shows the system's status (OK, failed) but not its evidence, values or log lines, in Investigate, Flow Pulse and e-mails.</p>
+      <div class="card" style="padding:0"><table class="dr-res"><thead><tr><th>System</th><th>Details visible to</th><th>Others see</th><th></th></tr></thead><tbody>
+        <tr><td><b>Payments DB</b><div class="dr-sysmeta">database &middot; AWS data services</div></td><td class="mono">payments-oncall, payments-leads</td><td class="small">status and links only</td><td><button class="small" data-toast="Edit who may see Payments DB details.">Edit</button></td></tr>
+        <tr><td><b>Stripe API</b><div class="dr-sysmeta">external SaaS</div></td><td class="mono">payments-leads</td><td class="small">status and links only</td><td><button class="small" data-toast="Edit.">Edit</button></td></tr>
+      </tbody></table></div>
+      <p class="muted small">The links still open the tool, where the tool's own permissions apply.</p>
+    </section>
+
+    <!-- ============ LOGIN: SSO ============ -->
+    <section class="panel" id="login-sso" data-title="Sign-in screen (SSO)" data-bare>
+      <div class="login-wrap"><div class="login stack">
+        <div><div class="logo">Flowark</div><div class="muted small">Acme &middot; production installation</div></div>
+        <button class="primary wide" data-go="signin">Sign in with Okta</button>
+        <p class="small muted" style="margin:0">You will come back here after signing in. Trouble signing in? Contact the Flowark admins (flowark-admins@acme.example).</p>
+      </div></div>
+    </section>
+
+    <!-- ============ LOGIN: BASIC ============ -->
+    <section class="panel" id="login-basic" data-title="Sign-in screen (password)" data-bare>
+      <div class="login-wrap"><div class="login stack">
+        <div><div class="logo">Flowark</div><div class="muted small">Sign in with your Acme directory account</div></div>
+        <label class="field">Username<input value="sam.okoro"></label>
+        <label class="field">Password<input type="password" value="xxxxxxxxxxxx"></label>
+        <button class="primary wide" data-toast="Signed in as Product Investigator (Flowark Demo).">Sign in</button>
+        <div class="alert err" style="margin:0">Wrong username or password. 3 tries left before a 15-minute lock.</div>
+        <p class="small muted" style="margin:0">Forgot your password? Reset it in the directory (it is your Windows password).</p>
+      </div></div>
+    </section>
+
+    <!-- ============ LOGIN: STATES ============ -->
+    <section class="panel" id="login-states" data-title="Sign-in: no access / not set up" data-bare>
+      <div class="danger-banner" style="border-radius:0;margin:-24px -32px 20px">Sign-in is not set up: everyone is a Flowark Admin. Not for production. <a href="#signin" style="color:inherit;font-weight:700">Set up sign-in</a></div>
+      <p class="muted small">This red bar sits on top of every page while sign-in is not set up.</p>
+      <div class="login-wrap" style="min-height:auto"><div class="login stack">
+        <div class="logo">Flowark</div>
+        <h2 style="margin:0;font-size:16px">You are signed in, but have no access</h2>
+        <p class="small muted" style="margin:0">Sam Okoro (sam.okoro@acme.example) is in none of the groups Flowark knows. Ask the Flowark admins to add one of your groups, or to add you to <span class="mono">payments-oncall</span>.</p>
+        <button class="wide" data-toast="Signed out.">Sign out</button>
+      </div></div>
+      <div class="login-wrap" style="min-height:auto;margin-top:20px"><div class="login stack">
+        <div class="logo">Flowark</div>
+        <div class="alert err" style="margin:0"><b>Okta did not answer.</b> Try again in a few minutes. People already signed in keep working.</div>
+        <button class="primary wide" data-toast="Retrying.">Try again</button>
+      </div></div>
+    </section>
+
+    <!-- ============ AUDIT LOG ============ -->
+    <section class="panel" id="audit" data-title="Audit log" data-nav="audit">
+      <div class="page-head"><h1>Audit log</h1><span class="spacer"></span><button data-toast="Downloaded audit-2026-11-15.csv (filtered rows).">Export CSV</button></div>
+      <p class="lead">Every change to how Flowark is set up: organizations, products, environments, tools, platforms, systems, workflows, attributes and settings. Who changed it, when, and what it was before. Sign-ins and investigations are not recorded here.</p>
+      <div class="filters"><select><option>Last 30 days</option><option>Last 7 days</option><option>Last year</option></select><select><option>Everything</option><option>Organizations and products</option><option>Environments and tools</option><option>Platforms</option><option>Systems and workflows</option><option>Attributes</option><option>Settings and connectors</option><option>Sign-in and roles</option></select><select><option>All products</option><option>Flowark Demo</option><option>Logistics Platform</option></select><span class="search-box">&#9906;<input placeholder="Search who or what"></span></div>
+      <div class="card" style="padding:0"><table class="dr-res">
+        <thead><tr><th>When</th><th>Who</th><th>Change</th><th>What</th><th>Details</th></tr></thead>
+        <tbody>
+          <tr class="click" data-go="entry"><td class="small">today 14:12</td><td>Priya Nair</td><td><span class="kind">Workflow</span><div>Changed</div></td><td>Settle Payment <span class="dr-sysmeta">Flowark Demo</span></td><td class="small">success message added for Warehouse Consumer</td></tr>
+          <tr><td class="small">today 11:05</td><td>Priya Nair</td><td><span class="kind">Settings</span><div>Changed</div></td><td>Flow Pulse <span class="dr-sysmeta">Flowark Demo</span></td><td class="small">production: every 15 min &rarr; every 30 min</td></tr>
+          <tr><td class="small">today 09:02</td><td>Ana Silva</td><td><span class="kind">Connector</span><div>Changed</div></td><td>Grafana</td><td class="small">secret reference changed</td></tr>
+          <tr><td class="small">Fri 16:40</td><td>Ana Silva</td><td><span class="kind">Platform</span><div>Added</div></td><td>AWS MSK <span class="dr-sysmeta">shared</span></td><td class="small">environments production, staging; region us-east-1</td></tr>
+          <tr><td class="small">Fri 15:10</td><td>Priya Nair</td><td><span class="kind">System</span><div>Restricted</div></td><td>Payments DB <span class="dr-sysmeta">Flowark Demo</span></td><td class="small">details visible to: everyone &rarr; payments-oncall, payments-leads</td></tr>
+          <tr><td class="small">Thu 10:30</td><td>Sam Okoro</td><td><span class="kind">System</span><div>Changed</div></td><td>Stripe API <span class="dr-sysmeta">Flowark Demo</span></td><td class="small">status link added: https://status.stripe.com</td></tr>
+          <tr><td class="small">Wed 09:00</td><td>Ana Silva</td><td><span class="kind">Sign-in</span><div>Changed</div></td><td>Groups and roles</td><td class="small">group payments-leads &rarr; Product Admin, Flowark Demo</td></tr>
+          <tr><td class="small">2 Nov</td><td>Ana Silva</td><td><span class="kind">Organization</span><div>Added</div></td><td>Default organization</td><td class="small">created with 3 environments, 7 tools</td></tr>
+        </tbody></table></div>
+      <div class="rules"><b>Kept</b><span>Entries cannot be changed or deleted and are kept for 1 year (Settings &rarr; Deployment). Secret values never appear: a changed secret reference shows only that it changed.</span></div>
+    </section>
+
+    <!-- ============ ENTRY ============ -->
+    <section class="panel" id="entry" data-title="Audit entry" data-nav="audit">
+      <div class="page-head"><h1>Audit log</h1></div>
+      <div class="drawer-backdrop" data-go="audit"></div>
+      <aside class="drawer stack">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Workflow Settle Payment changed</h2><button class="icon-btn" data-go="audit" title="Close">&#10005;</button></div>
+        <dl class="kv"><dt>Who</dt><dd>Priya Nair (Product Admin, Flowark Demo, via group payments-leads)</dd><dt>When</dt><dd>15 Nov 2026, 14:12:31</dd><dt>Where</dt><dd>Workflows &rarr; Settle Payment &rarr; Kafka Order Events &rarr; Warehouse Consumer</dd><dt>How</dt><dd>web app</dd></dl>
+        <div class="diff">
+          <div class="ctx">  connection: Kafka Order Events → Warehouse Consumer (kafka · async)</div>
+          <div class="del">- logHints.success: (none)</div>
+          <div class="add">+ logHints.success: "Received order event"</div>
+        </div>
+        <div class="row"><span class="dr-sp"></span><button data-toast="Copied the entry as JSON.">Copy as JSON</button></div>
+      </aside>
+    </section>
+
+    <!-- ============ AUDIT STATES ============ -->
+    <section class="panel" id="states" data-title="Audit: not allowed / empty" data-nav="audit">
+      <div class="page-head"><h1>Audit log</h1></div>
+      <p class="state-title">Not allowed</p>
+      <div class="card" style="max-width:680px"><h2>The audit log is for admins</h2><p class="muted small">Flowark Admins see every change; Product Admins see the changes to their own products. You are a Product Investigator.</p></div>
+      <p class="state-title" style="margin-top:20px">Sign-in not set up</p>
+      <div class="card" style="max-width:680px"><h2>Changes are recorded as "anonymous"</h2><p class="muted small">Without sign-in Flowark cannot tell who made a change.</p><button class="primary" data-go="signin">Set up sign-in</button></div>
+      <p class="state-title" style="margin-top:20px">Nothing found</p>
+      <div class="card" style="max-width:680px"><div class="empty">No changes match these filters in the last 30 days.</div></div>
+    </section>
+
+
+        <p class="mock-note">Static design page, built from the web app's stylesheet. Groups, people and entries are illustrative.</p>
+  </main>
+</div>
+<script>
+/*POST_SCRIPT*/
+(function () {
+  const Y = '<span class="y">&#10003;</span>', N = '<span class="n">&ndash;</span>';
+  const M = [
+    ['Investigate (links, and let Flowark check the systems)', Y, Y, Y],
+    ['See Flow Pulse and its suggestions', Y, Y, Y],
+    ['Systems, workflows, attributes of the product', N, Y, Y],
+    ['Product settings: Product, Teams, Flow Pulse, restricted systems', N, Y, Y],
+    ['Audit log of the product', N, Y, Y],
+    ['Organizations, environments, tools, platforms', N, N, Y],
+    ['Connectors, AI model, PII masking, Deployment', N, N, Y],
+    ['Sign-in and groups', N, N, Y],
+    ['Whole audit log', N, N, Y],
+  ];
+  document.getElementById('matrix').innerHTML = '<thead><tr><th>Can</th><th><span class="role pi">Product Investigator</span></th><th><span class="role pa">Product Admin</span></th><th><span class="role fa">Flowark Admin</span></th></tr></thead><tbody>' + M.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('') + '</tbody>';
+
+  // sign-in method and basic sub-options
+  document.addEventListener('change', e => {
+    const n = e.target.name; if (!['m', 'b'].includes(n)) return;
+    document.querySelectorAll(`input[name="${n}"]`).forEach(i => i.closest('.radio-card').classList.toggle('selected', i.checked));
+    document.querySelectorAll(`.sub[data-${n}]`).forEach(s => s.classList.toggle('on', s.dataset[n] === e.target.value));
+  });
+  // sidebar: highlight Sign-in & roles or Audit log; hide it on sign-in screens
+  const sync = () => { const p = document.querySelector('.panel.on'); if (!p) return;
+    document.getElementById('shell').classList.toggle('bare', p.hasAttribute('data-bare'));
+    const k = p.dataset.nav;
+    document.querySelectorAll('#nav .nav-link').forEach(a => { const h = a.getAttribute('href') || ''; if (!h.includes('enterprise')) return; const mine = !!k && h.includes('#' + ({ audit: 'audit' }[k] || 'signin')); a.classList.toggle('active', mine); a.classList.toggle('new', !mine); }); };
+  window.addEventListener('hashchange', sync); document.addEventListener('click', () => setTimeout(sync)); sync();
+})();
+</script>
+</body>
+</html>

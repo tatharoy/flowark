@@ -1,18 +1,20 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { MOCK, POST_MVP } from '../design/mode';
+import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
+import { readsTools } from '../utils/investigationMode';
+import { DEFAULT_TIMEFRAME, TIME_RANGES, resolveTimeframe, type Timeframe } from './investigate/timeRanges';
+import { TimeframePicker } from './investigate/TimeframePicker';
 import { useEnvironments, useInvestigate, usePlatforms, useSystems, useWorkflows } from '../api/hooks';
 import type { AttributeRole, InvestigationRequest, InvestigationResult } from '../api/types';
 import { ErrorAlert, Field, PageHead } from '../components/common';
 import { useProduct } from '../product';
 import { InvestigationResults, type RequestView } from './investigate/InvestigationResults';
 
-export const TIME_RANGES: Array<{ label: string; minutes: number }> = [
-  { label: 'Last 30 min', minutes: 30 },
-  { label: 'Last 1 hr', minutes: 60 },
-  { label: 'Last 5 hrs', minutes: 300 },
-  { label: 'Last 24 hrs', minutes: 1440 },
-  { label: 'Last 3 days', minutes: 4320 },
-  { label: 'Last 7 days', minutes: 10080 },
-];
+// Post-MVP mock only (mock-post build): ask in plain words above the fields.
+const AskPanel = lazy(() => import('../post/AskPanel').then((m) => ({ default: m.AskPanel })));
+
+export { TIME_RANGES };
 
 type IdentifierKind = 'none' | 'correlation_id' | 'object_id';
 
@@ -30,6 +32,10 @@ export function InvestigatePage() {
   const systems = useSystems(productId);
   const platforms = usePlatforms(productId);
   const investigate = useInvestigate(productId);
+  // Ask in plain words is the default screen against a real API; `?mode=fields` (or the mocks) shows the fields form.
+  const [params, setParams] = useSearchParams();
+  const mayAsk = readsTools(product.investigationModeDefault);
+  const askMode = !MOCK && mayAsk && params.get('mode') !== 'fields';
 
   const [identifierKind, setIdentifierKind] = useState<IdentifierKind>('correlation_id');
   const [identifier, setIdentifier] = useState('');
@@ -37,7 +43,7 @@ export function InvestigatePage() {
   const [systemId, setSystemId] = useState('');
   const [environmentId, setEnvironmentId] = useState('');
   const [region, setRegion] = useState('');
-  const [minutes, setMinutes] = useState(60);
+  const [timeframe, setTimeframe] = useState<Timeframe>(DEFAULT_TIMEFRAME);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -58,9 +64,13 @@ export function InvestigatePage() {
       setFormError('Provide an identifier, a workflow or a system.');
       return;
     }
+    const range = resolveTimeframe(timeframe);
+    if ('error' in range) {
+      setFormError(range.error);
+      return;
+    }
     setFormError(null);
-    const to = new Date();
-    const from = new Date(to.getTime() - minutes * 60_000);
+    const { from, to, minutes } = range;
     const exclude = opts.exclude ?? excluded;
     const errors = opts.errors ?? errorsOnly;
     const body: InvestigationRequest = {
@@ -96,9 +106,20 @@ export function InvestigatePage() {
   const result = investigate.data;
   const names = result ? contextNames(result) : [];
 
+  if (askMode) {
+    return (
+      <div>
+        <PageHead title="AI Assist" description="Ask in your own words. Flowark reads your tools read-only and shows the answer with the same results as Manual search." />
+        <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />
+      </div>
+    );
+  }
+
   return (
     <div>
-      <PageHead title="Investigate" description="Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs." />
+      <PageHead title={MOCK ? 'Investigate' : 'Manual search'} description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
+      {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To also ask in plain words (AI Assist), switch it to AI Assisted in Setup, step 3.</p>}
+      {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
         <div className="grid query-grid">
           <Field label="Identifier">
@@ -140,9 +161,7 @@ export function InvestigatePage() {
             </Field>
           )}
           <Field label="Time range">
-            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-              {TIME_RANGES.map((t) => <option key={t.minutes} value={t.minutes}>{t.label}</option>)}
-            </select>
+            <TimeframePicker value={timeframe} onChange={setTimeframe} />
           </Field>
         </div>
         {formError && <div className="alert err" role="alert">{formError}</div>}

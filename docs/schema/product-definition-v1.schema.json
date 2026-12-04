@@ -29,9 +29,10 @@
     "investigationModeDefault": {
       "enum": [
         "links_only",
-        "ai_assisted"
+        "ai_assisted",
+        "ai_assisted_rca"
       ],
-      "description": "Default investigation mode for the product: links_only builds deep links into the tools; ai_assisted is stored but behaves as links_only until the AI phase.",
+      "description": "Default investigation mode for the product: links_only builds deep links into the tools; ai_assisted also lets Flowark read the log and APM tools itself (read-only) and answer questions in plain words; ai_assisted_rca adds root-cause suggestions (later).",
       "default": "links_only"
     },
     "setupCompleted": {

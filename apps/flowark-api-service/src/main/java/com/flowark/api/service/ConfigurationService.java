@@ -13,9 +13,11 @@ import com.flowark.model.configuration.ConfigurationIssue;
 import com.flowark.model.configuration.ConfigurationPlan;
 import com.flowark.model.enums.ConfigurationMode;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Reads, checks and applies the product definition document. */
+@Slf4j
 @Service
 public class ConfigurationService {
 
@@ -83,9 +85,15 @@ public class ConfigurationService {
         }
         List<ConfigurationIssue> problems = schema.validate(document);
         if (!problems.isEmpty()) {
+            log.debug("definition for product {} fails the schema with {} problem(s); nothing is written", productId,
+                    problems.size());
             return new ConfigurationPlan(false, effective, dryRun, false, List.of(), problems, List.of());
         }
-        return store.save(productId, document, effective, prune, dryRun);
+        ConfigurationPlan plan = store.save(productId, document, effective, prune, dryRun);
+        log.debug("definition for product {} (mode {}, prune {}, dry run {}): valid {}, applied {}, {} change(s), "
+                + "{} error(s), {} warning(s)", productId, effective, prune, dryRun, plan.valid(), plan.applied(),
+                plan.changes().size(), plan.errors().size(), plan.warnings().size());
+        return plan;
     }
 
     private static ConfigurationPlan invalid(ConfigurationMode mode, boolean dryRun, ConfigurationIssue issue) {

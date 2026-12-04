@@ -19,6 +19,14 @@
         <Class name="com.flowark.api.service.SqlExportService"/>
         <Bug pattern="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_INJECTION_SPRING_JDBC"/>
     </Match>
+    <!--
+      StubAgentServer is a test double of the agent service: its public fields are what the tests script and inspect, and it
+      listens only on a loopback address for the length of a test.
+    -->
+    <Match>
+        <Class name="com.flowark.api.agent.StubAgentServer"/>
+        <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE"/>
+    </Match>
     <!-- ExportIT replays SQL it just got back from the export endpoint (its own escaped literals), not user input. -->
     <Match>
         <Class name="com.flowark.api.ExportIT"/>
@@ -31,5 +39,14 @@
     <Match>
         <Class name="com.flowark.api.export.ExportService"/>
         <Bug pattern="SQL_INJECTION_JDBC,SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE,SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/>
+    </Match>
+    <!--
+      Find Security Bugs flags every log call with a non-constant argument and does not recognise our sanitizer.
+      Log lines use parameterized messages; text that came from a request goes through LogText.safe (one line,
+      200 characters), the rest are ids, counts and enum values. RequestLoggingFilter strips control characters
+      from the path itself.
+    -->
+    <Match>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
     </Match>
 </FindBugsFilter>

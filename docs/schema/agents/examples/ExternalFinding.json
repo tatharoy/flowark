@@ -1,0 +1,36 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "s3",
+  "systemId": 6,
+  "systemName": "Customer API",
+  "signal": "logs",
+  "status": "failed",
+  "confidence": "confirmed",
+  "reason": "Customer API answered 503 after 30 s",
+  "summary": "Seen from Order API: the call failed.",
+  "evidence": [
+    "ERROR order-api customer-api 503 after 30000 ms"
+  ],
+  "sources": [
+    {
+      "tool": "Splunk",
+      "kind": "query",
+      "queryId": "q-order-splunk"
+    }
+  ],
+  "linkIds": [],
+  "tokens": {
+    "input": 800,
+    "output": 90
+  },
+  "observedFrom": "Order API",
+  "contact": {
+    "ownerTeam": "Customer 360",
+    "pointOfContact": "oncall@example.com",
+    "escalationChannel": "#cust-360-oncall",
+    "docsUrl": "https://docs.example.com/customer-api",
+    "sla": "99.9%",
+    "statusPageUrl": "https://status.example.com"
+  }
+}

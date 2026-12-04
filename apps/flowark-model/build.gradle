@@ -41,6 +41,21 @@ tasks.named('processResources') {
     }
 }
 
+// The agent contracts (docs/schema/agents) are packaged the same way, under schema/agents.
+tasks.named('processResources') {
+    from(rootProject.file('docs/schema/agents')) {
+        include '*.schema.json'
+        into 'schema/agents'
+    }
+}
+
+// The golden fixtures of the agent contracts are test data, under agents/examples.
+tasks.named('processTestResources') {
+    from(rootProject.file('docs/schema/agents/examples')) {
+        into 'agents/examples'
+    }
+}
+
 // The example document is test data for the schema tests.
 sourceSets {
     test {

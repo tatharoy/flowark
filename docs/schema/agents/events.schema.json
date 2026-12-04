@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/events.schema.json",
+  "title": "Stream events",
+  "description": "Server-sent events, agent service to API to UI. Every event has the run id, a sequence number and the version. An invalid event never reaches the UI.",
+  "$defs": {
+    "ProgressData": {
+      "type": "object",
+      "required": ["state", "message"],
+      "properties": {
+        "stepId": {"type": "string"},
+        "state": {"enum": ["started", "finished"]},
+        "message": {"type": "string", "maxLength": 300}
+      }
+    },
+    "FallbackData": {
+      "type": "object",
+      "required": ["reason", "message"],
+      "properties": {
+        "reason": {"enum": ["agent_unavailable", "agent_failed", "ai_disabled", "not_configured", "spend_cap_reached", "mode_links_only"]},
+        "message": {"type": "string", "maxLength": 300},
+        "result": {"type": "object", "description": "The MVP investigation result (links) shown instead, when the API could build it."}
+      }
+    },
+    "ErrorData": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {"code": {"$ref": "common.schema.json#/$defs/ErrorCode"}, "message": {"type": "string"}}
+    },
+    "PlanEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "plan"}, "data": {"$ref": "agents.schema.json#/$defs/Plan"}
+      }
+    },
+    "ProgressEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "progress"}, "data": {"$ref": "#/$defs/ProgressData"}
+      }
+    },
+    "SystemResultEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "system_result"}, "data": {"$ref": "agents.schema.json#/$defs/Finding"}
+      }
+    },
+    "ClarifyEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "clarify"}, "data": {"$ref": "agents.schema.json#/$defs/Clarification"}
+      }
+    },
+    "AnswerEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "answer"}, "data": {"$ref": "answer.schema.json#/$defs/Answer"}
+      }
+    },
+    "UsageEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "usage"}, "data": {"$ref": "answer.schema.json#/$defs/Usage"}
+      }
+    },
+    "FallbackEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "fallback"}, "data": {"$ref": "#/$defs/FallbackData"}
+      }
+    },
+    "ErrorEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "error"}, "data": {"$ref": "#/$defs/ErrorData"}
+      }
+    },
+    "TraceSpan": {
+      "type": "object",
+      "description": "One step of a run: a model call, a call to the Flowark API, a subagent, a tool call or one attempt of it. Children point at their parent.",
+      "required": ["id", "kind", "name", "startMs", "durationMs", "status"],
+      "properties": {
+        "id": {"type": "string", "maxLength": 40},
+        "parentId": {"type": "string", "maxLength": 40},
+        "kind": {"enum": ["request", "orchestrator", "clarify", "flowark_api", "subagent", "tool", "attempt"]},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "agent": {"type": "string", "maxLength": 40, "description": "orchestrator, log, trace or health."},
+        "model": {"type": "string", "maxLength": 80, "description": "The model of a model call; absent when the step used none."},
+        "judge": {"enum": ["code", "model"], "description": "How a subagent judged what it read: code (no AI, no tokens) or a model."},
+        "startMs": {"type": "integer", "minimum": 0, "description": "Milliseconds after the request arrived."},
+        "durationMs": {"type": "integer", "minimum": 0},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "cost": {"type": "number", "minimum": 0},
+        "status": {"enum": ["ok", "failed", "timeout", "refused", "skipped", "cancelled"]},
+        "error": {"type": "string", "maxLength": 500},
+        "attempt": {"type": "integer", "minimum": 1},
+        "command": {"type": "string", "maxLength": 2000, "description": "The exact command a CLI was given, never a secret (keys travel in the environment)."},
+        "exitCode": {"type": "integer"},
+        "rows": {"type": "integer", "minimum": 0, "description": "Rows a read returned."},
+        "input": {"type": "string", "maxLength": 4000, "description": "What the step was given (a prompt, the question, a query). PII-masked; only at logging level full."},
+        "output": {"type": "string", "maxLength": 4000, "description": "What the step gave back (a reply, the first rows, a finding). PII-masked; only at logging level full."}
+      }
+    },
+    "TraceData": {
+      "type": "object",
+      "description": "The agent trail of one run, sent once when the run ends, whatever the outcome. Nothing is stored.",
+      "required": ["status", "startedAt", "durationMs", "tokens", "reads", "spans"],
+      "properties": {
+        "status": {"enum": ["answered", "failed", "timed_out", "cancelled", "fallback"]},
+        "reason": {"type": "string", "maxLength": 300, "description": "Why the run ended when it did not answer."},
+        "startedAt": {"type": "string", "format": "date-time"},
+        "durationMs": {"type": "integer", "minimum": 0},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "cost": {"type": "number", "minimum": 0},
+        "reads": {"type": "integer", "minimum": 0},
+        "readsLimit": {"type": "integer", "minimum": 0},
+        "timeLimitMs": {"type": "integer", "minimum": 0},
+        "level": {"enum": ["metadata", "full"], "description": "full carries masked text in input and output; metadata only times, tokens, commands and statuses."},
+        "spans": {"type": "array", "maxItems": 600, "items": {"$ref": "#/$defs/TraceSpan"}}
+      }
+    },
+    "TraceEvent": {
+      "type": "object", "required": ["version", "runId", "seq", "type", "data"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"}, "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "seq": {"type": "integer", "minimum": 0}, "type": {"const": "trace"}, "data": {"$ref": "#/$defs/TraceData"}
+      }
+    },
+    "StreamEvent": {
+      "description": "Any one of the nine events.",
+      "oneOf": [
+        {"$ref": "#/$defs/PlanEvent"}, {"$ref": "#/$defs/ProgressEvent"}, {"$ref": "#/$defs/SystemResultEvent"},
+        {"$ref": "#/$defs/ClarifyEvent"}, {"$ref": "#/$defs/AnswerEvent"}, {"$ref": "#/$defs/UsageEvent"},
+        {"$ref": "#/$defs/FallbackEvent"}, {"$ref": "#/$defs/ErrorEvent"}, {"$ref": "#/$defs/TraceEvent"}
+      ]
+    }
+  }
+}

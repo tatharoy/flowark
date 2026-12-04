@@ -13,3 +13,41 @@ examples:
     expect:
       query: 'fields @timestamp, @message | filter kubernetes.namespace = "payments" and correlationId = "corr-abc-123"'
       url: "https://console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:logs-insights$3FqueryDetail$3D~(end~'2026-11-09T11*3A00*3A00Z~start~'2026-11-09T10*3A00*3A00Z~timeType~'ABSOLUTE~editorString~'fields*20*40timestamp*2C*20*40message*20*7C*20filter*20kubernetes.namespace*20*3D*20*22payments*22*20and*20correlationId*20*3D*20*22corr-abc-123*22)"
+
+  - name: An object id with no mapped field is matched in the log message
+    kind: log_search
+    region: eu-west-1
+    tool: { address: "https://console.aws.amazon.com" }
+    identifier: { role: object_id, value: ORD-F58611 }
+    expect:
+      query: 'fields @timestamp, @message | filter @message like "ORD-F58611"'
+
+  - name: Search anywhere matches the correlation field or the log message
+    kind: log_search
+    region: eu-west-1
+    tool: { address: "https://console.aws.amazon.com" }
+    fields:
+      - { name: kubernetes.namespace, value: shopflark }
+    identifier: { role: object_id, value: ORD-F58611 }
+    searchAnywhere: true
+    expect:
+      query: 'fields @timestamp, @message | filter kubernetes.namespace = "shopflark" and (correlationId = "ORD-F58611" or @message like "ORD-F58611")'
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'fields @timestamp, @message | filter service.name = "order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'fields @timestamp, @message | filter service.name = "order-gateway" and level = "ERROR"'

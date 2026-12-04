@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import javax.sql.DataSource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -46,6 +47,7 @@ import org.springframework.stereotype.Service;
  * depends on a list kept by hand. It reads the source and never writes to it, and it never connects to the target:
  * the script is the only output.
  */
+@Slf4j
 @Service
 public class ExportService {
 
@@ -148,6 +150,9 @@ public class ExportService {
         boolean full = content == ExportContent.FULL;
         TableDef history = historyTable();
 
+        long started = System.nanoTime();
+        log.debug("writing the {} export ({}) of {} table(s), {} row(s), source {}: table order {}", dialect.label(),
+                content, tables.size(), rows, source.product(), tables.stream().map(TableDef::name).toList());
         ScriptSink sink = new ScriptSink(out);
         header(sink, dialect, source, content, rows, tables.size());
         for (String statement : dialect.prologue()) {
@@ -181,6 +186,8 @@ public class ExportService {
         sink.line("-- End of export | Rows: " + rows + " | Tables: " + tables.size());
         String checksum = sink.checksum();
         sink.unhashedLine("-- Checksum (SHA-256 of everything above): " + checksum);
+        log.debug("wrote the {} export: {} row(s) in {} table(s), {} ms", dialect.label(), rows, tables.size(),
+                (System.nanoTime() - started) / 1_000_000);
         return new Result(rows, counts, checksum);
     }
 
@@ -265,6 +272,7 @@ public class ExportService {
         if (written > 0) {
             sink.blank();
         }
+        log.debug("exported {} row(s) of table {}", written, table.name());
         if (identity != null && max > 0) {
             nextIds.put(table, max + 1);
         }

@@ -1,0 +1,138 @@
+{
+  "question": "check the thing that broke",
+  "connectors": {
+    "Datadog": [
+      "list_problems",
+      "search_logs"
+    ]
+  },
+  "choose": [
+    "kind-workflow",
+    "workflow-1"
+  ],
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "C",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [],
+      "dashboards": [],
+      "missing": []
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Datadog",
+      "operation": "list_problems",
+      "result": []
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "clarify": {
+          "question": "Which area did it break in?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Orders"
+            },
+            {
+              "id": "b",
+              "label": "Payments"
+            }
+          ]
+        }
+      },
+      {
+        "clarify": {
+          "question": "Since when?",
+          "options": [
+            {
+              "id": "h",
+              "label": "Last hour"
+            },
+            {
+              "id": "d",
+              "label": "Today"
+            }
+          ]
+        }
+      },
+      {
+        "workflowId": 1,
+        "summary": "Create Payment"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Read the entry system, then fan out.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s3",
+            "systemId": 3,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "No problems found on the platforms",
+        "assumptions": [
+          "production"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "clarifications": 2,
+    "plan_signals": [
+      "health",
+      "logs"
+    ],
+    "plan_systems": [
+      1,
+      2,
+      3
+    ],
+    "model_calls": {
+      "focus": 3
+    },
+    "rows": {
+      "Order API": {
+        "status": "ok"
+      },
+      "Payment API": {
+        "status": "ok"
+      }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "clarify-twice-then-answer"
+}

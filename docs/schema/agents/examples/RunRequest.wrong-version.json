@@ -1,0 +1,50 @@
+{
+  "version": "flowark/v2",
+  "runId": "run-7f3a",
+  "productId": 1,
+  "environmentId": 3,
+  "environment": "production",
+  "question": "what happened to ord-2026-7f3a?",
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "runToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJydW4tN2YzYSJ9.signature",
+  "callbackBaseUrl": "http://flowark-api:8080",
+  "limits": {
+    "timeSeconds": 60,
+    "reads": 40
+  },
+  "connectors": [
+    {
+      "tool": "Splunk",
+      "vendor": "splunk",
+      "transport": "cli",
+      "capabilities": [
+        "search_logs"
+      ],
+      "maxConcurrent": 3,
+      "cliVersion": "1.2.0",
+      "secretRef": "vault:secret/flowark/splunk-ro"
+    },
+    {
+      "tool": "Dynatrace",
+      "vendor": "dynatrace",
+      "transport": "mcp",
+      "capabilities": [
+        "search_logs",
+        "get_trace",
+        "list_problems",
+        "service_health"
+      ],
+      "mcpUrl": "https://dt-mcp.internal.example",
+      "secretRef": "vault:secret/flowark/dynatrace-ro"
+    }
+  ],
+  "models": {
+    "orchestrator": "claude-sonnet-5-5"
+  },
+  "hints": {
+    "identifier": "ord-2026-7f3a"
+  }
+}

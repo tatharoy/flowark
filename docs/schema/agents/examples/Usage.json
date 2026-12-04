@@ -1,0 +1,32 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "total": {
+    "input": 18240,
+    "output": 1180
+  },
+  "agents": [
+    {
+      "agent": "orchestrator",
+      "model": "claude-sonnet-5-5",
+      "tokens": {
+        "input": 9000,
+        "output": 700
+      }
+    },
+    {
+      "agent": "log",
+      "model": "claude-haiku-5-5",
+      "tokens": {
+        "input": 9240,
+        "output": 480
+      }
+    }
+  ],
+  "reads": 5,
+  "cost": {
+    "amount": 0.11,
+    "currency": "USD",
+    "source": "price_list"
+  }
+}

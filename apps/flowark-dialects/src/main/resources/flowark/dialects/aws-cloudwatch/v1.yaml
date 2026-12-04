@@ -10,8 +10,11 @@ errorValues: [ERROR]
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
+    # an object id with no mapped field is searched as plain text in the log message
+    freeText: { format: '@message like {value}' }
     omitRoles: [log_group]        # the log group is where to search, not a filter
     queryPrefix: "fields @timestamp, @message | filter "
+    emptyQuery: "fields @timestamp, @message"
     clause: { format: "{field} = {value}", quote: '"', escape: { '"': '\"' } }
     join: " and "
     anyOf: { format: "({clauses})", join: " or " }

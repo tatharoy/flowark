@@ -19,6 +19,10 @@ sourceRoles: [data_view]
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
+    # an object id with no mapped field is searched as plain text in the log message
+    freeText: { format: '{value}' }
+    # with no filter at all the search matches every log line of the time window
+    emptyQuery: "*"
     clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
     join: " AND "
     anyOf: { format: "({clauses})", join: " OR " }

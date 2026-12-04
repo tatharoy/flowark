@@ -65,8 +65,15 @@ development; `docker-compose.yml`'s `postgres` profile is the same database with
   stripped from the path (log forging).
 - Each call gets a request id: `X-Request-Id` response header (exposed to the browser through CORS) and `[%X{requestId}]` in the log
   pattern, so an error seen in the UI can be found in the log.
-- `GlobalExceptionHandler`: unexpected errors are ERROR with the full stack trace and a generic 500 body; rejected requests
-  (400/404/409/...) are one WARN line with the reason, the stack trace at DEBUG. Tests: `RequestLoggingIT`, `GlobalExceptionHandlerTest`.
+- `GlobalExceptionHandler`: unexpected errors (and `DataIntegrityViolationException`) are ERROR with the exception object (full
+  stack trace) and a generic body; rejected requests (400/404/409/...) are one WARN line `<operationId> rejected (<status>): <reason>`
+  with **no** exception object. The operation comes from the controller method's `@Operation(operationId)`.
+  Tests: `RequestLoggingIT`, `ApiLoggingIT`, `GlobalExceptionHandlerTest`.
+- Controllers (`@Slf4j`, enforced by `ArchitectureTest`): every endpoint logs an INFO line when called (`create workflow {} for product {}`);
+  writes log an INFO line on success (`workflow {} (id {}) created for product {}`); reads log the result (counts) at DEBUG.
+- Services log at DEBUG where it helps diagnosis (layer/tool chosen, rows read, sync diffs, plans, export tables).
+- Never log bodies, query strings, investigation identifiers, attribute values, URLs or secrets. Free text from a request goes through
+  `LogText.safe` (one line, 200 characters). Switch the debug lines on with `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`.
 
 ## Business rules
 
@@ -115,6 +122,49 @@ Guide for new tests; the implemented equivalents live in the `*IT` classes above
 ./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"
 ```
 
+## Agent-driven Investigate (phase two, M1)
+
+Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java records in `flowark-model` package `agent`).
+
+- `POST /products/{id}/ask` (`AskController`/`AskService`): kill switch per environment, monthly cap and "agent not configured" answer with a `fallback` event (and the MVP links in `data.result` when the question names an identifier, workflow or system). Otherwise it signs a run token (`RunTokenService`, HMAC, 10 min), starts the run through `AgentClient` (`HttpAgentClient`, SSE) and relays each event after `EventValidator` checked it against `events.schema.json`; invalid events are dropped and logged. Agent failure before any result gives `fallback`; after results an `error` event. Nothing about a run is stored.
+- **Search anywhere**: `get_queries` with `identifierRole: any` sets `InvestigationRequest.searchAnywhere`, and the linking engine builds ONE log query that matches the identifier in its field or as free text (see `docs/design/linking-engine.md`); `AgentToolsParityIT` checks `get_queries` against `/investigations` (with `searchAnywhere`) for modes A, B, a system, errors only, a region, an external system and a multi-kind tool.
+- `/api/v1/internal/agent-tools/*` (`AgentToolsController`/`AgentToolsService`): the Flowark tools, bearer run token, built on `InvestigationService`, `WorkflowService`, `SystemService`, `AttributesService`. Connectors come from `flowark.agent.connectors` (`AgentProperties`) in M1; they move to organization settings in M4.
+- `/organizations/{id}/ai-model` (`AiModelSettingsService`): kill switch per environment, limits (time, reads), monthly cap and one running total per month (`ai_spend_months`, column `period`). Models, turns, tokens, retries, prices and the logging level are agent-service config.
+- **Identifier kind and free text (M2e)**: `get_queries` takes an optional `identifierRole` (`correlation_id` | `object_id`; absent keeps Flowark's default) and passes it to `InvestigationService`, exactly as the fields form's `identifierRole` does, so both give the same queries and links (`AgentToolsParityIT` compares them for both kinds, every mode, errors only and regions). An **object id** with no mapped object-id field (and no standard field in the dialect) is searched as free text in the log message (`freeText` in the dialect's `log_search`: Dynatrace `contains(content, ...)`, Splunk and Elastic a plain quoted term, CloudWatch `@message like ...`) and the link warns `identifier searched as free text`; a correlation id keeps its field. `Answer` gained `verdict`, `AnswerScope` `identifierRole`, `Status` `not_applicable` (all additive, in the model).
+- **Several clarifying questions (M2h)**: `Clarification` carries `index`, `max` (4) and `allowText`; `ClarificationAnswer` carries an optional `text` (max 300). The relay passes every `clarify` event of a run and a clarify is NOT a result for the fallback (an agent failure after only clarifies still gives the links fallback). `POST .../ask/{runId}/clarification` strips HTML from `text` (`TextSanitizer`), never logs it (only its length), defaults `optionId` to `other` when only text is sent, and answers 400 when there is neither a non-blank optionId nor text. Tests: `AskIT` (`shouldRelayTwoClarifyingQuestionsOfOneRunInOrder`, `shouldForwardEveryAnswerOfARunWithTheOptionIdOrTheText`, ...), `HttpAgentClientServerTest`.
+- Tests: `AskIT`, `AgentToolsIT`, `AiModelSettingsIT` (a `FakeAgentConfig` replaces the agent client and runs the question inline in the test transaction through `AskExecutor`), `RunTokenServiceTest`, `HttpAgentClientTest`.
+- Migration V14 is in h2, sqlite and postgresql; the MySQL and Oracle baselines were regenerated to include the tables.
+- **Connectors (M2c)**: `/organizations/{id}/connectors` (`ConnectorController`/`ConnectorService`, table `ai_connectors`, migration V15 in h2,
+  sqlite and postgresql; baselines regenerated). `GET` lists one `ConnectorDto` per tool of the organization (`configured:false` and no
+  capabilities for a tool without one), `PUT /{toolId}` saves a `ConnectorRequest` (transport cli|mcp, capabilities from the six read
+  operations, `mcpUrl` required for mcp, `secretRef` a REFERENCE: `env|file|vault|aws-sm|azure-kv|gcp-sm|cyberark:...`; a value that looks like a
+  token or key, `dt0s16.`/`dt0c01.`/`sk-`/`xox`/`ghp_`/`AKIA` or over 300 characters, is refused with 400 "never the secret" and never echoed),
+  `DELETE /{toolId}` (204), `POST /{toolId}/test` = the "Test read" through the agent service (`AgentClient.testConnector`,
+  `POST {agent}/v1/connectors/test`); the result is `ok/message/durationMs`, shown once, never stored, and a failure or an agent service
+  that is not set up is a 200 with `ok:false`.
+- `ConnectorResolver` gives a run its connectors: the saved ones of the tools the product uses (vendor from the tool), then the
+  `flowark.agent.connectors` properties only for tool names without a saved connector. `AgentToolsService` fills `DashboardRef.ref` from the
+  dashboard URL and the tool's vendor (`support/DashboardReferences`: Dynatrace id, Grafana uid, Datadog id, Splunk name).
+- Tests (M2c): `ConnectorIT`, `ConnectorNotConfiguredIT`, `ConnectorResolverIT`, `AskOverHttpIT` (the real `HttpAgentClient` against
+  `StubAgentServer`, a JDK `HttpServer` in `src/test`, with the stream cut mid-event, a 500, the spend total and the links fallback),
+  `HttpAgentClientServerTest` (stream, 500, nothing listening, cancel, clarification, test read), `DashboardReferencesTest`.
+
+### Ask and the fields form show the same data (M2d)
+
+- **No identifier (M2g)**: a question about a system or a workflow sends no identifier, so `get_queries` returns the scope filters only (with `errorsOnly`, the tool's error level), and every dialect now builds a valid query for it (`emptyQuery` in the dialect, `NoIdentifierQueriesTest`): Dynatrace v2 is `fetch logs | filter ...` or just `fetch logs`, CloudWatch starts `fields @timestamp, @message`, Splunk `search *`. `AgentToolsParityIT` compares it with `/investigations` for one system, a workflow, errors only, a region and an external system. `get_workflow` connections carry `successCodes` (the response's plus the log hints' status codes) and `successIndicators` (`field=value` and the plain value), which the agent uses to confirm an OK row.
+
+- `AgentToolsParityIT` calls `POST /investigations` (the fields form) and `POST /internal/agent-tools/get_queries` with the same parameters and
+  asserts they agree: mode, environment, window, the log-search (systemId, tool, query, url) tuples in order, the order of systems, the missing
+  list, the dashboards (name, tool, url), the workflow-wide queries and the aggregated search; for identifier + workflow, identifier + one system,
+  identifier only, workflow only, errors only, a multi-region environment with and without a region, an external system, and a tool with several
+  link kinds (the agent gets only the log-search queries, the fields form keeps service, trace and problems links). `get_workflow` is compared with
+  `GET /workflows/{id}` and `list_scope` with the systems and workflows lists.
+- Found by it: `AggregatedLink` (identifier only) had no `query`, so the agent received the filters text; it now carries `query` (additive) and
+  `get_queries.aggregated.query` is that text. Not a divergence but worth knowing: without an identifier (mode C) the fields form also builds
+  log-search links, and their queries have no identifier filter (for example `fetch logs | filter`), so an agent should not run them as searches.
+- `Answer.scope` (identifier, workflowId, systemId, environmentId, window) is an optional field of the answer, so the UI can show the links of the
+  same scope.
+
 ## Onboarding prompts
 
 `OnboardingController` serves `onboarding/dist` (copied onto the classpath as `onboarding/` by `processResources`):
@@ -126,3 +176,6 @@ after changing the prompt rules, before building the API. `OnboardingIT` unzips 
 `ExportIT` and `SqlDialectTest` run on H2. The real databases are checked by `scripts/export-verify/verify.sh` (needs Docker; it
 loads each script with `psql`, `mysql`, `mariadb` and `sqlplus` and compares the result through Flowark's own API). Run it after
 changing anything in `com.flowark.api.export` or adding a migration.
+- **Agent trail**: the `trace` event is relayed like the others (validated against `events.schema.json`). When the API answers with the links
+  itself (Links-Only, AI off, not set up, spend cap, agent service down before any result) it sends a small trail after the `fallback` event
+  (`AskService.trail`: the request and "No agent ran: <reason>"), so every run has one. Tests in `AskIT` (the helpers keep trails apart).

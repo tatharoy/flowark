@@ -1,0 +1,18 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "s4",
+  "systemId": 9,
+  "systemName": "Orders DB",
+  "signal": "health",
+  "status": "not_applicable",
+  "confidence": "unknown",
+  "summary": "No logs for this system. Attach a system dashboard to see its health.",
+  "evidence": [],
+  "sources": [],
+  "linkIds": [],
+  "tokens": {
+    "input": 0,
+    "output": 0
+  }
+}

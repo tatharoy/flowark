@@ -168,6 +168,18 @@ class LinkingIT extends AbstractApiIT {
     }
 
     @Test
+    void shouldSearchTracesByTheResolvedCorrelationIdWhileLogsKeepTheTypedIdentifier() throws Exception {
+        JsonNode result = call(new InvestigationRequest("ORD-1", workflowId, null, prod, null, null, FROM, TO, null, null,
+                null, true, "corr-9"));
+        assertThat(wide(result, "trace").get(0).get("query").asText()).isEqualTo("correlationId = \"corr-9\"");
+        JsonNode logs = linksOf(result, "Payment API", "log_search").get(0);
+        assertThat(logs.get("query").asText()).contains("ORD-1").doesNotContain("corr-9");
+        JsonNode without = call(new InvestigationRequest("ORD-1", workflowId, null, prod, null, null, FROM, TO, null, null,
+                null, true, null));
+        assertThat(wide(without, "trace").get(0).get("query").asText()).isEqualTo("correlationId = \"ORD-1\"");
+    }
+
+    @Test
     void shouldAddWorkflowWideLinksForAWorkflowRequest() throws Exception {
         JsonNode result = call("corr-1", workflowId, null, prod);
         JsonNode logs = wide(result, "log_search").get(0);

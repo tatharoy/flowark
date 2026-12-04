@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -30,6 +32,7 @@ import org.springframework.stereotype.Component;
  * Reads CSV, XLSX, JSON and YAML uploads into uniform rows. Header names are normalised to lowercase
  * letters and digits so {@code Log Index}, {@code log_index} and {@code logIndex} all become {@code logindex}.
  */
+@Slf4j
 @Component
 public class TabularReader {
 
@@ -58,24 +61,36 @@ public class TabularReader {
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         try {
             if (name.endsWith(".csv")) {
-                return readCsv(content);
+                return read("csv", content, readCsv(content));
             }
             if (name.endsWith(".xlsx")) {
-                return readXlsx(content);
+                return read("xlsx", content, readXlsx(content));
             }
             if (name.endsWith(".json")) {
-                return readTree(jsonMapper.readTree(content));
+                return read("json", content, readTree(jsonMapper.readTree(content)));
             }
             if (name.endsWith(".yaml") || name.endsWith(".yml")) {
-                return readTree(yamlMapper.readTree(content));
+                return read("yaml", content, readTree(yamlMapper.readTree(content)));
             }
         } catch (IOException | RuntimeException e) {
             if (e instanceof BadRequestException bad) {
                 throw bad;
             }
+            log.debug("uploaded file could not be parsed as {}: {}", extension(name), e.getClass().getSimpleName());
             throw new BadRequestException("The file could not be parsed: " + rootMessage(e));
         }
+        log.debug("uploaded file has an unsupported type ({})", extension(name));
         throw new BadRequestException("Unsupported file type; use .csv, .xlsx, .json, .yaml or .yml");
+    }
+
+    private static List<ImportRow> read(String format, byte[] content, List<ImportRow> rows) {
+        log.debug("read {} bytes as {}: {} row(s)", content.length, format, rows.size());
+        return rows;
+    }
+
+    private static String extension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? "no extension" : LogText.safe(name.substring(dot));
     }
 
     public static String normalizeKey(String header) {

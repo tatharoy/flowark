@@ -64,6 +64,7 @@ flowark-data/
 *.db
 *.mv.db
 dist-mock/
+dist-mock-post/
 
 # Product documentation site: generated and still in progress, not tracked for now
 docs/site/

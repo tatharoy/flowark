@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark Next: post-MVP mocks</title>
+<style>
+/*APP_STYLES*/
+/*POST_STYLES*/
+.pg { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.pg .card { margin: 0; }
+.pg h2 a { text-decoration: none; }
+.pg ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.8; }
+.oq { font-size: 13px; line-height: 1.7; padding-left: 20px; margin: 0; }
+.oq li + li { margin-top: 6px; }
+</style>
+</head>
+<body data-active="">
+<div class="shell">
+  <nav class="sidebar" id="nav" aria-label="Main"></nav>
+  <main class="main">
+    <div class="mock-ribbon">Design: post-MVP &middot; static mocks on demo data &middot; nothing is built</div>
+    <div class="page-head"><h1>Post-MVP mocks</h1><span class="spacer"></span></div>
+    <p class="lead">Every new or changed screen, with its empty, loading, error and permission states. Each page has a purple bar at the top to switch between states. Design notes and decisions: <span class="mono">docs/design/post-mvp-ui.md</span>.</p>
+    <div class="pg">
+      <div class="card"><h2><a href="flowark-post-investigate.html">Investigate in plain words</a></h2><p class="muted small" style="margin:0">Ask a question; get OK or failed per system, the error, the cause and the evidence. Links stay.</p>
+        <ul><li><a href="flowark-post-investigate.html#start">Start with examples</a> &middot; <a href="flowark-post-investigate.html#fields">Fields (as today)</a></li><li><a href="flowark-post-investigate.html#working">Working</a> &middot; <a href="flowark-post-investigate.html#answer">What failed</a></li><li><a href="flowark-post-investigate.html#created">Was it created?</a> &middot; <a href="flowark-post-investigate.html#region">Region / outage</a></li><li><a href="flowark-post-investigate.html#lag">Dashboard finding + external system</a> &middot; <a href="flowark-post-investigate.html#fallback">AI unavailable: links only</a></li><li><a href="flowark-post-investigate.html#summary">Incident summary</a> &middot; <a href="flowark-post-investigate.html#clarify">Needs a detail</a></li><li><a href="flowark-post-investigate.html#errors">Errors</a> &middot; <a href="flowark-post-investigate.html#denied">Not allowed / not set up</a></li></ul></div>
+      <div class="card"><h2><a href="flowark-post-pulse.html">Flow Pulse</a></h2><p class="muted small" style="margin:0">Health of the product on a schedule: messages flowing per workflow and what your dashboards say; coverage suggestions.</p>
+        <ul><li><a href="flowark-post-pulse.html#health">Health of the product</a></li><li><a href="flowark-post-pulse.html#coverage">Coverage</a> &middot; <a href="flowark-post-pulse.html#suggest">One suggestion</a></li><li><a href="flowark-post-pulse.html#empty">Nothing linked</a> &middot; <a href="flowark-post-pulse.html#errors">Loading / errors / roles</a></li></ul></div>
+      <div class="card"><h2><a href="flowark-post-settings.html">Settings</a></h2><p class="muted small" style="margin:0">The greyed MVP tabs filled in, plus Flow Pulse.</p>
+        <ul><li><a href="flowark-post-settings.html#product">Product</a> &middot; <a href="flowark-post-settings.html#pulse">Flow Pulse</a></li><li><a href="flowark-post-settings.html#connectors">Connectors (MCP or CLI)</a> &middot; <a href="flowark-post-settings.html#connector">Edit a connection</a> &middot; <a href="flowark-post-settings.html#pii">PII masking</a></li><li><a href="flowark-post-settings.html#ai">AI model</a> &middot; <a href="flowark-post-settings.html#deploy">Deployment</a></li><li><a href="flowark-post-settings.html#states">Read-only / errors</a></li></ul></div>
+      <div class="card"><h2><a href="flowark-post-enterprise.html">Sign-in, roles and audit log</a></h2><p class="muted small" style="margin:0">Sign-in setup and screens, groups to three roles, restricted systems, configuration audit log.</p>
+        <ul><li><a href="flowark-post-enterprise.html#signin">Sign-in setup</a> &middot; <a href="flowark-post-enterprise.html#groups">Groups and roles</a> &middot; <a href="flowark-post-enterprise.html#restricted">Restricted systems</a></li><li><a href="flowark-post-enterprise.html#login-sso">Sign-in (SSO)</a> &middot; <a href="flowark-post-enterprise.html#login-basic">Sign-in (password)</a> &middot; <a href="flowark-post-enterprise.html#login-states">No access / not set up</a></li><li><a href="flowark-post-enterprise.html#audit">Audit log</a> &middot; <a href="flowark-post-enterprise.html#entry">One entry</a> &middot; <a href="flowark-post-enterprise.html#states">Not allowed / empty</a></li></ul></div>
+    </div>
+
+    <div class="card" style="margin-top:16px"><h2>Open questions</h2>
+      <ol class="oq">
+        <li><s>How a question becomes tool calls</s> Decided: MCP or the official CLI per tool, behind read-only adapters (<span class="mono">docs/design/ai-agents.md</span>). Connectors and AI model show it.</li>
+        <li><s>Success messages per step</s> Decided: from the connection's log hints, plus an optional per-step success message.</li>
+        <li><b>Business hours and run windows:</b> per product or per organization; run windows as a new workflow field.</li>
+        <li><b>Shared dashboards:</b> how one dashboard link covers many systems through a variable.</li>
+        <li><b>Tools without panel data</b> (Kibana, Internal Log Portal): links only, or log searches instead?</li>
+        <li><b>Flowark's own user list</b> stores password hashes: acceptable, or only LDAP and sign-in proxy?</li>
+        <li><s>AI cost</s> Decided: from the gateway's response, else a price list per model.</li>
+        <li><s>The read-only rule</s> Decided: read and query calls only, with a read-only credential per tool. <span class="mono">CLAUDE.md</span> still says "never call the tools" for the MVP.</li>
+        <li><b>App mock:</b> merging these pages into <span class="mono">flowark-app-mock.html</span> means changing <span class="mono">apps/flowark-web</span>; only on a go-ahead.</li>
+      </ol></div>
+
+    <div class="card"><h2>Left out on purpose</h2><p class="muted small" style="margin:0">Sessions (saving past investigations), a separate Dashboard, an agents view, network proxy settings, API keys for Flowark's own API, per-person member lists, thresholds set in Flowark, exports of suggested dashboards.</p></div>
+    <p class="mock-note">Rebuild with <span class="mono">python docs/wireframes/src/build-mocks.py</span>.</p>
+  </main>
+</div>
+<script>
+/*POST_SCRIPT*/
+</script>
+</body>
+</html>

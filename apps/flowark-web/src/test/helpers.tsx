@@ -12,12 +12,12 @@ export const PRODUCT: ProductDto = {
   id: 1, name: 'Demo', defaultEnvironmentId: 1, defaultToolId: 1, investigationModeDefault: 'links_only', setupCompleted: true,
 };
 
-export function renderPage(ui: ReactElement, route = '/', existing?: QueryClient) {
+export function renderPage(ui: ReactElement, route = '/', existing?: QueryClient, product: ProductDto = PRODUCT) {
   const client = existing ?? new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[route]}>
-        <ProductTestProvider value={{ product: PRODUCT, productId: 1, products: [PRODUCT], select: () => undefined }}>
+        <ProductTestProvider value={{ product, productId: 1, products: [product], select: () => undefined }}>
           <ConfirmProvider>{ui}</ConfirmProvider>
         </ProductTestProvider>
       </MemoryRouter>

@@ -1,0 +1,84 @@
+{
+  "question": "Show open problems for the ShopFlark services",
+  "connectors": {
+    "Splunk": [
+      "list_problems"
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "list_problems",
+      "result": [
+        {
+          "event.name": "Response time degradation on Payment API",
+          "display_id": "P-2610"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "summary": "Open problems of the product"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Check each system.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Payment API has an open problem: response time degradation",
+        "cause": "Slow fraud checks.",
+        "causeConfidence": "inferred"
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      1,
+      2,
+      3
+    ],
+    "plan_signals": [
+      "health"
+    ],
+    "queries_roles": [],
+    "verdict": "failed",
+    "rows": {
+      "Payment API": {
+        "status": "affected",
+        "confidence": "confirmed",
+        "summary": "1 open problem, first: Response time degradation on Payment API",
+        "evidence.0": "1 open problem"
+      },
+      "Order API": {
+        "status": "ok",
+        "confidence": "inferred",
+        "summary": "No open problems."
+      },
+      "Fraud Check Lambda": {
+        "status": "ok",
+        "summary": "No open problems."
+      }
+    },
+    "reads": 3,
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "problems-open-on-one-system"
+}

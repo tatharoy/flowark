@@ -1,0 +1,142 @@
+{
+  "question": "Show all errors for Payment API in the last hour",
+  "connectors": {
+    "Splunk": [
+      "search_logs",
+      "list_problems",
+      "service_health"
+    ]
+  },
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "C",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [
+        {
+          "systemId": 2,
+          "systemName": "Payment API",
+          "queries": [
+            {
+              "queryId": "q-2",
+              "tool": "Splunk",
+              "query": "index=\"payments\" level=ERROR",
+              "url": "https://splunk.example.com/?q=2"
+            }
+          ]
+        }
+      ],
+      "workflowQueries": [],
+      "dashboards": [],
+      "missing": []
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "index=\"payments\" level=ERROR",
+      "result": {
+        "rows": [
+          {
+            "_time": "2026-11-05T09:14:00Z",
+            "message": "ERROR fraud check timeout after 30000 ms"
+          },
+          {
+            "_time": "2026-11-05T09:20:00Z",
+            "message": "ERROR fraud check timeout after 29871 ms"
+          },
+          {
+            "_time": "2026-11-05T09:31:00Z",
+            "message": "ERROR fraud check timeout after 30012 ms"
+          },
+          {
+            "_time": "2026-11-05T09:40:00Z",
+            "message": "ERROR payment failed for ORD-77AB1"
+          }
+        ],
+        "count": 120
+      }
+    },
+    {
+      "tool": "Splunk",
+      "operation": "list_problems",
+      "result": []
+    },
+    {
+      "tool": "Splunk",
+      "operation": "service_health",
+      "result": [
+        {
+          "service.name": "Payment API",
+          "requests": 400,
+          "failed": 120
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "systemId": 2,
+        "summary": "Errors of Payment API"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Check each system.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Payment API logged 120 errors in the last hour",
+        "cause": "The fraud check times out.",
+        "impact": "Payments fail.",
+        "causeConfidence": "inferred"
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      2
+    ],
+    "plan_signals": [
+      "health",
+      "logs"
+    ],
+    "queries_errors_only": [
+      true
+    ],
+    "verdict": "failed",
+    "rows": {
+      "Payment API": {
+        "status": "failed",
+        "confidence": "confirmed",
+        "summary": "120 error lines; most frequent: fraud check timeout after # ms (3)",
+        "evidence.0": "120 error lines",
+        "evidence.1": "3 x fraud check timeout after # ms"
+      }
+    },
+    "headline~": "Payment API",
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "system-issues-errors-in-the-window"
+}

@@ -93,6 +93,15 @@ the workflow layer on. Investigate, the Attributes & Tools tab and the workflow 
 A dialect file describes per link kind: clause format, quoting and escaping, join, identifier clause, role field
 names, time format, URL pattern, encoding, plus golden examples.
 
+A `log_search` kind may also declare `freeText: { format: ... }`: how to search an identifier as plain text in the log message.
+It is used for an **object id** (an order, payment or customer id) when no field with that role is mapped for the system or
+tool and the dialect has no standard field for it; the link then warns `identifier searched as free text`. A correlation id
+always keeps its field. Declared for Dynatrace 2 (`contains(content, {value})`), Splunk, Elastic, CloudWatch and Datadog 2.
+
+**Search anywhere** (`BuildRequest.searchAnywhere`, `InvestigationRequest.searchAnywhere`, the agent's `identifierRole: any`): a log search looks for the identifier in its field **or** as free text, in **one** query, because object ids are usually only in the message text. The alternatives are, in this order: the correlation field (mapped, the dialect's standard one, else `correlationId`), mapped object id fields, the dialect's standard object id field, then the dialect's `freeText`; the dialect's `anyOf` wraps them and the other filters stay outside (`service.name == "x" and (correlationId == "I" or contains(content, "I"))`). The kind the identifier was typed as does not change the query. Per vendor: Dynatrace `(f == "I" or contains(content, "I"))`, Splunk `(f="I" OR "I")`, Elastic KQL `(f:"I" OR "I")`, CloudWatch `(f = "I" or @message like "I")`, Datadog `(@correlationId:"I" OR @objectId:"I" OR "I")`, Loki `|= "I"` (a line filter is free text already). A dialect without a free text search keeps the fields and the link warns `identifier searched in its field only`; the others warn `identifier searched in its field or as free text`. The deep link carries the same query. Only log searches change.
+
+**No identifier**: a question about a system or a workflow has no identifier, so a log search is the scope filters only, and with `errorsOnly` the tool's error level. A `log_search` kind may declare `emptyQuery`, the query used when nothing is left to filter on (Dynatrace v2 `fetch logs`, CloudWatch `fields @timestamp, @message`, Splunk `search *`, Datadog/Elastic/Dynatrace v1, v3 `*`), so the result is never an empty `filter`, a dangling operator or an unfilled placeholder (`NoIdentifierQueriesTest` checks every dialect; each dialect has two golden examples for it).
+
 Grafana Loki is the example of a query that is not a list of `field=value` clauses. Its dialect writes the LogQL
 stream selector in `queryPrefix` from placeholders (`{{{var.label}}=~"{{services}}"} `, where `services` is the service of
 the system, of the workflow, or the default `.+`), turns the identifier and the error value into line filters

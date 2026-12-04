@@ -95,7 +95,8 @@ public final class GoldenRunner {
         JsonNode tool = ex.path("tool");
         BuildRequest.Builder b = BuildRequest.builder(LinkKind.valueOf(ex.path("kind").asText().toUpperCase(Locale.ROOT)))
                 .vendor(pin).address(tool.path("address").asText(null)).toolPattern(tool.path("pattern").asText(null))
-                .errorsOnly(ex.path("errorsOnly").asBoolean(false)).region(ex.path("region").asText(null))
+                .errorsOnly(ex.path("errorsOnly").asBoolean(false))
+                .searchAnywhere(ex.path("searchAnywhere").asBoolean(false)).region(ex.path("region").asText(null))
                 .environment(ex.path("environment").asText(null));
         List<ResolvedField> fields = new ArrayList<>(fields(ex.path("fields")));
         ex.path("sources").fields().forEachRemaining(e -> {

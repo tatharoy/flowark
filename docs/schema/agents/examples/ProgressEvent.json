@@ -1,0 +1,11 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "seq": 1,
+  "type": "progress",
+  "data": {
+    "stepId": "s1",
+    "state": "started",
+    "message": "Reading Order API logs"
+  }
+}

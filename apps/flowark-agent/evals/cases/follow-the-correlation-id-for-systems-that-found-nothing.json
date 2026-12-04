@@ -1,0 +1,508 @@
+{
+  "name": "follow-the-correlation-id-for-systems-that-found-nothing",
+  "question": "what happened to order ORD-F58611?",
+  "connectors": {
+    "Splunk": [
+      "search_logs"
+    ],
+    "Datadog": [
+      "search_logs"
+    ]
+  },
+  "tools": {
+    "list_scope": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "environments": [
+        {
+          "id": 3,
+          "name": "production"
+        },
+        {
+          "id": 2,
+          "name": "staging"
+        }
+      ],
+      "platforms": [
+        {
+          "id": 1,
+          "name": "Kubernetes",
+          "type": "kubernetes"
+        },
+        {
+          "id": 2,
+          "name": "AWS Lambda",
+          "type": "serverless"
+        }
+      ],
+      "systems": [
+        {
+          "id": 1,
+          "name": "Order API",
+          "type": "application",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": [
+            "shop"
+          ]
+        },
+        {
+          "id": 2,
+          "name": "Payment API",
+          "type": "application",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": [
+            "shop"
+          ]
+        },
+        {
+          "id": 3,
+          "name": "Fraud Check Lambda",
+          "type": "application",
+          "platformId": 2,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": [
+            "shop"
+          ]
+        },
+        {
+          "id": 6,
+          "name": "Customer API",
+          "type": "application",
+          "boundary": "external",
+          "restricted": false,
+          "tags": [
+            "customer"
+          ]
+        },
+        {
+          "id": 9,
+          "name": "Orders DB",
+          "type": "database",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": []
+        },
+        {
+          "id": 7,
+          "name": "Kafka Order Events",
+          "type": "messaging",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": []
+        }
+      ],
+      "workflows": [
+        {
+          "id": 1,
+          "name": "Create Payment",
+          "description": "Order to payment",
+          "systemIds": [
+            1,
+            2,
+            3,
+            6
+          ]
+        }
+      ]
+    },
+    "get_workflow": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "workflowId": 1,
+      "name": "Create Payment",
+      "description": "Order to payment",
+      "entryPoint": {
+        "systemId": 1,
+        "type": "http",
+        "method": "POST",
+        "endpoint": "/api/v1/orders"
+      },
+      "systems": [
+        {
+          "id": 1,
+          "name": "Order API",
+          "type": "application",
+          "boundary": "internal",
+          "restricted": false
+        },
+        {
+          "id": 2,
+          "name": "Payment API",
+          "type": "application",
+          "boundary": "internal",
+          "restricted": false
+        },
+        {
+          "id": 3,
+          "name": "Fraud Check Lambda",
+          "type": "application",
+          "boundary": "internal",
+          "restricted": false
+        },
+        {
+          "id": 6,
+          "name": "Customer API",
+          "type": "application",
+          "boundary": "external",
+          "restricted": false
+        },
+        {
+          "id": 9,
+          "name": "Orders DB",
+          "type": "database",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": []
+        },
+        {
+          "id": 7,
+          "name": "Kafka Order Events",
+          "type": "messaging",
+          "platformId": 1,
+          "boundary": "internal",
+          "restricted": false,
+          "tags": []
+        }
+      ],
+      "connections": [
+        {
+          "fromSystemId": 1,
+          "toSystemId": 2,
+          "protocol": "http",
+          "mode": "sync",
+          "label": "POST /payments",
+          "successCodes": [
+            200,
+            201
+          ],
+          "errorCodes": [
+            500
+          ],
+          "successIndicators": [
+            "payment created"
+          ],
+          "failureIndicators": [
+            "payment failed",
+            "timeout"
+          ],
+          "successMessage": "payment created",
+          "correlationField": "correlationId"
+        },
+        {
+          "fromSystemId": 2,
+          "toSystemId": 3,
+          "protocol": "http",
+          "mode": "sync",
+          "label": "POST /fraud/check",
+          "failureIndicators": [
+            "timeout"
+          ]
+        },
+        {
+          "fromSystemId": 1,
+          "toSystemId": 6,
+          "protocol": "http",
+          "mode": "sync",
+          "label": "GET /customers/{id}"
+        }
+      ]
+    },
+    "get_queries": [
+      {
+        "version": "flowark/v1",
+        "runId": "x",
+        "mode": "A",
+        "environment": "production",
+        "window": {
+          "from": "2026-11-05T09:00:00Z",
+          "to": "2026-11-05T10:00:00Z"
+        },
+        "systems": [
+          {
+            "systemId": 1,
+            "systemName": "Order API",
+            "queries": [
+              {
+                "queryId": "q-order",
+                "tool": "Splunk",
+                "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=order"
+              }
+            ]
+          },
+          {
+            "systemId": 2,
+            "systemName": "Payment API",
+            "queries": [
+              {
+                "queryId": "q-payment",
+                "tool": "Splunk",
+                "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=payment"
+              }
+            ]
+          },
+          {
+            "systemId": 3,
+            "systemName": "Fraud Check Lambda",
+            "queries": [
+              {
+                "queryId": "q-fraud",
+                "tool": "Datadog",
+                "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+                "url": "https://datadog.example.com/?q=fraud"
+              }
+            ]
+          },
+          {
+            "systemId": 9,
+            "systemName": "Orders DB",
+            "queries": [
+              {
+                "queryId": "q-orders-db",
+                "tool": "Splunk",
+                "query": "index=\"orders-db\" objectId=\"ORD-F58611\""
+              }
+            ]
+          },
+          {
+            "systemId": 7,
+            "systemName": "Kafka Order Events",
+            "queries": [
+              {
+                "queryId": "q-kafka-order-events",
+                "tool": "Splunk",
+                "query": "index=\"kafka-order-events\" objectId=\"ORD-F58611\""
+              }
+            ]
+          }
+        ],
+        "workflowQueries": [],
+        "dashboards": [],
+        "missing": [
+          {
+            "systemId": 6,
+            "systemName": "Customer API",
+            "reason": "External system"
+          }
+        ]
+      },
+      {
+        "version": "flowark/v1",
+        "runId": "x",
+        "mode": "A",
+        "environment": "production",
+        "window": {
+          "from": "2026-11-05T09:00:00Z",
+          "to": "2026-11-05T10:00:00Z"
+        },
+        "systems": [
+          {
+            "systemId": 1,
+            "systemName": "Order API",
+            "queries": [
+              {
+                "queryId": "q-order",
+                "tool": "Splunk",
+                "query": "index=\"orders\" correlationId=\"ui-zfsjp8yt\" | as correlation id",
+                "url": "https://splunk.example.com/?q=order"
+              }
+            ]
+          },
+          {
+            "systemId": 2,
+            "systemName": "Payment API",
+            "queries": [
+              {
+                "queryId": "q-payment",
+                "tool": "Splunk",
+                "query": "index=\"payments\" correlationId=\"ui-zfsjp8yt\"",
+                "url": "https://splunk.example.com/?q=payment"
+              }
+            ]
+          },
+          {
+            "systemId": 3,
+            "systemName": "Fraud Check Lambda",
+            "queries": [
+              {
+                "queryId": "q-fraud",
+                "tool": "Datadog",
+                "query": "service:fraud-check @correlationId:ui-zfsjp8yt | as correlation id",
+                "url": "https://datadog.example.com/?q=fraud"
+              }
+            ]
+          },
+          {
+            "systemId": 9,
+            "systemName": "Orders DB",
+            "queries": [
+              {
+                "queryId": "q-orders-db",
+                "tool": "Splunk",
+                "query": "index=\"orders-db\" objectId=\"ORD-F58611\" | as correlation id"
+              }
+            ]
+          },
+          {
+            "systemId": 7,
+            "systemName": "Kafka Order Events",
+            "queries": [
+              {
+                "queryId": "q-kafka-order-events",
+                "tool": "Splunk",
+                "query": "index=\"kafka-order-events\" objectId=\"ORD-F58611\" | as correlation id"
+              }
+            ]
+          }
+        ],
+        "workflowQueries": [],
+        "dashboards": [],
+        "missing": [
+          {
+            "systemId": 6,
+            "systemName": "Customer API",
+            "reason": "External system"
+          }
+        ]
+      }
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "Placing order ORD-F58611, HTTP 201",
+          "correlationId": "ui-zfsjp8yt"
+        },
+        {
+          "_time": "2026-11-05T09:14:01Z",
+          "message": "Published order.created for ORD-F58611 corr=ui-zfsjp8yt"
+        }
+      ]
+    },
+    {
+      "tool": "Datadog",
+      "operation": "search_logs",
+      "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "scored ORD-F58611 low risk, HTTP 200"
+        }
+      ]
+    },
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "index=\"payments\" correlationId=\"ui-zfsjp8yt\"",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "payment authorised, HTTP 201",
+          "correlationId": "ui-zfsjp8yt"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "ORD-F58611",
+        "workflowId": 1,
+        "summary": "An order number"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Check each system.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s3",
+            "systemId": 3,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Success: the order went through and no system with logs shows an error."
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      1,
+      2,
+      3,
+      9,
+      7
+    ],
+    "verdict": "success",
+    "reads": 4,
+    "queries_roles": [
+      "any",
+      "correlation_id"
+    ],
+    "scope_role": "any",
+    "scope_correlation_id": "ui-zfsjp8yt",
+    "rows": {
+      "Order API": {
+        "status": "ok"
+      },
+      "Payment API": {
+        "status": "ok"
+      },
+      "Fraud Check Lambda": {
+        "status": "ok"
+      },
+      "Orders DB": {
+        "status": "not_applicable"
+      },
+      "Kafka Order Events": {
+        "status": "not_applicable"
+      }
+    },
+    "assumptions_include": [
+      "Followed correlation id ui-zfsjp8yt found in Order API's logs."
+    ],
+    "answer_lacks": [
+      "cause",
+      "impact"
+    ],
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  }
+}

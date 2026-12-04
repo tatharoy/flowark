@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.WorkflowService;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.common.PageResponse;
 import com.flowark.model.enums.EntryType;
@@ -24,6 +25,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -41,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/workflows")
 @Tag(name = "Workflows")
@@ -69,9 +72,14 @@ public class WorkflowController {
                                                  @ParameterObject
                                                  @PageableDefault(size = 20, sort = "name",
                                                          direction = Sort.Direction.ASC) Pageable pageable) {
-        return service.list(productId, tag, favorite, parseMethod(entryMethod), parseEntryType(entryType), search,
+        log.info("list workflows for product {} (page {}, size {})", productId, pageable.getPageNumber(),
+                pageable.getPageSize());
+        PageResponse<WorkflowSummaryDto> page = service.list(productId, tag, favorite, parseMethod(entryMethod),
+                parseEntryType(entryType), search,
                 Sorts.allow(pageable, Set.of("name", "entryMethod", "entryEndpoint", "favorite", "createdAt",
                         "updatedAt")));
+        log.debug("listed {} of {} workflows for product {}", page.content().size(), page.totalElements(), productId);
+        return page;
     }
 
     @GetMapping("/ai-prompt-template")
@@ -81,6 +89,7 @@ public class WorkflowController {
                     + "workflows; paste it into the import endpoints. Flowark itself never calls an AI.")
     @Errors(404)
     public AiPromptTemplateDto promptTemplate(@PathVariable Long productId) {
+        log.info("get the AI extraction prompt for product {}", productId);
         return service.promptTemplate();
     }
 
@@ -91,7 +100,11 @@ public class WorkflowController {
                     + "mapping).")
     @Errors(404)
     public WorkflowDetailDto get(@PathVariable Long productId, @PathVariable Long id) {
-        return service.get(productId, id);
+        log.info("get workflow {} for product {}", id, productId);
+        WorkflowDetailDto workflow = service.get(productId, id);
+        log.debug("found workflow {} with {} systems and {} connections for product {}", LogText.safe(workflow.name()),
+                workflow.systems().size(), workflow.connections().size(), productId);
+        return workflow;
     }
 
     @GetMapping("/{id}/topology")
@@ -107,7 +120,10 @@ public class WorkflowController {
                                          + "the topology for.", example = "3")
                                  @org.springframework.web.bind.annotation.RequestParam(required = false)
                                  Long environmentId) {
-        return service.topology(productId, id, environmentId);
+        log.info("get topology of workflow {} for product {} (environment {})", id, productId, environmentId);
+        TopologyView view = service.topology(productId, id, environmentId);
+        log.debug("built topology of workflow {} for product {}", id, productId);
+        return view;
     }
 
     @PostMapping
@@ -123,7 +139,12 @@ public class WorkflowController {
                     examples = @ExampleObject(name = "Create Payment", value = ApiExamples.WORKFLOW_CREATE))))
     @Errors({400, 404, 409})
     public WorkflowDetailDto create(@PathVariable Long productId, @Valid @RequestBody WorkflowRequest request) {
-        return service.create(productId, request);
+        log.info("create new workflow {} for product {}", LogText.safe(request.name()), productId);
+        WorkflowDetailDto created = service.create(productId, request);
+        log.info("workflow {} (id {}) created successfully for product {} with {} systems and {} connections",
+                LogText.safe(created.name()), created.id(), productId, created.systems().size(),
+                created.connections().size());
+        return created;
     }
 
     @PutMapping("/{id}")
@@ -135,7 +156,11 @@ public class WorkflowController {
     @Errors({400, 404, 409})
     public WorkflowDetailDto update(@PathVariable Long productId, @PathVariable Long id,
                                     @Valid @RequestBody WorkflowRequest request) {
-        return service.update(productId, id, request);
+        log.info("update workflow {} for product {}", id, productId);
+        WorkflowDetailDto updated = service.update(productId, id, request);
+        log.info("workflow {} (id {}) updated successfully for product {}", LogText.safe(updated.name()), id,
+                productId);
+        return updated;
     }
 
     @PatchMapping("/{id}/favorite")
@@ -144,7 +169,10 @@ public class WorkflowController {
     @Errors(404)
     public WorkflowSummaryDto favorite(@PathVariable Long productId, @PathVariable Long id,
                                        @RequestBody FavoriteRequest request) {
-        return service.setFavorite(productId, id, request.favorite());
+        log.info("set favorite to {} on workflow {} for product {}", request.favorite(), id, productId);
+        WorkflowSummaryDto summary = service.setFavorite(productId, id, request.favorite());
+        log.info("favorite of workflow {} set to {} for product {}", id, request.favorite(), productId);
+        return summary;
     }
 
     @PatchMapping("/{id}/tags")
@@ -153,7 +181,10 @@ public class WorkflowController {
     @Errors({400, 404})
     public WorkflowSummaryDto tags(@PathVariable Long productId, @PathVariable Long id,
                                    @Valid @RequestBody TagsRequest request) {
-        return service.setTags(productId, id, request.tags());
+        log.info("replace tags of workflow {} for product {}", id, productId);
+        WorkflowSummaryDto summary = service.setTags(productId, id, request.tags());
+        log.info("tags of workflow {} replaced for product {}, now {} tags", id, productId, summary.tags().size());
+        return summary;
     }
 
     @DeleteMapping("/{id}")
@@ -163,7 +194,9 @@ public class WorkflowController {
                     + "links tagged to it are kept but lose the tag.")
     @Errors(404)
     public void delete(@PathVariable Long productId, @PathVariable Long id) {
+        log.info("delete workflow {} for product {}", id, productId);
         service.delete(productId, id);
+        log.info("workflow {} deleted successfully for product {}", id, productId);
     }
 
     @PostMapping("/import/validate")
@@ -179,7 +212,10 @@ public class WorkflowController {
     @Errors({400, 404})
     public WorkflowImportPreview validateImport(@PathVariable Long productId,
                                                 @Valid @RequestBody WorkflowImportRequest request) {
-        return service.previewImport(productId, request);
+        log.info("preview workflow import for product {}", productId);
+        WorkflowImportPreview preview = service.previewImport(productId, request);
+        log.info("previewed workflow import for product {}: {} workflows checked", productId, preview.total());
+        return preview;
     }
 
     @PostMapping("/import")
@@ -196,7 +232,11 @@ public class WorkflowController {
     @Errors({400, 404})
     public WorkflowImportResult importWorkflows(@PathVariable Long productId,
                                                 @Valid @RequestBody WorkflowImportRequest request) {
-        return service.importWorkflows(productId, request);
+        log.info("import workflows for product {}", productId);
+        WorkflowImportResult result = service.importWorkflows(productId, request);
+        log.info("workflows imported for product {}: {} created, {} rejected, {} systems created", productId,
+                result.created().size(), result.rejected().size(), result.createdSystems().size());
+        return result;
     }
 
     private static EntryType parseEntryType(String value) {

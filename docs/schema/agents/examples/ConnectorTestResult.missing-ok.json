@@ -1,0 +1,7 @@
+{
+  "version": "flowark/v1",
+  "runId": "test-1",
+  "message": "Dynatrace: read worked (1 row)",
+  "durationMs": 380,
+  "rows": 1
+}

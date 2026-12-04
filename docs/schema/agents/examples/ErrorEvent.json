@@ -1,0 +1,10 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "seq": 7,
+  "type": "error",
+  "data": {
+    "code": "unavailable",
+    "message": "Splunk: unavailable"
+  }
+}

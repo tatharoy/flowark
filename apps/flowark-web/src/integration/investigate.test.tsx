@@ -23,7 +23,7 @@ describe('Investigate (integration)', () => {
   const investigate = () => userEvent.click(screen.getByRole('button', { name: 'Investigate' }));
 
   it('shouldShowTopologyWorkflowCardsAndOneRowPerSystemForWorkflowAndIdentifier', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await fill({ id: 'corr-42', workflow: 'Create Payment' });
     await investigate();
@@ -46,7 +46,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldKeepASystemThatIsNotDeployedAsAWarningRowAndShowItOnRequest', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await fill({ id: 'corr-1', workflow: 'Create Payment', env: 'Development' });
     await investigate();
@@ -60,7 +60,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldAskForAnIdentifierWhereATraceNeedsOneWhenNoneIsChosen', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await fill({ role: 'None', workflow: 'Create Payment' });
     expect(screen.getByLabelText('Identifier value')).toBeDisabled();
@@ -72,7 +72,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldShowLogsHealthAndTraceForOneSystemAndTheWorkflowsItIsIn', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Payment API' });
     await fill({ role: 'None', system: 'Payment API' });
     await investigate();
@@ -89,7 +89,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldShowWhatASystemReceivesAndSendsInsideAWorkflow', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Payment API' });
     await fill({ role: 'None', workflow: 'Create Payment', system: 'Payment API' });
     await investigate();
@@ -101,7 +101,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldSearchEverywhereForAnIdentifierOnlyAndOfferTheWorkflows', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await fill({ id: 'corr-9', env: 'Staging' });
     await investigate();
@@ -114,7 +114,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldAddTheErrorClauseWhenErrorsOnlyIsSwitchedOn', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await fill({ id: 'corr-1', workflow: 'Create Payment' });
     await investigate();
@@ -126,7 +126,7 @@ describe('Investigate (integration)', () => {
   });
 
   it('shouldRefuseToInvestigateWithoutIdentifierWorkflowOrSystem', async () => {
-    await openApp('/investigate');
+    await openApp('/investigate?mode=fields');
     await screen.findByRole('option', { name: 'Create Payment' });
     await selectOption('Identifier type', 'None');
     await investigate();
