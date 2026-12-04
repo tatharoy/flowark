@@ -90,6 +90,9 @@ def check(case: dict[str, Any], outcome: RunOutcome, sleeps: list[float]) -> lis
     expect = case["expect"]
     bad: list[str] = []
     types = [e["type"] for e in outcome.events]
+    if types[-1:] != ["trace"]:
+        bad.append(f"the agent trail should be the last event; got {types[-2:]}")
+    types = [t for t in types if t != "trace"]
     if types[-2:] != ["answer", "usage"]:
         bad.append(f"events should end with answer, usage; got {types[-3:]}")
     seqs = [e["seq"] for e in outcome.events]

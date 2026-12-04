@@ -17,6 +17,7 @@ from ..config import AgentConfig
 from ..contracts.adapter_schema import AdapterRequest, AdapterResult
 from ..contracts.common_schema import Connector
 from ..runlog import RunLogger
+from ..trace import CURRENT as TRACE_SPAN
 
 # The only operations that exist, all reads. Anything else (apply, delete, create, write MCP tools) is refused.
 READ_OPERATIONS = frozenset(
@@ -154,6 +155,7 @@ class AdapterHub:
         self._semaphores: dict[str, asyncio.Semaphore] = {}
         self._failures: dict[str, int] = {}
         self._open: set[str] = set()
+        self.trace: Any = None  # the run's TraceRecorder: each read is a span, each attempt a child span
         self.experimental: list[
             str
         ] = []  # the notes of the experimental adapters that were read in this run, once each
@@ -180,6 +182,34 @@ class AdapterHub:
         return self._semaphores[tool]
 
     async def call(self, request: AdapterRequest) -> AdapterResult:
+        if self.trace is None:
+            return await self._call(request)
+        what = (
+            request.query
+            or request.traceId
+            or request.dashboardRef
+            or ", ".join(request.services or [])
+            or None
+        )
+        span = self.trace.start(
+            "tool", f"{request.tool}: {request.operation.value}", input=self.trace.text(what)
+        )
+        token = TRACE_SPAN.set(span)
+        try:
+            result = await self._call(request)
+        finally:
+            TRACE_SPAN.reset(token)
+        rows = result.rows or []
+        self.trace.end(
+            span,
+            status=_span_status(result),
+            rows=len(rows) if result.error is None else None,
+            error=result.error.message[:500] if result.error else None,
+            output=self.trace.text(rows[:3]) if rows else None,
+        )
+        return result
+
+    async def _call(self, request: AdapterRequest) -> AdapterResult:
         tool, operation = request.tool, request.operation.value
         if operation not in READ_OPERATIONS:
             self._log.log(
@@ -208,6 +238,13 @@ class AdapterHub:
             if self._failures[tool] >= self._config.circuit_breaker.failures:
                 self._open.add(tool)
                 self._log.log("error", tool=tool, status="circuit_open")
+                if self.trace is not None:
+                    self.trace.end(
+                        self.trace.start(
+                            "attempt", f"Circuit opened for {tool}: skipped for the rest of the run"
+                        ),
+                        status="skipped",
+                    )
         return result
 
     async def _with_retries(self, adapter: VendorAdapter, request: AdapterRequest) -> AdapterResult:
@@ -216,7 +253,26 @@ class AdapterHub:
         async with self._semaphore(request.tool):
             for attempt in range(attempts):
                 started = self._clock()
-                result = await self._execute_once(adapter, request)
+                span = (
+                    self.trace.start("attempt", f"Attempt {attempt + 1}", attempt=attempt + 1)
+                    if self.trace
+                    else None
+                )
+                if span is not None:
+                    span["_rec"] = self.trace
+                token = TRACE_SPAN.set(span) if span is not None else None
+                try:
+                    result = await self._execute_once(adapter, request)
+                finally:
+                    if token is not None:
+                        TRACE_SPAN.reset(token)
+                if span is not None:
+                    self.trace.end(
+                        span,
+                        status=_span_status(result),
+                        error=result.error.message[:500] if result.error else None,
+                        rows=len(result.rows or []) if result.error is None else None,
+                    )
                 self._log.log(
                     "tool_call",
                     tool=request.tool,
@@ -229,6 +285,9 @@ class AdapterHub:
                 self._log.log(
                     "retry", tool=request.tool, step=request.stepId, status=f"attempt {attempt + 2}"
                 )
+                if span is not None:
+                    wait = self._config.retries.backoff_base_seconds * (2**attempt)
+                    span["error"] = f"{span.get('error', '')} (retried after {wait:g} s)".strip()[:500]
                 await self._sleep(self._config.retries.backoff_base_seconds * (2**attempt))
         return result
 
@@ -257,3 +316,17 @@ class AdapterHub:
             return error_result(
                 request, "invalid_result", f"{request.tool}: invalid result", transport=adapter.transport
             )
+
+
+def _span_status(result: AdapterResult) -> str:
+    """The trail's status of a read: ok, timeout, refused (not allowed), skipped (not available, budget, circuit) or failed."""
+    if result.error is None:
+        return "ok"
+    code = result.error.code.value
+    if code == "timeout":
+        return "timeout"
+    if code in ("not_allowed", "unauthorized"):
+        return "refused"
+    if code in ("not_supported", "budget_reached", "circuit_open"):
+        return "skipped"
+    return "failed"

@@ -278,3 +278,17 @@ async def test_typed_text_is_masked_before_a_model_sees_it() -> None:
 async def test_nothing_is_asked_when_the_question_is_clear() -> None:
     out, _ = await go("Errors in Create Payment", [{"workflowId": 1, "summary": "Create Payment"}], None)
     assert out.of("clarify") == []
+
+
+async def test_an_id_in_the_question_is_looked_up_even_when_the_model_named_nothing() -> None:
+    out, _ = await go("What happened to payment PAY-20261109-4829?", [{"summary": "nothing named"}], None)
+    assert out.of("clarify") == []
+    assert out.queries_requests[0]["identifier"] == "PAY-20261109-4829"
+
+
+def test_ids_in_words_are_found_whole_and_plain_words_are_not() -> None:
+    from flowark_agent.graph import _ID_IN_TEXT  # noqa: PLC0415
+
+    found = [m.group(0) for m in _ID_IN_TEXT.finditer("ORD-7E12B2, PAY-20261109-4829 and gen-174102-5-order")]
+    assert found == ["ORD-7E12B2", "PAY-20261109-4829", "gen-174102-5-order"]
+    assert _ID_IN_TEXT.search("the check-in and set-up of the follow-up") is None

@@ -182,6 +182,12 @@
       "valid": true
     },
     {
+      "file": "TraceEvent.json",
+      "schema": "events.schema.json",
+      "def": "TraceEvent",
+      "valid": true
+    },
+    {
       "file": "PulseRequest.json",
       "schema": "pulse.schema.json",
       "def": "PulseRequest",

@@ -3,6 +3,7 @@ package com.flowark.api.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.flowark.api.agent.AgentClient;
 import com.flowark.api.agent.AgentUnavailableException;
@@ -98,10 +99,12 @@ public class AskService {
         Environment env = validate(productId, request);
         Long organizationId = products.organizationOf(productId);
         long[] seq = {0};
+        Instant started = clock.instant();
         FallbackReason gate = gate(productId, organizationId, env.getId());
         if (gate != null) {
             LOG.info("run {} for product {} answered with the links: {}", runId, productId, gate);
             fallback(productId, runId, request, gate, sink, seq);
+            trail(sink, seq, runId, started, gate);
             return;
         }
         RunRequest run = runRequest(productId, organizationId, env, runId, request);
@@ -117,6 +120,7 @@ public class AskService {
                         .put("message", "The agent service stopped; the rows above are what was checked"));
             } else {
                 fallback(productId, runId, request, FallbackReason.AGENT_UNAVAILABLE, sink, seq);
+                trail(sink, seq, runId, started, FallbackReason.AGENT_UNAVAILABLE);
             }
         }
     }
@@ -192,6 +196,23 @@ public class AskService {
             data.set("result", mapper.valueToTree(links));
         }
         send(sink, seq, runId, "fallback", data);
+    }
+
+    /**
+     * The agent trail of a run the API answered itself with the links (AI off, Links-Only, not set up, spend cap, agent
+     * service down): the request and why no agent ran, so every run has a trail.
+     */
+    private void trail(EventSink sink, long[] seq, String runId, Instant started, FallbackReason reason) {
+        long took = Math.max(0, Duration.between(started, clock.instant()).toMillis());
+        ObjectNode data = mapper.createObjectNode().put("status", "fallback").put("reason", messageFor(reason))
+                .put("startedAt", started.toString()).put("durationMs", took).put("reads", 0).put("level", "metadata");
+        data.putObject("tokens").put("input", 0).put("output", 0);
+        ArrayNode spans = data.putArray("spans");
+        spans.addObject().put("id", "s1").put("kind", "request").put("name", "Request received").put("startMs", 0)
+                .put("durationMs", 0).put("status", "ok");
+        spans.addObject().put("id", "s2").put("kind", "attempt").put("name", "No agent ran: " + reason.value())
+                .put("startMs", 0).put("durationMs", took).put("status", "skipped").put("error", messageFor(reason));
+        send(sink, seq, runId, "trace", data);
     }
 
     private static String messageFor(FallbackReason reason) {

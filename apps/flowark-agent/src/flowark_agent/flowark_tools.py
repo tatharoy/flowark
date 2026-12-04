@@ -52,12 +52,19 @@ class FlowarkTools:
         self._run_id = run_id
         self._client = client or httpx.AsyncClient(timeout=timeout)
         self._owns_client = client is None
+        self.trace: Any = None  # the run's TraceRecorder: each call becomes a span of the agent trail
 
     async def aclose(self) -> None:
         if self._owns_client:
             await self._client.aclose()
 
     async def _call(self, tool: str, body: dict[str, Any], response_model: type[M]) -> M:
+        if self.trace is None:
+            return await self._post(tool, body, response_model)
+        with self.trace.span("flowark_api", f"Flowark API: {tool}", input=self.trace.text(body)):
+            return await self._post(tool, body, response_model)
+
+    async def _post(self, tool: str, body: dict[str, Any], response_model: type[M]) -> M:
         payload = {
             "version": VERSION,
             "runId": self._run_id,

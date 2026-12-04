@@ -176,3 +176,6 @@ after changing the prompt rules, before building the API. `OnboardingIT` unzips 
 `ExportIT` and `SqlDialectTest` run on H2. The real databases are checked by `scripts/export-verify/verify.sh` (needs Docker; it
 loads each script with `psql`, `mysql`, `mariadb` and `sqlplus` and compares the result through Flowark's own API). Run it after
 changing anything in `com.flowark.api.export` or adding a migration.
+- **Agent trail**: the `trace` event is relayed like the others (validated against `events.schema.json`). When the API answers with the links
+  itself (Links-Only, AI off, not set up, spend cap, agent service down before any result) it sends a small trail after the `fallback` event
+  (`AskService.trail`: the request and "No agent ran: <reason>"), so every run has one. Tests in `AskIT` (the helpers keep trails apart).

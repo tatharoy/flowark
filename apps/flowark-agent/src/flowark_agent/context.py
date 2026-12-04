@@ -20,6 +20,7 @@ from .flowark_tools import FlowarkTools
 from .llm import ChatModel, ModelError, cost_for
 from .masking import mask
 from .runlog import RunLogger
+from .trace import TraceRecorder
 
 VERSION = "flowark/v1"
 PROMPT_VERSION = "agents-2026-12-01.1"
@@ -102,6 +103,7 @@ class EventSink:
         self._send = send
         self._log = log
         self._seq = 0
+        self.sent: set[str] = set()  # the kinds of event sent so far (did the run answer?)
 
     async def emit(self, kind: str, data: dict[str, Any]) -> bool:
         envelope = {"version": VERSION, "runId": self._run_id, "seq": self._seq, "type": kind, "data": data}
@@ -111,6 +113,7 @@ class EventSink:
             self._log.log("validation_failure", status=kind, content=str(exc)[:1000])
             return False
         self._seq += 1
+        self.sent.add(kind)
         await self._send(envelope)
         return True
 
@@ -160,6 +163,57 @@ class RunContext:
     slow: dict[int, tuple[float, str]] = field(
         default_factory=dict
     )  # slowness questions with an id: per system the slowest duration in ms and what it was
+    trace: TraceRecorder = field(
+        default_factory=TraceRecorder
+    )  # the agent trail, sent as the `trace` event at the end
+
+    def __post_init__(self) -> None:
+        level = self.config.logging.level
+        self.trace = TraceRecorder(
+            level, keep=lambda: tuple(x for x in (self.identifier,) if x), clock=self.clock
+        )
+        self.hub.trace = self.trace
+        self.tools.trace = self.trace
+        request = self.request
+        self.trace.end(
+            self.trace.start(
+                "request",
+                "Request received",
+                input=self.trace.text(
+                    {
+                        "question": request.question,
+                        "environment": request.environment,
+                        "window": {"from": str(request.window.from_), "to": str(request.window.to)},
+                        "hints": request.hints.model_dump(exclude_none=True) if request.hints else None,
+                        "limits": {"timeSeconds": request.limits.timeSeconds, "reads": request.limits.reads},
+                    }
+                ),
+            )
+        )
+
+    async def finish_trace(self, outcome: str | None = None, reason: str | None = None) -> None:
+        """Sends the agent trail once, whatever the outcome: answered, failed, timed out, cancelled or fell back to the links."""
+        sent = self.sink.sent
+        status = outcome or (
+            "answered" if "answer" in sent else "fallback" if "fallback" in sent else "failed"
+        )
+        if status == "answered" and self.hub.budget_exhausted() == "time":
+            status, reason = (
+                "timed_out",
+                reason or "The time limit was reached; the systems not checked are listed.",
+            )
+        if status == "failed" and reason is None:
+            reason = "The run ended before an answer."
+        data = self.trace.build(
+            status=status,
+            reason=reason,
+            tokens=self.usage.totals(),
+            cost=self.usage.cost,
+            reads=self.hub.reads,
+            reads_limit=self.hub.reads_limit,
+            time_limit_ms=int(self.request.limits.timeSeconds * 1000),
+        )
+        await self.sink.emit("trace", data)
 
     @property
     def run_id(self) -> str:
@@ -179,14 +233,24 @@ class RunContext:
         Raises BudgetReachedError when the agent has no turns or tokens left, ModelError when the model fails."""
         model = self.model_name("orchestrator" if role == "orchestrator" else role)
         prompt = user
+        kind = "orchestrator" if role == "orchestrator" else "subagent"
         for attempt in range(2):
             budget.check()
             started = self.clock()
+            span = self.trace.start(
+                kind,
+                f"Orchestrator: {purpose}" if role == "orchestrator" else f"Model: {purpose}",
+                agent=role,
+                model=model,
+                input=self.trace.text(prompt),
+                attempt=attempt + 1 if attempt else None,
+            )
             try:
                 reply = await self.model.complete(
                     model=model, purpose=purpose, system=f"{system}\n\n{SAFETY}", user=prompt
                 )
-            except ModelError:
+            except ModelError as exc:
+                self.trace.end(span, status="failed", error=str(exc)[:500])
                 self.log.log("error", agent=role, model=model, step=purpose, status="model_error")
                 raise
             budget.turns += 1
@@ -194,6 +258,12 @@ class RunContext:
             budget.tokens_out += reply.tokens_out
             cost, source = cost_for(reply, model, self.config.pricing)
             self.usage.add(role, model, reply.tokens_in, reply.tokens_out, cost, source)
+            self.trace.end(
+                span,
+                tokens={"input": reply.tokens_in, "output": reply.tokens_out},
+                cost=round(cost, 6),
+                output=self.trace.text(reply.text),
+            )
             self.log.log(
                 "model_call",
                 agent=role,
@@ -206,6 +276,7 @@ class RunContext:
             try:
                 return parse.model_validate(extract_json(reply.text))
             except (ValueError, ValidationError) as exc:
+                span["status"], span["error"] = "failed", f"Invalid reply: {str(exc)[:300]}"
                 self.log.log("validation_failure", agent=role, step=purpose, content=str(exc)[:1000])
                 if attempt == 0:
                     self.log.log("retry", agent=role, step=purpose, status="invalid_model_output")

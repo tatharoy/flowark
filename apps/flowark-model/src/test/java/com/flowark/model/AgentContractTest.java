@@ -75,6 +75,7 @@ class AgentContractTest {
             Map.entry("UsageEvent", AgentMessages.StreamEvent.class),
             Map.entry("FallbackEvent", AgentMessages.StreamEvent.class),
             Map.entry("ErrorEvent", AgentMessages.StreamEvent.class),
+            Map.entry("TraceEvent", AgentMessages.StreamEvent.class),
             Map.entry("PulseRequest", PulseMessages.PulseRequest.class),
             Map.entry("PulseResult", PulseMessages.PulseResult.class),
             Map.entry("ConnectorTestRequest", AgentMessages.ConnectorTestRequest.class),

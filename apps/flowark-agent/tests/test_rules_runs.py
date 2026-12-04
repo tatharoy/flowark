@@ -186,6 +186,7 @@ async def test_a_question_that_named_nothing_asks_what_to_check_then_which_workf
     None
 ):
     spec = case()
+    spec["question"] = "something is broken, have a look"  # names no workflow, system or id
     spec["model"]["focus"] = [{"summary": "no focus"}]
     spec["model"]["plan"] = [{"steps": []}]
     out, _, _ = await run(spec)

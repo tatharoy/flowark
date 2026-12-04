@@ -279,6 +279,50 @@ public final class AgentMessages {
             @Schema(description = "The event payload; its shape is given by the type.") Object data) {
     }
 
+    @Schema(description = "One step of a run in the agent trail: a model call, a call to the Flowark API, a subagent, a tool "
+            + "call or one attempt of it. Children point at their parent.")
+    public record TraceSpan(
+            @Schema(description = "Span id, unique in the run.", example = "s4") String id,
+            @Schema(description = "The parent span; absent at the top of the run.", example = "s2") String parentId,
+            @Schema(description = "request, orchestrator, clarify, flowark_api, subagent, tool or attempt.",
+                    example = "tool") String kind,
+            @Schema(description = "What the step was.", example = "Splunk: search_logs") String name,
+            @Schema(description = "orchestrator, log, trace or health.", example = "log") String agent,
+            @Schema(description = "The model of a model call.", example = "claude-sonnet-5-5") String model,
+            @Schema(description = "How a subagent judged: code (no AI) or model.", example = "code") String judge,
+            @Schema(description = "Milliseconds after the request arrived.", example = "8520") long startMs,
+            @Schema(description = "How long the step took, in milliseconds.", example = "520") long durationMs,
+            @Schema(description = "Tokens of a model call.") Tokens tokens,
+            @Schema(description = "Cost of a model call.", example = "0.006") Double cost,
+            @Schema(description = "ok, failed, timeout, refused, skipped or cancelled.", example = "ok") String status,
+            @Schema(description = "What went wrong.", example = "Splunk: timed out") String error,
+            @Schema(description = "Attempt number of a retried read.", example = "2") Integer attempt,
+            @Schema(description = "The exact CLI command, never a secret.",
+                    example = "splunkctl search export 'search index=orders' --yes --output json") String command,
+            @Schema(description = "Exit code of the CLI.", example = "0") Integer exitCode,
+            @Schema(description = "Rows a read returned.", example = "3") Integer rows,
+            @Schema(description = "What the step was given, PII-masked (logging level full).",
+                    example = "What happened to order ORD-1?") String input,
+            @Schema(description = "What the step gave back, PII-masked (logging level full).",
+                    example = "ok: 3 log lines, no errors") String output) {
+    }
+
+    @Schema(description = "Payload of a trace event: the agent trail of one run, sent once when it ends. Nothing is stored.")
+    public record TraceData(
+            @Schema(description = "answered, failed, timed_out, cancelled or fallback.", example = "answered") String status,
+            @Schema(description = "Why the run ended when it did not answer.", example = "The time limit was reached.")
+            String reason,
+            @Schema(description = "When the request arrived (UTC).", example = "2026-11-05T09:30:00Z") String startedAt,
+            @Schema(description = "Total time, in milliseconds.", example = "41200") long durationMs,
+            @Schema(description = "Tokens of the whole run.") Tokens tokens,
+            @Schema(description = "Cost of the whole run.", example = "0.04") Double cost,
+            @Schema(description = "Tool reads used.", example = "4") int reads,
+            @Schema(description = "Reads allowed.", example = "40") Integer readsLimit,
+            @Schema(description = "Time allowed, in milliseconds.", example = "90000") Long timeLimitMs,
+            @Schema(description = "metadata or full (masked text included).", example = "full") String level,
+            @Schema(description = "The steps, parent before child.") List<TraceSpan> spans) {
+    }
+
     @Schema(description = "Payload of a fallback event: the AI could not be used, the links are shown instead.")
     public record FallbackData(
             @Schema(description = "Why.") FallbackReason reason,

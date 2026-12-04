@@ -185,6 +185,7 @@ async def run_offline(
 
     ask_user: AskUser = ask
     await run_orchestrator(ctx, ask_user)
+    await ctx.finish_trace()
     await tools.aclose()
     outcome.queries_requests = [b for name, b in seen if name == "get_queries"]
     outcome.logs = log_stream.getvalue()

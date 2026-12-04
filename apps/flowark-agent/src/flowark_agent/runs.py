@@ -142,19 +142,25 @@ class RunManager:
             return await session.answer
 
         log.log("run", status="started", content=request.question)
+        outcome: tuple[str | None, str | None] = (None, None)
         try:
             await run_orchestrator(ctx, ask)
             log.log("run", status="finished")
         except asyncio.CancelledError:
             await sink.emit("error", {"code": "other", "message": "Run cancelled"})
             log.log("run", status="cancelled")
+            outcome = ("cancelled", "The run was cancelled, or the connection closed before an answer.")
         except (AgentFailedError, ModelError) as exc:
             log.log("error", status="agent_failed", content=str(exc))
             await sink.emit("fallback", {"reason": "agent_failed", "message": FALLBACK_MESSAGE})
+            outcome = ("failed", f"The agent failed: {str(exc)[:200]}")
         except Exception as exc:  # never leak internals to the stream; the log has the type
             log.log("error", status="agent_failed", content=f"{type(exc).__name__}: {exc}")
             await sink.emit("fallback", {"reason": "agent_failed", "message": FALLBACK_MESSAGE})
+            outcome = ("failed", f"The agent failed ({type(exc).__name__}).")
         finally:
+            with contextlib.suppress(Exception):
+                await ctx.finish_trace(*outcome)
             with contextlib.suppress(Exception):
                 await tools.aclose()
             self.sessions.pop(run_id, None)

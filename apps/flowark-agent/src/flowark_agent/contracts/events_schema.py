@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 from typing import Annotated, Any, Literal
-from pydantic import BaseModel, Field, RootModel
+from pydantic import AwareDatetime, BaseModel, Field, RootModel
 from enum import Enum
 from . import agents_schema, answer_schema, common_schema
 
@@ -70,6 +70,136 @@ class ErrorEvent(BaseModel):
     data: ErrorData
 
 
+class Kind(Enum):
+    request = "request"
+    orchestrator = "orchestrator"
+    clarify = "clarify"
+    flowark_api = "flowark_api"
+    subagent = "subagent"
+    tool = "tool"
+    attempt = "attempt"
+
+
+class Judge(Enum):
+    """
+    How a subagent judged what it read: code (no AI, no tokens) or a model.
+    """
+
+    code = "code"
+    model = "model"
+
+
+class Status(Enum):
+    ok = "ok"
+    failed = "failed"
+    timeout = "timeout"
+    refused = "refused"
+    skipped = "skipped"
+    cancelled = "cancelled"
+
+
+class TraceSpan(BaseModel):
+    """
+    One step of a run: a model call, a call to the Flowark API, a subagent, a tool call or one attempt of it. Children point at their parent.
+    """
+
+    id: Annotated[str, Field(max_length=40)]
+    parentId: Annotated[str | None, Field(max_length=40)] = None
+    kind: Kind
+    name: Annotated[str, Field(max_length=200, min_length=1)]
+    agent: Annotated[str | None, Field(description="orchestrator, log, trace or health.", max_length=40)] = (
+        None
+    )
+    model: Annotated[
+        str | None,
+        Field(description="The model of a model call; absent when the step used none.", max_length=80),
+    ] = None
+    judge: Annotated[
+        Judge | None,
+        Field(description="How a subagent judged what it read: code (no AI, no tokens) or a model."),
+    ] = None
+    startMs: Annotated[int, Field(description="Milliseconds after the request arrived.", ge=0)]
+    durationMs: Annotated[int, Field(ge=0)]
+    tokens: common_schema.Tokens | None = None
+    cost: Annotated[float | None, Field(ge=0.0)] = None
+    status: Status
+    error: Annotated[str | None, Field(max_length=500)] = None
+    attempt: Annotated[int | None, Field(ge=1)] = None
+    command: Annotated[
+        str | None,
+        Field(
+            description="The exact command a CLI was given, never a secret (keys travel in the environment).",
+            max_length=2000,
+        ),
+    ] = None
+    exitCode: int | None = None
+    rows: Annotated[int | None, Field(description="Rows a read returned.", ge=0)] = None
+    input: Annotated[
+        str | None,
+        Field(
+            description="What the step was given (a prompt, the question, a query). PII-masked; only at logging level full.",
+            max_length=4000,
+        ),
+    ] = None
+    output: Annotated[
+        str | None,
+        Field(
+            description="What the step gave back (a reply, the first rows, a finding). PII-masked; only at logging level full.",
+            max_length=4000,
+        ),
+    ] = None
+
+
+class Status2(Enum):
+    answered = "answered"
+    failed = "failed"
+    timed_out = "timed_out"
+    cancelled = "cancelled"
+    fallback = "fallback"
+
+
+class Level(Enum):
+    """
+    full carries masked text in input and output; metadata only times, tokens, commands and statuses.
+    """
+
+    metadata = "metadata"
+    full = "full"
+
+
+class TraceData(BaseModel):
+    """
+    The agent trail of one run, sent once when the run ends, whatever the outcome. Nothing is stored.
+    """
+
+    status: Status2
+    reason: Annotated[
+        str | None, Field(description="Why the run ended when it did not answer.", max_length=300)
+    ] = None
+    startedAt: AwareDatetime
+    durationMs: Annotated[int, Field(ge=0)]
+    tokens: common_schema.Tokens
+    cost: Annotated[float | None, Field(ge=0.0)] = None
+    reads: Annotated[int, Field(ge=0)]
+    readsLimit: Annotated[int | None, Field(ge=0)] = None
+    timeLimitMs: Annotated[int | None, Field(ge=0)] = None
+    level: Annotated[
+        Level | None,
+        Field(
+            description="full carries masked text in input and output; metadata only times, tokens, commands and statuses."
+        ),
+    ] = None
+    spans: Annotated[list[TraceSpan], Field(max_length=600)]
+
+
+class TraceEvent(BaseModel):
+    version: common_schema.Version
+    runId: common_schema.RunId
+    seq: Annotated[int, Field(ge=0)]
+    type: Literal["trace"]
+    data: TraceData
+
+
 class PlanEvent(BaseModel):
     version: common_schema.Version
     runId: common_schema.RunId
@@ -120,6 +250,7 @@ class StreamEvent(
         | UsageEvent
         | FallbackEvent
         | ErrorEvent
+        | TraceEvent
     ]
 ):
     root: Annotated[
@@ -130,6 +261,7 @@ class StreamEvent(
         | AnswerEvent
         | UsageEvent
         | FallbackEvent
-        | ErrorEvent,
-        Field(description="Any one of the eight events."),
+        | ErrorEvent
+        | TraceEvent,
+        Field(description="Any one of the nine events."),
     ]

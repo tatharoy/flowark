@@ -399,6 +399,18 @@ PostgreSQL, MySQL (and variants) or Oracle.
 | What is never logged | Bodies, query strings, investigation identifiers, attribute values, URLs, secrets. Request text goes through `LogText.safe` (one line, 200 characters). |
 | Switching on DEBUG | `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`. The request id is in every line (`RequestLoggingFilter`). |
 
+## Agent trail in the UI (MVP, decided 2026-12-04)
+
+The record "AI activity is not stored and not shown in the UI" (docs/design/ai-agents.md section 6) is **changed for the UI part**:
+every AI Assist run shows an **Agent trail** link next to Manual search once it ends (answered, failed, timed out, cancelled or answered with
+the links), opening a drawer from the right with the whole run: the request, each orchestrator model call (model, time, tokens, cost,
+prompt and reply), each clarifying question and the answer, each call to the Flowark API, each subagent (log, trace, health; "Judged in
+code, no AI" or the model it used) with its tool reads, the exact CLI command of each attempt (never a secret), retries, timeouts and the
+circuit breaker, and the totals. **Still nothing is stored**: the trail travels as the last `trace` event of the run's stream and lives in
+the page until the next question. Text (prompts, replies, rows) is in the trail only at logging level `full`, PII-masked and capped.
+Storing trails for later (history) is a later step: as OpenTelemetry traces with the GenAI semantic conventions, sent over OTLP to a trace
+store (Tempo, Jaeger) or an LLM observability tool (Langfuse, Phoenix), with retention and access limits.
+
 ## AI agents in Flowark 1.0.0: which tools (decided 2026-12-04)
 
 For **Flowark 1.0.0, the first version, AI Assist (the agents that read your tools) supports only three tools**:

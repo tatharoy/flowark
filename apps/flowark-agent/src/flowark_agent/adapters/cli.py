@@ -14,6 +14,8 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ..trace import CURRENT as TRACE_SPAN
+
 MAX_OUTPUT_BYTES = 2_000_000
 
 
@@ -68,6 +70,10 @@ class SubprocessCliRunner:
     async def run(
         self, argv: list[str], *, env: dict[str, str], stdin: str | None, timeout: float
     ) -> CliResult:
+        span = TRACE_SPAN.get()
+        attempt = span if span is not None and span.get("kind") == "attempt" else None
+        if attempt is not None and attempt.get("_rec") is not None:
+            attempt["command"] = attempt["_rec"].command(argv)  # masked; secrets are in `env`, never in argv
         base = {k: os.environ[k] for k in self._BASE_ENV if k in os.environ}
         extra: dict[str, Any] = {} if sys.platform == "win32" else {"start_new_session": True}
         process = await asyncio.create_subprocess_exec(
@@ -86,8 +92,12 @@ class SubprocessCliRunner:
             await _kill_tree(process)
             talk.cancel()
             await asyncio.wait({talk}, timeout=2)
+            if attempt is not None:
+                attempt["error"] = f"the command did not finish in {timeout:g} s and was stopped"
             return CliResult(-1, "", "", timed_out=True)
         out, err = talk.result()
+        if attempt is not None:
+            attempt["exitCode"] = process.returncode
         truncated = len(out) > MAX_OUTPUT_BYTES
         return CliResult(
             process.returncode if process.returncode is not None else -1,

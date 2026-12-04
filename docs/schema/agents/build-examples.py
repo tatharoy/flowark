@@ -169,6 +169,25 @@ files = {
     "FallbackEvent": ("events.schema.json", ev(6, "fallback", {
         "reason": "agent_failed", "message": "AI query failed, check directly"})),
     "ErrorEvent": ("events.schema.json", ev(7, "error", {"code": "unavailable", "message": "Splunk: unavailable"})),
+    "TraceEvent": ("events.schema.json", ev(8, "trace", {
+        "status": "answered", "startedAt": "2026-11-05T09:30:00Z", "durationMs": 41200, "tokens": {"input": 4478, "output": 1812},
+        "cost": 0.04, "reads": 4, "readsLimit": 40, "timeLimitMs": 90000, "level": "full",
+        "spans": [
+            {"id": "s1", "kind": "request", "name": "Request received", "startMs": 0, "durationMs": 0, "status": "ok",
+             "input": "What happened to order ORD-1?"},
+            {"id": "s2", "kind": "orchestrator", "name": "Orchestrator: focus", "agent": "orchestrator",
+             "model": "claude-sonnet-5-5", "startMs": 20, "durationMs": 3600, "tokens": {"input": 1282, "output": 164},
+             "cost": 0.006, "status": "ok"},
+            {"id": "s3", "parentId": "s2", "kind": "flowark_api", "name": "Flowark API: list_scope", "startMs": 30,
+             "durationMs": 70, "status": "ok"},
+            {"id": "s4", "kind": "subagent", "name": "Log agent: Order API", "agent": "log", "judge": "code",
+             "startMs": 8500, "durationMs": 600, "status": "ok", "output": "ok: 3 log lines, no errors"},
+            {"id": "s5", "parentId": "s4", "kind": "tool", "name": "Splunk: search_logs", "startMs": 8520,
+             "durationMs": 520, "status": "ok", "rows": 3},
+            {"id": "s6", "parentId": "s5", "kind": "attempt", "name": "Attempt 1", "attempt": 1, "startMs": 8520,
+             "durationMs": 520, "status": "ok", "exitCode": 0,
+             "command": "splunkctl --timeout 23 search export 'search index=\"orders\" correlationId=\"ORD-1\"' --yes --output json"}
+        ]})),
     "PulseRequest": ("pulse.schema.json", pulse_req),
     "PulseResult": ("pulse.schema.json", pulse_res),
     "LogEntry": ("log-entry.schema.json", {

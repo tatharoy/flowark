@@ -12,6 +12,7 @@ import { ErrorAlert } from '../common';
 import {
   askReducer, confOf, findingText, hasScope, initialAsk, investigationBody, statusOf, tokensLine, windowMinutes,
 } from './askState';
+import { AgentTrailDrawer, seconds } from './AgentTrailDrawer';
 import { IncidentSummary } from './IncidentSummary';
 import { StatusLegend } from './StatusLegend';
 import './ask.css';
@@ -179,6 +180,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
   const minutes = 'error' in resolved ? 60 : resolved.minutes;
   const [failure, setFailure] = useState<unknown>(null);
   const [summary, setSummary] = useState(false);
+  const [trail, setTrail] = useState(false);
   const [errorsOnly, setErrorsOnly] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const runId = useRef<string | undefined>(undefined);
@@ -210,6 +212,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     setText(q);
     setFailure(null);
     setSummary(false);
+    setTrail(false);
     setErrorsOnly(false);
     investigate.reset();
     investigated.current = undefined;
@@ -272,6 +275,15 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
         <div className="assist-head">
           <Spark /><h2>AI Assist</h2><span className="assist-badge">AI Assisted mode</span>
           <span style={{ flex: 1 }} />
+          {state.trace && (
+            <>
+              <button className="link small" type="button" data-testid="trail-link" onClick={() => setTrail(true)}
+                title={`${seconds(state.trace.durationMs)} · ${(state.trace.tokens.input + state.trace.tokens.output).toLocaleString('en-US')} tokens${state.trace.cost ? ` · $${state.trace.cost.toFixed(2)}` : ''}`}>
+                Agent trail
+              </button>
+              <span className="muted small" aria-hidden="true">·</span>
+            </>
+          )}
           <button className="link small" type="button" onClick={onUseFields}>Manual search</button>
         </div>
         {(clarifying || state.history.length > 0) && (
@@ -397,6 +409,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
           )}
         </>
       )}
+      {trail && state.trace && <AgentTrailDrawer trace={state.trace} runId={state.runId} onClose={() => setTrail(false)} />}
     </div>
   );
 }

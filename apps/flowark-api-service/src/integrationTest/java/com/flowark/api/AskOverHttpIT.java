@@ -69,6 +69,8 @@ class AskOverHttpIT extends AbstractApiIT {
     private long productId;
     private long prod;
     private long workflowId;
+    /** The agent trails (`trace` events) of the last ask; the event lists of the tests leave them out. */
+    private final List<JsonNode> trails = new ArrayList<>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -123,7 +125,12 @@ class AskOverHttpIT extends AbstractApiIT {
         List<JsonNode> events = new ArrayList<>();
         for (String line : started.getResponse().getContentAsString().split("\n")) {
             if (line.startsWith("data:")) {
-                events.add(mapper.readTree(line.substring(5)));
+                JsonNode event = mapper.readTree(line.substring(5));
+                if (!"trace".equals(event.path("type").asText())) {
+                    events.add(event);
+                } else {
+                    trails.add(event);
+                }
             }
         }
         return events;

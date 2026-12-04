@@ -264,6 +264,9 @@ Settings also gets a **kill switch per environment** (the "where AI may be used"
 message *"Flowark could not check the systems automatically; use the links below."* Partial failures keep the finished rows and grey
 the rest, never red.
 
+> **Update 2026-12-04:** the agent trail is shown in the UI per run (decision "Agent trail in the UI" in `docs/decisions.md`): the
+> contract is the `trace` stream event (`TraceData`, `TraceSpan` in `events.schema.json`), still not stored.
+
 ## 6. AI logging (logs only, nothing stored)
 
 Decision record (**supersedes** the 2026-11-30 record that added a stored AI activity log with a Flowark Admin viewer): AI activity

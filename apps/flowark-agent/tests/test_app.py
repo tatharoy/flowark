@@ -48,11 +48,12 @@ def body(case: dict[str, Any], run_id: str = "api-1") -> dict[str, Any]:
     )
 
 
-def parse_sse(text: str) -> list[tuple[str, dict[str, Any]]]:
+def parse_sse(text: str, *, trail: bool = False) -> list[tuple[str, dict[str, Any]]]:
+    """The events of a stream; the agent trail (always the last event) is left out unless `trail` is set."""
     out = []
     for block in text.replace("\r\n", "\n").split("\n\n"):
         lines = dict(line.split(": ", 1) for line in block.split("\n") if ": " in line)
-        if "event" in lines:
+        if "event" in lines and (trail or lines["event"] != "trace"):
             out.append((lines["event"], json.loads(lines["data"])))
     return out
 
@@ -68,6 +69,8 @@ async def test_healthz_and_run_streams_sse_events_named_by_type() -> None:
     assert names[0] == "progress" and "plan" in names and names[-2:] == ["answer", "usage"]
     assert names.count("system_result") == 4  # three steps and the external row
     assert [e["seq"] for _, e in events] == list(range(len(events)))
+    name, trail = parse_sse(response.text, trail=True)[-1]
+    assert name == "trace" and trail["data"]["status"] == "answered"
     assert all(
         e["type"] == name and e["runId"] == "api-1" and e["version"] == "flowark/v1" for name, e in events
     )

@@ -345,8 +345,8 @@ async def test_a_run_posted_to_the_service_reads_dynatrace_through_the_fake_dtct
     ) as client:
         response = await client.post("/v1/runs", json=body)
     events = parse_sse(response.text)
-    names = [n for n, _ in events]
-    assert (
+    names = [n for n, _ in events if n != "trace"]
+    assert names[-1:] != [] and (
         names[-2:] == ["answer", "usage"] and names.count("system_result") == 4
     )  # three systems and the external row
     answer = next(e["data"] for n, e in events if n == "answer")

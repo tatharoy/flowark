@@ -102,6 +102,46 @@ export interface AgentFallback {
   result?: InvestigationResult;
 }
 
+/** One step of a run in the agent trail. Children point at their parent; times are milliseconds after the request arrived. */
+export interface TraceSpan {
+  id: string;
+  parentId?: string;
+  kind: 'request' | 'orchestrator' | 'clarify' | 'flowark_api' | 'subagent' | 'tool' | 'attempt';
+  name: string;
+  agent?: string;
+  model?: string;
+  /** How a subagent judged what it read: in code (no AI, no tokens) or with a model. */
+  judge?: 'code' | 'model';
+  startMs: number;
+  durationMs: number;
+  tokens?: { input: number; output: number };
+  cost?: number;
+  status: 'ok' | 'failed' | 'timeout' | 'refused' | 'skipped' | 'cancelled';
+  error?: string;
+  attempt?: number;
+  /** The exact CLI command, never a secret. */
+  command?: string;
+  exitCode?: number;
+  rows?: number;
+  /** PII-masked text, only at logging level full. */
+  input?: string;
+  output?: string;
+}
+/** The agent trail of one run, sent once when it ends, whatever the outcome. Nothing is stored. */
+export interface AgentTrace {
+  status: 'answered' | 'failed' | 'timed_out' | 'cancelled' | 'fallback';
+  reason?: string;
+  startedAt: string;
+  durationMs: number;
+  tokens: { input: number; output: number };
+  cost?: number;
+  reads: number;
+  readsLimit?: number;
+  timeLimitMs?: number;
+  level?: 'metadata' | 'full';
+  spans: TraceSpan[];
+}
+
 export type StreamEvent =
   | { type: 'plan'; runId: string; seq: number; data: AgentPlan }
   | { type: 'progress'; runId: string; seq: number; data: { stepId?: string; state: 'started' | 'finished'; message: string } }
@@ -110,4 +150,5 @@ export type StreamEvent =
   | { type: 'answer'; runId: string; seq: number; data: AgentAnswer }
   | { type: 'usage'; runId: string; seq: number; data: AgentUsage }
   | { type: 'fallback'; runId: string; seq: number; data: AgentFallback }
-  | { type: 'error'; runId: string; seq: number; data: { code: string; message: string } };
+  | { type: 'error'; runId: string; seq: number; data: { code: string; message: string } }
+  | { type: 'trace'; runId: string; seq: number; data: AgentTrace };

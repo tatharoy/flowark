@@ -476,3 +476,10 @@ async def test_shouldWriteTheEventTimeAsIsoUtcSoTheTextOfARowStartsWithATimeNotW
     first, second = result.rows or []
     assert first["_time"] == "2026-12-04T00:41:12.112Z"
     assert second["_time"] == "some other format"
+
+
+async def test_shouldReadNullAsASearchThatFoundNothing() -> None:
+    result = await adapter(ScriptedRunner(CliResult(0, "null\n", ""))).execute(
+        request("search_logs", query="index=a")
+    )
+    assert result.error is None and result.rows == [] and result.count == 0

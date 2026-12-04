@@ -239,6 +239,10 @@ async def focus_node(state: State, config: RunnableConfig) -> State:
     if focus is None:
         raise AgentFailedError("the orchestrator's focus was invalid twice")
     _apply_answers(ctx, scope, focus, qa)
+    if not focus.identifier and (named_id := _ID_IN_TEXT.search(ctx.request.question)):
+        focus.identifier = named_id.group(
+            0
+        )  # an id in the question is never "nothing named", whatever the model replied
     if hints:
         focus.identifier = focus.identifier or hints.identifier
         focus.workflowId = focus.workflowId or hints.workflowId
@@ -282,7 +286,8 @@ def _assumed(focus: FocusOut, scope: dict[str, Any]) -> str:
     )
 
 
-_ID_IN_TEXT = re.compile(r"\b[A-Za-z]{2,6}-[A-Za-z0-9]{4,}\b")
+# an id in words: letters, then dash-separated parts with at least one digit (ORD-7E12B2, PAY-20261109-4829, gen-174102-5-order)
+_ID_IN_TEXT = re.compile(r"\b(?=[A-Za-z]{2,6}-[A-Za-z0-9-]*\d)[A-Za-z]{2,6}(?:-[A-Za-z0-9]+)+\b")
 
 
 def _apply_answers(ctx: RunContext, scope: dict[str, Any], focus: FocusOut, qa: list[dict[str, Any]]) -> None:
@@ -1537,9 +1542,14 @@ async def run_orchestrator(ctx: RunContext, ask_user: AskUser) -> None:
             payload = result["__interrupt__"][0].value
             clarification = Clarification.model_validate({"version": VERSION, "runId": ctx.run_id, **payload})
             await ctx.emit("clarify", dump(clarification))
-            reply = await ask_user(clarification)
-            if isinstance(reply, str):
-                reply = Reply(reply)
+            with ctx.trace.span(
+                "clarify", "Question to the user", input=ctx.trace.text(clarification.question)
+            ) as asked:
+                reply = await ask_user(clarification)
+                if isinstance(reply, str):
+                    reply = Reply(reply)
+                label = next((o.label for o in clarification.options if o.id == reply.option_id), None)
+                asked["output"] = ctx.trace.text(reply.text or label or reply.option_id)
             resume = {"optionId": reply.option_id, **({"text": reply.text} if reply.text else {})}
             result = await graph.ainvoke(Command(resume=resume), cfg)
     finally:

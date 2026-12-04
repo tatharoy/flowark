@@ -72,7 +72,7 @@ async def run(
 async def test_events_are_plan_progress_results_answer_usage_with_cost() -> None:
     out = await run(model())
     kinds = [e["type"] for e in out.events]
-    assert kinds[0] == "progress" and "plan" in kinds and kinds[-2:] == ["answer", "usage"]
+    assert kinds[0] == "progress" and "plan" in kinds and kinds[-3:] == ["answer", "usage", "trace"]
     usage = out.of("usage")[0]
     assert usage["total"]["input"] > 0 and usage["reads"] == 1 and usage["cost"]["source"] == "price_list"
     assert {a["agent"] for a in usage["agents"]} == {"orchestrator", "log"}

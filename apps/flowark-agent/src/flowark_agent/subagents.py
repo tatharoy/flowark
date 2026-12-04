@@ -622,10 +622,31 @@ def _collector_for(signal: str, system: dict[str, Any], state: dict[str, Any]) -
     return COLLECTORS[signal]
 
 
+SIGNAL_NAMES = {"logs": "Log", "trace": "Trace", "health": "Health"}
+
+
 async def run_step(ctx: RunContext, state: dict[str, Any]) -> dict[str, Any]:
     """Runs one plan step and returns {"findings": [finding], "done": [stepId]}."""
     task, step, system = state["task"], state["step"], state["system"]
-    finding = await _run_step(ctx, task, step, system, state)
+    signal = str(step.get("signal") or "logs")
+    with ctx.trace.span(
+        "subagent",
+        f"{SIGNAL_NAMES.get(signal, signal)} agent: {system['name']}",
+        agent=signal,
+        judge="code" if ctx.config.subagents.judge == "rules" else "model",
+        input=ctx.trace.text({"system": system["name"], "signal": signal, "window": task.get("window")}),
+    ) as span:
+        finding = await _run_step(ctx, task, step, system, state)
+        span["output"] = ctx.trace.text(
+            {
+                "status": finding["status"],
+                "confidence": finding.get("confidence"),
+                "summary": finding.get("summary"),
+                "evidence": (finding.get("evidence") or [])[:4],
+            }
+        )
+        if finding["status"] in ("failed", "affected", "unknown"):
+            span["error"] = str(finding.get("summary") or "")[:500] or None
     if not finding["linkIds"]:  # the tool links stay in every row, whatever happened
         finding["linkIds"] = [q["queryId"] for q in task.get("queries") or []]
     await ctx.emit("system_result", finding)

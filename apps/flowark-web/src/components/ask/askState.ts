@@ -1,4 +1,4 @@
-import type { AgentAnswer, AgentClarification, AgentConfidence, AgentFallback, AgentFinding, AgentPlan, AgentScope, AgentStatus, AgentUsage, StreamEvent } from '../../api/askTypes';
+import type { AgentAnswer, AgentClarification, AgentConfidence, AgentFallback, AgentFinding, AgentPlan, AgentScope, AgentStatus, AgentTrace, AgentUsage, StreamEvent } from '../../api/askTypes';
 import type { InvestigationRequest } from '../../api/types';
 import type { Finding } from '../../pages/investigate/InvestigationResults';
 
@@ -17,6 +17,8 @@ export interface AskState {
   usage?: AgentUsage;
   fallback?: AgentFallback;
   error?: string;
+  /** The agent trail, the last event of a run (shown in the Agent trail drawer). */
+  trace?: AgentTrace;
 }
 
 export const initialAsk: AskState = { phase: 'idle', findings: [], history: [] };
@@ -67,6 +69,7 @@ function onEvent(state: AskState, event: StreamEvent): AskState {
     case 'usage': return { ...state, runId, usage: event.data };
     case 'fallback': return { ...state, runId, phase: 'fallback', fallback: event.data };
     case 'error': return { ...state, runId, error: event.data.message, phase: state.answer || state.findings.length ? state.phase : 'error' };
+    case 'trace': return { ...state, runId, trace: event.data };
   }
 }
 

@@ -230,6 +230,8 @@ class SplunkAdapter(VendorAdapter, ConnectorAware):
             return self._failure(request, run)
         try:
             parsed = json.loads(run.stdout) if run.stdout.strip() else []
+            if parsed is None:  # splunkctl prints `null` when a search finds nothing
+                parsed = []
         except json.JSONDecodeError:
             parsed = None
         if not isinstance(parsed, list):

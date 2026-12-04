@@ -44,6 +44,8 @@ class AskIT extends AbstractApiIT {
 
     @Autowired
     private FakeAgent agent;
+    /** The agent trails (`trace` events) of the last ask; the event lists of the tests leave them out. */
+    private final List<JsonNode> trails = new ArrayList<>();
 
     private long organizationId;
     private long productId;
@@ -103,7 +105,12 @@ class AskIT extends AbstractApiIT {
         List<JsonNode> events = new ArrayList<>();
         for (String line : started.getResponse().getContentAsString().split("\n")) {
             if (line.startsWith("data:")) {
-                events.add(mapper.readTree(line.substring(5)));
+                JsonNode event = mapper.readTree(line.substring(5));
+                if (!"trace".equals(event.path("type").asText())) {
+                    events.add(event);
+                } else {
+                    trails.add(event);
+                }
             }
         }
         return events;
@@ -133,6 +140,34 @@ class AskIT extends AbstractApiIT {
         assertThat(events.get(0).get("data").get("message").asText()).contains("Links-Only").contains("AI Assisted");
         assertThat(events.get(0).get("data").get("result").get("mode").asText()).isEqualTo("A");
         assertThat(agent.lastRun).isNull();
+    }
+
+    @Test
+    void shouldSendATrailAfterTheLinksFallbackSayingWhyNoAgentRan() throws Exception {
+        mode(InvestigationMode.AI_ASSISTED);
+        ask(question("ord-1", workflowId));
+        assertThat(trails).hasSize(1);
+        JsonNode trail = trails.get(0).get("data");
+        assertThat(trail.get("status").asText()).isEqualTo("fallback");
+        assertThat(trail.get("reason").asText()).contains("switched off");
+        assertThat(trail.get("spans")).extracting(s -> s.get("name").asText())
+                .containsExactly("Request received", "No agent ran: ai_disabled");
+        assertThat(trail.get("tokens").get("input").asInt()).isZero();
+    }
+
+    @Test
+    void shouldRelayTheAgentTrailOfARunAsItsLastEvent() throws Exception {
+        aiOn(null);
+        ObjectNode trace = mapper.createObjectNode().put("status", "answered").put("startedAt", "2026-11-05T09:30:00Z")
+                .put("durationMs", 1200).put("reads", 1);
+        trace.putObject("tokens").put("input", 10).put("output", 2);
+        trace.putArray("spans").addObject().put("id", "s1").put("kind", "request").put("name", "Request received")
+                .put("startMs", 0).put("durationMs", 0).put("status", "ok");
+        script(event(0, "system_result", finding("ok")), event(1, "trace", trace));
+        List<JsonNode> events = ask(question("ord-1", workflowId));
+        assertThat(events).extracting(e -> e.get("type").asText()).containsExactly("system_result");
+        assertThat(trails).hasSize(1);
+        assertThat(trails.get(0).get("data").get("durationMs").asInt()).isEqualTo(1200);
     }
 
     @Test

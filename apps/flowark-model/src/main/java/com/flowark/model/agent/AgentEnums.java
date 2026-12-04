@@ -87,7 +87,7 @@ public final class AgentEnums {
     /** Type of a stream event. */
     @Schema(description = "Type of a stream event sent to the UI.")
     public enum EventType {
-        PLAN, PROGRESS, SYSTEM_RESULT, CLARIFY, ANSWER, USAGE, FALLBACK, ERROR;
+        PLAN, PROGRESS, SYSTEM_RESULT, CLARIFY, ANSWER, USAGE, FALLBACK, ERROR, TRACE;
 
         @JsonValue
         public String value() {
