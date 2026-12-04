@@ -235,7 +235,8 @@ def main():
             out = out if ok else f'{b["ready"]} did not answer'
         record(b, 'passed' if ok else 'failed', out)
     if docker and docker_blocks:
-        run('docker compose down -v', copy, 300)
+        # Every service in docker-compose.yml sits in a profile, and `down` only touches the profiles it is given.
+        run('docker compose --profile "*" down -v', copy, 300)
 
     for b in [b for b in blocks if b['mode'] == 'manual']:
         record(b, 'manual', reason=b.get('reason') or 'checked by hand')
