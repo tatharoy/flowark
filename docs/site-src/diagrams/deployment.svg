@@ -1,28 +1,41 @@
-<svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 780 360" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="dp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <rect class="d-box alt" x="10" y="95" width="120" height="64" rx="10"/>
-  <text class="d-t" x="70" y="122" text-anchor="middle">Browser</text>
-  <text class="d-m" x="70" y="142" text-anchor="middle">localhost:5173</text>
-  <rect class="d-box dash" x="160" y="20" width="610" height="220" rx="14"/>
+  <rect class="d-box alt" x="10" y="70" width="120" height="64" rx="10"/>
+  <text class="d-t" x="70" y="97" text-anchor="middle">Browser</text>
+  <text class="d-m" x="70" y="117" text-anchor="middle">localhost:5173</text>
+  <rect class="d-box dash" x="160" y="20" width="610" height="262" rx="14"/>
   <text class="d-m" x="176" y="42">docker compose · project flowark</text>
-  <rect class="d-box accent" x="190" y="85" width="180" height="84" rx="10"/>
-  <text class="d-t" x="280" y="110" text-anchor="middle">web</text>
-  <text class="d-s" x="280" y="130" text-anchor="middle">nginx :8080</text>
-  <text class="d-m" x="280" y="152" text-anchor="middle">app + /api proxy</text>
-  <rect class="d-box accent" x="430" y="85" width="180" height="84" rx="10"/>
-  <text class="d-t" x="520" y="110" text-anchor="middle">api</text>
-  <text class="d-s" x="520" y="130" text-anchor="middle">Spring Boot :8080</text>
-  <text class="d-m" x="520" y="152" text-anchor="middle">profile sqlite</text>
-  <rect class="d-box" x="650" y="60" width="100" height="56" rx="10"/>
-  <text class="d-t" x="700" y="84" text-anchor="middle">/data</text>
-  <text class="d-m" x="700" y="102" text-anchor="middle">volume</text>
-  <rect class="d-box" x="650" y="140" width="100" height="56" rx="10"/>
-  <text class="d-t" x="700" y="164" text-anchor="middle">/dialects</text>
-  <text class="d-m" x="700" y="182" text-anchor="middle">./dialects</text>
-  <path class="d-line" d="M130 127 L188 127" marker-end="url(#dp-a)"/>
-  <path class="d-line" d="M370 127 L428 127" marker-end="url(#dp-a)"/>
-  <text class="d-m" x="399" y="119" text-anchor="middle">/api</text>
-  <path class="d-line" d="M610 110 L648 92" marker-end="url(#dp-a)"/>
-  <path class="d-line" d="M610 145 L648 165" marker-end="url(#dp-a)"/>
-  <text class="d-m" x="520" y="214" text-anchor="middle">api also on localhost:8080 for Swagger UI</text>
+  <rect class="d-box accent" x="190" y="60" width="180" height="84" rx="10"/>
+  <text class="d-t" x="280" y="85" text-anchor="middle">web</text>
+  <text class="d-s" x="280" y="105" text-anchor="middle">nginx :8080</text>
+  <text class="d-m" x="280" y="127" text-anchor="middle">app + /api proxy</text>
+  <rect class="d-box accent" x="430" y="60" width="180" height="84" rx="10"/>
+  <text class="d-t" x="520" y="85" text-anchor="middle">api</text>
+  <text class="d-s" x="520" y="105" text-anchor="middle">Spring Boot :8080</text>
+  <text class="d-m" x="520" y="127" text-anchor="middle">profile sqlite</text>
+  <rect class="d-box" x="650" y="40" width="100" height="50" rx="10"/>
+  <text class="d-t" x="700" y="62" text-anchor="middle">/data</text>
+  <text class="d-m" x="700" y="80" text-anchor="middle">volume</text>
+  <rect class="d-box" x="650" y="106" width="100" height="50" rx="10"/>
+  <text class="d-t" x="700" y="128" text-anchor="middle">/dialects</text>
+  <text class="d-m" x="700" y="146" text-anchor="middle">./dialects</text>
+  <rect class="d-box accent" x="430" y="186" width="180" height="76" rx="10"/>
+  <text class="d-t" x="520" y="210" text-anchor="middle">agent</text>
+  <text class="d-s" x="520" y="230" text-anchor="middle">FastAPI :8090</text>
+  <text class="d-m" x="520" y="250" text-anchor="middle">AI Assist, no database</text>
+  <path class="d-line" d="M130 102 L188 102" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M370 102 L428 102" marker-end="url(#dp-a)"/>
+  <text class="d-m" x="399" y="94" text-anchor="middle">/api</text>
+  <path class="d-line" d="M610 85 L648 67" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M610 120 L648 130" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M505 146 L505 184" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M535 184 L535 146" marker-end="url(#dp-a)"/>
+  <text class="d-m" x="497" y="170" text-anchor="end">runs</text>
+  <text class="d-m" x="543" y="170">callbacks</text>
+  <text class="d-m" x="280" y="186" text-anchor="middle">api also on localhost:8080</text>
+  <text class="d-m" x="280" y="202" text-anchor="middle">for Swagger UI</text>
+  <rect class="d-box alt" x="400" y="302" width="370" height="48" rx="10"/>
+  <text class="d-s" x="585" y="322" text-anchor="middle">AI model · Dynatrace · Datadog · Splunk</text>
+  <text class="d-m" x="585" y="340" text-anchor="middle">outbound only, read-only credentials</text>
+  <path class="d-line" d="M520 264 L520 300" marker-end="url(#dp-a)"/>
 </svg>

@@ -1,36 +1,33 @@
-<div class="callout planned"><div><p>Plans change. Phases are in order; nothing here has a date.</p></div></div>
+<div class="callout planned"><div><p>Plans change. Nothing here has a date. Everything on this page is planned, not built.</p></div></div>
 
-<h2>Phase 2: connectors and deterministic investigation</h2>
+<h2>Built in 1.0.0</h2>
+<p><a href="ai-assist.html">AI Assist</a> is built: ask in plain words, and Flowark's agent service reads Dynatrace, Datadog and Splunk (experimental) read-only through their CLIs and answers per system, with the links. Its settings (<span class="ui">AI Model</span>, <span class="ui">Connectors</span>) are built too. The <a href="release-notes.html">release notes</a> list the rest.</p>
+
+<h2>Next for AI Assist</h2>
 <ul>
-  <li><b>Deterministic investigation:</b> Flowark queries the tools with structured queries and shows the evidence with a confidence level (Confirmed, Inferred, Unknown), with no AI.</li>
-  <li><b>Connector plug-ins and SDK:</b> transport, authentication, query adapter, evidence mapper and deep link builder as composable layers.</li>
-  <li><b>Plain intent to native queries:</b> one search turned into SPL, DQL, KQL and the rest.</li>
-  <li><b>Cross-workflow search</b> and <b>identifier chains</b> (an order id becoming a payment reference downstream).</li>
-  <li><b>Trace visualisation:</b> status per system and a timeline of hops; results streamed as they arrive.</li>
-  <li><b>Visual topology builder.</b></li>
+  <li><b>MCP transport:</b> read a tool through its MCP server instead of its CLI. The Connectors drawer already offers the choice; the agent service does not use it yet. Splunk's own MCP server is the planned supported route for Splunk.</li>
+  <li><b>More vendors:</b> AWS CloudWatch, Azure Monitor, Google Cloud, Grafana and Elastic. Each is a new adapter with its own live test, not a setting. Until then these tools are links only.</li>
+  <li><b>Secret stores beyond <code>env:</code> and <code>file:</code>:</b> HashiCorp Vault, AWS Secrets Manager and Azure Key Vault.</li>
+  <li><b>AI Assisted RCA mode:</b> root-cause suggestions on top of AI Assisted, with PII masking and incident history. The mode is shown in Setup but cannot be chosen yet.</li>
+  <li>Choosing a region in the question.</li>
 </ul>
 
-<h2>Phase 3: AI layer (optional)</h2>
-<ul>
-  <li>AI-assisted investigation over the collected evidence, with a model-agnostic gateway (Claude, OpenAI, Azure OpenAI, Vertex AI or local models).</li>
-  <li>PII masking before anything reaches a model; prompt injection protection; reasoning rules.</li>
-  <li>Natural-language questions mapped to workflows and systems.</li>
-</ul>
+<h2>Flow Pulse</h2>
+<p>The health of a product on a schedule rather than for one identifier: messages flowing per workflow (success messages in the logs over the last period) and a one-line summary of the dashboards the teams already built. Coverage suggestions (a step without a success message, missing dashboards or alerts) and e-mail to the owning team. The agent service already has the check logic; the scheduler in the API and the Flow Pulse page are not built.</p>
 
-<h2>Phase 4: production ready</h2>
+<h2>Sign-in and roles</h2>
 <ul>
-  <li><b>Dashboard</b> of active investigations and health, and <b>Flow Pulse</b> health checks that run against workflows.</li>
-  <li>Auditing, pluggable secret providers (Vault, AWS Secrets Manager, Azure Key Vault), connectivity checks.</li>
-  <li>Reference architecture templates with debugging playbooks.</li>
+  <li>Sign-in with your SSO, LDAP or an authenticating proxy, with groups mapped to roles (Flowark Admin, Product Admin, Product Investigator).</li>
+  <li>An audit log of configuration changes.</li>
+  <li>Until then, put Flowark behind your SSO proxy or on a private network.</li>
 </ul>
 
 <h2>Beyond</h2>
 <ul>
-  <li>Authentication, roles and multi-tenancy.</li>
   <li>SQL Server / Azure SQL, and several API replicas.</li>
-  <li>An official Helm chart.</li>
   <li>Dialect plug-ins as jars.</li>
   <li>Incident history (ServiceNow) and coverage analysis: systems in a workflow with no tool or no fields.</li>
   <li>Architecture reconciliation: compare workflows with what runs.</li>
+  <li>A visual topology builder.</li>
 </ul>
 <p>The post-MVP screens are sketched in <code>docs/wireframes</code>.</p>

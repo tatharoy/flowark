@@ -9,6 +9,18 @@
   <li><b>The result is returned</b>Links per system, workflow-level links (a trace of the whole transaction), health rows for mode C, dashboards, and the topology. Nothing is stored.</li>
 </ol>
 
+<h2>An AI Assist run, end to end</h2>
+<ol class="steps">
+  <li><b>The browser asks</b><code>POST /api/v1/products/{productId}/ask</code> with the question, the environment and, optionally, an identifier, workflow or system to pre-fill. The response is a stream of server-sent events; the run id is in the <code>X-Flowark-Request</code> header and in every log line of the run.</li>
+  <li><b>The API gates it</b><code>AskService</code> answers with one <code>fallback</code> event (the Manual search links when the question names an identifier, workflow or system) when the product is Links-Only, the agent service is not configured, AI is off for the environment in <span class="ui">Settings</span> › <span class="ui">AI Model</span>, or the monthly spend cap is reached.</li>
+  <li><b>The API starts the run</b><code>RunTokenService</code> signs a token (HMAC-SHA256 with <code>FLOWARK_SECURITY_SECRET</code>) that names the run, the product and the environment and expires after <code>flowark.agent</code> <code>token-ttl</code> (10 minutes). <code>ConnectorResolver</code> gives the connectors of the tools the product uses: the ones saved in Settings › Connectors, then the <code>flowark.agent</code> <code>connectors</code> properties as a fallback for a used tool with none. <code>HttpAgentClient</code> calls the agent service's <code>POST /v1/runs</code>.</li>
+  <li><b>The agent focuses</b>The orchestrator model reads the question; code decides the intent (an id's outcome, errors, problems, slowness, a trace) and the time window. If the question is vague, the run asks a clarifying question (a <code>clarify</code> event; the browser answers at <code>/ask/{runId}/clarification</code>).</li>
+  <li><b>The agent gets Flowark's knowledge</b>Through <code>/api/v1/internal/agent-tools/</code> <code>list_scope</code>, <code>get_workflow</code>, <code>get_queries</code> (the same queries the deep links use), <code>get_system_context</code> and <code>get_connectors</code>, each with the run token. The product and environment come from the token, never from the request; a missing, invalid or expired token, or one for another run, is refused with <code>401</code>.</li>
+  <li><b>The agent reads and judges</b>A plan of log, trace and health steps per system runs in waves. Each read goes through the vendor adapter's allowlist, with the run's limits on reads and time, two retries and a circuit breaker. The log, trace and health steps judge their results in code; only the orchestrator calls a model (to focus, plan and write the answer), and only with masked text.</li>
+  <li><b>The answer streams</b>Events go back through the API, which checks each against the <code>flowark/v1</code> contract and drops any that fail: <code>plan</code>, <code>progress</code>, <code>system_result</code> (one finding per system), <code>clarify</code>, <code>answer</code> (with the verdict computed in code), <code>usage</code> (tokens and cost, added to the month's total), and last the <code>trace</code> event, the agent trail. <code>DELETE /ask/{runId}</code> cancels a run.</li>
+</ol>
+<p>Nothing about the run is written to the database except the month's spend total. The agent service writes one JSON log line per step to standard output, at the logging level it is configured with. The contracts of every message are in <code>docs/schema/agents</code> (<a href="schema.html#agent-contracts">Agent contracts</a>).</p>
+
 <h2>The linking engine</h2>
 <figure data-diagram="link-pipeline">From a question to links: context resolution, then the vendor dialect.</figure>
 <h3>Layers</h3>
@@ -52,9 +64,10 @@
     <tr><td>Product</td><td><code>products</code>, <code>product_environments</code>, <code>product_tools</code>, <code>product_platforms</code> (what it uses, with its overrides), <code>product_settings</code></td></tr>
     <tr><td>Inventory</td><td><code>platforms</code> (private ones), <code>systems</code>, <code>system_environments</code></td></tr>
     <tr><td>Workflows</td><td><code>workflows</code>, <code>workflow_systems</code>, <code>connections</code>, <code>workflow_tags</code></td></tr>
+    <tr><td>AI Assist (per organization)</td><td><code>ai_settings</code> (limits and monthly cap), <code>ai_environment_switches</code> (AI on or off per environment), <code>ai_spend_months</code> (one running total per month), <code>ai_connectors</code> (transport, read operations, limits and the secret reference)</td></tr>
   </tbody>
 </table></div>
-<p>Attributes, dashboards and metadata are JSON stored as text columns. Migrations live in <code>apps/flowark-api-service/src/main/resources/db/migration</code>, one folder per database (<code>h2</code>, <code>sqlite</code>), kept in step. Steps SQL cannot do (moving data between shapes, rebuilding SQLite tables) are Java migrations next to them. Upgrades run automatically at start.</p>
+<p>Attributes, dashboards and metadata are JSON stored as text columns. Migrations live in <code>apps/flowark-api-service/src/main/resources/db/migration</code>, one folder per database (<code>h2</code>, <code>sqlite</code>, <code>postgresql</code>, <code>mysql</code>, <code>oracle</code>), kept in step; MySQL and Oracle start from one baseline migration generated from the H2 schema. Steps SQL cannot do (moving data between shapes, rebuilding SQLite tables) are Java migrations next to them. Upgrades run automatically at start.</p>
 
 <h2>The product definition pipeline</h2>
 <ol class="steps">
@@ -80,11 +93,12 @@
     <tr><td>Input</td><td>Free text is stripped of HTML; user-supplied URLs must be http or https; uploads are limited to 5 MB and imports to 5000 rows.</td></tr>
     <tr><td>Wire format</td><td>JSON in camelCase, enum values in lowercase (<code>message_broker</code>), HTTP methods in uppercase.</td></tr>
     <tr><td>Paging</td><td>Systems and workflows only: <code>?page=0&amp;size=20&amp;sort=name,asc</code>, size at most 200, sort fields allow-listed.</td></tr>
-    <tr><td>Secrets</td><td>Encrypted at rest with <code>FLOWARK_SECURITY_SECRET</code>.</td></tr>
+    <tr><td>Secrets</td><td>Encrypted at rest with <code>FLOWARK_SECURITY_SECRET</code>. Connectors hold only a secret reference; a pasted token is refused.</td></tr>
+    <tr><td>Logging</td><td>The API logs every call at INFO with a request id, refusals at WARN without a stack trace, unexpected errors at ERROR; never bodies, identifiers, attribute values, URLs or secrets. The agent service logs one JSON line per step, keyed by run id, at <code>off</code>, <code>metadata</code> or <code>full</code> (masked and capped text).</td></tr>
     <tr><td>Headers</td><td>Security headers on every response; CORS only for the configured origins.</td></tr>
     <tr><td>Documentation</td><td>Every endpoint documented in OpenAPI, enforced by a test.</td></tr>
   </tbody>
 </table></div>
 
 <h2>Quality gates</h2>
-<p><code>./gradlew check</code> runs unit and integration tests (H2 and SQLite), JaCoCo (at least 80% of lines in the service and import packages), Checkstyle and SpotBugs with Find Security Bugs, with no warnings allowed. The web app has Vitest unit and component tests, MSW integration tests and Playwright end-to-end tests against the real API.</p>
+<p><code>./gradlew check</code> runs unit and integration tests (H2 and SQLite), JaCoCo (at least 80% of lines in the service and import packages), Checkstyle and SpotBugs with Find Security Bugs, with no warnings allowed. The web app has Vitest unit and component tests, MSW integration tests and Playwright end-to-end tests against the real API. The agent service has <code>ruff</code>, <code>mypy</code> and <code>pytest</code> (unit, contract and offline evals with recorded tool output, 80% coverage); its contracts and the Java records are both tested against the fixtures in <code>docs/schema/agents/examples</code>.</p>

@@ -14,6 +14,18 @@
   </tbody>
 </table></div>
 
+<h2>Which tools AI Assist reads</h2>
+<p>Every tool above gets deep links. AI Assist, for products in the AI Assisted mode, also reads three of them itself, read-only, through the vendor's official CLI, which the agent service's Docker image includes.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tool</th><th>Read through</th><th>Status</th><th>Reads</th></tr></thead>
+  <tbody>
+    <tr><td>Dynatrace</td><td><code>dtctl</code></td><td>Supported</td><td>Logs, traces, problems, service health (requests, failures, p50 and p95), dashboards and their panels</td></tr>
+    <tr><td>Datadog</td><td><code>pup</code>, with <code>--read-only</code></td><td>Supported</td><td>Logs, traces, monitors in Alert or Warn, dashboards and their panels. Service health is not read yet.</td></tr>
+    <tr><td>Splunk</td><td><code>splunkctl</code></td><td><b>Experimental</b>: <code>splunkctl</code> is not generally available. Settings › Connectors shows a badge, and every answer that read Splunk says so.</td><td>Searches (only reading search commands are allowed), fired alerts, dashboards and their panels</td></tr>
+  </tbody>
+</table></div>
+<p>Elastic, AWS CloudWatch, Grafana (Loki, Tempo, Prometheus), Jaeger and every other tool are <b>links only</b> in this version: their systems show <span class="ui">Not checked</span> in an AI Assist answer, with their links. Adding a tool to AI Assist is a new adapter in the agent service, not a setting. The read-only credential each tool needs, and its scopes, are in <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+
 <h2>Notes per vendor</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>Vendor</th><th>Good to know</th></tr></thead>

@@ -48,3 +48,25 @@ curl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.js
 
 <h2>Validating in your editor</h2>
 <p>Point your editor's JSON schema setting at the schema file, or add <code>"$schema"</code> in a copy you edit locally, to get completion and errors as you type. Validate against the API before applying (<code>/configuration/validate</code>).</p>
+
+<h2 id="agent-contracts">Agent contracts</h2>
+<p>AI Assist has a second set of JSON Schemas (draft 2020-12), version <code>flowark/v1</code>, in <code>docs/schema/agents</code>: every message between the API, the agent service, its vendor adapters and the browser. The Java records (<code>com.flowark.model.agent</code> in the model jar) and the agent service's Python models (generated into <code>apps/flowark-agent/src/flowark_agent/contracts</code>) both follow them, and both are tested against the fixtures in <code>docs/schema/agents/examples</code>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>File</th><th>Describes</th></tr></thead>
+  <tbody>
+    <tr><td><code>common.schema.json</code></td><td>Shared pieces: the status of a system, the confidence, the identifier role, the time window, tokens, connectors, error codes.</td></tr>
+    <tr><td><code>run.schema.json</code></td><td>The request that starts a run in the agent service.</td></tr>
+    <tr><td><code>flowark-tools.schema.json</code></td><td>The API's callback endpoints the agent uses: <code>list_scope</code>, <code>get_workflow</code>, <code>get_queries</code>, <code>get_system_context</code>, <code>get_connectors</code>.</td></tr>
+    <tr><td><code>adapter.schema.json</code></td><td>A read through a vendor adapter and its result, and the connector test.</td></tr>
+    <tr><td><code>agents.schema.json</code></td><td>The plan, a task per system, a finding, a clarifying question and its answer.</td></tr>
+    <tr><td><code>answer.schema.json</code></td><td>The answer: headline, verdict, cause, impact, follow-ups, the scope the links are built for, and the usage.</td></tr>
+    <tr><td><code>events.schema.json</code></td><td>The events of the stream the browser reads: <code>plan</code>, <code>progress</code>, <code>system_result</code>, <code>clarify</code>, <code>answer</code>, <code>usage</code>, <code>fallback</code>, <code>error</code>, and <code>trace</code> (the agent trail, sent last).</td></tr>
+    <tr><td><code>log-entry.schema.json</code></td><td>One line of the agent service's AI log.</td></tr>
+    <tr><td><code>pulse.schema.json</code></td><td>Flow Pulse, which is planned and not built.</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Additive only within a version:</b> new optional fields and new enum values readers can ignore. Readers ignore unknown fields. A breaking change is a new version (<code>flowark/v2</code>).</li>
+  <li><b>Every event is checked</b> against these schemas: by the agent service before it sends it, and by the API before it passes it on, so an invalid event never reaches the browser.</li>
+  <li>The rules and the commands that regenerate and check the fixtures are in <code>docs/schema/agents/README.md</code>.</li>
+</ul>

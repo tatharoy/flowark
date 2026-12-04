@@ -8,11 +8,27 @@
   <li>Flowark: <a href="http://localhost:5173">http://localhost:5173</a></li>
   <li>Swagger UI: <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a></li>
 </ul>
-<pre data-lang="bash" data-verify="docker"># both containers are up, the API is healthy, and the web app reaches it through nginx
+<pre data-lang="bash" data-verify="docker"># the containers are up, the API is healthy, and the web app reaches it through nginx
 docker compose --profile sqlite ps
 curl -s http://localhost:5173/api/v1/products</pre>
 <p>Stop with <code>docker compose --profile sqlite down</code>. Your data stays in the <code>flowark-data</code> volume; adding <code>-v</code> deletes it.</p>
-<p>Compose has two profiles. Name one every time, and never both together (they use the same ports): <code>sqlite</code> (the API with SQLite in a volume, with the demo data) and <code>postgres</code> (a persisted PostgreSQL and the API on it, no demo data). <code>docker-compose.persistent.yml</code> is a separate stack with a persisted PostgreSQL seeded once with the demo data, for ongoing development where restarts must not lose work.</p>
+<p>Compose has two profiles. Name one every time, and never both together (they use the same ports): <code>sqlite</code> (the API with SQLite in a volume, with the demo data) and <code>postgres</code> (a persisted PostgreSQL and the API on it, no demo data). Both also start the agent service for AI Assist. <code>docker-compose.persistent.yml</code> is a separate stack with a persisted PostgreSQL seeded once with the demo data and the agent service, for ongoing development where restarts must not lose work.</p>
+
+<h2>The agent service in Compose</h2>
+<p>Both profiles start a third container, <code>agent</code>, the agent service for AI Assist. It has no host port: only the API reaches it, at <code>http://agent:8090</code>, and it calls the API back at its service name. It needs no setup to start: without a model key every AI Assist question falls back to the links, and a tool without its credential cannot be read.</p>
+<p>To use it, copy the lines of <code>docker-compose.agent.env.example</code> into a file named <code>.env</code> next to <code>docker-compose.yml</code> (git ignores it) and fill in what you have:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>For</th></tr></thead>
+  <tbody>
+    <tr><td><code>ANTHROPIC_API_KEY</code></td><td>The AI model. The agent reads it through the secret reference <code>env:ANTHROPIC_API_KEY</code>.</td></tr>
+    <tr><td><code>FLOWARK_DT_URL</code>, <code>FLOWARK_DT_READ_TOKEN</code></td><td>Dynatrace: the <code>https://&lt;id&gt;.apps.dynatrace.com</code> address and a platform token with read scopes only.</td></tr>
+    <tr><td><code>FLOWARK_DD_SITE</code>, <code>FLOWARK_DD_API_KEY</code>, <code>FLOWARK_DD_APP_KEY</code></td><td>Datadog: the site, an API key, and an application key with read scopes only.</td></tr>
+    <tr><td><code>FLOWARK_SPLUNK_URL</code>, <code>FLOWARK_SPLUNK_TOKEN</code>, <code>FLOWARK_SPLUNK_INSECURE</code></td><td>Splunk (experimental): the management address (<code>https://&lt;host&gt;:8089</code>), a token of a search-only user, and <code>true</code> only for a self-signed certificate.</td></tr>
+    <tr><td><code>FLOWARK_AGENT_LOG_LEVEL</code></td><td><code>off</code>, <code>metadata</code> or <code>full</code> (default): how much of each AI step the agent logs.</td></tr>
+  </tbody>
+</table></div>
+<p>The keys stay in <code>.env</code> and in the agent container; they are never written to Flowark's database, logs or images. The Compose file also gives the API example connectors, by tool name (<code>Dynatrace Logs</code>, <code>Dynatrace APM</code>, <code>Datadog Logs</code>, <code>Datadog APM</code>, <code>Splunk</code>), each with a secret reference to one of the variables above. They apply only to a tool with that name that a product uses and that has no connector saved in <span class="ui">Settings</span> › <span class="ui">Connectors</span>. Then put the product in the <b>AI Assisted</b> mode and switch AI on for the environment; see <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+<div class="callout"><div><p>The agent image is built for <code>linux/amd64</code> only, because of the bundled vendor CLIs (<code>dtctl</code>, <code>pup</code>, <code>splunkctl</code>, pinned by version and checksum). On an ARM machine Docker runs it under emulation. Follow its log with <code>docker compose --profile sqlite logs -f agent</code>.</p></div></div>
 
 <h2>For real use</h2>
 <p>The demo data is on by default, for trying Flowark. For your company's data, start without it and set your own secret key:</p>
@@ -36,6 +52,7 @@ docker compose --profile sqlite up --build -d</pre>
   <thead><tr><th>Image</th><th>Built from</th><th>Inside</th></tr></thead>
   <tbody>
     <tr><td><code>flowark-api</code></td><td><code>apps/flowark-api-service/Dockerfile</code>, context: the repository root</td><td>Eclipse Temurin 21 JRE, a non-root user, the <code>sqlite</code> profile with the database in <code>/data</code>, extra dialects from <code>/dialects</code>, port 8080.</td></tr>
+    <tr><td><code>flowark-agent</code></td><td><code>apps/flowark-agent/Dockerfile</code>, context: the repository root</td><td>Python 3.12 with the agent service and the vendor CLIs <code>dtctl</code>, <code>pup</code> and <code>splunkctl</code>, port 8090, a health check on <code>/healthz</code>. No volume: it stores nothing.</td></tr>
     <tr><td><code>flowark-web</code></td><td><code>apps/flowark-web/Dockerfile</code>, context: <code>apps/flowark-web</code></td><td>The production build served by unprivileged nginx on port 8080, which also proxies <code>/api</code> and Swagger UI to <code>FLOWARK_API_URL</code> (default <code>http://api:8080</code>).</td></tr>
   </tbody>
 </table></div>
@@ -44,9 +61,11 @@ docker compose --profile sqlite up --build -d</pre>
 <h2>Publish to your registry</h2>
 <pre data-lang="bash">docker build -f apps/flowark-api-service/Dockerfile -t registry.acme.example/flowark/api:0.1.0 .
 docker build -t registry.acme.example/flowark/web:0.1.0 apps/flowark-web
+docker build -f apps/flowark-agent/Dockerfile -t registry.acme.example/flowark/agent:0.1.0 .
 docker push registry.acme.example/flowark/api:0.1.0
-docker push registry.acme.example/flowark/web:0.1.0</pre>
-<p>Teams can then run them without the source code: the same two containers, a volume on <code>/data</code>, and the variables above.</p>
+docker push registry.acme.example/flowark/web:0.1.0
+docker push registry.acme.example/flowark/agent:0.1.0</pre>
+<p>Teams can then run them without the source code: the API and web containers, a volume on <code>/data</code>, and the variables above; the agent container too if they use AI Assist (then set <code>FLOWARK_AGENT_URL</code> and <code>FLOWARK_AGENT_CALLBACK_URL</code> on the API).</p>
 <pre data-lang="bash">docker volume create flowark-data
 docker network create flowark
 docker run -d --name api --network flowark -v flowark-data:/data \
@@ -60,4 +79,4 @@ docker run -d --name web --network flowark -p 5173:8080 \
 <p>Compose mounts the <code>dialects</code> folder of the repository at <code>/dialects</code>, read-only. Put extra vendor dialects there and restart the API; see <a href="add-a-tool-vendor.html#worked-example-sumo-logic">Add a tool vendor</a>.</p>
 
 <h2>Backups</h2>
-<p>All of Flowark's state is one SQLite file in the volume. See <a href="operations.html#backup-and-restore">Operations: backup and restore</a>.</p>
+<p>All of Flowark's state is one SQLite file in the volume; the agent service has none. See <a href="operations.html#backup-and-restore">Operations: backup and restore</a>.</p>

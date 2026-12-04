@@ -3,7 +3,7 @@
 <pre data-lang="bash"># Docker Compose: copy the database out of the volume while the API runs
 docker compose exec api sh -c 'cp /data/flowark.db /data/flowark-backup.db'
 docker compose cp api:/data/flowark-backup.db ./flowark-$(date +%F).db</pre>
-<p>Restore by stopping the API, putting the file back as <code>/data/flowark.db</code>, and starting it again. For a copy that is easy to read and move between installations, export each product as a definition as well:</p>
+<p>The agent service has no state to back up. Restore by stopping the API, putting the file back as <code>/data/flowark.db</code>, and starting it again. For a copy that is easy to read and move between installations, export each product as a definition as well:</p>
 <pre data-lang="bash" data-verify="run">curl -s http://localhost:8080/api/v1/products | python -c "import json,sys; [print(p['id'], p['name']) for p in json.load(sys.stdin)]"
 curl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json</pre>
 
@@ -12,7 +12,8 @@ curl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json<
   <li><b>Back up</b>the database file.</li>
   <li><b>Replace the API</b>New jar or image. Migrations run at start; the log shows each one.</li>
   <li><b>Replace the web app</b>New static files or image.</li>
-  <li><b>Check</b><code>/actuator/health</code> is <code>UP</code>, then open a product and investigate once.</li>
+  <li><b>Replace the agent service</b>If you use AI Assist: the new image, with the same environment. The API and the agent service speak the <code>flowark/v1</code> contract, which only grows within a version, so they can be replaced one after the other.</li>
+  <li><b>Check</b><code>/actuator/health</code> is <code>UP</code> (and the agent's <code>/healthz</code> answers <code>ok</code>), then open a product and investigate once.</li>
 </ol>
 <p>Old values in stored data and in JSON documents (such as platform types <code>aks</code> or <code>lambda</code>) are mapped to their new names, so older exports still apply.</p>
 
@@ -20,7 +21,7 @@ curl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json<
 <ul>
   <li><code>GET /actuator/health</code> is <code>UP</code> when the database is reachable; <code>/actuator/health/readiness</code> and <code>/actuator/health/liveness</code> are the probe groups.</li>
   <li>The API logs to standard output: start-up, migrations, dialect folders and skipped dialect files, and the details of unexpected errors, which the 500 response itself does not expose.</li>
-  <li>Flowark has no outbound connections to watch.</li>
+  <li>The web app and the API have no outbound connections to watch, other than the API's calls to the agent service. The agent service connects out to the AI model and to the tools it reads.</li>
 </ul>
 
 <h3>What an API call writes to the log</h3>
@@ -32,6 +33,16 @@ curl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json<
   <li><b>DEBUG</b> (off by default): what was found by a read, and the choices behind a result, such as the layer and tool used for a link or why a system has no link. Switch it on with <code>LOGGING_LEVEL_COM_FLOWARK_API=DEBUG</code>.</li>
 </ul>
 <p>The log never holds request bodies, query strings, investigation identifiers, attribute values, addresses or secrets.</p>
+
+<h2>The agent service</h2>
+<p>Only when AI Assist is in use.</p>
+<ul>
+  <li><b>Health:</b> <code>GET /healthz</code> on port 8090 answers <code>{"status": "ok"}</code>. The Docker image checks it itself. It says the process is up, not that a model or tool can be reached; <span class="ui">Test read</span> in <span class="ui">Settings</span> › <span class="ui">Connectors</span> checks one tool.</li>
+  <li><b>Logs:</b> one JSON line per step on standard output (<code>docker compose logs agent</code>), each with the run id. The run id is also in the API's log lines for the run and in the <code>X-Flowark-Request</code> header of the answer, so one question can be followed through both.</li>
+  <li><b>Logging level:</b> <code>FLOWARK_AGENT__LOGGING__LEVEL</code> is <code>off</code>, <code>metadata</code> (steps, models, tokens, cost, no text) or <code>full</code> (the default: also prompts, replies and tool output, masked and capped). The agent trail in the browser shows text only at <code>full</code>.</li>
+  <li><b>Nothing is stored:</b> runs, answers and agent trails are not written anywhere. Keep the logs as long as your policy allows.</li>
+  <li><b>Spend:</b> this month's total is in <span class="ui">Settings</span> › <span class="ui">AI Model</span>; when it reaches the cap, questions fall back to the links until the next month or a higher cap.</li>
+</ul>
 
 <h2>Troubleshooting</h2>
 <div class="table-wrap"><table>
@@ -46,6 +57,9 @@ curl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json<
     <tr><td>A link opens the tool but finds nothing</td><td>Check the query in <span class="ui">Attributes &amp; Tools</span> › <span class="ui">System attributes &amp; query</span>: a wrong index or identifier field is the usual cause. Try <span class="ui">Leave fields out of the query</span>.</td></tr>
     <tr><td>A drop-in dialect does not appear</td><td>The API log says which file was skipped and why. Run <code>./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=&lt;folder&gt;</code>.</td></tr>
     <tr><td>SQLite: <q>unable to open database file</q></td><td>The folder in <code>FLOWARK_SQLITE_PATH</code> must exist and be writable by the API's user.</td></tr>
+    <tr><td>AI Assist answers with the links (a fallback) instead of reading the tools</td><td>The message says why: the product is Links-Only, the agent service is not configured (<code>FLOWARK_AGENT_URL</code> blank) or cannot be reached, AI is off for this environment in <span class="ui">Settings</span> › <span class="ui">AI Model</span>, the monthly cap is reached, or the run failed (<q>AI query failed, check directly</q>). For a failure, find the run id in the API and agent logs. More cases, such as a missing model key or a credential without the right scopes, are in the troubleshooting section of <a href="set-up-ai-assist.html">Set up AI Assist</a>.</td></tr>
+    <tr><td><span class="ui">AI Assist</span> is missing from the sidebar</td><td>The product is Links-Only, so only <span class="ui">Manual search</span> is shown. Choose <b>AI Assisted</b> in Setup step 3 or in <span class="ui">Settings</span> › <span class="ui">Product</span>.</td></tr>
+    <tr><td>A system shows <span class="ui">Not checked</span> in an AI Assist answer</td><td>Its tool cannot be read (no connector, or a tool that is links only in this version), or the run's time or reads limit ran out. Its links are still there.</td></tr>
     <tr><td>The Discover with AI card offers old prompts</td><td>The API serves the prompts it was built with. Rebuild it after <code>python onboarding/build.py</code>.</td></tr>
   </tbody>
 </table></div>

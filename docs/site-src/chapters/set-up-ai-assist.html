@@ -1,0 +1,267 @@
+<p>AI Assist is off until an admin turns it on. Turning it on takes five steps: set the product's mode, allow AI per environment, connect each tool with a read-only credential, run the agent service, and ask a test question. This page is for the person who installs and runs Flowark. To use AI Assist, see <a href="ai-assist.html">AI Assist</a>.</p>
+
+<h2>How the parts fit</h2>
+<p>The browser sends the question to the Flowark API. The API checks the product's mode, the environment's AI switch and the monthly spend cap. Then it signs a short-lived run token and passes the question to the <b>agent service</b>, a separate Python service (<code>apps/flowark-agent</code>). The agent service plans with an AI model, reads your tools through each vendor's official CLI, and asks the API back for Flowark's own data (workflows, systems, queries). The API relays each answer event to the browser.</p>
+<ul>
+  <li>The agent service has no database and no user-facing port. Only the API calls it.</li>
+  <li>The vendor CLIs are bundled in the agent image at fixed versions: <code>dtctl</code> 0.40.0 (Dynatrace), <code>pup</code> 2.7.5 (Datadog) and <code>splunkctl</code> 0.1.2 (Splunk).</li>
+  <li>The tool credentials and the model key live only in the agent service's environment. Flowark's database holds only references to them.</li>
+</ul>
+
+<h2>Step 1: choose AI Assisted mode</h2>
+<p>The mode is set per product.</p>
+<ol class="steps">
+  <li><b>Open Setup</b>Pick the product, open <span class="ui">Setup</span> and go to <span class="ui">3. Mode</span>.</li>
+  <li><b>Choose the mode</b>Choose <span class="ui">AI Assisted</span>. <span class="ui">Links-Only</span> reads nothing. <span class="ui">AI Assisted RCA</span> is shown but not available yet.</li>
+  <li><b>Save</b>Choose <span class="ui">Save</span> or <span class="ui">Save and continue</span>.</li>
+</ol>
+<p>Systems, workflows and links carry over; you can switch back to Links-Only at any time. AI Assisted also shows the <span class="ui">AI Model</span> and <span class="ui">Connectors</span> sections in <span class="ui">Settings</span>. A Links-Only product sees a note there that links to Setup instead.</p>
+<figure data-shot="setup-mode">Setup, step 3: the three modes.</figure>
+
+<h2>Step 2: AI Model settings</h2>
+<p>Open <span class="ui">Settings</span> › <span class="ui">AI Model</span>. These settings belong to the organization and apply to all its products. Changes take effect without a restart.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Setting</th><th>Range</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">AI on</span>, per environment</td><td>on or off</td><td>off</td><td>Where AI may be used. When it is off, Investigate there builds links only.</td></tr>
+    <tr><td><span class="ui">Time per investigation (seconds)</span></td><td>5 to 600</td><td>60</td><td>When time runs out, the systems not yet checked show <span class="ui">Not checked</span> with their links.</td></tr>
+    <tr><td><span class="ui">Reads per investigation</span></td><td>1 to 500</td><td>40</td><td>The most tool reads in one run. A dashboard's panel queries count as reads.</td></tr>
+    <tr><td><span class="ui">Spend per month (empty: no cap)</span></td><td>0 or more</td><td>no cap</td><td>At the cap, Investigate builds links only until next month.</td></tr>
+  </tbody>
+</table></div>
+<p><span class="ui">Spent this month</span> shows the running total. It is the only thing Flowark stores about AI use: one total per month, nothing per investigation. The cost comes from the agent's price list (in US dollars) or from your AI gateway when it reports a cost.</p>
+<p>The models, the AI gateway, retries, prices, concurrency and the logging level are not set here. They are agent-service configuration (step 4).</p>
+<figure data-shot="settings-ai-model">Settings › AI Model.</figure>
+
+<h2>Step 3: connect each tool</h2>
+<p>Open <span class="ui">Settings</span> › <span class="ui">Connectors</span>. The table has one row per tool of the organization. A tool without a connection shows <span class="ui">Not set up (links only)</span> and still gets its links. Choose <span class="ui">Set up</span> (or <span class="ui">Edit</span>) on a row to open its drawer.</p>
+<figure data-shot="settings-connectors">Settings › Connectors with the connection drawer of a Dynatrace tool.</figure>
+<ol class="steps">
+  <li><b>Transport</b>Choose <span class="ui">Official CLI</span>. The drawer names the CLI bundled for the tool's vendor.</li>
+  <li><b>Version</b><span class="ui">Pinned CLI version (optional)</span>, for example <code>0.40.0</code>, records the version you run.</li>
+  <li><b>Secret reference</b>Type where the agent service finds the credential, never the credential itself: <code>env:NAME</code> (an environment variable of the agent service) or <code>file:/path</code> (a mounted file, such as a Kubernetes secret). Flowark refuses a value that looks like a real token or key (for example one that starts with <code>dt0s16.</code>, <code>sk-</code> or <code>ghp_</code>, or is longer than 300 characters).</li>
+  <li><b>Allowed reads</b>Under <span class="ui">What Flowark may do</span>, tick the reads you allow. Only the reads the vendor supports are offered, each with the permission it <span class="ui">Needs</span>. Anything not ticked is refused before it runs.</li>
+  <li><b>Limits</b>Optionally set <span class="ui">Rate cap (calls a minute, optional)</span> and <span class="ui">Searches at a time (optional)</span>. Without them the agent runs at most 4 reads at a time per tool.</li>
+  <li><b>Save</b>Choose <span class="ui">Save</span>.</li>
+  <li><b>Test read</b>Choose <span class="ui">Test read</span>. It runs one read through the saved connection now (a log search over the last 15 minutes where allowed) and shows <span class="ui">Read worked</span> or <span class="ui">Read failed</span> with the time it took. The result is shown once and not stored. It proves the address and the credential work; the other reads need their own permissions.</li>
+</ol>
+<p><span class="ui">Remove</span> deletes the connection. The tool keeps its links; Flowark stops reading it.</p>
+<div class="callout planned"><div><p><b>Planned, not built:</b> the <span class="ui">MCP server</span> transport. The drawer offers it, but the agent service in 1.0.0 reads only through the vendor CLIs, so choose <span class="ui">Official CLI</span>. Secret stores beyond <code>env:</code> and <code>file:</code> (Vault, AWS Secrets Manager, Azure Key Vault) are planned too: Flowark accepts such a reference, but the agent service cannot resolve it yet.</p></div></div>
+
+<h3>The reads</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Read</th><th>Wire value</th><th>Dynatrace</th><th>Datadog</th><th>Splunk</th></tr></thead>
+  <tbody>
+    <tr><td>Search logs</td><td><code>search_logs</code></td><td>yes</td><td>yes</td><td>yes</td></tr>
+    <tr><td>Read a trace</td><td><code>get_trace</code></td><td>yes</td><td>yes</td><td>no</td></tr>
+    <tr><td>List problems and alerts</td><td><code>list_problems</code></td><td>yes</td><td>yes (monitors)</td><td>yes (fired alerts)</td></tr>
+    <tr><td>Service health</td><td><code>service_health</code></td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>Read a dashboard</td><td><code>get_dashboard</code></td><td>yes</td><td>yes</td><td>yes</td></tr>
+    <tr><td>Run a dashboard panel query</td><td><code>run_panel_query</code></td><td>yes</td><td>yes</td><td>yes</td></tr>
+  </tbody>
+</table></div>
+<p>Splunk is experimental in 1.0.0: <code>splunkctl</code> is not generally available. The Connectors table shows an <span class="ui">Experimental</span> badge, and every answer that read Splunk says so. Every other vendor is links only in 1.0.0.</p>
+
+<h3>Dynatrace credential</h3>
+<p>A platform token with read scopes only.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Read</th><th>Scope</th></tr></thead>
+  <tbody>
+    <tr><td>Search logs</td><td><code>storage:logs:read</code></td></tr>
+    <tr><td>Read a trace</td><td><code>storage:spans:read</code></td></tr>
+    <tr><td>List problems and alerts</td><td><code>storage:events:read</code></td></tr>
+    <tr><td>Service health</td><td><code>storage:spans:read</code>, <code>storage:entities:read</code></td></tr>
+    <tr><td>Read a dashboard</td><td><code>document:documents:read</code></td></tr>
+    <tr><td>Run a dashboard panel query</td><td><code>storage:metrics:read</code> and the scope of the data the panel reads</td></tr>
+  </tbody>
+</table></div>
+<ol class="steps">
+  <li><b>Open platform tokens</b>In Dynatrace open Account Management, then Identity &amp; access management, then Platform tokens.</li>
+  <li><b>Generate</b>Choose Generate new token, name it (for example <code>flowark-read</code>) and set an expiry.</li>
+  <li><b>Scopes</b>Tick only the read scopes above for the reads you allow. Never tick a scope that ends in <code>:write</code> or <code>:delete</code>.</li>
+  <li><b>Copy</b>Copy the token (it starts with <code>dt0s16.</code>). Dynatrace shows it once.</li>
+  <li><b>Hand it over</b>Give it to the agent service as <code>FLOWARK_DT_READ_TOKEN</code>, set <code>FLOWARK_DT_URL</code> to <code>https://&lt;id&gt;.apps.dynatrace.com</code>, and type <code>env:FLOWARK_DT_READ_TOKEN</code> as the secret reference. If a read answers <q>bucket permission denied</q>, also add <code>storage:buckets:read</code>.</li>
+</ol>
+
+<h3>Datadog credential</h3>
+<p>An API key plus the application key of a service account with read scopes only.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Read</th><th>Application key scope</th></tr></thead>
+  <tbody>
+    <tr><td>Search logs</td><td><code>logs_read_data</code>, <code>logs_read_index_data</code></td></tr>
+    <tr><td>Read a trace</td><td><code>apm_read</code></td></tr>
+    <tr><td>List problems and alerts</td><td><code>monitors_read</code></td></tr>
+    <tr><td>Read a dashboard</td><td><code>dashboards_read</code></td></tr>
+    <tr><td>Run a dashboard panel query</td><td><code>timeseries_query</code></td></tr>
+  </tbody>
+</table></div>
+<ol class="steps">
+  <li><b>API key</b>In Datadog open Organization Settings, then API Keys, and create a key (for example <code>flowark-read</code>). An API key has no scopes of its own.</li>
+  <li><b>Service account</b>Open Organization Settings, then Service Accounts, and create a service account for Flowark.</li>
+  <li><b>Application key</b>Under that service account create an application key and tick only the scopes above for the reads you allow.</li>
+  <li><b>Copy</b>Copy both keys. Datadog shows each once.</li>
+  <li><b>Hand them over</b>Give them to the agent service as <code>FLOWARK_DD_API_KEY</code> and <code>FLOWARK_DD_APP_KEY</code>, and set <code>FLOWARK_DD_SITE</code> to the site you log in to (<code>datadoghq.com</code>, <code>datadoghq.eu</code>, <code>us3.datadoghq.com</code>...). Type <code>env:FLOWARK_DD_API_KEY</code> as the secret reference; the agent service reads the application key from its own setting.</li>
+</ol>
+
+<h3>Splunk credential</h3>
+<p>A token of a user whose role can only search the indexes Flowark should read.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Read</th><th>Needs</th></tr></thead>
+  <tbody>
+    <tr><td>Search logs</td><td>The search capability on the indexes to read</td></tr>
+    <tr><td>List problems and alerts</td><td>Read access to fired alerts</td></tr>
+    <tr><td>Read a dashboard</td><td>Read access to the dashboard's app</td></tr>
+    <tr><td>Run a dashboard panel query</td><td>The search capability on the indexes the panel reads</td></tr>
+  </tbody>
+</table></div>
+<ol class="steps">
+  <li><b>Enable tokens</b>In Splunk Web open Settings, then Tokens. If it says token authentication is disabled, enable it there first.</li>
+  <li><b>User</b>Create a user for Flowark (Settings, Users) whose role can only search the indexes Flowark should read. Do not use an admin.</li>
+  <li><b>Token</b>Choose New Token, enter that user, set an expiry and create it.</li>
+  <li><b>Copy</b>Copy the token. Splunk shows it once.</li>
+  <li><b>Hand it over</b>Give it to the agent service as <code>FLOWARK_SPLUNK_TOKEN</code>, set <code>FLOWARK_SPLUNK_URL</code> to the management address (<code>https://&lt;host&gt;:8089</code>, not the Splunk Web port 8000), and type <code>env:FLOWARK_SPLUNK_TOKEN</code> as the secret reference.</li>
+</ol>
+<p>Splunk searches run only when every search command is on Flowark's reading allowlist: commands such as <code>outputlookup</code>, <code>collect</code>, <code>delete</code>, <code>sendemail</code>, <code>script</code> and <code>rest</code>, and search macros, are refused.</p>
+
+<h2>Step 4: run the agent service</h2>
+<h3>With Docker Compose</h3>
+<p><code>docker-compose.persistent.yml</code> runs the agent service next to the API, the web app and PostgreSQL, and points the API at it.</p>
+<ol class="steps">
+  <li><b>Create the .env file</b>Copy <code>docker-compose.agent.env.example</code> to <code>.env</code> next to the compose file. Git ignores <code>.env</code>.</li>
+  <li><b>Fill it in</b>Set the model key and the variables of the tools you use (table below). Leave the others empty.</li>
+  <li><b>Start</b>Run the command below. The web app is on port 5173 and the API on 8080.</li>
+</ol>
+<pre data-lang="bash" data-verify="skip">cp docker-compose.agent.env.example .env
+# edit .env, then:
+docker compose -f docker-compose.persistent.yml up -d --build
+docker compose -f docker-compose.persistent.yml logs -f agent   # every AI step as a JSON line</pre>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>For</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>ANTHROPIC_API_KEY</code></td><td>The AI model</td><td>Your Anthropic API key, or your gateway's key (see below).</td></tr>
+    <tr><td><code>FLOWARK_DT_URL</code></td><td>Dynatrace</td><td><code>https://&lt;id&gt;.apps.dynatrace.com</code></td></tr>
+    <tr><td><code>FLOWARK_DT_READ_TOKEN</code></td><td>Dynatrace</td><td>The platform token with read scopes only.</td></tr>
+    <tr><td><code>FLOWARK_DD_SITE</code></td><td>Datadog</td><td>Your site; default <code>datadoghq.com</code>.</td></tr>
+    <tr><td><code>FLOWARK_DD_API_KEY</code>, <code>FLOWARK_DD_APP_KEY</code></td><td>Datadog</td><td>The API key and the service account's application key.</td></tr>
+    <tr><td><code>FLOWARK_SPLUNK_URL</code></td><td>Splunk</td><td>The management address, <code>https://&lt;host&gt;:8089</code>.</td></tr>
+    <tr><td><code>FLOWARK_SPLUNK_TOKEN</code></td><td>Splunk</td><td>The search-only user's token.</td></tr>
+    <tr><td><code>FLOWARK_SPLUNK_INSECURE</code></td><td>Splunk</td><td><code>true</code> only for a self-signed certificate; default <code>false</code> verifies it.</td></tr>
+    <tr><td><code>FLOWARK_AGENT_LOG_LEVEL</code></td><td>Logging</td><td><code>off</code>, <code>metadata</code> or <code>full</code> (default).</td></tr>
+    <tr><td><code>FLOWARK_DTCTL_VERSION</code>, <code>FLOWARK_PUP_VERSION</code>, <code>FLOWARK_SPLUNKCTL_VERSION</code></td><td>Image build</td><td>Another CLI release. Change the matching checksum (<code>FLOWARK_PUP_SHA256</code>, <code>FLOWARK_SPLUNKCTL_SHA256</code>) with it.</td></tr>
+  </tbody>
+</table></div>
+<p>The keys stay in <code>.env</code> and in the agent container. They are never written to Flowark's database, logs or images. On start the agent writes a <code>dtctl</code> configuration with safety level <code>readonly</code> and no token in it; the token is passed to <code>dtctl</code> only at call time.</p>
+<p>The compose file also gives the API fallback connectors for tools named <q>Dynatrace Logs</q>, <q>Dynatrace APM</q>, <q>Datadog Logs</q>, <q>Datadog APM</q> and <q>Splunk</q>. They apply only to a tool with exactly that name that has no connection saved in <span class="ui">Settings</span> › <span class="ui">Connectors</span>. A saved connection always wins.</p>
+
+<h3>On Kubernetes</h3>
+<p>Run the agent image as its own deployment next to the API, with the keys from a Kubernetes secret (as environment variables, or as files referenced with <code>file:/path</code>). See <a href="kubernetes.html">Kubernetes and Helm</a>.</p>
+
+<h3>Locally, without Docker</h3>
+<p>The agent service is a Python 3.12 project managed with <code>uv</code>. The vendor CLIs must be on <code>PATH</code>, and for Dynatrace point <code>agent.dynatrace.config-file</code> at a <code>dtctl</code> configuration with safety level <code>readonly</code>. The Docker image does this for you, so Docker is the easier route.</p>
+<pre data-lang="bash" data-verify="skip">cd apps/flowark-agent
+uv sync --extra anthropic
+export ANTHROPIC_API_KEY=...                      # your model key
+export FLOWARK_AGENT__LLM__KEY_REF=env:ANTHROPIC_API_KEY
+uv run uvicorn flowark_agent.app:create_app --factory --port 8090</pre>
+<p>Then start the API with <code>FLOWARK_AGENT_URL=http://localhost:8090</code>. The agent answers <code>GET /healthz</code> when it is up.</p>
+
+<h3>The model key or a company gateway</h3>
+<p>The agent service calls Anthropic's models directly by default. <code>agent.llm.key-ref</code> names the key; for the model it must be an <code>env:</code> reference (Compose sets <code>FLOWARK_AGENT__LLM__KEY_REF</code> to <code>env:ANTHROPIC_API_KEY</code>). Without a key every run falls back to links with <q>AI query failed, check directly</q>.</p>
+<p>To go through your company's AI gateway instead, set <code>agent.llm.route</code> to <code>gateway</code>, <code>agent.llm.gateway.url</code> to its address and <code>agent.llm.gateway.headers</code> to any headers it needs. The gateway must accept Anthropic API requests. When the gateway reports a cost, Flowark uses that figure instead of its price list.</p>
+
+<h3>Agent service configuration</h3>
+<p>Every key has a tested default. Set a key in an <code>application.yml</code> (the file named by <code>FLOWARK_AGENT_CONFIG</code>, or <code>application.yml</code> in the working folder) or as an environment variable: <code>FLOWARK_</code>, then the key in capitals with <code>__</code> between levels and <code>_</code> for <code>-</code>. For example <code>agent.logging.level</code> is <code>FLOWARK_AGENT__LOGGING__LEVEL</code> and <code>agent.splunk.insecure</code> is <code>FLOWARK_AGENT__SPLUNK__INSECURE</code>. Environment variables win over the file.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>agent.models.orchestrator</code></td><td><code>claude-sonnet-5-5</code></td><td>The model that plans, asks clarifying questions and writes the answer.</td></tr>
+    <tr><td><code>agent.models.log</code>, <code>.trace</code>, <code>.health</code></td><td><code>claude-haiku-5-5</code></td><td>Models of the subagents. Used only when <code>agent.subagents.judge</code> is <code>model</code>.</td></tr>
+    <tr><td><code>agent.subagents.judge</code></td><td><code>rules</code></td><td><code>rules</code>: rows are judged in code, no model call, no tokens. <code>model</code>: a small model judges each system (for experiments).</td></tr>
+    <tr><td><code>agent.limits.orchestrator.max-turns</code>, <code>.max-tokens</code></td><td>12, 60000</td><td>Model turns and tokens of the orchestrator per run.</td></tr>
+    <tr><td><code>agent.limits.subagent.max-turns</code>, <code>.max-tokens</code></td><td>6, 20000</td><td>The same per subagent.</td></tr>
+    <tr><td><code>agent.retries.max</code></td><td>2</td><td>Retries of a tool read that failed with a retryable error.</td></tr>
+    <tr><td><code>agent.retries.backoff</code>, <code>.backoff-base-seconds</code></td><td><code>exponential</code>, 1.0</td><td>Wait between retries.</td></tr>
+    <tr><td><code>agent.concurrency.per-tool</code></td><td>none</td><td>Reads at a time per tool when the connection sets none; without either, 4.</td></tr>
+    <tr><td><code>agent.circuit-breaker.failures</code></td><td>2</td><td>Failed calls in a row (after retries) before a tool is skipped for the rest of the run.</td></tr>
+    <tr><td><code>agent.logging.level</code></td><td><code>full</code></td><td><code>off</code>: no step lines. <code>metadata</code>: steps, times and tokens, no text. <code>full</code>: adds the masked prompts, replies and tool text. Also decides whether the agent trail shows text.</td></tr>
+    <tr><td><code>agent.clarify.max</code></td><td>4</td><td>Clarifying questions per run, 1 to 8.</td></tr>
+    <tr><td><code>agent.llm.route</code></td><td><code>direct</code></td><td><code>direct</code> or <code>gateway</code>.</td></tr>
+    <tr><td><code>agent.llm.provider</code></td><td><code>anthropic</code></td><td>The model provider.</td></tr>
+    <tr><td><code>agent.llm.key-ref</code></td><td>none</td><td>Reference to the model key, for example <code>env:ANTHROPIC_API_KEY</code>.</td></tr>
+    <tr><td><code>agent.llm.gateway.url</code>, <code>.headers</code></td><td>none</td><td>The gateway's address and extra headers.</td></tr>
+    <tr><td><code>agent.pricing.&lt;model&gt;.input</code>, <code>.output</code></td><td>Sonnet 3 / 15, Haiku 1 / 5</td><td>US dollars per million tokens, for the cost shown and the monthly total.</td></tr>
+    <tr><td><code>agent.dynatrace.enabled</code></td><td><code>true</code></td><td>Read Dynatrace at all.</td></tr>
+    <tr><td><code>agent.dynatrace.binary</code></td><td><code>dtctl</code></td><td>Path or name on <code>PATH</code>.</td></tr>
+    <tr><td><code>agent.dynatrace.environment-url</code></td><td>none</td><td><code>https://&lt;id&gt;.apps.dynatrace.com</code>; a <code>.live.</code> address is converted.</td></tr>
+    <tr><td><code>agent.dynatrace.config-file</code></td><td>none</td><td>A <code>dtctl</code> configuration with safety level <code>readonly</code>; the image writes one.</td></tr>
+    <tr><td><code>agent.dynatrace.timeout-seconds</code>, <code>.max-rows</code></td><td>20, 50</td><td>Per read.</td></tr>
+    <tr><td><code>agent.datadog.enabled</code>, <code>.binary</code></td><td><code>true</code>, <code>pup</code></td><td>As for Dynatrace.</td></tr>
+    <tr><td><code>agent.datadog.site</code></td><td><code>datadoghq.com</code></td><td>Your Datadog site.</td></tr>
+    <tr><td><code>agent.datadog.app-key-ref</code></td><td><code>env:FLOWARK_DD_APP_KEY</code></td><td>Reference to the application key.</td></tr>
+    <tr><td><code>agent.datadog.timeout-seconds</code>, <code>.max-rows</code></td><td>20, 50</td><td>Per read.</td></tr>
+    <tr><td><code>agent.splunk.enabled</code>, <code>.binary</code></td><td><code>true</code>, <code>splunkctl</code></td><td>As for Dynatrace.</td></tr>
+    <tr><td><code>agent.splunk.url</code></td><td>none</td><td>The management address, <code>https://&lt;host&gt;:8089</code>.</td></tr>
+    <tr><td><code>agent.splunk.insecure</code></td><td><code>false</code></td><td>Skip TLS verification, only for a self-signed certificate (<code>splunkctl</code> has no CA option).</td></tr>
+    <tr><td><code>agent.splunk.timeout-seconds</code>, <code>.max-rows</code></td><td>25, 50</td><td>Per read.</td></tr>
+  </tbody>
+</table></div>
+<pre data-lang="yaml" data-title="application.yml (agent service)">agent:
+  clarify:
+    max: 3
+  logging:
+    level: metadata
+  llm:
+    route: gateway
+    key-ref: env:ANTHROPIC_API_KEY
+    gateway:
+      url: https://ai-gateway.example.internal</pre>
+
+<h3>API settings</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_AGENT_URL</code></td><td>empty</td><td>The agent service, for example <code>http://agent:8090</code>. Empty means AI is not set up: every question gets links only.</td></tr>
+    <tr><td><code>FLOWARK_AGENT_CALLBACK_URL</code></td><td><code>http://localhost:8080</code></td><td>How the agent service reaches the API back, for example <code>http://api:8080</code>.</td></tr>
+  </tbody>
+</table></div>
+<p>Connectors can also come from the API's configuration, as a fallback for tools with no connection saved in the UI. Each entry names the tool, the transport, the allowed reads and a secret reference:</p>
+<pre data-lang="yaml" data-title="application.yml (API)">flowark:
+  agent:
+    connectors:
+      - tool: Splunk
+        transport: cli
+        capabilities: [search_logs, list_problems]
+        secret-ref: env:FLOWARK_SPLUNK_TOKEN</pre>
+<p>As environment variables this is <code>FLOWARK_AGENT_CONNECTORS_0_TOOL</code>, <code>FLOWARK_AGENT_CONNECTORS_0_TRANSPORT</code>, <code>FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_0</code> and <code>FLOWARK_AGENT_CONNECTORS_0_SECRET_REF</code>, as in <code>docker-compose.persistent.yml</code>.</p>
+
+<h2>Step 5: try it</h2>
+<ol class="steps">
+  <li><b>Switch AI on</b>In <span class="ui">Settings</span> › <span class="ui">AI Model</span>, tick <span class="ui">AI on</span> for a test environment and save.</li>
+  <li><b>Test each tool</b>In <span class="ui">Settings</span> › <span class="ui">Connectors</span>, run <span class="ui">Test read</span> on each connection.</li>
+  <li><b>Ask</b>Open <span class="ui">AI Assist</span>, pick the environment and ask about something you know happened, for example <q>What happened to order ORD-F58611?</q> with a real id, or <q>Did anything fail in Create Payment in the last hour?</q></li>
+  <li><b>Compare</b>Open <span class="ui">Agent trail</span> to see every read, and compare the rows with <span class="ui">Manual search</span> for the same scope: the links must be the same.</li>
+</ol>
+
+<h2>Troubleshooting</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><q>This product is in Links-Only mode.</q></td><td>The product's mode.</td><td><span class="ui">Setup</span> › <span class="ui">3. Mode</span> › <span class="ui">AI Assisted</span>.</td></tr>
+    <tr><td><q>AI is not set up for this installation; here are the links.</q></td><td><code>FLOWARK_AGENT_URL</code> is empty.</td><td>Set it on the API and restart the API.</td></tr>
+    <tr><td><q>AI is switched off for this environment; here are the links.</q></td><td>The environment's switch is off.</td><td><span class="ui">Settings</span> › <span class="ui">AI Model</span> › <span class="ui">AI on</span>.</td></tr>
+    <tr><td><q>The monthly AI spend cap is reached; here are the links.</q></td><td><span class="ui">Spent this month</span> reached the cap.</td><td>Raise or empty the cap, or wait for next month.</td></tr>
+    <tr><td><q>AI query failed, check directly</q></td><td>The API cannot reach the agent service, or the run failed before any result (for example no model key).</td><td>Check <code>FLOWARK_AGENT_URL</code>, that the agent is up (<code>GET /healthz</code>), the agent logs, and <code>agent.llm.key-ref</code>.</td></tr>
+    <tr><td><q>Connection closed. Please start a new question.</q></td><td>The stream was silent for 2 minutes. The web image's nginx closes it then.</td><td>Answer clarifying questions sooner. Behind your own proxy, turn response buffering off for the ask stream and allow at least 2 minutes of silence.</td></tr>
+    <tr><td>Rows show <span class="ui">Not checked</span></td><td>The time or reads limit ran out, the tool has no connection, or the read is not ticked or not supported for the tool.</td><td>Raise the limits in <span class="ui">AI Model</span>; check the tool's connection and its allowed reads.</td></tr>
+    <tr><td>Rows show <span class="ui">Unknown</span> with an error note</td><td>The read failed, for example a tool failed twice in a row and was skipped for the rest of the run.</td><td>Open the <span class="ui">Agent trail</span> with <span class="ui">Errors only</span> to see the command and the error.</td></tr>
+    <tr><td><span class="ui">Read failed</span>: not allowed, forbidden, permission</td><td>The credential lacks a scope.</td><td>Compare it with the <span class="ui">Needs</span> lines in the drawer.</td></tr>
+    <tr><td><span class="ui">Read failed</span>: secret reference is not set</td><td>The variable named by <code>env:</code> is empty in the agent service.</td><td>Set it in <code>.env</code> (or the deployment) and restart the agent.</td></tr>
+    <tr><td><span class="ui">Read failed</span>: no adapter for vendor</td><td>The tool's vendor is not one AI Assist reads in 1.0.0.</td><td>Use its links; remove the connection.</td></tr>
+    <tr><td>Dynatrace reads fail; agent log says <q>DT_ENVIRONMENT_URL is not set; Dynatrace reads are off</q></td><td><code>FLOWARK_DT_URL</code> is empty.</td><td>Set it to <code>https://&lt;id&gt;.apps.dynatrace.com</code>. <code>dtctl</code> needs the <code>.apps.</code> platform address; a <code>.live.</code> address is converted for you.</td></tr>
+    <tr><td>Dynatrace: <q>bucket permission denied</q></td><td>The token cannot read the storage bucket.</td><td>Add <code>storage:buckets:read</code>.</td></tr>
+    <tr><td>Splunk: connection error</td><td><code>FLOWARK_SPLUNK_URL</code> points at Splunk Web (port 8000).</td><td>Use the management port: <code>https://&lt;host&gt;:8089</code>. From the agent container to Splunk on the same machine: <code>https://host.docker.internal:8089</code>.</td></tr>
+    <tr><td>Splunk: TLS or certificate error</td><td>A self-signed certificate.</td><td>Set <code>FLOWARK_SPLUNK_INSECURE=true</code>, only for such a certificate.</td></tr>
+    <tr><td>Datadog: unauthorized or forbidden with keys that look right</td><td>The keys belong to another Datadog site.</td><td>Set <code>FLOWARK_DD_SITE</code> to the site you log in to, for example <code>datadoghq.eu</code>.</td></tr>
+  </tbody>
+</table></div>
+<p>For any run, the <span class="ui">Agent trail</span> shows every read with its command, exit code and error. With logging level <code>metadata</code> or <code>full</code>, the agent service's log has one JSON line per step.</p>

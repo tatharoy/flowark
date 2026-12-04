@@ -3,7 +3,7 @@
 <div class="table-wrap"><table>
   <thead><tr><th>It is</th><th>It is not</th></tr></thead>
   <tbody>
-    <tr><td>A one-time move of the whole database: organizations, products, environments, tools, platforms, systems, workflows, attributes, dashboards, settings, with their ids.</td><td>A backup tool, an export per product, or a way to pick parts. (To copy one product, use its <a href="json-definitions.html">definition JSON</a>.)</td></tr>
+    <tr><td>A one-time move of the whole database: organizations, products, environments, tools, platforms, systems, workflows, attributes, dashboards, settings, the AI Assist connectors and AI settings, with their ids.</td><td>A backup tool, an export per product, or a way to pick parts. (To copy one product, use its <a href="json-definitions.html">definition JSON</a>.)</td></tr>
     <tr><td>A SQL script you run with your own client (<code>psql</code>, <code>mysql</code>, <code>sqlplus</code>) and your own credentials.</td><td>A connection. Flowark never connects to the new database and never asks for its password.</td></tr>
     <tr><td>Free of secrets: the script never contains one. Secrets belong in your company's vault, not in the database.</td><td>A move to SQLite or H2: those are for trying Flowark, so they are not offered.</td></tr>
   </tbody>
@@ -11,7 +11,7 @@
 
 <h2>Step by step</h2>
 <ol class="steps">
-  <li><b>Open Data export</b>Choose <span class="ui">Data export</span> under <span class="ui">Account</span> in the sidebar. The page says where your data is now and what it holds. While the database is H2 or SQLite, a warning at the top says so; for the in-memory database it says the data is lost when Flowark stops. The warning is on this page only.</li>
+  <li><b>Open Data export</b>Choose <span class="ui">Data export</span> under <span class="ui">Organization</span> in the sidebar. The page says where your data is now and what it holds. While the database is H2 or SQLite, a warning at the top says so; for the in-memory database it says the data is lost when Flowark stops. The warning is on this page only.</li>
   <li><b>Choose the database</b>Under <span class="ui">1. Where will you load it?</span>: <b>PostgreSQL</b> (14 or later, including RDS, Azure Database and Cloud SQL), <b>MySQL and variants</b> (MySQL 8, MariaDB 10.6 or later, Aurora MySQL, Percona Server) or <b>Oracle</b> (19c or later, including Autonomous Database). The statements follow that database's syntax.</li>
   <li><b>Choose what the script contains</b>Under <span class="ui">2. What the script contains</span>, see <a href="#the-two-kinds-of-script">the two kinds of script</a>.</li>
   <li><b>Preview</b>Choose <span class="ui">Preview script</span> to see its first and last lines, its size and checksum, and the rows per table. Keep that table: after loading, the new database must show the same counts.</li>
@@ -72,6 +72,6 @@ curl -s -o flowark-export.sql "http://localhost:8080/api/v1/export/script?target
   <li><b>Load it into an empty database.</b> The script inserts every row with its id; loading into a database that already has data stops at the first duplicate, and nothing is changed.</li>
   <li><b>The old Flowark keeps its data.</b> The export only reads. Once the new one is checked, switch the address people use.</li>
   <li><b>Oracle has no empty string.</b> Empty text becomes <code>NULL</code>; a required text column that holds an empty string cannot be loaded.</li>
-  <li><b>A secret is never exported.</b> The one leftover column that held an encrypted AI key is written empty.</li>
+  <li><b>A secret is never exported.</b> The one leftover column that held an encrypted AI key is written empty. Connectors are exported with their secret references (<code>env:NAME</code>, <code>file:/path</code>), which are not secrets; the new installation's agent service needs the same variables or files.</li>
   <li><b>Ordering.</b> Flowark does not sort most lists, so a different database may return rows in another order. The data is the same.</li>
 </ul>

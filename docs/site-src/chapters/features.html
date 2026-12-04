@@ -1,4 +1,5 @@
-<h2>Investigate</h2>
+<h2>Manual search</h2>
+<p>Under <span class="ui">Investigate</span> › <span class="ui">Manual search</span>, for every product.</p>
 <ul>
   <li><b>Three modes</b> (<span class="mode a">A</span> <span class="mode b">B</span> <span class="mode c">C</span>), chosen from what you fill in. The environment is mandatory, and at least one of identifier, workflow or system is required.</li>
   <li><b>Identifier types:</b> a correlation id or an object id (an order or payment number). Flowark uses each system's own field name for it.</li>
@@ -11,6 +12,20 @@
   <li><b>Missing links are explained:</b> a system with no tool, a tool with no address in this environment, or a field with no value is listed with the reason.</li>
 </ul>
 
+<h2>AI Assist</h2>
+<p>Under <span class="ui">Investigate</span> › <span class="ui">AI Assist</span>, for products in the <b>AI Assisted</b> mode. Details: <a href="ai-assist.html">AI Assist</a>.</p>
+<ul>
+  <li><b>Ask in plain words:</b> an id's outcome (<q>Why did order ORD-1234 fail?</q>), errors in a system or workflow, open problems, slowness, a trace, with time phrases such as <q>yesterday</q> or <q>last 2 hours</q>.</li>
+  <li><b>A finding per system</b> with a status (OK, Failed, Affected, Unknown, Not read, Not reached, Not checked), a confidence (Confirmed, Inferred, Unknown), the evidence it was judged on, and the links. Then an overall verdict, the cause and impact in one sentence, and follow-ups.</li>
+  <li><b>Reads Dynatrace and Datadog</b>, and <b>Splunk as experimental</b>, read-only, through each vendor's official CLI. Other tools stay links only, and their systems show <span class="ui">Not checked</span> with their links.</li>
+  <li><b>Clarifying questions</b> with buttons or a short typed answer, when the question is vague (at most four per run by default).</li>
+  <li><b>Follows the request:</b> an id alone is searched in every system, a correlation id found in one system's logs is followed into the others, and a trace shows where the request went.</li>
+  <li><b>Streams as it works:</b> the plan and each system's row appear as soon as they are read. <span class="ui">Cancel</span> stops the run.</li>
+  <li><b>Incident summary:</b> the answer and every finding as text, ready for a ticket or an incident channel.</li>
+  <li><b>Agent trail:</b> after every run, what was asked, each model call (model, tokens, cost), each read and the exact command, retries and time-outs. Nothing is stored; the trail lives in the page until the next question.</li>
+  <li><b>Falls back to the links</b> when AI is off, not set up, over its monthly cap, or fails. Manual search is always one click away.</li>
+</ul>
+
 <h2>Describe your estate</h2>
 <ul>
   <li><b>Organizations</b> own environments, tools and shared platforms. <b>Products</b> choose which ones they use, and can override attributes for themselves.</li>
@@ -20,22 +35,29 @@
   <li><b>Systems</b> with a type, a platform, the environments they are deployed in, a team owner, free-form metadata, and the tools that do not apply to them.</li>
   <li><b>Workflows</b> with an entry point of any kind (HTTP, gRPC, message, schedule, file, database trigger and more), the systems involved, and connections with a protocol (HTTP, Kafka, SQS, database read or write, cache, object storage and more), sync or async, request and response details, and the environments they exist in.</li>
   <li><b>Attributes:</b> the fields each tool needs to find a system's logs (index, cluster, namespace, service, log group...), set on the layer they belong to and learned from a pasted log sample.</li>
-  <li><b>Dashboards</b> embedded on platforms, systems, workflows and the product, listed in the results.</li>
+  <li><b>Dashboards</b> embedded on platforms, systems, workflows and the product, listed in the results, and read by AI Assist to judge the health of databases and brokers.</li>
   <li><b>Teams</b> with a contact e-mail; a system's team is its owner, and the systems list filters by team.</li>
 </ul>
 
 <h2>Set up quickly</h2>
 <ul>
-  <li><b>Setup wizard:</b> load, product, mode, tools, summary, with readiness checks.</li>
-  <li><b>Product definition JSON:</b> export the whole product, edit it, validate it, dry-run it and apply it, merging or syncing (with prune).</li>
-  <li><b>Item JSON:</b> upload or edit one platform, system or workflow as JSON, from its page.</li>
+  <li><b>Setup wizard:</b> load, product, mode (Links-Only or AI Assisted), tools, summary, with readiness checks.</li>
+  <li><b>JSON definitions:</b> export the whole product, edit it, validate it, dry-run it and apply it, merging or syncing (with prune). Or upload and edit one platform, system or workflow as JSON, from its page (<a href="json-definitions.html">Bulk setup with JSON</a>).</li>
   <li><b>Imports:</b> systems from CSV, XLSX or JSON; workflows from a JSON array, with a preview and optional creation of missing systems.</li>
-  <li><b>Discover with AI:</b> two prompts, for GitHub Copilot or as Claude skills, that read your repositories and write upload-ready JSON. Copy or download them from the app, with a context file of your product.</li>
+  <li><b>Discover with AI:</b> two prompts, for GitHub Copilot or as Claude skills, that read your repositories and write upload-ready JSON. Copy or download them from the app, with a context file of your product (<a href="discover-with-ai.html">Discover with AI</a>).</li>
+</ul>
+
+<h2>Control AI</h2>
+<p>In <span class="ui">Settings</span>, per organization. Details: <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+<ul>
+  <li><b>Connectors:</b> per tool, how Flowark reads it (the vendor CLI), which read operations it may run, limits, and a reference to a read-only credential in your secret store. The credential itself is never stored. The agent service resolves <code>env:</code> and <code>file:</code> references today. <span class="ui">Test read</span> proves it works.</li>
+  <li><b>AI Model:</b> AI on or off per environment (off until you switch it on), the time and reads one question may use, and a monthly spend cap with this month's total.</li>
+  <li><b>Masking and logging:</b> log text is masked before it reaches a model; the agent service logs each step at the level you choose (<code>off</code>, <code>metadata</code> or <code>full</code>).</li>
 </ul>
 
 <h2>Integrate and extend</h2>
 <ul>
-  <li><b>REST API</b> for everything the app does, documented in Swagger UI, with a JSON Schema for the product definition.</li>
+  <li><b>REST API</b> for everything the app does, documented in Swagger UI, with a JSON Schema for the product definition and for the agent contracts.</li>
   <li><b>Vendor dialects</b> for Splunk, Datadog, Dynatrace, Elastic, AWS CloudWatch and Grafana Loki, plus a generic dialect; add more as YAML without rebuilding.</li>
   <li><b>Offline mock:</b> one HTML file that is the real app on recorded demo data, to share without a server.</li>
 </ul>
@@ -44,7 +66,7 @@
 <ul>
   <li>PostgreSQL, MySQL (and MariaDB, Aurora) and Oracle for real use; H2 (in memory or file) and SQLite for trying Flowark. Flyway migrates the schema on start.</li>
   <li><b>Data export:</b> move everything from a trial database into PostgreSQL, MySQL or Oracle as one SQL script (<a href="data-export.html">Move your data</a>).</li>
-  <li>Docker images and a Compose file; Kubernetes guidance.</li>
+  <li>Docker images and Compose files, the agent service included; a Helm chart for Kubernetes (<a href="kubernetes.html">Kubernetes and Helm</a>).</li>
   <li>Demo data on a switch, health and readiness probes, secret encryption with your own key.</li>
 </ul>
 <p>Not in this list? See <a href="what-flowark-is-not.html">What Flowark is not</a> and the <a href="roadmap.html">Roadmap</a>.</p>

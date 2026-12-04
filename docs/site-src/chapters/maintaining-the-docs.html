@@ -54,6 +54,8 @@ python docs/site-src/build.py --check</pre>
   <li>Code: <code>&lt;pre data-lang="bash" data-verify="run"&gt;</code> with raw text; the build escapes it.</li>
   <li>Name UI controls exactly as the app does, in <code>&lt;span class="ui"&gt;</code>.</li>
   <li>Say what is not built as <q>planned</q>, never as if it works.</li>
+  <li><code>{{enum:...}}</code> reads only the enums in <code>apps/flowark-model/src/main/java/com/flowark/model/enums</code>. The AI Assist values (statuses, confidence, read operations) live in <code>com.flowark.model.agent.AgentEnums</code> and are written by hand in <a href="concepts.html">Concepts</a>: check them against that file when it changes.</li>
+  <li>The fact check reads environment variable names from Java, YAML, TypeScript, JSON, Python, shell, Helm template and <code>.example</code> files. Agent settings written as environment variables, such as <code>FLOWARK_AGENT__CLARIFY__MAX</code> for <code>agent.clarify.max</code>, are checked part by part against the field names in <code>apps/flowark-agent/src/flowark_agent/config.py</code>.</li>
 </ul>
 
 <h2>Publishing</h2>

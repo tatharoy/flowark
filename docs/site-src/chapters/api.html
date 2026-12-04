@@ -11,7 +11,8 @@
     <tr><td>JSON</td><td>camelCase fields; lowercase enum values (<code>message_broker</code>); uppercase HTTP methods.</td></tr>
     <tr><td>Paging</td><td>Systems and workflows only: <code>?page=0&amp;size=20&amp;sort=name,asc</code> (size at most 200). Other lists come whole.</td></tr>
     <tr><td>Errors</td><td><code>{timestamp, status, error, message, details:[{field, message}]}</code>. <code>400</code> invalid input, <code>404</code> not found, <code>409</code> conflict (for example a system still used by a workflow).</td></tr>
-    <tr><td>Auth</td><td>None in this version. Protect the API at the network or proxy.</td></tr>
+    <tr><td>Auth</td><td>None in this version. Protect the API at the network or proxy. The only exception is <code>/api/v1/internal/agent-tools</code>, which needs the run token the API gave the agent service.</td></tr>
+    <tr><td>Streaming</td><td><code>POST /api/v1/products/{productId}/ask</code> answers with server-sent events, not JSON. Every other endpoint returns JSON, a file or nothing.</td></tr>
   </tbody>
 </table></div>
 
@@ -27,6 +28,10 @@ curl -s "http://localhost:8080/api/v1/products/1/systems?team=Payments&amp;sort=
 <pre data-lang="bash" data-verify="run"># mode C: the health of workflow 1 in environment 3
 curl -s -X POST http://localhost:8080/api/v1/products/1/investigations \
   -H "Content-Type: application/json" -d '{"environmentId": 3, "workflowId": 1}'</pre>
+<h3>Ask in plain words</h3>
+<pre data-lang="bash"># AI Assist: the answer arrives as server-sent events (plan, progress, system_result, clarify, answer, usage, trace)
+curl -N -s -X POST http://localhost:8080/api/v1/products/1/ask   -H "Content-Type: application/json" -H "Accept: text/event-stream"   -d '{"question": "Why did payment corr-7f3a9c21 fail?", "environmentId": 3}'</pre>
+<p>The run id is in the <code>X-Flowark-Request</code> header. Answer a <code>clarify</code> event with <code>POST /api/v1/products/{productId}/ask/{runId}/clarification</code> and the chosen <code>optionId</code> (or <code>other</code> with your own <code>text</code>); stop a run with <code>DELETE /api/v1/products/{productId}/ask/{runId}</code>. A Links-Only product, a missing agent service, AI switched off or a spent cap gives one <code>fallback</code> event with the links. Event shapes: <a href="schema.html#agent-contracts">Agent contracts</a>.</p>
 <h3>Create a system</h3>
 <pre data-lang="bash">curl -s -X POST http://localhost:8080/api/v1/products/1/systems \
   -H "Content-Type: application/json" \
@@ -45,14 +50,19 @@ curl -s -X POST http://localhost:8080/api/v1/products/1/investigations \
     <tr><td>Products</td><td><code>/api/v1/products</code>, <code>/api/v1/products/{productId}/scope</code>, <code>/settings/essential</code></td></tr>
     <tr><td>Inventory</td><td><code>/api/v1/products/{productId}/platforms</code>, <code>/systems</code>, <code>/systems/import</code></td></tr>
     <tr><td>Workflows</td><td><code>/api/v1/products/{productId}/workflows</code>, <code>/workflows/{id}/topology</code>, <code>/workflows/import</code></td></tr>
-    <tr><td>Definitions</td><td><code>/api/v1/products/{productId}/configuration</code>, <code>/systems/definitions</code>, <code>/platforms/definitions</code>, <code>/workflows/definitions</code>, <code>/api/v1/schemas/product-definition</code></td></tr>
+    <tr><td>Definitions</td><td><code>/api/v1/products/{productId}/configuration</code>, <code>/systems/definitions</code>, <code>/platforms/definitions</code>, <code>/workflows/definitions</code> (each with <code>/validate</code>, and <code>/{id}/definition</code> for one item), <code>/api/v1/organizations/{organizationId}/platforms/definitions</code>, <code>/api/v1/schemas/product-definition</code></td></tr>
     <tr><td>Attributes</td><td><code>/api/v1/products/{productId}/attributes</code>, <code>/attributes/detect</code>, <code>/attributes/changes</code></td></tr>
     <tr><td>Investigate</td><td><code>/api/v1/products/{productId}/investigations</code>, <code>/investigations/context</code></td></tr>
     <tr><td>Setup</td><td><code>/api/v1/products/{productId}/setup/state</code>, <code>/setup/complete</code></td></tr>
-    <tr><td>Catalog and onboarding</td><td><code>/api/v1/catalog/dialects</code>, <code>/api/v1/onboarding/prompts</code></td></tr>
+    <tr><td>AI Assist</td><td><code>/api/v1/products/{productId}/ask</code>, <code>/ask/{runId}/clarification</code>, <code>/ask/{runId}</code> (cancel)</td></tr>
+    <tr><td>AI settings (per organization)</td><td><code>/api/v1/organizations/{organizationId}/connectors</code>, <code>/connectors/{toolId}</code>, <code>/connectors/{toolId}/test</code>, <code>/api/v1/organizations/{organizationId}/ai-model</code></td></tr>
+    <tr><td>Agent callbacks (internal)</td><td><code>/api/v1/internal/agent-tools/list_scope</code>, <code>get_workflow</code>, <code>get_queries</code>, <code>get_system_context</code>, <code>get_connectors</code>. For the agent service only, with a run token; not for scripts.</td></tr>
+    <tr><td>Settings</td><td><code>/api/v1/products/{productId}/settings/essential</code>, <code>/settings/analysis</code>, <code>/settings/advanced</code></td></tr>
+    <tr><td>Data export</td><td><code>/api/v1/export/status</code>, <code>/api/v1/export/preview</code>, <code>/api/v1/export/script</code></td></tr>
+    <tr><td>Catalog and onboarding</td><td><code>/api/v1/catalog/dialects</code>, <code>/api/v1/onboarding/prompts</code>, <code>/onboarding/prompts/{name}/copilot</code>, <code>/onboarding/prompts/{name}/claude</code></td></tr>
   </tbody>
 </table></div>
 <p>The full list, with every parameter and schema, is in Swagger UI.</p>
 
 <h2>Java and TypeScript types</h2>
-<p>Java clients can depend on <code>flowark-model</code> (<code>./gradlew :apps:flowark-model:publishToMavenLocal</code>) for the request and response records. The web app's <code>apps/flowark-web/src/api/types.ts</code> mirrors them in TypeScript.</p>
+<p>Java clients can depend on <code>flowark-model</code> (<code>./gradlew :apps:flowark-model:publishToMavenLocal</code>) for the request and response records. The web app's <code>apps/flowark-web/src/api/types.ts</code> mirrors them in TypeScript. The records of the AI Assist messages are in the package <code>com.flowark.model.agent</code>, and follow the JSON Schemas in <code>docs/schema/agents</code>.</p>

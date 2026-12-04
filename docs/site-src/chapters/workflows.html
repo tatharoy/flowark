@@ -41,7 +41,7 @@
 <figure data-shot="workflow-topology-full">Create Payment in production.</figure>
 
 <h2>Richer connections</h2>
-<p>Through JSON or the API, a connection can also carry what the request sends (identifier field, other fields), what the response returns (success and error codes, fields), a correlation mapping (how <code>orderId</code> upstream becomes <code>payment_ref</code> downstream) and log hints. Investigate and the topology show them. A missing correlation mapping is a warning, not an error.</p>
+<p>Through JSON or the API, a connection can also carry what the request sends (identifier field, other fields), what the response returns (success and error codes, fields), a correlation mapping (how <code>orderId</code> upstream becomes <code>payment_ref</code> downstream) and log hints. Investigate and the topology show them. A missing correlation mapping is a warning, not an error. AI Assist uses the success codes: a log line that carries one of them lets it mark a system OK and Confirmed, rather than only Inferred.</p>
 
 <h2>Favourites and tags</h2>
 <p>Star a workflow to keep it at the top; tags group workflows for filtering.</p>

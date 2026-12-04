@@ -26,6 +26,20 @@
   </tbody>
 </table></div>
 
+<h2>For AI Assist (optional)</h2>
+<p>Only if a product will use the <b>AI Assisted</b> mode. Links-Only products need none of this.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Collect</th><th>Example</th><th>Used in</th></tr></thead>
+  <tbody>
+    <tr><td>Which of your tools AI Assist can read: Dynatrace, Datadog, or Splunk (experimental)</td><td>Dynatrace for logs and traces</td><td><a href="set-up-ai-assist.html">Set up AI Assist</a></td></tr>
+    <tr><td>A read-only credential per tool, kept in your secret store</td><td>A Dynatrace platform token with read scopes only; a Datadog API key and an application key with read scopes; a Splunk token of a search-only user</td><td>Settings › Connectors</td></tr>
+    <tr><td>Access to an AI model</td><td>An Anthropic API key, or your company's AI gateway</td><td>The agent service's settings</td></tr>
+    <tr><td>Which environments may use AI, and a monthly spend cap</td><td>Test and Production, 200 a month</td><td>Settings › AI Model</td></tr>
+    <tr><td>The success status codes of your workflows' calls</td><td><code>201</code> from <code>POST /orders</code></td><td><a href="workflows.html">Workflows</a>: they let AI Assist confirm a good request, not only the absence of errors</td></tr>
+    <tr><td>System dashboards for databases and brokers</td><td>The Kafka cluster's Dynatrace dashboard</td><td>Systems: AI Assist judges systems that do not log from their dashboards</td></tr>
+  </tbody>
+</table></div>
+
 <h2>Choose how to enter it</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>Way</th><th>Best for</th></tr></thead>

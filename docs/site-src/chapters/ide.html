@@ -39,6 +39,13 @@
 </table></div>
 <div class="callout tip"><div><p>Your own VS Code settings (<code>.vscode/settings.json</code>) stay out of the repository; only <code>launch.json</code> and <code>extensions.json</code> are shared.</p></div></div>
 
+<h2>The agent service</h2>
+<p>There is no shared run configuration for the agent service (AI Assist). Run it from the IDE's terminal (IntelliJ: <span class="ui">View</span> › <span class="ui">Tool Windows</span> › <span class="ui">Terminal</span>; VS Code: <span class="ui">Terminal</span> › <span class="ui">New Terminal</span>), as in <a href="run-locally.html">Run locally</a>:</p>
+<pre data-lang="bash">cd apps/flowark-agent
+uv sync --extra anthropic
+uv run uvicorn flowark_agent.app:create_app --factory --port 8090</pre>
+<p>Set the agent's variables (such as <code>FLOWARK_AGENT__LLM__KEY_REF</code> and the tool credentials) in that terminal first. For the API to use it, add <code>FLOWARK_AGENT_URL=http://localhost:8090</code> to the environment of the API configuration: in IntelliJ under <span class="ui">Edit Configurations</span> › <span class="ui">Environment variables</span>, in VS Code as <code>"env"</code> in your copy of the launch configuration. To debug the agent in VS Code, point the Python extension at the <code>.venv</code> folder that <code>uv sync</code> creates in the agent folder.</p>
+
 <h2>What the configurations run</h2>
 <p>They run the same commands as <a href="run-locally.html">Run locally</a>, so anything that works there works here. The docs verification checks that every configuration points at a main class, profile, Gradle module and npm script that exist, and runs the same commands from the command line.</p>
 <pre data-lang="bash" data-verify="run">ls .run/ .vscode/launch.json .vscode/extensions.json</pre>

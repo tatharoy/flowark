@@ -1,27 +1,28 @@
 <div class="hero">
   <div class="tagline">Trace your data. Find the failure. Fix the flow.</div>
-  <p class="lede" style="margin-top:12px">Flowark maps your products: their systems, the workflows that cross them, and the tools that hold their logs. When something breaks, you give it an order number, a workflow or a system, and it gives you the exact links into Splunk, Datadog, Elastic, Dynatrace, Grafana or CloudWatch for every system involved. It never touches your systems or your logs.</p>
+  <p class="lede" style="margin-top:12px">Flowark maps your products: their systems, the workflows that cross them, and the tools that hold their logs. When something breaks, you give it an order number, a workflow or a system, and it gives you the exact links into Splunk, Datadog, Elastic, Dynatrace, Grafana or CloudWatch for every system involved. Turn on AI Assist and you can also ask in plain words: Flowark reads Dynatrace, Datadog or Splunk itself, read-only, and answers system by system. It never changes your systems or your logs.</p>
 </div>
 
-<figure data-shot="investigate-mode-a">Investigate on the demo product: one correlation id in the Create Payment workflow, with the path the payment took and a link per system.</figure>
+<figure data-shot="investigate-mode-a">Manual search on the demo product: one correlation id in the Create Payment workflow, with the path the payment took and a link per system.</figure>
 
 <h2>Start here</h2>
 <div class="cards">
   <a class="card" href="what-is-flowark.html"><b>New to Flowark?</b><span>What it is, what it is for, and what it deliberately does not do.</span><span class="go">What Flowark is →</span></a>
   <a class="card" href="run-locally.html"><b>Try it in five minutes</b><span>Run it locally with the demo data and investigate a payment.</span><span class="go">Run locally →</span></a>
   <a class="card" href="organization.html"><b>Set up your company</b><span>Organization, environments, tools, platforms, systems and workflows, step by step.</span><span class="go">Create the organization →</span></a>
-  <a class="card" href="docker.html"><b>Run it for your team</b><span>Docker Compose today, Kubernetes when you need it.</span><span class="go">Run with Docker →</span></a>
+  <a class="card" href="ai-assist.html"><b>Ask in plain words</b><span>AI Assist reads your tools read-only and answers per system, with the links next to the answer.</span><span class="go">AI Assist →</span></a>
+  <a class="card" href="docker.html"><b>Run it for your team</b><span>Docker Compose today, Kubernetes with the Helm chart.</span><span class="go">Run with Docker →</span></a>
 </div>
 
 <h2>Start here by role</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>You are</th><th>Read first</th><th>Then</th></tr></thead>
   <tbody>
-    <tr><td>On-call engineer or SRE</td><td><a href="first-investigation.html">Run your first investigation</a></td><td><a href="personas.html#on-call-engineer">Your day with Flowark</a></td></tr>
-    <tr><td>Production support (L1 to L3)</td><td><a href="first-investigation.html#mode-b-an-identifier-only">Mode B: an identifier only</a></td><td><a href="faq.html">FAQ</a></td></tr>
+    <tr><td>On-call engineer or SRE</td><td><a href="first-investigation.html">Run your first investigation</a></td><td><a href="ai-assist.html">AI Assist</a>, <a href="personas.html#on-call-engineer">Your day with Flowark</a></td></tr>
+    <tr><td>Production support (L1 to L3)</td><td><a href="first-investigation.html#mode-b-an-identifier-only">Mode B: an identifier only</a></td><td><a href="ai-assist.html">AI Assist</a>, <a href="faq.html">FAQ</a></td></tr>
     <tr><td>Developer</td><td><a href="workflows.html">Workflows</a></td><td><a href="discover-with-ai.html">Discover with AI</a></td></tr>
     <tr><td>Architect or engineering manager</td><td><a href="concepts.html">Concepts</a></td><td><a href="architecture.html">Architecture</a></td></tr>
-    <tr><td>Platform or observability team</td><td><a href="before-you-start.html">Before you start</a></td><td><a href="organization.html">Create the organization</a>, <a href="add-a-tool-vendor.html">Add a tool vendor</a></td></tr>
+    <tr><td>Platform or observability team</td><td><a href="before-you-start.html">Before you start</a></td><td><a href="organization.html">Create the organization</a>, <a href="set-up-ai-assist.html">Set up AI Assist</a>, <a href="add-a-tool-vendor.html">Add a tool vendor</a></td></tr>
     <tr><td>Whoever runs Flowark</td><td><a href="docker.html">Run with Docker</a></td><td><a href="configuration.html">Configuration</a>, <a href="operations.html">Operations</a></td></tr>
     <tr><td>Contributor</td><td><a href="modules.html">Modules</a></td><td><a href="component-design.html">Component design</a>, <a href="maintaining-the-docs.html">Maintaining these docs</a></td></tr>
   </tbody>
@@ -30,8 +31,8 @@
 <h2>Flowark in one minute</h2>
 <ol class="steps">
   <li><b>Describe your estate once</b>The platform team sets up the <a href="organization.html">organization</a>: environments (dev, test, prod) and the tools that hold the logs. Each product team adds its <a href="systems.html">systems</a> and <a href="workflows.html">workflows</a>, by hand, as JSON, or by letting an AI assistant <a href="discover-with-ai.html">read the repositories</a>.</li>
-  <li><b>Ask a question when something breaks</b>An identifier, a workflow, a system, or any mix, plus the environment. Flowark works out which systems are involved and which tool covers each.</li>
-  <li><b>Click through to the evidence</b>Every link opens your own tool, already filtered to the right index, service, environment and time window. You sign in to the tools as you always do.</li>
+  <li><b>Ask a question when something breaks</b>In <span class="ui">Manual search</span>: an identifier, a workflow, a system, or any mix, plus the environment. Flowark works out which systems are involved and which tool covers each. In <span class="ui">AI Assist</span>: the same question in plain words, such as <q>Why did order ORD-1234 fail?</q></li>
+  <li><b>Click through to the evidence</b>Every link opens your own tool, already filtered to the right index, service, environment and time window. You sign in to the tools as you always do. With AI Assist, each system also gets a short finding (OK, Failed, Affected...) read from the tool, and an overall answer.</li>
 </ol>
 
 <div class="callout tip"><div><p><b>This site is checked against the code.</b> Lists of types and vendors are generated from the source, every screenshot is taken by a script that performs the steps it shows, and the commands carry a mark when the docs build ran them. See <a href="maintaining-the-docs.html">Maintaining these docs</a>.</p></div></div>

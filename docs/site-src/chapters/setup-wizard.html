@@ -14,8 +14,17 @@
 <figure data-shot="setup-product">Step 2 for Checkout, with one team.</figure>
 
 <h2>3. Mode</h2>
-<p>This version has one mode, <b>Links-Only</b>: Flowark reads no data and uses no AI. The other modes are shown for the <a href="roadmap.html">roadmap</a>. Choose <span class="ui">Save and continue</span>.</p>
-<figure data-shot="setup-mode">Step 3.</figure>
+<p><span class="ui">Choose how Flowark works</span>. The mode decides whether Flowark reads any of your data. You can change it later without redoing setup: systems, workflows and links carry over.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Mode</th><th>What it does</th><th>Needs</th></tr></thead>
+  <tbody>
+    <tr><td><b>Links-Only</b> (default)</td><td>Flowark reads nothing. It builds links into your own tools with the identifier and time range filled in. Investigate shows <span class="ui">Manual search</span> only.</td><td>Nothing more.</td></tr>
+    <tr><td><b>AI Assisted</b></td><td>Flowark also reads the product's log and APM tools itself, read-only, and answers questions in plain words. Investigate shows <span class="ui">AI Assist</span> next to <span class="ui">Manual search</span>.</td><td>The agent service, a connector with a read-only credential per tool (<span class="ui">Settings</span> › <span class="ui">Connectors</span>), an AI model, and AI switched on for the environment (<span class="ui">Settings</span> › <span class="ui">AI Model</span>). See <a href="set-up-ai-assist.html">Set up AI Assist</a>.</td></tr>
+    <tr><td><b>AI Assisted RCA</b></td><td>Root-cause suggestions. Shown as Post-MVP; it cannot be chosen yet.</td><td>Not available.</td></tr>
+  </tbody>
+</table></div>
+<p>Pick a card, then choose <span class="ui">Save and continue</span>. The note under the cards says what the chosen mode means for your data. The mode can also be changed in <span class="ui">Settings</span> › <span class="ui">Product</span> (<span class="ui">Investigation mode default</span>).</p>
+<figure data-shot="setup-mode">Step 3: Links-Only, AI Assisted and AI Assisted RCA.</figure>
 
 <h2>4. Tools</h2>
 <p>Tick the organization's tools this product uses. Addresses and templates are the organization's; set them on the <a href="organization.html#add-the-tools">Tools tab</a>. At least one tool is needed to continue.</p>
@@ -23,7 +32,7 @@
 <div class="callout warn"><div><p>If the list is empty, the organization has no tools yet. Add them on the organization first, then come back.</p></div></div>
 
 <h2>5. Summary</h2>
-<p>The summary shows the product, mode, tools, attributes, platforms, systems and workflows, with readiness checks for what is still missing. Each section has <span class="ui">Edit</span> or <span class="ui">Open</span>. Choose <span class="ui">Finish setup</span> to complete the wizard.</p>
+<p>The summary shows the product, the mode (with what data Flowark reads and whether an AI model is used), tools, attributes, platforms, systems and workflows, with readiness checks for what is still missing. Each section has <span class="ui">Edit</span> or <span class="ui">Open</span>. Choose <span class="ui">Finish setup</span> to complete the wizard.</p>
 <figure data-shot="setup-summary">The summary of a new product: platforms, systems and workflows come next.</figure>
 <figure data-shot="setup-summary-demo">The summary of the finished demo product, for comparison.</figure>
 

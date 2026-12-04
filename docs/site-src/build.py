@@ -307,7 +307,7 @@ def env_names():
     for dirpath, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in ('node_modules', 'build', '.git', '.gradle', 'site', 'site-src', 'dist-mock', '.claude', 'test-results')]
         for f in files:
-            if f.endswith(('.java', '.yml', '.yaml', '.ts', '.mjs', '.template', '.json')) or f in ('Dockerfile', 'docker-compose.yml'):
+            if f.endswith(('.java', '.yml', '.yaml', '.ts', '.mjs', '.template', '.json', '.py', '.sh', '.tpl', '.example')) or f in ('Dockerfile', 'docker-compose.yml'):
                 sources.append(os.path.join(dirpath, f))
     for path in sources:
         try:
@@ -315,6 +315,20 @@ def env_names():
         except UnicodeDecodeError:
             pass
     return names
+
+
+def agent_fields():
+    """Field names of the agent service's settings models (apps/flowark-agent/src/flowark_agent/config.py)."""
+    path = os.path.join(ROOT, 'apps', 'flowark-agent', 'src', 'flowark_agent', 'config.py')
+    if not os.path.exists(path):
+        return set()
+    return set(re.findall(r'^\s+([a-z_]+): ', read(path), re.M))
+
+
+def agent_env_known(env, fields):
+    """FLOWARK_AGENT__CLARIFY__MAX is agent.clarify.max: every part after AGENT must be a settings field."""
+    parts = env.split('__')
+    return parts[0] == 'FLOWARK_AGENT' and len(parts) > 1 and all(p.lower() in fields for p in parts[1:])
 
 
 def relaxed(prop):
@@ -341,6 +355,7 @@ def check_facts(pages):
     keys = config_keys()
     relaxed_keys = {relaxed(k) for k in keys}
     envs = env_names()
+    fields = agent_fields()
     scripts = json.loads(read(os.path.join(ROOT, 'apps', 'flowark-web', 'package.json')))['scripts']
     for slug, body in pages.items():
         codes = [html.unescape(c) for c in re.findall(r'<code>([\s\S]*?)</code>', body)]
@@ -354,6 +369,10 @@ def check_facts(pages):
             if prop not in keys and not any(k.startswith(prop + '.') for k in keys):
                 problem(slug, f'property {prop} is not in application*.yml or any @Value')
         for env in set(re.findall(r'\b(FLOWARK_[A-Z0-9_]+)\b', text)):
+            if '__' in env:
+                if not agent_env_known(env, fields):
+                    problem(slug, f'agent setting {env} does not match a field in apps/flowark-agent/src/flowark_agent/config.py')
+                continue
             if env not in envs and relaxed(env.replace('_', '.')) not in relaxed_keys:
                 problem(slug, f'environment variable {env} is not used anywhere in the code or config')
         for script in set(re.findall(r'npm run ([a-z][\w:-]*)', text)):

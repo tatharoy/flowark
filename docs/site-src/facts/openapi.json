@@ -82,6 +82,11 @@
       "example": "https://splunk.example.com",
       "type": "string"
      },
+     "query": {
+      "description": "The search text in the tool's own syntax, the query the link contains, to show and copy. The agent service runs this text as it is.",
+      "example": "search correlationId=\"ord-2026-7f3a\"",
+      "type": "string"
+     },
      "region": {
       "description": "Region the link was built for (multi-region environments), if any.",
       "example": "eastus",
@@ -127,6 +132,42 @@
     },
     "type": "object"
    },
+   "AiModelSettings": {
+    "description": "Settings \u2192 AI model: AI on or off per environment (the kill switch), the limits per investigation (time, reads) and the monthly spend cap. Everything else about the agents (models, turns, tokens, retries, prices, concurrency, logging level) is agent-service configuration.",
+    "properties": {
+     "environments": {
+      "description": "One switch per environment of the organization. AI is off for an environment that is not switched on.",
+      "items": {
+       "$ref": "#/components/schemas/EnvironmentSwitch"
+      },
+      "type": "array"
+     },
+     "limits": {
+      "$ref": "#/components/schemas/InvestigationLimits",
+      "description": "Limits of one investigation."
+     },
+     "month": {
+      "description": "The month the running total belongs to (UTC, yyyy-MM). Read-only.",
+      "example": "2026-11",
+      "type": "string"
+     },
+     "monthlySpendCap": {
+      "description": "Spend cap per calendar month in the cap currency; Investigate falls back to links only when the month's running total reaches it. Absent means no cap.",
+      "example": 200.0,
+      "minimum": 0.0,
+      "type": "number"
+     },
+     "spentThisMonth": {
+      "description": "Running total of this month's spend. Read-only: ignored on update. One number per month, never per investigation.",
+      "example": 18.4,
+      "type": "number"
+     }
+    },
+    "required": [
+     "limits"
+    ],
+    "type": "object"
+   },
    "AiPromptTemplateDto": {
     "description": "A prompt to paste into your own AI tool, together with your code or architecture documentation, to produce an import file.",
     "properties": {
@@ -170,6 +211,60 @@
       "type": "array"
      }
     },
+    "type": "object"
+   },
+   "AskRequest": {
+    "description": "A question in plain words, for example \"what happened to PAY-123?\" or \"are my platforms OK?\". The answer streams back as server-sent events. Optional fields pre-fill the scope.",
+    "properties": {
+     "environmentId": {
+      "description": "Environment to look at; required.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "identifier": {
+      "description": "Optional identifier to pre-fill, as in Investigate's fields.",
+      "example": "ord-2026-7f3a",
+      "maxLength": 500,
+      "minLength": 0,
+      "type": "string"
+     },
+     "question": {
+      "description": "The question in plain words.",
+      "example": "what happened to ord-2026-7f3a?",
+      "maxLength": 2000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "systemId": {
+      "description": "Optional system to pre-fill.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "timeFrom": {
+      "description": "Start of the time range (UTC). Defaults to one hour before timeTo.",
+      "example": "2026-11-05T09:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "timeTo": {
+      "description": "End of the time range (UTC). Defaults to now.",
+      "example": "2026-11-05T10:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "workflowId": {
+      "description": "Optional workflow to pre-fill.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "environmentId",
+     "question"
+    ],
     "type": "object"
    },
    "AttributeChange": {
@@ -543,6 +638,34 @@
     },
     "type": "object"
    },
+   "ClarificationAnswer": {
+    "description": "The user's answer to a clarifying question: the chosen button, or typed text.",
+    "properties": {
+     "optionId": {
+      "description": "Id of the chosen option; `other` when the user typed an answer instead.",
+      "example": "prod",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "text": {
+      "description": "The typed answer, at most 300 characters. Free text from the user: tags are stripped, it is never logged.",
+      "example": "the nightly settlement batch",
+      "maxLength": 300,
+      "minLength": 0,
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "ConfigurationChange": {
     "description": "One item of the plan: what applying the document does to it.",
     "properties": {
@@ -872,6 +995,282 @@
     ],
     "type": "object"
    },
+   "Connector": {
+    "description": "How one tool can be read. Never holds a secret, only a reference into the secret store.",
+    "properties": {
+     "capabilities": {
+      "description": "Read operations this tool supports.",
+      "items": {
+       "description": "A read operation a vendor adapter can offer.",
+       "enum": [
+        "search_logs",
+        "get_trace",
+        "list_problems",
+        "service_health",
+        "get_dashboard",
+        "run_panel_query"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "cliVersion": {
+      "description": "Pinned CLI version.",
+      "example": "1.2.0",
+      "type": "string"
+     },
+     "maxConcurrent": {
+      "description": "Searches at a time against this tool.",
+      "example": 3,
+      "format": "int32",
+      "type": "integer"
+     },
+     "mcpUrl": {
+      "description": "MCP server address.",
+      "example": "https://dt-mcp.internal.example",
+      "type": "string"
+     },
+     "rateLimitPerMinute": {
+      "description": "Optional rate cap per minute.",
+      "example": 60,
+      "format": "int32",
+      "type": "integer"
+     },
+     "secretRef": {
+      "description": "Reference into the organization's secret store. Never the secret itself.",
+      "example": "vault:secret/flowark/splunk-ro",
+      "type": "string"
+     },
+     "tool": {
+      "description": "Tool name.",
+      "example": "Splunk",
+      "type": "string"
+     },
+     "transport": {
+      "description": "CLI or MCP.",
+      "enum": [
+       "cli",
+       "mcp"
+      ],
+      "type": "string"
+     },
+     "vendor": {
+      "description": "The tool's vendor from its own vendor field; it picks the adapter. Without it the adapter is found by the tool name.",
+      "example": "dynatrace",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ConnectorDto": {
+    "description": "How Flowark reads one tool of the organization: through the vendor's CLI or an MCP server, with which read operations, and the reference to its read-only credential in the secret store (never the credential). A tool that has no connector is listed with configured false and no capabilities, and keeps links only.",
+    "properties": {
+     "capabilities": {
+      "description": "Read operations Flowark may run through this tool: search_logs, get_trace, list_problems, service_health, get_dashboard, run_panel_query. Empty while not configured.",
+      "items": {
+       "description": "A read operation a vendor adapter can offer.",
+       "enum": [
+        "search_logs",
+        "get_trace",
+        "list_problems",
+        "service_health",
+        "get_dashboard",
+        "run_panel_query"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "cliVersion": {
+      "description": "Pinned version of the vendor CLI, for the cli transport.",
+      "example": "0.40.0",
+      "type": "string"
+     },
+     "configured": {
+      "description": "True when a connector is saved for this tool.",
+      "example": true,
+      "type": "boolean"
+     },
+     "maxConcurrent": {
+      "description": "Searches at a time against this tool; the agent default applies when absent.",
+      "example": 3,
+      "format": "int32",
+      "type": "integer"
+     },
+     "mcpUrl": {
+      "description": "Address of the MCP server, for the mcp transport.",
+      "example": "https://mcp.example.com",
+      "type": "string"
+     },
+     "rateLimitPerMinute": {
+      "description": "Optional cap of reads per minute, so scheduled reads and investigations do not use up the quota the teams share.",
+      "example": 60,
+      "format": "int32",
+      "type": "integer"
+     },
+     "secretRef": {
+      "description": "Reference into the secret store (env:NAME, file:/path, vault:..., aws-sm:..., azure-kv:..., gcp-sm:..., cyberark:...). Never the credential itself.",
+      "example": "env:FLOWARK_DT_READ_TOKEN",
+      "type": "string"
+     },
+     "toolId": {
+      "description": "Tool id.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "toolName": {
+      "description": "Tool name.",
+      "example": "Dynatrace Logs",
+      "type": "string"
+     },
+     "transport": {
+      "description": "cli or mcp. Absent while the tool has no connector.",
+      "enum": [
+       "cli",
+       "mcp"
+      ],
+      "type": "string"
+     },
+     "vendor": {
+      "description": "The tool's vendor; it picks the adapter in the agent service.",
+      "example": "dynatrace",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ConnectorRequest": {
+    "description": "Sets how Flowark reads one tool. The credential is only ever a reference into the secret store; a token or key pasted here is refused. Flowark makes read calls only, so use a read-only credential.",
+    "properties": {
+     "capabilities": {
+      "description": "Read operations Flowark may run through this tool; at least one.",
+      "items": {
+       "description": "A read operation a vendor adapter can offer.",
+       "enum": [
+        "search_logs",
+        "get_trace",
+        "list_problems",
+        "service_health",
+        "get_dashboard",
+        "run_panel_query"
+       ],
+       "type": "string"
+      },
+      "maxItems": 6,
+      "minItems": 0,
+      "type": "array"
+     },
+     "cliVersion": {
+      "description": "Pinned CLI version (cli transport).",
+      "example": "0.40.0",
+      "maxLength": 50,
+      "minLength": 0,
+      "type": "string"
+     },
+     "maxConcurrent": {
+      "description": "Searches at a time against this tool.",
+      "example": 3,
+      "format": "int32",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "mcpUrl": {
+      "description": "Address of the MCP server; required for the mcp transport.",
+      "example": "https://mcp.example.com",
+      "maxLength": 2000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "rateLimitPerMinute": {
+      "description": "Optional cap of reads per minute.",
+      "example": 60,
+      "format": "int32",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "secretRef": {
+      "description": "Reference into the secret store: env:NAME, file:/path, vault:..., aws-sm:..., azure-kv:..., gcp-sm:... or cyberark:.... Never the credential itself.",
+      "example": "env:FLOWARK_DT_READ_TOKEN",
+      "maxLength": 1000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "transport": {
+      "description": "cli (the vendor's official CLI, bundled in the agent image) or mcp (an MCP server).",
+      "enum": [
+       "cli",
+       "mcp"
+      ],
+      "example": "cli",
+      "type": "string"
+     }
+    },
+    "required": [
+     "capabilities",
+     "secretRef",
+     "transport"
+    ],
+    "type": "object"
+   },
+   "ConnectorTestResult": {
+    "description": "Result of a test read through a connector: one small read, to check the credential and the address. Shown once and never stored. A failure is a normal answer (ok false), not an error response.",
+    "properties": {
+     "durationMs": {
+      "description": "How long the test took, in milliseconds.",
+      "example": 420,
+      "format": "int64",
+      "type": "integer"
+     },
+     "message": {
+      "description": "What happened in a sentence, without any secret.",
+      "example": "Dynatrace: read worked (1 row)",
+      "type": "string"
+     },
+     "ok": {
+      "description": "True when the read worked.",
+      "example": true,
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "Contact": {
+    "description": "Who to contact about an external system, from the system's externalInfo.",
+    "properties": {
+     "docsUrl": {
+      "description": "Documentation link.",
+      "example": "https://docs.example.com/customer-api",
+      "type": "string"
+     },
+     "escalationChannel": {
+      "description": "Escalation channel.",
+      "example": "#cust-360-oncall",
+      "type": "string"
+     },
+     "ownerTeam": {
+      "description": "Owning team.",
+      "example": "Customer 360",
+      "type": "string"
+     },
+     "pointOfContact": {
+      "description": "Point of contact.",
+      "example": "oncall@example.com",
+      "type": "string"
+     },
+     "sla": {
+      "description": "Service level agreement.",
+      "example": "99.9%",
+      "type": "string"
+     },
+     "statusPageUrl": {
+      "description": "The system's status page.",
+      "example": "https://status.example.com",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "ContextField": {
     "description": "One resolved field of a link, with where it came from.",
     "properties": {
@@ -1154,6 +1553,32 @@
     },
     "type": "object"
    },
+   "DashboardRef": {
+    "description": "A dashboard the agents may read.",
+    "properties": {
+     "name": {
+      "description": "Display name.",
+      "example": "Kafka lag",
+      "type": "string"
+     },
+     "ref": {
+      "description": "Machine-readable reference such as a Grafana uid.",
+      "example": "kafka-lag-uid",
+      "type": "string"
+     },
+     "tool": {
+      "description": "Tool that serves it.",
+      "example": "Grafana",
+      "type": "string"
+     },
+     "url": {
+      "description": "Dashboard address.",
+      "example": "https://grafana.example.com/d/kafka-lag-uid",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "DefinitionItem": {
     "description": "What a definition does to one item, matched by name.",
     "properties": {
@@ -1427,6 +1852,13 @@
       },
       "type": "array"
      },
+     "hostings": {
+      "description": "How the vendor's tool can be hosted, each recognised from the tool address. Empty for a vendor whose links do not depend on it. `label`, `links` and `examples` above describe the default hosting.",
+      "items": {
+       "$ref": "#/components/schemas/HostingInfo"
+      },
+      "type": "array"
+     },
      "label": {
       "description": "Display label.",
       "example": "Splunk Enterprise / Splunk Cloud",
@@ -1670,6 +2102,31 @@
     },
     "required": [
      "name"
+    ],
+    "type": "object"
+   },
+   "EnvironmentSwitch": {
+    "description": "AI on or off for one environment.",
+    "properties": {
+     "enabled": {
+      "description": "True when natural-language Investigate may use AI in this environment.",
+      "example": true,
+      "type": "boolean"
+     },
+     "environmentId": {
+      "description": "Environment id.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "environmentName": {
+      "description": "Environment name. Read-only: ignored on update.",
+      "example": "production",
+      "type": "string"
+     }
+    },
+    "required": [
+     "environmentId"
     ],
     "type": "object"
    },
@@ -1949,6 +2406,329 @@
      }
     }
    },
+   "GetConnectorsRequest": {
+    "description": "Ask for the connectors of the run.",
+    "properties": {
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "GetConnectorsResponse": {
+    "description": "How each tool can be read; never a secret, only its reference.",
+    "properties": {
+     "connectors": {
+      "description": "Connectors.",
+      "items": {
+       "$ref": "#/components/schemas/Connector"
+      },
+      "type": "array"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "GetQueriesRequest": {
+    "description": "Ask for the exact queries Flowark builds for an investigation (modes A, B and C).",
+    "properties": {
+     "errorsOnly": {
+      "description": "Only errors.",
+      "example": false,
+      "type": "boolean"
+     },
+     "identifier": {
+      "description": "Identifier to look for.",
+      "example": "ord-2026-7f3a",
+      "type": "string"
+     },
+     "identifierRole": {
+      "description": "Which kind of identifier it is: correlation_id or object_id. Absent keeps Flowark's default (a correlation id).",
+      "enum": [
+       "correlation_id",
+       "object_id",
+       "any"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Region for multi-region environments.",
+      "example": "eastus",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systemId": {
+      "description": "System.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     },
+     "window": {
+      "$ref": "#/components/schemas/Window",
+      "description": "Time window; defaults to the run's window."
+     },
+     "workflowId": {
+      "description": "Workflow.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "GetQueriesResponse": {
+    "description": "Queries per system and tool, built by Flowark's dialects. Agents run them as they are.",
+    "properties": {
+     "aggregated": {
+      "$ref": "#/components/schemas/QueryRef",
+      "description": "Mode B: the single search over every system."
+     },
+     "dashboards": {
+      "description": "Dashboards that can be read.",
+      "items": {
+       "$ref": "#/components/schemas/DashboardRef"
+      },
+      "type": "array"
+     },
+     "environment": {
+      "description": "Environment name.",
+      "example": "production",
+      "type": "string"
+     },
+     "missing": {
+      "description": "Systems without a query.",
+      "items": {
+       "$ref": "#/components/schemas/MissingQuery"
+      },
+      "type": "array"
+     },
+     "mode": {
+      "description": "Investigation mode A, B or C.",
+      "example": "A",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systems": {
+      "description": "Queries per system.",
+      "items": {
+       "$ref": "#/components/schemas/SystemQueries"
+      },
+      "type": "array"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     },
+     "window": {
+      "$ref": "#/components/schemas/Window",
+      "description": "Window used."
+     },
+     "workflowQueries": {
+      "description": "Queries that cover a whole workflow.",
+      "items": {
+       "$ref": "#/components/schemas/QueryRef"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "GetSystemContextRequest": {
+    "description": "Ask for the context of one system.",
+    "properties": {
+     "region": {
+      "description": "Region.",
+      "example": "eastus",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systemId": {
+      "description": "System id.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "GetSystemContextResponse": {
+    "description": "A system's context: fields per tool, covering tools, region, dashboards, contact.",
+    "properties": {
+     "boundary": {
+      "description": "internal or external.",
+      "example": "internal",
+      "type": "string"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/Contact",
+      "description": "Contact for an external system."
+     },
+     "dashboards": {
+      "description": "Dashboards of the system.",
+      "items": {
+       "$ref": "#/components/schemas/DashboardRef"
+      },
+      "type": "array"
+     },
+     "fields": {
+      "description": "Resolved fields.",
+      "items": {
+       "$ref": "#/components/schemas/ContextField"
+      },
+      "type": "array"
+     },
+     "name": {
+      "description": "System name.",
+      "example": "Payment API",
+      "type": "string"
+     },
+     "region": {
+      "description": "Region.",
+      "example": "eastus",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systemId": {
+      "description": "System id.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "tools": {
+      "description": "Tools that cover the system.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "type": {
+      "description": "System type.",
+      "example": "application",
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "GetWorkflowRequest": {
+    "description": "Ask for one workflow with its connections.",
+    "properties": {
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     },
+     "workflowId": {
+      "description": "Workflow id.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "GetWorkflowResponse": {
+    "description": "A workflow: entry point, systems and connections.",
+    "properties": {
+     "connections": {
+      "description": "Connections.",
+      "items": {
+       "$ref": "#/components/schemas/WorkflowConnection"
+      },
+      "type": "array"
+     },
+     "description": {
+      "description": "Description.",
+      "example": "Order to payment",
+      "type": "string"
+     },
+     "entryPoint": {
+      "$ref": "#/components/schemas/WorkflowEntry",
+      "description": "Entry point."
+     },
+     "name": {
+      "description": "Name.",
+      "example": "Create Payment",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systems": {
+      "description": "Systems.",
+      "items": {
+       "$ref": "#/components/schemas/ScopeSystem"
+      },
+      "type": "array"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     },
+     "workflowId": {
+      "description": "Workflow id.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
    "HealthRow": {
     "description": "One system of a health table (mode C).",
     "properties": {
@@ -1996,6 +2776,72 @@
      "toolName": {
       "description": "Covering tool, if any.",
       "example": "Splunk",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "HostingInfo": {
+    "description": "One way a vendor's tool can be hosted (SaaS or self-hosted), recognised from the tool's address. Flowark detects it per environment and builds that hosting's links; the user never picks a dialect version. The Tools screen shows the label of the hosting the address matches.",
+    "properties": {
+     "addressPatterns": {
+      "description": "Regular expressions (case-insensitive, matched anywhere in the address) that select this hosting. Empty for the default hosting.",
+      "example": [
+       "^https?://[^/]+\\.apps\\.dynatrace\\.com"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "defaultHosting": {
+      "description": "True for the hosting used when no pattern of the vendor matches the address.",
+      "example": true,
+      "type": "boolean"
+     },
+     "examples": {
+      "description": "Example links of this hosting, one per link kind where it has one.",
+      "items": {
+       "$ref": "#/components/schemas/DialectExample"
+      },
+      "type": "array"
+     },
+     "id": {
+      "description": "Key of the hosting within the vendor.",
+      "example": "saas",
+      "type": "string"
+     },
+     "kind": {
+      "description": "Whether the vendor hosts the tool or the organization runs it.",
+      "enum": [
+       "saas",
+       "self_hosted"
+      ],
+      "example": "saas",
+      "type": "string"
+     },
+     "label": {
+      "description": "What the user sees, in their words.",
+      "example": "Dynatrace SaaS",
+      "type": "string"
+     },
+     "links": {
+      "description": "Link kinds Flowark builds for this hosting.",
+      "items": {
+       "description": "The kind of link Flowark builds into a tool: log_search (a log search), service (the service health page), trace (a trace search) or problems (the problems or alerts page).",
+       "enum": [
+        "log_search",
+        "service",
+        "trace",
+        "problems"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "note": {
+      "description": "A caveat shown with the label, for example that its links are not verified yet. Null when there is none.",
+      "example": "Links not verified against a Managed server yet",
       "type": "string"
      }
     },
@@ -2090,9 +2936,38 @@
     },
     "type": "object"
    },
+   "InvestigationLimits": {
+    "description": "Limits of one investigation. At a limit the unchecked systems become Unknown with their links.",
+    "properties": {
+     "reads": {
+      "description": "Tool reads per investigation.",
+      "example": 40,
+      "format": "int32",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "timeSeconds": {
+      "description": "Time per investigation, in seconds.",
+      "example": 60,
+      "format": "int32",
+      "maximum": 600,
+      "minimum": 5,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
    "InvestigationRequest": {
     "description": "Ask Flowark where a transaction went. Provide at least one of identifier, workflowId or systemId, plus the environment. The mode is derived from what you provide: identifier + workflow/system gives mode A, identifier only gives mode B, workflow/system only gives mode C.",
     "properties": {
+     "correlationId": {
+      "description": "The correlation id the agent resolved from the identifier (an object id usually appears in logs next to the correlation id that follows the whole request). Trace links search this id instead of the identifier, because traces carry the correlation id and rarely the object id. Absent: trace links use the identifier as its kind says.",
+      "example": "gen-134521-5-order",
+      "maxLength": 200,
+      "minLength": 0,
+      "type": "string"
+     },
      "environmentId": {
       "description": "Environment to investigate; required.",
       "example": 3,
@@ -2154,6 +3029,11 @@
       "maxLength": 100,
       "minLength": 0,
       "type": "string"
+     },
+     "searchAnywhere": {
+      "description": "When true, a log search looks for the identifier in its field (exact, when one is mapped or the vendor has a standard one) OR as free text in the log message, in one query, because object ids are often only in the message text. Used by the agent's `any` identifier kind. Absent or false: the identifier is searched as its kind says.",
+      "example": false,
+      "type": "boolean"
      },
      "showUndeployed": {
       "description": "When true, links are also built for systems that are not deployed in the environment (by default they are reported as not deployed and have no links).",
@@ -2309,6 +3189,71 @@
       "description": "Name of the owning object.",
       "example": "Azure Greenfield AKS cluster",
       "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ListScopeRequest": {
+    "description": "Ask for the platforms, systems and workflows the user may see.",
+    "properties": {
+     "query": {
+      "description": "Optional words to narrow by name or tag.",
+      "example": "payments",
+      "type": "string"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ListScopeResponse": {
+    "description": "What the user may see, for resolving vague questions.",
+    "properties": {
+     "environments": {
+      "description": "Environments of the product.",
+      "items": {
+       "$ref": "#/components/schemas/ScopeEnvironment"
+      },
+      "type": "array"
+     },
+     "platforms": {
+      "description": "Platforms.",
+      "items": {
+       "$ref": "#/components/schemas/ScopePlatform"
+      },
+      "type": "array"
+     },
+     "runId": {
+      "description": "Run id.",
+      "example": "run-7f3a",
+      "type": "string"
+     },
+     "systems": {
+      "description": "Systems.",
+      "items": {
+       "$ref": "#/components/schemas/ScopeSystem"
+      },
+      "type": "array"
+     },
+     "version": {
+      "description": "Contract version.",
+      "example": "flowark/v1",
+      "type": "string"
+     },
+     "workflows": {
+      "description": "Workflows.",
+      "items": {
+       "$ref": "#/components/schemas/ScopeWorkflow"
+      },
+      "type": "array"
      }
     },
     "type": "object"
@@ -2603,6 +3548,28 @@
      "toolName": {
       "description": "The tool the link would have used, if any.",
       "example": "Splunk",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "MissingQuery": {
+    "description": "A system without a usable query.",
+    "properties": {
+     "reason": {
+      "description": "Why.",
+      "example": "External system",
+      "type": "string"
+     },
+     "systemId": {
+      "description": "System id.",
+      "example": 6,
+      "format": "int64",
+      "type": "integer"
+     },
+     "systemName": {
+      "description": "System name.",
+      "example": "Customer API",
       "type": "string"
      }
     },
@@ -3197,7 +4164,8 @@
       "description": "Default investigation mode.",
       "enum": [
        "links_only",
-       "ai_assisted"
+       "ai_assisted",
+       "ai_assisted_rca"
       ],
       "type": "string"
      },
@@ -3287,7 +4255,8 @@
       "description": "Default investigation mode; links_only when left out.",
       "enum": [
        "links_only",
-       "ai_assisted"
+       "ai_assisted",
+       "ai_assisted_rca"
       ],
       "type": "string"
      },
@@ -3350,6 +4319,32 @@
        "$ref": "#/components/schemas/ScopeItemDto"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "QueryRef": {
+    "description": "A query Flowark's dialect built, to be run as it is. Agents never write vendor queries.",
+    "properties": {
+     "query": {
+      "description": "Query text in the tool's own syntax.",
+      "example": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+      "type": "string"
+     },
+     "queryId": {
+      "description": "Id of the query.",
+      "example": "q-payment-splunk",
+      "type": "string"
+     },
+     "tool": {
+      "description": "Tool the query is for.",
+      "example": "Splunk",
+      "type": "string"
+     },
+     "url": {
+      "description": "The deep link into the tool for the same search.",
+      "example": "https://splunk.example.com/en-US/app/search/search?q=...",
+      "type": "string"
      }
     },
     "type": "object"
@@ -3420,6 +4415,23 @@
     },
     "type": "object"
    },
+   "ScopeEnvironment": {
+    "description": "An environment in scope.",
+    "properties": {
+     "id": {
+      "description": "Environment id.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Environment name.",
+      "example": "production",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
    "ScopeItemDto": {
     "description": "One environment or tool of the organization, and whether this product uses it.",
     "properties": {
@@ -3470,6 +4482,103 @@
       },
       "maxItems": 50,
       "minItems": 0,
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "ScopePlatform": {
+    "description": "A platform in scope.",
+    "properties": {
+     "id": {
+      "description": "Platform id.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Platform name.",
+      "example": "Kubernetes",
+      "type": "string"
+     },
+     "type": {
+      "description": "Platform type.",
+      "example": "kubernetes",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ScopeSystem": {
+    "description": "A system in scope.",
+    "properties": {
+     "boundary": {
+      "description": "internal or external.",
+      "example": "internal",
+      "type": "string"
+     },
+     "id": {
+      "description": "System id.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "description": "System name.",
+      "example": "Payment API",
+      "type": "string"
+     },
+     "platformId": {
+      "description": "Platform the system runs on.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "restricted": {
+      "description": "True when the user may see links only, no evidence.",
+      "example": false,
+      "type": "boolean"
+     },
+     "tags": {
+      "description": "Tags.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "type": {
+      "description": "Coarse system type.",
+      "example": "application",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ScopeWorkflow": {
+    "description": "A workflow in scope.",
+    "properties": {
+     "description": {
+      "description": "Description.",
+      "example": "Order to payment",
+      "type": "string"
+     },
+     "id": {
+      "description": "Workflow id.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Workflow name.",
+      "example": "Create Payment",
+      "type": "string"
+     },
+     "systemIds": {
+      "description": "Systems of the workflow.",
+      "items": {
+       "format": "int64",
+       "type": "integer"
+      },
       "type": "array"
      }
     },
@@ -3810,6 +4919,35 @@
        "type": "string"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "SystemQueries": {
+    "description": "The queries for one system.",
+    "properties": {
+     "queries": {
+      "description": "Queries per tool.",
+      "items": {
+       "$ref": "#/components/schemas/QueryRef"
+      },
+      "type": "array"
+     },
+     "restricted": {
+      "description": "True when only links may be shown.",
+      "example": false,
+      "type": "boolean"
+     },
+     "systemId": {
+      "description": "System id.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "systemName": {
+      "description": "System name.",
+      "example": "Payment API",
+      "type": "string"
      }
     },
     "type": "object"
@@ -4579,6 +5717,97 @@
     },
     "type": "object"
    },
+   "Window": {
+    "description": "The time window an investigation or check covers (UTC).",
+    "properties": {
+     "from": {
+      "description": "Start of the window.",
+      "example": "2026-11-05T09:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "to": {
+      "description": "End of the window.",
+      "example": "2026-11-05T10:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "WorkflowConnection": {
+    "description": "One call between two systems of a workflow, with what success and failure look like.",
+    "properties": {
+     "correlationField": {
+      "description": "Field that carries the identifier.",
+      "example": "correlationId",
+      "type": "string"
+     },
+     "errorCodes": {
+      "description": "Status codes that mean failure.",
+      "items": {
+       "format": "int32",
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "failureIndicators": {
+      "description": "Log text that means failure.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "fromSystemId": {
+      "description": "Calling system.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "label": {
+      "description": "Edge label.",
+      "example": "POST /payments",
+      "type": "string"
+     },
+     "mode": {
+      "description": "sync or async.",
+      "example": "sync",
+      "type": "string"
+     },
+     "protocol": {
+      "description": "Protocol.",
+      "example": "http",
+      "type": "string"
+     },
+     "successCodes": {
+      "description": "Status codes that mean success.",
+      "items": {
+       "format": "int32",
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "successIndicators": {
+      "description": "Log text that means success.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "successMessage": {
+      "description": "Optional per-step success message.",
+      "example": "payment created",
+      "type": "string"
+     },
+     "toSystemId": {
+      "description": "Called system.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
    "WorkflowDetailDto": {
     "description": "A complete workflow with its systems, connections and warnings.",
     "properties": {
@@ -4679,6 +5908,33 @@
        "$ref": "#/components/schemas/WorkflowWarning"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "WorkflowEntry": {
+    "description": "Where a workflow starts.",
+    "properties": {
+     "endpoint": {
+      "description": "Endpoint, topic or cron expression.",
+      "example": "/api/v1/orders",
+      "type": "string"
+     },
+     "method": {
+      "description": "HTTP method.",
+      "example": "POST",
+      "type": "string"
+     },
+     "systemId": {
+      "description": "Entry system.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "type": {
+      "description": "Entry type.",
+      "example": "http",
+      "type": "string"
      }
     },
     "type": "object"
@@ -5223,7 +6479,7 @@
  "paths": {
   "/api/v1/catalog/dialects": {
    "get": {
-    "description": "Returns every vendor dialect the link engine knows, with the link kinds it offers (`log_search`, `service`, `trace`, `problems`) and one real example link per kind. The Tools step uses it to offer only the 'What it is for' options a vendor supports and to show what the built-in link looks like. A vendor that is not listed still works through the generic dialect: the link opens the tool and the query is shown to copy.\n\nExample: `GET /api/v1/catalog/dialects`",
+    "description": "Returns every vendor dialect the link engine knows, with the link kinds it offers (`log_search`, `service`, `trace`, `problems`) and one real example link per kind. The Tools step uses it to offer only the 'What it is for' options a vendor supports and to show what the built-in link looks like. A vendor that is not listed still works through the generic dialect: the link opens the tool and the query is shown to copy.\n\n`hostings` lists how a vendor's tool can be hosted (SaaS or self-hosted), each with the address patterns that recognise it, its link kinds and its example links. Flowark detects the hosting from the tool's address in each environment and builds that hosting's links; the Tools step shows the detected label (for example 'Dynatrace SaaS'). Nobody picks a dialect version.\n\nExample: `GET /api/v1/catalog/dialects`",
     "operationId": "listDialects",
     "responses": {
      "200": {
@@ -5447,6 +6703,514 @@
     "summary": "Where the data is now and what it holds",
     "tags": [
      "Export"
+    ]
+   }
+  },
+  "/api/v1/internal/agent-tools/get_connectors": {
+   "post": {
+    "description": "Internal, for the agent service only. Returns, per tool, whether it is read through MCP or the official CLI, which read operations it supports and its limits. Never a secret: only the reference into the secret store. Send the run token as `Authorization: Bearer <token>`.",
+    "operationId": "agentGetConnectors",
+    "parameters": [
+     {
+      "description": "The run token the API signed when the run started: `Bearer <token>`.",
+      "example": "Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature",
+      "in": "header",
+      "name": "Authorization",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GetConnectorsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/GetConnectorsResponse"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 401, \"error\": \"Unauthorized\", \"message\": \"The run token is missing, invalid or expired\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The bearer run token is missing, has a bad signature, has expired, or belongs to another run."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Agent tool: get the connectors",
+    "tags": [
+     "Agent tools"
+    ]
+   }
+  },
+  "/api/v1/internal/agent-tools/get_queries": {
+   "post": {
+    "description": "Internal, for the agent service only. Builds the exact query text and deep link per system and tool for an identifier, workflow and/or system, with the same engine as Investigate (modes A, B and C). Agents run these queries as they are and never write their own. Send the run token as `Authorization: Bearer <token>`; the environment is the run's.",
+    "operationId": "agentGetQueries",
+    "parameters": [
+     {
+      "description": "The run token the API signed when the run started: `Bearer <token>`.",
+      "example": "Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature",
+      "in": "header",
+      "name": "Authorization",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GetQueriesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/GetQueriesResponse"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 401, \"error\": \"Unauthorized\", \"message\": \"The run token is missing, invalid or expired\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The bearer run token is missing, has a bad signature, has expired, or belongs to another run."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Agent tool: get the queries",
+    "tags": [
+     "Agent tools"
+    ]
+   }
+  },
+  "/api/v1/internal/agent-tools/get_system_context": {
+   "post": {
+    "description": "Internal, for the agent service only. Returns the resolved fields, covering tools, region and dashboards of one system in the run's environment. Send the run token as `Authorization: Bearer <token>`.",
+    "operationId": "agentGetSystemContext",
+    "parameters": [
+     {
+      "description": "The run token the API signed when the run started: `Bearer <token>`.",
+      "example": "Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature",
+      "in": "header",
+      "name": "Authorization",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GetSystemContextRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/GetSystemContextResponse"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 401, \"error\": \"Unauthorized\", \"message\": \"The run token is missing, invalid or expired\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The bearer run token is missing, has a bad signature, has expired, or belongs to another run."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Agent tool: get a system's context",
+    "tags": [
+     "Agent tools"
+    ]
+   }
+  },
+  "/api/v1/internal/agent-tools/get_workflow": {
+   "post": {
+    "description": "Internal, for the agent service only. Returns the workflow's entry point, systems and connections, with the success and failure indicators of each connection. Send the run token as `Authorization: Bearer <token>`.",
+    "operationId": "agentGetWorkflow",
+    "parameters": [
+     {
+      "description": "The run token the API signed when the run started: `Bearer <token>`.",
+      "example": "Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature",
+      "in": "header",
+      "name": "Authorization",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GetWorkflowRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/GetWorkflowResponse"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 401, \"error\": \"Unauthorized\", \"message\": \"The run token is missing, invalid or expired\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The bearer run token is missing, has a bad signature, has expired, or belongs to another run."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Agent tool: get a workflow",
+    "tags": [
+     "Agent tools"
+    ]
+   }
+  },
+  "/api/v1/internal/agent-tools/list_scope": {
+   "post": {
+    "description": "Internal, for the agent service only. Returns the environments, platforms, systems and workflows of the run's product, so the orchestrator can resolve vague questions such as \"are my platforms OK?\". Send the run token as `Authorization: Bearer <token>`; the body carries the run id. `query` narrows by name.",
+    "operationId": "agentListScope",
+    "parameters": [
+     {
+      "description": "The run token the API signed when the run started: `Bearer <token>`.",
+      "example": "Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature",
+      "in": "header",
+      "name": "Authorization",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ListScopeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/ListScopeResponse"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 401, \"error\": \"Unauthorized\", \"message\": \"The run token is missing, invalid or expired\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The bearer run token is missing, has a bad signature, has expired, or belongs to another run."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Agent tool: list the scope",
+    "tags": [
+     "Agent tools"
     ]
    }
   },
@@ -6000,6 +7764,485 @@
     "summary": "Update an organization",
     "tags": [
      "Organizations"
+    ]
+   }
+  },
+  "/api/v1/organizations/{organizationId}/ai-model": {
+   "get": {
+    "description": "AI on or off per environment of the organization (off until switched on), the limits of one investigation (time in seconds, tool reads), the monthly spend cap and this month's running total. Models, turns, tokens, retries, prices and the logging level are not settings: they are agent-service configuration with tested defaults.",
+    "operationId": "getAiModelSettings",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/AiModelSettings"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Get Settings \u2192 AI model",
+    "tags": [
+     "Settings"
+    ]
+   },
+   "put": {
+    "description": "Sets the kill switch per environment, the limits per investigation and the monthly spend cap (leave it out for no cap). Takes effect on the next question, without a restart. `spentThisMonth`, `month` and the environment names in the body are ignored. Every environment id must belong to the organization (400 otherwise); environments not listed keep their switch.",
+    "operationId": "updateAiModelSettings",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AiModelSettings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/AiModelSettings"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Update Settings \u2192 AI model",
+    "tags": [
+     "Settings"
+    ]
+   }
+  },
+  "/api/v1/organizations/{organizationId}/connectors": {
+   "get": {
+    "description": "One row per tool of the organization, so the screen shows every tool: `configured` is false (with no capabilities) for a tool that is only read through links. A connector says how Flowark reads the tool: `cli` (the vendor's official CLI, bundled in the agent service image) or `mcp` (an MCP server), which read operations it may run, optional limits, and `secretRef`, a reference into the secret store. The secret itself is never stored or returned. Only products in AI Assisted mode use connectors.",
+    "operationId": "listConnectors",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ConnectorDto"
+         },
+         "type": "array"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "List the connectors of the organization's tools",
+    "tags": [
+     "Settings"
+    ]
+   }
+  },
+  "/api/v1/organizations/{organizationId}/connectors/{toolId}": {
+   "delete": {
+    "description": "Removes the connector of the tool; it goes back to links only. The tool itself stays. Nothing happens when the tool had no connector.",
+    "operationId": "deleteConnector",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Optional tool entry to look at; all tool entries that apply are used when left out.",
+      "example": 1,
+      "in": "path",
+      "name": "toolId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Stop reading a tool",
+    "tags": [
+     "Settings"
+    ]
+   },
+   "put": {
+    "description": "Creates or replaces the connector of one tool. Send `transport` (`cli` or `mcp`), `capabilities` (at least one of `search_logs`, `get_trace`, `list_problems`, `service_health`, `get_dashboard`, `run_panel_query`), optional `maxConcurrent`, `rateLimitPerMinute` and `cliVersion`, `mcpUrl` (required for `mcp`) and `secretRef`, which must be a reference (`env:NAME`, `file:/path`, `vault:...`, `aws-sm:...`, `azure-kv:...`, `gcp-sm:...`, `cyberark:...`). A pasted token or key is refused with 400. Flowark makes read calls only, so the credential behind the reference must be read-only.",
+    "operationId": "saveConnector",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Optional tool entry to look at; all tool entries that apply are used when left out.",
+      "example": 1,
+      "in": "path",
+      "name": "toolId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConnectorRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectorDto"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Set how Flowark reads a tool",
+    "tags": [
+     "Settings"
+    ]
+   }
+  },
+  "/api/v1/organizations/{organizationId}/connectors/{toolId}/test": {
+   "post": {
+    "description": "Asks the agent service to run one small read through the saved connector, to check the credential and the address. The answer (`ok`, a one-sentence `message`, `durationMs`) is shown once and never stored. A failed read, or an agent service that is not set up, is a normal 200 answer with `ok` false.",
+    "operationId": "testConnector",
+    "parameters": [
+     {
+      "description": "Organization the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "organizationId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Optional tool entry to look at; all tool entries that apply are used when left out.",
+      "example": 1,
+      "in": "path",
+      "name": "toolId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectorTestResult"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Test read through a connector",
+    "tags": [
+     "Settings"
     ]
    }
   },
@@ -8503,6 +10746,265 @@
     "summary": "Update a product",
     "tags": [
      "Products"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/ask": {
+   "post": {
+    "description": "Natural-language Investigate. Send the question and the environment; optionally the identifier, workflow and system to pre-fill. The response is a stream of server-sent events, each named by its type with the JSON event as data: `plan`, `progress`, `system_result` (one typed finding per system, as soon as it is checked), `clarify` (a question with buttons; there may be several in one run, at most four; answer each at `/ask/{runId}/clarification`), `answer`, `usage` (tokens and cost), `fallback` and `error`. Every event has `version`, `runId` and an increasing `seq`, and was validated against the `flowark/v1` contract before it was sent.\n\nThe run id is returned in the `X-Flowark-Request` header and appears in every log line of the run. If the agent service is not set up, AI is switched off for the environment, the monthly spend cap is reached, or the agent service fails before any result, the stream is one `fallback` event with the message (\"AI query failed, check directly\" for failures) and the MVP links under `data.result` when the question names an identifier, workflow or system. Nothing about the run is stored.",
+    "operationId": "ask",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Ask a question in plain words (server-sent events)",
+    "tags": [
+     "Ask"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/ask/{runId}": {
+   "delete": {
+    "description": "Stops the run: the agent service stops reading tools and the stream ends. The unchecked systems stay Unknown with their links.",
+    "operationId": "cancelAsk",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Id of the question's run, returned in the X-Flowark-Request header of the ask call.",
+      "example": "run-7f3a",
+      "in": "path",
+      "name": "runId",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Cancel a run",
+    "tags": [
+     "Ask"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/ask/{runId}/clarification": {
+   "post": {
+    "description": "Sends the id of the button the user chose, or typed text (up to 300 characters, HTML removed, never logged), to the run that asked, and the run continues on its open stream. A run may ask several questions (at most four): call this once per question. An answer with neither a button nor text is refused with 400.",
+    "operationId": "answerClarification",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Id of the question's run, returned in the X-Flowark-Request header of the ask call.",
+      "example": "run-7f3a",
+      "in": "path",
+      "name": "runId",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClarificationAnswer"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Answer a clarifying question",
+    "tags": [
+     "Ask"
     ]
    }
   },
@@ -16749,6 +19251,14 @@
   {
    "description": "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a product's systems, platforms and workflows from its repositories and write the JSON to upload.",
    "name": "Onboarding"
+  },
+  {
+   "description": "Natural-language Investigate: ask a question in plain words and read the answer as it streams in. Falls back to the links when AI is off or fails.",
+   "name": "Ask"
+  },
+  {
+   "description": "Internal callbacks of the agent service: the Flowark tools, called with a short-lived signed run token. Not for users.",
+   "name": "Agent tools"
   },
   {
    "description": "Everything in Flowark's database as a SQL script for PostgreSQL, MySQL (and variants) or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) into a production database once. Read-only: Flowark never connects to the target.",

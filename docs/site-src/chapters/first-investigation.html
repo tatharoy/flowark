@@ -1,5 +1,5 @@
-<p>These walkthroughs use the demo product, <b>Flowark Demo</b>. Start Flowark with the demo data (<a href="run-locally.html">Run locally</a> or <a href="docker.html">Run with Docker</a>), open <span class="ui">Investigate</span> and pick <b>Flowark Demo</b> in the product picker.</p>
-<figure data-shot="investigate-form">The Investigate form.</figure>
+<p>These walkthroughs use the demo product, <b>Flowark Demo</b>, and <span class="ui">Manual search</span>, which every product has. Start Flowark with the demo data (<a href="run-locally.html">Run locally</a> or <a href="docker.html">Run with Docker</a>), pick <b>Flowark Demo</b> in the product picker, and choose <span class="ui">Manual search</span> under <span class="ui">Investigate</span> in the sidebar.</p>
+<figure data-shot="investigate-form">The Manual search form.</figure>
 
 <h2>The form</h2>
 <div class="table-wrap"><table>
@@ -18,10 +18,12 @@
 <ol class="steps">
   <li><b>Fill in</b><span class="ui">Correlation id</span> <code>corr-7f3a9c21</code>, workflow <span class="ui">Create Payment</span>, environment <span class="ui">Production</span>.</li>
   <li><b>Investigate</b>Choose <span class="ui">Investigate</span>.</li>
-  <li><b>Read the path</b>The topology shows the systems the payment passes, in production.</li>
-  <li><b>Follow the trail</b>Workflow-wide links come first: one trace of the whole transaction, logs of every system in each tool, open problems. Below, one row per system with its logs, health, trace and dashboard links. Open them in order until the identifier stops appearing.</li>
+  <li><b>Follow the systems</b>The results open on the <span class="ui">Per system</span> tab: one row per system, in the order the payment passes them, with its logs, health, trace and dashboard links. Open them in order until the identifier stops appearing.</li>
+  <li><b>Search the whole flow</b>The <span class="ui">Trace and logs</span> tab has the workflow-wide links: one trace of the whole transaction, logs of every system in each tool, open problems.</li>
+  <li><b>Read the path</b>The <span class="ui">Topology</span> tab shows the systems the payment passes, in production.</li>
 </ol>
-<figure data-shot="investigate-mode-a-full">Mode A, all of it: the path, the workflow-wide links with their queries, and one row per system. Stripe is external, so it gets no search.</figure>
+<figure data-shot="investigate-mode-a-full">Mode A, the Per system tab: one row per system with its links. Stripe is external, so it gets no search.</figure>
+<figure data-shot="investigate-mode-a-links">Mode A, the Trace and logs tab: the workflow-wide links with their queries.</figure>
 <ul>
   <li><span class="ui">Errors only</span> adds each tool's error filter to the searches.</li>
   <li><span class="ui">Leave fields out of the query</span> widens a search that is too narrow; choose <span class="ui">Re-run</span>.</li>
@@ -53,6 +55,9 @@
   <li><b>Not deployed here:</b> the system is not in this environment. Tick <span class="ui">Show anyway</span> if that is wrong, then fix the system's environments.</li>
   <li><b>External system:</b> not searched unless you name a tool for it.</li>
 </ul>
+
+<h2>Ask in plain words instead</h2>
+<p>A product in the <b>AI Assisted</b> mode also has <span class="ui">AI Assist</span> under <span class="ui">Investigate</span>. Ask the same questions in your own words, such as <q>Where did payment corr-7f3a9c21 go?</q> or <q>Is Create Payment healthy in production?</q>, and Flowark reads the tools it can (Dynatrace, Datadog, Splunk) and answers per system, with these same links next to the answer. The demo product is Links-Only, so it shows Manual search only. See <a href="ai-assist.html">AI Assist</a>.</p>
 
 <h2>From the API</h2>
 <pre data-lang="bash" data-verify="run"># Mode A on the demo product: identifier + workflow in production (environment 3)
