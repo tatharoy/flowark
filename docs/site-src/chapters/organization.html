@@ -1,0 +1,64 @@
+<p>This chapter sets up <b>Acme Retail</b>, an example company with three environments, one Splunk installation split between production and non-production, and a shared EKS cluster. Every screenshot comes from performing these exact steps.</p>
+
+<h2>Open Organizations</h2>
+<p>Choose <span class="ui">Organizations</span> at the bottom of the sidebar. On a brand-new installation with no product yet, Flowark opens here by itself.</p>
+<figure data-shot="org-list">The Organizations page. The demo organization is listed when demo data is on.</figure>
+
+<h2>Create the organization</h2>
+<ol class="steps">
+  <li><b>Name it</b>Type the name in <span class="ui">New organization name</span>, for example <code>Acme Retail</code>, and choose <span class="ui">Save</span>. The organization opens on its Environments tab.</li>
+</ol>
+<div class="callout"><div><p>Most companies need only one organization. Create a second only for a part of the company that shares neither environments nor tools with the rest.</p></div></div>
+
+<h2>Add the environments</h2>
+<ol class="steps">
+  <li><b>Add one</b>Choose <span class="ui">+ Add environment</span>.</li>
+  <li><b>Fill it in</b><span class="ui">Name</span> is what your tools call it (<code>prod</code>), <span class="ui">Label</span> is what people see (<code>Production</code>). Tick <span class="ui">Multi-region</span> if it runs in several regions.</li>
+  <li><b>Save</b>Choose <span class="ui">Save</span>: the form closes and the environment appears in the table (<span class="ui">Edit</span> on its row reopens it). Repeat for each environment, in the order people think of them.</li>
+</ol>
+<figure data-shot="org-environment-form" class="narrow">The environment form.</figure>
+<figure data-shot="org-environments">Acme Retail with Development, Test and Production.</figure>
+<div class="callout tip"><div><p>Name an environment with <code>prod</code> in it if it is production. Tools with separate production and non-production addresses use that to decide which address an environment gets.</p></div></div>
+
+<h2>Add the tools</h2>
+<p>A tool is one installation of a logging, APM, metrics or tracing product. A new organization starts with none.</p>
+<figure data-shot="org-tools-empty">The Tools tab of a new organization.</figure>
+<ol class="steps">
+  <li><b>Add a tool</b>Choose <span class="ui">+ Add another tool</span>. A new row appears, selected with its radio button, and the <span class="ui">Configure a tool</span> card shows below the table.</li>
+  <li><b>Vendor</b>In <span class="ui">Vendor</span>, pick the product: the list holds every vendor Flowark has a dialect for (see <a href="tools-and-dialects.html">Supported tools</a>), plus <span class="ui">Other (custom link template)</span> for an in-house or unknown tool. A known vendor fills in the tool's name for you.</li>
+  <li><b>What it is for</b>In the row, <span class="ui">... is for</span> offers only what that vendor can do: log search, monitoring (APM), traces, metrics. This decides which link kinds the tool offers.</li>
+  <li><b>Default address</b>The address people open, such as <code>https://splunk.acme.example</code>, in the row's address field.</li>
+  <li><b>Where each environment lives</b>In <span class="ui">Configure a tool</span>, choose one of:
+    <ul>
+      <li><b>Same address everywhere</b>, when environments are told apart by a field such as an index;</li>
+      <li><b>Production and non-production</b>, when production has its own installation;</li>
+      <li><b>A separate address per environment</b>.</li>
+    </ul>
+  </li>
+  <li><b>Check the links</b>For a known vendor the card shows <b>Example link</b>: the query and the URL Flowark builds on your address, so you can see the result before saving. For <span class="ui">Other (custom link template)</span>, write a URL with placeholders such as <code>{{base_url}}</code>, <code>{{correlation_id}}</code> and <code>{{filters}}</code> instead; the preview shows the result. A known vendor can also use <span class="ui">Use my own link template instead</span>.</li>
+  <li><b>Save</b>Choose <span class="ui">Save tool</span>. The row shows <span class="ui">Saved</span> and becomes read only.</li>
+</ol>
+<figure data-shot="org-tools">Splunk added, with production and non-production addresses.</figure>
+<figure data-shot="org-tool-configure">The Configure a tool card: the vendor, where each environment lives, an example link and how time ranges are passed.</figure>
+<p>A saved tool is read only until you press <span class="ui">Edit</span> (the pencil on its row); then everything, including the vendor, can be changed, and <span class="ui">Save tool</span> makes it read only again (<span class="ui">Cancel edit</span> restores what was stored).</p>
+<div class="callout"><div><p>Flowark never contacts the tool. The address is only checked for its format, and <span class="ui">Open test link</span> opens it in your browser.</p></div></div>
+
+<h2>Add shared platforms</h2>
+<p>A shared platform is one that many products deploy to, such as a company-wide Kubernetes cluster. Platforms used by one product only are better added from that product (<a href="platforms.html">Platforms</a>).</p>
+<ol class="steps">
+  <li><b>Open the tab</b>Choose <span class="ui">Platforms</span>, then <span class="ui">Manual</span>.</li>
+  <li><b>Describe it</b><span class="ui">Name</span> <code>Acme EKS</code>, <span class="ui">Deployment model</span> <code>cloud</code>, <span class="ui">Provider</span> <code>aws</code>, <span class="ui">Type</span> Kubernetes, and a description. Add <span class="ui">+ Location</span> rows for its regions.</li>
+  <li><b>Save</b><span class="ui">Save and continue</span>.</li>
+</ol>
+<figure data-shot="org-platform-form">A shared Kubernetes platform.</figure>
+<figure data-shot="org-platforms">The organization's platforms.</figure>
+<p>You can also upload several platforms at once as JSON with <span class="ui">Upload JSON</span> (<a href="json-definitions.html#one-kind-at-a-time">Bulk setup with JSON</a>).</p>
+
+<h2>Create a product</h2>
+<ol class="steps">
+  <li><b>Start</b>Choose <span class="ui">+ New product</span> under the product picker in the sidebar.</li>
+  <li><b>Fill it in</b>Pick the <span class="ui">Organization</span>, type the <span class="ui">Product name</span> (<code>Checkout</code>) and what it covers.</li>
+  <li><b>Create</b><span class="ui">Create and open Setup</span> creates it and opens the Setup wizard for it.</li>
+</ol>
+<figure data-shot="product-new">A new product in Acme Retail.</figure>
+<p>Next: <a href="setup-wizard.html">Set up a product</a>.</p>

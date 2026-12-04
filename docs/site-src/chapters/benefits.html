@@ -1,0 +1,28 @@
+<h2>The problem in numbers</h2>
+<p>In a distributed product, the slowest part of an incident is rarely the fix. It is the search: which of fifteen systems saw this request, which tool holds its logs, which index, which field holds the order number in <em>that</em> service, and is the test environment on the same cluster as production? The answers live in a few people's heads, in runbooks that drift, and in bookmarks.</p>
+<p>Flowark turns that knowledge into data, and the data into links. The benefits follow from that.</p>
+
+<h2>Benefits</h2>
+<div class="cards">
+  <div class="card"><b>Faster triage</b><span>From an identifier to the right log lines in every system in one click per system, instead of rebuilding queries tool by tool. The first look takes minutes, not an hour.</span></div>
+  <div class="card"><b>Fewer hand-offs</b><span>L1 and L2 support can follow a transaction across teams' systems themselves, and escalate with links that show the evidence.</span></div>
+  <div class="card"><b>Knowledge that does not leave</b><span>Which system calls which, over what protocol, logged where: recorded once, reviewed like code, and still there when people move on.</span></div>
+  <div class="card"><b>Faster onboarding</b><span>A new engineer reads a workflow's topology and investigates it the same day, without learning every tool's query language first.</span></div>
+  <div class="card"><b>Safe anywhere</b><span>Read-only and links-only: no credentials to the tools, no log storage, no data leaving your network. Security reviews are short.</span></div>
+  <div class="card"><b>Uses what you have</b><span>Works with the Splunk, Datadog, Elastic, Dynatrace, Grafana and CloudWatch you already run, and with custom tools through a URL template.</span></div>
+  <div class="card"><b>Living architecture</b><span>Workflows double as up-to-date documentation, with a topology view per environment and a team owner on every system.</span></div>
+  <div class="card"><b>Cheap to run</b><span>Two small processes and a database file. No agents to install, no data pipeline, no per-GB cost.</span></div>
+</div>
+
+<h2>Who benefits most</h2>
+<p>Flowark pays off fastest where these are true:</p>
+<ul>
+  <li>a single business flow crosses many systems owned by different teams;</li>
+  <li>logs are spread over more than one tool, or over several indexes, clusters or accounts in one tool;</li>
+  <li>production and non-production live at different addresses;</li>
+  <li>support is tiered, and the people who investigate first are not the people who built the systems.</li>
+</ul>
+<p><a href="personas.html">Who uses Flowark</a> walks through six of these people.</p>
+
+<h2>What it costs you</h2>
+<p>The work is describing your estate: environments and tools once per organization, then systems and workflows per product. The <a href="setup-wizard.html">Setup wizard</a>, <a href="json-definitions.html">JSON upload</a> and the <a href="discover-with-ai.html">AI discovery prompts</a> make that a matter of hours for a typical product, and the result is reviewed and versioned like any other configuration.</p>

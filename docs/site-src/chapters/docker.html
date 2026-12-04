@@ -1,0 +1,63 @@
+<figure data-diagram="deployment">What <code>docker compose --profile sqlite up</code> starts.</figure>
+
+<h2>Start it</h2>
+<p>You need Docker with Compose v2 (Docker Desktop, or Docker Engine with the compose plugin). From the repository root:</p>
+<pre data-lang="bash" data-verify="docker" data-ready="http://localhost:5173" data-timeout="1200">docker compose --profile sqlite up --build -d</pre>
+<p>The first build compiles the API and the web app inside Docker and takes a few minutes. Then:</p>
+<ul>
+  <li>Flowark: <a href="http://localhost:5173">http://localhost:5173</a></li>
+  <li>Swagger UI: <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a></li>
+</ul>
+<pre data-lang="bash" data-verify="docker"># both containers are up, the API is healthy, and the web app reaches it through nginx
+docker compose --profile sqlite ps
+curl -s http://localhost:5173/api/v1/products</pre>
+<p>Stop with <code>docker compose --profile sqlite down</code>. Your data stays in the <code>flowark-data</code> volume; adding <code>-v</code> deletes it.</p>
+<p>Compose has two profiles. Name one every time, and never both together (they use the same ports): <code>sqlite</code> (the API with SQLite in a volume, with the demo data) and <code>postgres</code> (a persisted PostgreSQL and the API on it, no demo data). <code>docker-compose.persistent.yml</code> is a separate stack with a persisted PostgreSQL seeded once with the demo data, for ongoing development where restarts must not lose work.</p>
+
+<h2>For real use</h2>
+<p>The demo data is on by default, for trying Flowark. For your company's data, start without it and set your own secret key:</p>
+<pre data-lang="bash">FLOWARK_SEED_ENABLED=false \
+FLOWARK_SECURITY_SECRET="$(openssl rand -base64 32)" \
+FLOWARK_PUBLIC_URL=https://flowark.acme.example \
+docker compose --profile sqlite up --build -d</pre>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_SEED_ENABLED</code></td><td><code>true</code></td><td>Load the two demo products.</td></tr>
+    <tr><td><code>FLOWARK_SECURITY_SECRET</code></td><td>a development value</td><td>Encrypts stored secrets. Keep it in your secret store; changing it later makes stored secrets unreadable.</td></tr>
+    <tr><td><code>FLOWARK_PUBLIC_URL</code></td><td><code>http://localhost:5173</code></td><td>The address people open. Added to the API's allowed origins.</td></tr>
+    <tr><td><code>FLOWARK_VERSION</code></td><td><code>local</code></td><td>The tag of the images Compose builds.</td></tr>
+  </tbody>
+</table></div>
+<p>Put a <code>.env</code> file next to <code>docker-compose.yml</code> instead of typing them each time.</p>
+
+<h2>The images</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Image</th><th>Built from</th><th>Inside</th></tr></thead>
+  <tbody>
+    <tr><td><code>flowark-api</code></td><td><code>apps/flowark-api-service/Dockerfile</code>, context: the repository root</td><td>Eclipse Temurin 21 JRE, a non-root user, the <code>sqlite</code> profile with the database in <code>/data</code>, extra dialects from <code>/dialects</code>, port 8080.</td></tr>
+    <tr><td><code>flowark-web</code></td><td><code>apps/flowark-web/Dockerfile</code>, context: <code>apps/flowark-web</code></td><td>The production build served by unprivileged nginx on port 8080, which also proxies <code>/api</code> and Swagger UI to <code>FLOWARK_API_URL</code> (default <code>http://api:8080</code>).</td></tr>
+  </tbody>
+</table></div>
+<p>Because nginx serves the app and the API on one address, the browser sees one origin. nginx forwards the original host and scheme, and the API trusts them (<code>SERVER_FORWARD_HEADERS_STRATEGY=framework</code>), so this also works behind your own load balancer or ingress at any address.</p>
+
+<h2>Publish to your registry</h2>
+<pre data-lang="bash">docker build -f apps/flowark-api-service/Dockerfile -t registry.acme.example/flowark/api:0.1.0 .
+docker build -t registry.acme.example/flowark/web:0.1.0 apps/flowark-web
+docker push registry.acme.example/flowark/api:0.1.0
+docker push registry.acme.example/flowark/web:0.1.0</pre>
+<p>Teams can then run them without the source code: the same two containers, a volume on <code>/data</code>, and the variables above.</p>
+<pre data-lang="bash">docker volume create flowark-data
+docker network create flowark
+docker run -d --name api --network flowark -v flowark-data:/data \
+  -e FLOWARK_SEED_ENABLED=false -e FLOWARK_SECURITY_SECRET=change-me \
+  -e FLOWARK_CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  registry.acme.example/flowark/api:0.1.0
+docker run -d --name web --network flowark -p 5173:8080 \
+  -e FLOWARK_API_URL=http://api:8080 registry.acme.example/flowark/web:0.1.0</pre>
+
+<h2>Your own dialects</h2>
+<p>Compose mounts the <code>dialects</code> folder of the repository at <code>/dialects</code>, read-only. Put extra vendor dialects there and restart the API; see <a href="add-a-tool-vendor.html#worked-example-sumo-logic">Add a tool vendor</a>.</p>
+
+<h2>Backups</h2>
+<p>All of Flowark's state is one SQLite file in the volume. See <a href="operations.html#backup-and-restore">Operations: backup and restore</a>.</p>

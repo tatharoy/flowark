@@ -1,0 +1,28 @@
+<svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="k8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="d-box alt" x="10" y="100" width="120" height="60" rx="10"/>
+  <text class="d-t" x="70" y="126" text-anchor="middle">Users</text>
+  <text class="d-m" x="70" y="145" text-anchor="middle">https</text>
+  <rect class="d-box dash" x="160" y="16" width="610" height="230" rx="14"/>
+  <text class="d-m" x="176" y="38">namespace flowark</text>
+  <rect class="d-box" x="180" y="100" width="120" height="60" rx="10"/>
+  <text class="d-t" x="240" y="126" text-anchor="middle">Ingress</text>
+  <text class="d-m" x="240" y="145" text-anchor="middle">one host</text>
+  <rect class="d-box accent" x="350" y="50" width="200" height="60" rx="10"/>
+  <text class="d-t" x="450" y="76" text-anchor="middle">web Deployment</text>
+  <text class="d-m" x="450" y="95" text-anchor="middle">path /  · 2 replicas</text>
+  <rect class="d-box accent" x="350" y="150" width="200" height="60" rx="10"/>
+  <text class="d-t" x="450" y="176" text-anchor="middle">api Deployment</text>
+  <text class="d-m" x="450" y="195" text-anchor="middle">/api · 1 replica</text>
+  <rect class="d-box" x="600" y="150" width="150" height="60" rx="10"/>
+  <text class="d-t" x="675" y="176" text-anchor="middle">PVC /data</text>
+  <text class="d-m" x="675" y="195" text-anchor="middle">SQLite file</text>
+  <rect class="d-box" x="600" y="50" width="150" height="60" rx="10"/>
+  <text class="d-t" x="675" y="76" text-anchor="middle">Secret, ConfigMap</text>
+  <text class="d-m" x="675" y="95" text-anchor="middle">key, dialects</text>
+  <path class="d-line" d="M130 130 L178 130" marker-end="url(#k8-a)"/>
+  <path class="d-line" d="M300 120 L348 85" marker-end="url(#k8-a)"/>
+  <path class="d-line" d="M300 140 L348 175" marker-end="url(#k8-a)"/>
+  <path class="d-line" d="M550 180 L598 180" marker-end="url(#k8-a)"/>
+  <path class="d-line" d="M610 110 L540 150" marker-end="url(#k8-a)"/>
+</svg>

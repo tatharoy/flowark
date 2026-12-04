@@ -1,0 +1,29 @@
+<h2>Shipped vendors</h2>
+<p>Read from <code>apps/flowark-dialects</code> when these docs were built:</p>
+{{dialects}}
+<p>Any other vendor key uses the <code>generic</code> dialect, which needs a link template on the tool (<a href="add-a-tool-vendor.html">Add a tool vendor</a>).</p>
+
+<h2>Link kinds</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Kind</th><th>Opens</th><th>Needs</th></tr></thead>
+  <tbody>
+    <tr><td><code>log_search</code></td><td>A log search for the identifier and the system's fields, over the time window</td><td>The system's fields (index, namespace...); the identifier's field</td></tr>
+    <tr><td><code>service</code></td><td>The service's health page in the APM</td><td>A field with the role <code>service</code></td></tr>
+    <tr><td><code>trace</code></td><td>A trace or span search for the identifier</td><td>An identifier</td></tr>
+    <tr><td><code>problems</code></td><td>Open problems or alerting monitors for the workflow's services</td><td>Services</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Notes per vendor</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Vendor</th><th>Good to know</th></tr></thead>
+  <tbody>
+    <tr><td>Splunk</td><td>Several indexes are searched together in identifier-only searches. The Splunk app defaults to <code>search</code>; set the tool variable <code>app</code> to change it.</td></tr>
+    <tr><td>Datadog</td><td>Uses <code>service</code>, <code>env</code> and <code>status</code>. Set the tool address to your site (<code>https://app.datadoghq.eu</code>...).</td></tr>
+    <tr><td>Dynatrace</td><td>Logs, services, traces and problems; the address is your environment URL.</td></tr>
+    <tr><td>Elastic</td><td>Kibana Discover links (rison encoded); several data views are searched together. Aliases <code>elk</code> and <code>kibana</code>.</td></tr>
+    <tr><td>AWS CloudWatch</td><td>Logs Insights in the console; uses log groups and the region.</td></tr>
+    <tr><td>Grafana Loki</td><td>Explore links; set the tool variable <code>datasource</code>.</td></tr>
+  </tbody>
+</table></div>
+<p>Each vendor's exact behaviour is defined by its golden examples (<code>v1.examples.yaml</code> next to the dialect): the input and the exact URL expected, checked on every build.</p>

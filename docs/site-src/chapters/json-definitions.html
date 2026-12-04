@@ -1,0 +1,77 @@
+<h2>Two levels</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Level</th><th>Where in the app</th><th>API</th></tr></thead>
+  <tbody>
+    <tr><td><b>The whole product</b>: environments, tools, platforms, systems, workflows, attributes, dashboards</td><td><span class="ui">Setup</span> › <span class="ui">1. Load</span></td><td><code>/api/v1/products/{productId}/configuration</code></td></tr>
+    <tr><td><b>One kind at a time</b>: platforms, systems or workflows</td><td><span class="ui">Upload JSON</span> and <span class="ui">Edit as JSON</span> on each page</td><td><code>/api/v1/products/{productId}/systems/definitions</code> (and platforms, workflows)</td></tr>
+  </tbody>
+</table></div>
+<p>Both use names, not ids (<code>"platform": "AWS EKS cluster"</code>), so a document can move between installations. The format is described in <a href="schema.html">Product definition schema</a>; <span class="ui">How is the JSON formatted?</span> in the app shows it too.</p>
+
+<h2>The whole product</h2>
+<ol class="steps">
+  <li><b>Start from what you have</b>In <span class="ui">Setup</span> › <span class="ui">1. Load</span>, choose <span class="ui">Load current definition</span> to see the product as JSON, or <span class="ui">Upload .json</span>.</li>
+  <li><b>Edit</b>Change the text, or edit the file in your repository and paste it back.</li>
+  <li><b>Validate</b><span class="ui">Validate</span> checks the document and shows the plan: what would be created, updated, deleted or left unchanged. Nothing is saved.</li>
+  <li><b>Dry run</b><span class="ui">Dry run</span> goes one step further: it applies the plan inside a transaction and rolls it back, so rules that need the database are checked too.</li>
+  <li><b>Apply</b><span class="ui">Apply</span> makes the change in one transaction: all of it, or nothing.</li>
+</ol>
+<figure data-shot="configuration-apply">The demo product loaded and validated: everything is unchanged.</figure>
+
+<h3>Merge or sync</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Mode</th><th>Does</th><th>Use it when</th></tr></thead>
+  <tbody>
+    <tr><td><code>merge</code> (default)</td><td>Creates and updates what the document mentions; leaves the rest.</td><td>Adding to a product, or a partial document.</td></tr>
+    <tr><td><code>sync</code> + <code>prune</code></td><td>Also deletes what the document does not mention.</td><td>The document is the source of truth (kept in a repository).</td></tr>
+  </tbody>
+</table></div>
+<div class="callout warn"><div><p><code>sync</code> refuses to delete a system that a workflow still uses, and says which workflow. Always run a dry run first.</p></div></div>
+
+<h2 id="one-kind-at-a-time">One kind at a time</h2>
+<p>On <span class="ui">Platforms</span>, <span class="ui">Systems</span> and <span class="ui">Workflows</span>, <span class="ui">Upload JSON</span> takes one item or an array of that kind, with the same <span class="ui">Validate</span>, <span class="ui">Dry run</span>, <span class="ui">Apply</span> and mode. <span class="ui">Load current definition</span> shows all of them as JSON. On a row, <span class="ui">Edit as JSON</span> edits one item.</p>
+<figure data-shot="systems-json-validate">A new system validated before it is applied.</figure>
+<pre data-lang="json" data-title="systems.json">[
+  {
+    "name": "checkout-api",
+    "type": "application",
+    "platform": "Acme EKS",
+    "environments": ["dev", "test", "prod"],
+    "metadata": { "owner": "checkout-team", "language": "Java", "framework": "Spring Boot" }
+  },
+  {
+    "name": "orders-db",
+    "type": "database",
+    "platform": "Orders PostgreSQL",
+    "metadata": { "owner": "checkout-team" }
+  }
+]</pre>
+<pre data-lang="json" data-title="workflows.json">[
+  {
+    "name": "Place Order",
+    "entryPoint": { "system": "checkout-api", "type": "http", "method": "POST", "endpoint": "/orders" },
+    "systems": ["checkout-api", "orders-db"],
+    "connections": [
+      { "from": "checkout-api", "to": "orders-db", "protocol": "database_write", "label": "orders, order_lines" }
+    ]
+  }
+]</pre>
+
+<h2>From a script</h2>
+<p>The same steps over the API. With the API on <code>localhost:8080</code> and the demo data loaded:</p>
+<pre data-lang="bash" data-verify="run"># export the demo product (id 1) as a definition document
+curl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json
+
+# validate it: the plan says what would change, nothing is saved
+curl -s -X POST "http://localhost:8080/api/v1/products/1/configuration/validate?mode=merge" \
+  -H "Content-Type: application/json" --data-binary @flowark-demo.json
+
+# dry run, then apply
+curl -s -X PUT "http://localhost:8080/api/v1/products/1/configuration?mode=merge&amp;dryRun=true" \
+  -H "Content-Type: application/json" --data-binary @flowark-demo.json
+curl -s -X PUT "http://localhost:8080/api/v1/products/1/configuration?mode=merge" \
+  -H "Content-Type: application/json" --data-binary @flowark-demo.json</pre>
+<p>Keep the file in the product's repository and apply it from CI with <code>mode=sync&amp;prune=true</code> to make the repository the source of truth.</p>
+
+<h2>Errors</h2>
+<p>A refused document returns the error envelope with one entry per problem and the field it is about, for example an unknown key, a platform name that does not exist, or a method on a non-HTTP entry. Nothing is saved.</p>

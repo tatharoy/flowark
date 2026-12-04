@@ -1,0 +1,46 @@
+<svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="cx-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="cx-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow accent" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="d-box alt" x="20" y="120" width="130" height="70" rx="10"/>
+  <text class="d-t" x="85" y="150" text-anchor="middle">Browser</text>
+  <text class="d-s" x="85" y="170" text-anchor="middle">support, SRE, dev</text>
+
+  <rect class="d-box dash" x="190" y="40" width="370" height="260" rx="14"/>
+  <text class="d-m" x="206" y="62">your network · Flowark</text>
+  <rect class="d-box accent" x="215" y="80" width="150" height="62" rx="10"/>
+  <text class="d-t" x="290" y="106" text-anchor="middle">flowark-web</text>
+  <text class="d-s" x="290" y="125" text-anchor="middle">React app (static)</text>
+  <rect class="d-box accent" x="215" y="190" width="150" height="62" rx="10"/>
+  <text class="d-t" x="290" y="216" text-anchor="middle">flowark-api-service</text>
+  <text class="d-s" x="290" y="235" text-anchor="middle">Spring Boot · /api/v1</text>
+  <rect class="d-box" x="410" y="190" width="130" height="62" rx="10"/>
+  <text class="d-t" x="475" y="216" text-anchor="middle">Database</text>
+  <text class="d-s" x="475" y="235" text-anchor="middle">H2 or SQLite</text>
+  <rect class="d-box" x="410" y="80" width="130" height="62" rx="10"/>
+  <text class="d-t" x="475" y="106" text-anchor="middle">Dialects</text>
+  <text class="d-s" x="475" y="125" text-anchor="middle">YAML per vendor</text>
+
+  <path class="d-line" d="M150 145 L213 115" marker-end="url(#cx-a)"/>
+  <path class="d-line" d="M150 168 L213 212" marker-end="url(#cx-a)"/>
+  <text class="d-m" x="162" y="214">/api</text>
+  <path class="d-line" d="M365 221 L408 221" marker-end="url(#cx-a)"/>
+  <path class="d-line" d="M430 142 L350 188" marker-end="url(#cx-a)"/>
+  <text class="d-m" x="400" y="174">loaded at start</text>
+
+  <rect class="d-box" x="610" y="70" width="150" height="200" rx="12"/>
+  <text class="d-t" x="685" y="96" text-anchor="middle">Your tools</text>
+  <text class="d-s" x="685" y="124" text-anchor="middle">Splunk · Datadog</text>
+  <text class="d-s" x="685" y="144" text-anchor="middle">Elastic · Dynatrace</text>
+  <text class="d-s" x="685" y="164" text-anchor="middle">Grafana · CloudWatch</text>
+  <text class="d-s" x="685" y="184" text-anchor="middle">custom URLs</text>
+  <text class="d-m" x="685" y="218" text-anchor="middle">logs and data</text>
+  <text class="d-m" x="685" y="234" text-anchor="middle">stay here</text>
+
+  <path class="d-line accent dash" d="M85 120 C 85 14, 600 14, 650 68" marker-end="url(#cx-b)"/>
+  <text class="d-m" x="370" y="26" text-anchor="middle" style="fill:var(--accent)">the user opens the deep links in their own signed-in browser</text>
+  <path class="d-line" d="M540 270 L606 252" stroke-dasharray="3 4"/>
+  <path class="d-line" d="M566 252 l16 16 M582 252 l-16 16" style="stroke:var(--error)"/>
+  <text class="d-m" x="574" y="290" text-anchor="middle">Flowark never calls the tools</text>
+</svg>

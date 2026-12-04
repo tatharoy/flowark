@@ -1,0 +1,38 @@
+<h3>Does Flowark need access to our logs?</h3>
+<p>No. It builds links; your browser opens them with your own access. Flowark never connects to the tools.</p>
+
+<h3>Is it safe to point at production?</h3>
+<p>Yes. Flowark is read-only and never calls the systems you describe or the tools it links to.</p>
+
+<h3>What does Flowark store?</h3>
+<p>Configuration only: names, addresses, field names and values, workflow shapes, teams and contact e-mails. No log lines and no identifiers you searched for.</p>
+
+<h3>Do users need accounts in Flowark?</h3>
+<p>Not in this version: there is no login. Put it behind your SSO proxy or on a private network. Users still sign in to each tool when they open a link.</p>
+
+<h3>Our tool is not in the list. Can we use it?</h3>
+<p>Yes. Use a link template on the tool, or add a dialect as YAML without rebuilding. See <a href="add-a-tool-vendor.html">Add a tool vendor</a>.</p>
+
+<h3>Production and test use different Splunk installations. Is that supported?</h3>
+<p>Yes: choose <b>Production and non-production</b> or <b>A separate address per environment</b> for the tool (<a href="organization.html#add-the-tools">Add the tools</a>).</p>
+
+<h3>Each service logs the order number under a different field. Does that work?</h3>
+<p>Yes. Each system says which field holds the identifier (an attribute with the role <code>correlation_id</code> or <code>object_id</code>), and Flowark searches each system with its own field.</p>
+
+<h3>Do I have to describe every system before it is useful?</h3>
+<p>No. Start with the workflow that hurts most. Mode B (identifier only) is useful as soon as the tools and a few systems exist.</p>
+
+<h3>Does Flowark use AI?</h3>
+<p>Not inside Flowark. Optionally, the <a href="discover-with-ai.html">discovery prompts</a> let an assistant your company already uses (Copilot or Claude) draft the systems and workflows from your code; you review and upload the result.</p>
+
+<h3>Can we keep the configuration in Git?</h3>
+<p>Yes. Export the product definition, keep it in the repository, and apply it from CI with <code>sync</code> and <code>prune</code> (<a href="json-definitions.html#from-a-script">From a script</a>).</p>
+
+<h3>How many products or systems can it hold?</h3>
+<p>Thousands of systems are fine: everything is configuration, and links are built in memory per request. Systems and workflows are paged in the API.</p>
+
+<h3>Can it run on PostgreSQL, MySQL or Oracle?</h3>
+<p>Yes: PostgreSQL, MySQL (and MariaDB) and Oracle, next to H2 and SQLite for trying it. Started something in memory? <a href="data-export.html">Move your data</a> to the production database once. SQL Server and Azure SQL are not supported.</p>
+
+<h3>Where do I report a problem or a wrong doc?</h3>
+<p>In the project's issue tracker. For a wrong page, include its address; these docs are rebuilt from <code>docs/site-src</code>.</p>

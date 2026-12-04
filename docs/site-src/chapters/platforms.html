@@ -1,0 +1,62 @@
+<h2>Shared or private</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>Shared (organization)</th><th>Private (product)</th></tr></thead>
+  <tbody>
+    <tr><td>Created on</td><td><span class="ui">Organizations</span> › the organization › <span class="ui">Platforms</span></td><td><span class="ui">Platforms</span>, with a product selected</td></tr>
+    <tr><td>Used by</td><td>Any product that chooses it</td><td>Its own product only</td></tr>
+    <tr><td>Typical example</td><td>The company's EKS clusters</td><td>A database service only this product uses</td></tr>
+    <tr><td>Remove from a product</td><td>Stops using it; the organization keeps it</td><td>Deletes it</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Use a shared platform</h2>
+<ol class="steps">
+  <li><b>Open Platforms</b>Choose <span class="ui">Platforms</span> in the sidebar, with the product selected in the product picker.</li>
+  <li><b>Pick it</b>Choose <span class="ui">Use an organization platform</span>, then <span class="ui">Use</span> next to the platform. It appears with the owner badge <span class="ui">Organization</span>.</li>
+</ol>
+
+<h2>Add a private platform</h2>
+<ol class="steps">
+  <li><b>Start</b>Choose <span class="ui">Manual</span>.</li>
+  <li><b>Describe it</b><span class="ui">Name</span>, <span class="ui">Deployment model</span> (<code>cloud</code>, <code>saas</code>, <code>on_prem</code>, <code>other</code>), <span class="ui">Provider</span> for cloud, <span class="ui">Type</span> (grouped by kind), a description and its <span class="ui">Locations</span>.</li>
+  <li><b>Save</b><span class="ui">Save and continue</span>. It shows <span class="ui">This product only</span>.</li>
+</ol>
+<figure data-shot="platforms-list">Checkout uses the shared Acme EKS and its own Orders PostgreSQL.</figure>
+<figure data-shot="platforms-demo">The demo product's platforms: clusters, serverless, data services and SaaS.</figure>
+
+<h2>Choosing the type</h2>
+<p>The type says what kind of platform it is, not which product. Put the technology (EKS, Fargate, Oracle) in metadata or the description.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>If it is</th><th>Use</th></tr></thead>
+  <tbody>
+    <tr><td>EKS, AKS, GKE, OpenShift</td><td><code>kubernetes</code></td></tr>
+    <tr><td>Lambda, Azure Functions, Cloud Run functions</td><td><code>serverless</code></td></tr>
+    <tr><td>ECS, Fargate, Azure Container Apps</td><td><code>container_service</code></td></tr>
+    <tr><td>Linux or Windows VMs</td><td><code>virtual_machine</code></td></tr>
+    <tr><td>WebLogic, Tomcat, JBoss</td><td><code>application_server</code></td></tr>
+    <tr><td>MuleSoft, Boomi</td><td><code>integration</code></td></tr>
+    <tr><td>Kafka, MSK, Event Hubs</td><td><code>event_streaming</code></td></tr>
+    <tr><td>PostgreSQL, Oracle, SQL Server, Db2</td><td><code>relational_database</code></td></tr>
+    <tr><td>Salesforce</td><td><code>crm</code></td></tr>
+    <tr><td>Stripe, Adyen</td><td><code>payments</code></td></tr>
+  </tbody>
+</table></div>
+<p>All types:</p>
+{{enum:PlatformType}}
+<div class="callout"><div><p>Older names are still accepted in JSON and mapped on the way in: <code>aks</code>, <code>eks</code> and <code>gke</code> become <code>kubernetes</code>, <code>lambda</code> and <code>function</code> become <code>serverless</code>, <code>ecs</code> becomes <code>container_service</code>, <code>linux</code> becomes <code>virtual_machine</code>, <code>weblogic</code> and <code>tomcat</code> become <code>application_server</code>, <code>kafka</code> becomes <code>event_streaming</code>.</p></div></div>
+
+<h2>Locations and environments</h2>
+<p>A platform's <b>locations</b> are its regions; mark one as the default. A system is available in its platform's environments (none listed means all), so a platform that exists only in production keeps its systems out of test results.</p>
+
+<h2>Dashboards and attributes</h2>
+<p>A platform can carry dashboards (a vendor status page, a cluster overview) and attributes shared by every system on it, such as the cluster name per environment. Set them by editing the platform, or as JSON.</p>
+
+<h2>As JSON</h2>
+<p>Choose <span class="ui">Upload JSON</span> to add several, or <span class="ui">Edit as JSON</span> on a row. A product page offers JSON for private platforms only. See <a href="json-definitions.html">Bulk setup with JSON</a>.</p>
+<pre data-lang="json">{
+  "name": "Orders PostgreSQL",
+  "deploymentModel": "cloud",
+  "provider": "aws",
+  "type": "relational_database",
+  "locations": [{ "name": "us-east-1", "default": true }]
+}</pre>

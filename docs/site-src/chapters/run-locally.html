@@ -1,0 +1,60 @@
+<h2>Prerequisites</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Need</th><th>Version</th><th>For</th></tr></thead>
+  <tbody>
+    <tr><td>JDK (Eclipse Temurin recommended)</td><td>21</td><td>The API. Set <code>JAVA_HOME</code> if <code>java</code> is not on the path.</td></tr>
+    <tr><td>Node.js and npm</td><td>20 or newer (24 for the end-to-end tests)</td><td>The web app</td></tr>
+    <tr><td>Python</td><td>3.10 or newer</td><td>Only to rebuild the onboarding prompts or these docs</td></tr>
+    <tr><td>Git</td><td>any</td><td>Cloning the repository</td></tr>
+  </tbody>
+</table></div>
+<p>The Gradle wrapper is in the repository; you do not need Gradle installed. On Windows, run the commands below in Git Bash, or use <code>gradlew.bat</code> in PowerShell.</p>
+
+<h2>Start the API</h2>
+<p>From the repository root:</p>
+<pre data-lang="bash" data-verify="serve" data-ready="http://localhost:8080/actuator/health" data-timeout="600">./gradlew :apps:flowark-api-service:bootRun</pre>
+<p>The first run downloads dependencies and takes a few minutes. When it is up:</p>
+<pre data-lang="bash" data-verify="run">curl -s http://localhost:8080/actuator/health
+curl -s http://localhost:8080/api/v1/products</pre>
+<p>The API runs on <code>http://localhost:8080</code> with an in-memory database and the two demo products. Swagger UI is at <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a>.</p>
+
+<h2>Start the web app</h2>
+<p>In a second terminal:</p>
+<pre data-lang="bash" data-verify="serve" data-ready="http://localhost:5173" data-timeout="600">cd apps/flowark-web
+npm install
+npm run dev</pre>
+<p>Open <a href="http://localhost:5173">http://localhost:5173</a>. The dev server sends <code>/api</code> to <code>http://localhost:8080</code>; set <code>FLOWARK_API_URL</code> to use another API.</p>
+<div class="callout warn"><div><p><b>Keep port 5173.</b> The API only accepts changes (POST, PUT, DELETE) from origins in <code>flowark.cors.allowed-origins</code>, which defaults to <code>http://localhost:5173</code>. On another port, saving fails with a bare 403. Change both together.</p></div></div>
+
+<h2>Keep your data between runs</h2>
+<p>The default database lives in memory and is lost when the API stops. Pick a file-based profile:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Profile</th><th>Data in</th><th>Start with</th></tr></thead>
+  <tbody>
+    <tr><td>default</td><td>memory</td><td><code>./gradlew :apps:flowark-api-service:bootRun</code></td></tr>
+    <tr><td><code>h2-file</code></td><td><code>./flowark-data/flowark.mv.db</code></td><td><code>--args="--spring.profiles.active=h2-file"</code></td></tr>
+    <tr><td><code>sqlite</code></td><td><code>./flowark.db</code> or <code>FLOWARK_SQLITE_PATH</code></td><td><code>--args="--spring.profiles.active=sqlite"</code></td></tr>
+  </tbody>
+</table></div>
+<pre data-lang="bash">./gradlew :apps:flowark-api-service:bootRun --args="--spring.profiles.active=sqlite"</pre>
+<p>The demo data is loaded once and skipped when it is already there. Start without it with <code>FLOWARK_SEED_ENABLED=false</code>.</p>
+
+<h2>Run the checks</h2>
+<pre data-lang="bash"># everything: unit and integration tests (H2 and SQLite), coverage, Checkstyle, SpotBugs
+./gradlew check
+
+# the web app: type check and tests
+cd apps/flowark-web
+npm run typecheck
+npm test</pre>
+<p>End-to-end tests (<code>npm run e2e</code>) run a real browser against a real API on ports 8081 and 5174; see <code>apps/flowark-web/CLAUDE.md</code>.</p>
+
+<h2>Without a backend</h2>
+<p><code>docs/wireframes/flowark-app-mock.html</code> is the real app on recorded demo data in one file. Open it in a browser to look around with no server; changes are kept until you reload. Rebuild it with <code>npm run build:mock</code>.</p>
+
+<h2>Next</h2>
+<ul>
+  <li><a href="ide.html">IntelliJ and VS Code</a>: run and debug from the IDE.</li>
+  <li><a href="first-investigation.html">Run your first investigation</a>.</li>
+  <li><a href="docker.html">Run with Docker</a> when others should use it.</li>
+</ul>

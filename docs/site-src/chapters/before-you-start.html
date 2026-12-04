@@ -1,0 +1,40 @@
+<p>Flowark is set up in two levels. The <b>organization</b> holds what every product shares: environments, tools and shared platforms. A platform or observability team sets it up once. Each <b>product</b> team then adds its own systems and workflows.</p>
+
+<h2>For the organization</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Collect</th><th>Example</th><th>Used in</th></tr></thead>
+  <tbody>
+    <tr><td>Environment names, as your tools know them, and a label for people</td><td><code>dev</code> Development, <code>test</code> Test, <code>prod</code> Production</td><td><a href="organization.html#add-the-environments">Environments</a></td></tr>
+    <tr><td>Which environments span several regions</td><td>Production in <code>us-east-1</code> and <code>eu-west-1</code></td><td>Environments, platform locations</td></tr>
+    <tr><td>Each logging, APM, metrics or tracing tool: its vendor and what it is for</td><td>Splunk for logs, Datadog for APM</td><td><a href="organization.html#add-the-tools">Tools</a></td></tr>
+    <tr><td>Each tool's address per environment</td><td>Production <code>https://splunk.acme.example</code>, the rest <code>https://splunk-np.acme.example</code></td><td>Tools</td></tr>
+    <tr><td>Shared runtime platforms</td><td>The EKS clusters every product deploys to</td><td><a href="organization.html#add-shared-platforms">Shared platforms</a></td></tr>
+    <tr><td>A real log line from each tool, per environment</td><td><code>index=payments kubernetes.cluster="eks-prod-use1" env="prod" correlationId=...</code></td><td><a href="setup-wizard.html#attributes-teach-flowark-your-log-fields">Attributes</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2>For each product</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Collect</th><th>Example</th><th>Used in</th></tr></thead>
+  <tbody>
+    <tr><td>The product's name and the teams in it, with a contact e-mail</td><td>Checkout: <code>checkout-team</code></td><td><a href="setup-wizard.html">Setup</a></td></tr>
+    <tr><td>The repositories that build it</td><td>All repos starting with <code>checkout-</code></td><td><a href="discover-with-ai.html">Discover with AI</a></td></tr>
+    <tr><td>Its systems: applications, databases, brokers, storage, external APIs</td><td><code>checkout-api</code>, <code>orders-db</code></td><td><a href="systems.html">Systems</a></td></tr>
+    <tr><td>Where each system logs: index, namespace, service name, log group</td><td>namespace <code>checkout</code>, index <code>checkout</code></td><td>Systems, Attributes</td></tr>
+    <tr><td>The field each system uses for the identifiers you search by</td><td><code>orderId</code> in one service, <code>order_ref</code> in another</td><td>Attributes</td></tr>
+    <tr><td>The business flows people ask about</td><td>Place Order: <code>POST /orders</code></td><td><a href="workflows.html">Workflows</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2>Choose how to enter it</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Way</th><th>Best for</th></tr></thead>
+  <tbody>
+    <tr><td>On screen, step by step</td><td>A first product, or a handful of systems. The next chapters.</td></tr>
+    <tr><td><a href="json-definitions.html">JSON</a></td><td>Many systems, review in pull requests, copying between installations.</td></tr>
+    <tr><td><a href="discover-with-ai.html">Discover with AI</a></td><td>Products with many repositories: an assistant reads the code and drafts the JSON.</td></tr>
+    <tr><td><a href="api.html">REST API</a></td><td>Generating the configuration from a CMDB or a service catalog.</td></tr>
+  </tbody>
+</table></div>
+
+<div class="callout"><div><p><b>Try the demo first.</b> A fresh Flowark starts with two demo products (unless the demo data is switched off). Exploring <b>Flowark Demo</b> for ten minutes shows what a finished setup looks like. Turn the demo off for real use: <a href="configuration.html#demo-data">Configuration: demo data</a>.</p></div></div>

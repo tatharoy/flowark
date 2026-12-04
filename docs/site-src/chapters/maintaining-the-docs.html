@@ -1,0 +1,60 @@
+<p>This site is static HTML generated from <code>docs/site-src</code>. It is built to stay true as Flowark changes: generated where it can be, checked where it cannot, and refreshed with one request.</p>
+
+<h2>How it is made</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Part</th><th>Where</th><th>Kept current by</th></tr></thead>
+  <tbody>
+    <tr><td>Chapters</td><td><code>docs/site-src/chapters/*.html</code>, order in <code>nav.json</code></td><td>People (or the update-docs skill), checked by <code>build.py --check</code></td></tr>
+    <tr><td>Lists of types, protocols, roles, vendors, prompts</td><td><code>{{enum:...}}</code>, <code>{{dialects}}</code>, <code>{{prompts}}</code> in chapters</td><td>Generated from the source on every build</td></tr>
+    <tr><td>Screenshots</td><td><code>docs/site-src/images</code></td><td><code>npm run docs:capture</code>, which performs every documented step in the real app</td></tr>
+    <tr><td>Diagrams</td><td><code>docs/site-src/diagrams/*.svg</code></td><td>People; inline SVG, themed by the site's colours</td></tr>
+    <tr><td>Commands</td><td>Code blocks with <code>data-verify</code></td><td><code>verify.py</code> runs them on a clean copy; the page shows <q>verified</q> with the date</td></tr>
+    <tr><td>Facts (API paths, settings, files)</td><td>Anywhere in <code>&lt;code&gt;</code></td><td><code>build.py --check</code> against the OpenAPI spec, the config files and the repository</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Update the docs on command</h2>
+<p>In Claude Code, ask <q>update the docs</q>. The project skill <code>.claude/skills/update-docs</code> then:</p>
+<ol class="steps">
+  <li><b>Finds what changed</b>since the commit stamped in the footer of the last build: commits, <code>docs/decisions.md</code>, the model, controllers, pages.</li>
+  <li><b>Updates the chapters</b>that describe those parts, in the same voice, and adds chapters or screenshots for new features.</li>
+  <li><b>Refreshes the facts</b>Starts a fresh API with demo data, saves its OpenAPI spec, re-captures every screenshot.</li>
+  <li><b>Builds and checks</b>Runs <code>build.py --check</code> and <code>verify.py</code>, fixes what fails, and reviews the site in light and dark at desktop and phone width.</li>
+  <li><b>Reports</b>what changed and anything it could not verify. It commits nothing unless asked.</li>
+</ol>
+
+<h2>By hand</h2>
+<pre data-lang="bash"># 1. a fresh API with demo data on 8091 and the web app on 5191, then:
+cd apps/flowark-web
+npm run docs:capture
+
+# 2. save the API's OpenAPI spec as the facts, build and check
+cd ../..
+python docs/site-src/build.py --refresh-facts http://localhost:8091 --check
+
+# 3. run the documented commands on a clean copy (ports 8080 and 5173 free), then rebuild for the badges
+python docs/site-src/verify.py
+python docs/site-src/build.py --check</pre>
+<p>Open <code>docs/site/index.html</code> to read the result. It needs no server.</p>
+
+<h2>What <code>--check</code> catches</h2>
+<ul>
+  <li>An API path in the text that is not in the OpenAPI spec.</li>
+  <li>A <code>flowark.*</code> property or <code>FLOWARK_*</code> variable the code does not read.</li>
+  <li>An <code>npm run</code> script or Gradle module that does not exist.</li>
+  <li>A repository path that does not exist.</li>
+  <li>A link to a missing page or anchor, a missing screenshot or diagram.</li>
+</ul>
+<p>The screenshot run catches the rest: if a button was renamed or a step no longer works, the walkthrough fails at that step. Writing these docs that way found and fixed two real bugs (see the <a href="release-notes.html">release notes</a>).</p>
+
+<h2>Writing a chapter</h2>
+<ul>
+  <li>Chapters are HTML fragments: headings from <code>&lt;h2&gt;</code>, steps as <code>&lt;ol class="steps"&gt;</code>, notes as <code>&lt;div class="callout"&gt;</code> (<code>tip</code>, <code>warn</code>, <code>planned</code>).</li>
+  <li>Screenshots: <code>&lt;figure data-shot="name"&gt;caption&lt;/figure&gt;</code>, captured by a step in <code>apps/flowark-web/docs-capture/capture.spec.ts</code>.</li>
+  <li>Code: <code>&lt;pre data-lang="bash" data-verify="run"&gt;</code> with raw text; the build escapes it.</li>
+  <li>Name UI controls exactly as the app does, in <code>&lt;span class="ui"&gt;</code>.</li>
+  <li>Say what is not built as <q>planned</q>, never as if it works.</li>
+</ul>
+
+<h2>Publishing</h2>
+<p><code>docs/site</code> is a complete static site with a <code>.nojekyll</code> file: publish it with GitHub Pages (from a branch or an Actions workflow), or copy it to any web server. The GitHub wiki cannot host it, because the wiki only renders Markdown.</p>

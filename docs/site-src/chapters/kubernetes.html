@@ -1,0 +1,109 @@
+<div class="callout planned"><div><p><b>No official chart yet.</b> This page is guidance for writing your own, based on the same images and settings as <a href="docker.html">Run with Docker</a>. The example values and manifests below follow the images' real ports, paths and variables, but have not been run on a cluster by the docs build.</p></div></div>
+
+<figure data-diagram="kubernetes">A typical layout: one ingress host, the web app and the API behind it.</figure>
+
+<h2>The shape</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Object</th><th>Settings</th></tr></thead>
+  <tbody>
+    <tr><td>Deployment <b>api</b></td><td>Image <code>flowark-api</code>, port 8080, <b>1 replica</b> with strategy <code>Recreate</code> (SQLite allows one writer), a PVC on <code>/data</code>, probes on <code>/actuator/health/liveness</code> and <code>/actuator/health/readiness</code>.</td></tr>
+    <tr><td>Deployment <b>web</b></td><td>Image <code>flowark-web</code>, port 8080, any number of replicas, <code>FLOWARK_API_URL=http://flowark-api:8080</code>.</td></tr>
+    <tr><td>Services</td><td><code>flowark-api</code> and <code>flowark-web</code>, both port 8080.</td></tr>
+    <tr><td>Ingress</td><td>One host; <code>/</code> to <code>flowark-web</code>. The web pods proxy <code>/api</code> themselves, or route <code>/api</code>, <code>/v3/api-docs</code> and <code>/swagger-ui</code> to <code>flowark-api</code> directly.</td></tr>
+    <tr><td>PersistentVolumeClaim</td><td>1 GiB is plenty; <code>ReadWriteOnce</code>.</td></tr>
+    <tr><td>Secret</td><td><code>FLOWARK_SECURITY_SECRET</code>.</td></tr>
+    <tr><td>ConfigMap (optional)</td><td>Extra dialect files, mounted on <code>/dialects</code>.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>An example chart</h2>
+<pre data-lang="text">flowark/
+  Chart.yaml
+  values.yaml
+  templates/
+    api-deployment.yaml     api-service.yaml     api-pvc.yaml
+    web-deployment.yaml     web-service.yaml
+    ingress.yaml            secret.yaml          dialects-configmap.yaml</pre>
+<pre data-lang="yaml" data-title="values.yaml">image:
+  registry: registry.acme.example/flowark
+  tag: "0.1.0"
+publicUrl: https://flowark.acme.example
+api:
+  seedDemoData: false
+  securitySecret: ""            # or existingSecret
+  existingSecret: flowark-secret
+  storage: { size: 1Gi, storageClass: "" }
+  resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+  dialects: {}                  # file name -> YAML text, mounted on /dialects
+web:
+  replicas: 2
+  resources: { requests: { cpu: 50m, memory: 64Mi } }
+ingress:
+  className: nginx
+  host: flowark.acme.example
+  tls: { secretName: flowark-tls }</pre>
+<pre data-lang="yaml" data-title="templates/api-deployment.yaml (core)">apiVersion: apps/v1
+kind: Deployment
+metadata: { name: flowark-api }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: flowark-api } }
+  template:
+    metadata: { labels: { app: flowark-api } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: api
+          image: "{{ .Values.image.registry }}/api:{{ .Values.image.tag }}"
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: FLOWARK_SEED_ENABLED, value: "{{ .Values.api.seedDemoData }}" }
+            - { name: FLOWARK_CORS_ALLOWED_ORIGINS, value: "{{ .Values.publicUrl }}" }
+            - { name: FLOWARK_DIALECTS_DIR, value: /dialects }
+            - name: FLOWARK_SECURITY_SECRET
+              valueFrom: { secretKeyRef: { name: "{{ .Values.api.existingSecret }}", key: FLOWARK_SECURITY_SECRET } }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, initialDelaySeconds: 60, periodSeconds: 20 }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, failureThreshold: 30, periodSeconds: 5 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: dialects, mountPath: /dialects, readOnly: true }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: flowark-data }
+        - name: dialects
+          configMap: { name: flowark-dialects, optional: true }</pre>
+<pre data-lang="yaml" data-title="templates/web-deployment.yaml (core)">apiVersion: apps/v1
+kind: Deployment
+metadata: { name: flowark-web }
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector: { matchLabels: { app: flowark-web } }
+  template:
+    metadata: { labels: { app: flowark-web } }
+    spec:
+      containers:
+        - name: web
+          image: "{{ .Values.image.registry }}/web:{{ .Values.image.tag }}"
+          ports: [{ containerPort: 8080 }]
+          env: [{ name: FLOWARK_API_URL, value: "http://flowark-api:8080" }]
+          readinessProbe: { httpGet: { path: /, port: 8080 } }</pre>
+
+<h2>Upgrades</h2>
+<ul>
+  <li>Database migrations run when the new API pod starts. With <code>Recreate</code>, the old pod stops first, so two versions never share the file.</li>
+  <li>Back up the volume before an upgrade (<a href="operations.html#backup-and-restore">Operations</a>).</li>
+  <li>Upgrade the API before the web app when both change.</li>
+</ul>
+
+<h2 id="security">Security</h2>
+<ul>
+  <li><b>Put Flowark behind your SSO.</b> Flowark has no login of its own yet: anyone who reaches it can read and change its configuration. Use your ingress controller's authentication (for example oauth2-proxy) or a private network.</li>
+  <li><b>Egress:</b> none needed. Flowark never calls the tools; only users' browsers do.</li>
+  <li><b>Secrets:</b> keep <code>FLOWARK_SECURITY_SECRET</code> in a Secret or your secret manager.</li>
+  <li><b>Pod security:</b> both images run as non-root users; the web image needs no writable filesystem besides nginx's temp folders.</li>
+</ul>
+
+<h2>Limits</h2>
+<p>The API is meant to run as one replica (with SQLite it must; on PostgreSQL, MySQL or Oracle running several has not been tested). To keep the data outside the pod, use a PostgreSQL, MySQL or Oracle database and its profile instead of the SQLite volume (<a href="data-export.html">Move your data</a>). It is light (configuration only, links built in memory), so one replica serves a large company; a restart takes seconds and the web pods keep serving the app meanwhile.</p>

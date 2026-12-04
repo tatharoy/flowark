@@ -1,0 +1,24 @@
+formatVersion: 1
+dialect: sumo-logic@1
+examples:
+  - name: logs of one system by correlation id
+    kind: log_search
+    tool: { address: "https://service.sumologic.com" }
+    fields:
+      - { name: _sourceCategory, value: prod/payments, role: index }
+      - { name: namespace, value: payments }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: '_sourceCategory="prod/payments" AND namespace="payments" AND correlationId="corr-abc-123"'
+      url: "https://service.sumologic.com/ui/#/search/create?query=_sourceCategory%3D%22prod%2Fpayments%22%20AND%20namespace%3D%22payments%22%20AND%20correlationId%3D%22corr-abc-123%22&startTime=1794218400000&endTime=1794222000000"
+
+  - name: an order number with the system's own field name
+    kind: log_search
+    tool: { address: "https://service.sumologic.com" }
+    fields:
+      - { name: _sourceCategory, value: prod/orders, role: index }
+    identifier: { role: object_id, field: order_ref, value: ORD-77 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: '_sourceCategory="prod/orders" AND order_ref="ORD-77"'

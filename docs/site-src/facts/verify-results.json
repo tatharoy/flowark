@@ -1,0 +1,119 @@
+{
+ "add-a-tool-vendor-2": {
+  "date": "2026-11-16",
+  "output": "mpileTestJava\n> Task :apps:flowark-dialects:processTestResources NO-SOURCE\n> Task :apps:flowark-dialects:testClasses\n> Task :apps:flowark-linking:processResources NO-SOURCE\n> Task :apps:flowark-linking:classes UP-TO-DATE\n> Task :apps:flowark-linking:jar UP-TO-DATE\n> Task :apps:flowark-model:processResources UP-TO-DATE\n> Task :apps:flowark-model:classes UP-TO-DATE\n> Task :apps:flowark-model:jar UP-TO-DATE\n\n> Task :apps:flowark-dialects:checkDialects\n\nExtraDialectsTest > shouldParseEveryDialectAndPassItsGoldenExamples() PASSED\n\nBUILD SUCCESSFUL in 4s\n8 actionable tasks: 2 executed, 6 up-to-date\n",
+  "reason": null,
+  "status": "passed",
+  "text": "./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=docs/site-src/downloads/dialects"
+ },
+ "api-1": {
+  "date": "2026-11-16",
+  "output": "s the production environment and the Datadog tool with Flowark Demo.\",\"defaultToolId\":2,\"investigationModeDefault\":\"links_only\",\"setupCompleted\":false,\"attributes\":[],\"dashboards\":[],\"metadata\":{},\"createdAt\":\"2026-11-17T03:03:19.231328Z\",\"updatedAt\":\"2026-11-17T03:03:19.271348Z\",\"organizationId\":1,\"environmentIds\":[3],\"toolIds\":[2]}][{\"id\":1,\"name\":\"Demo Organization\",\"description\":\"Owns the environments and tools shared by the demo products.\",\"metadata\":{},\"productCount\":2,\"environmentCount\":3,\"toolCount\":8,\"createdAt\":\"2026-11-17T03:03:18.610329Z\",\"updatedAt\":\"2026-11-17T03:03:18.610329Z\"}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/products\ncurl -s http://localhost:8080/api/v1/organizations"
+ },
+ "api-2": {
+  "date": "2026-11-16",
+  "output": ":\"Payments\",\"boundary\":\"external\",\"kind\":\"external_api\",\"externalInfo\":{\"ownerTeam\":\"Stripe Support\",\"vendorName\":\"Stripe\",\"escalationChannel\":\"#vendor-stripe\",\"docsUrl\":\"https://docs.stripe.example.com/api\",\"pointOfContact\":\"support@stripe.example.com\",\"sla\":\"99.99% monthly\",\"notes\":\"Open a P1 ticket for charge failures lasting more than 5 minutes.\"}},\"environmentIds\":[2,3],\"workflows\":[{\"id\":1,\"name\":\"Create Payment\"},{\"id\":5,\"name\":\"Refund Payment\"}],\"createdAt\":\"2026-11-17T03:03:18.980538Z\",\"ownEnvironmentIds\":[],\"excludedToolIds\":[]}],\"totalElements\":3,\"totalPages\":1,\"number\":0,\"size\":20}",
+  "reason": null,
+  "status": "passed",
+  "text": "# the Payments team's systems, by name\ncurl -s \"http://localhost:8080/api/v1/products/1/systems?team=Payments&sort=name,asc\""
+ },
+ "api-3": {
+  "date": "2026-11-16",
+  "output": "\" flow=\\\"create-payment\\\"\",\"systemIds\":[12],\"services\":[],\"warnings\":[\"correlation_id\"]},{\"kind\":\"trace\",\"toolName\":\"Datadog APM\",\"toolCategory\":\"apm\",\"loginUrl\":\"https://app.datadoghq.com\",\"systemIds\":[],\"services\":[],\"warnings\":[],\"missing\":\"identifier_required\",\"detail\":\"A trace follows one request: add a correlation or object id\"},{\"kind\":\"trace\",\"toolName\":\"Dynatrace\",\"toolCategory\":\"tracing\",\"loginUrl\":\"https://dt.example.live.dynatrace.com\",\"systemIds\":[],\"services\":[],\"warnings\":[],\"missing\":\"identifier_required\",\"detail\":\"A trace follows one request: add a correlation or object id\"}]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# mode C: the health of workflow 1 in environment 3\ncurl -s -X POST http://localhost:8080/api/v1/products/1/investigations \\\n  -H \"Content-Type: application/json\" -d '{\"environmentId\": 3, \"workflowId\": 1}'"
+ },
+ "discover-with-ai-1": {
+  "date": "2026-11-16",
+  "output": "that uploads into Flowark.\",\"order\":1,\"copilotFileName\":\"systems-discovery.prompt.md\",\"skillFileName\":\"flowark-systems-discovery.zip\",\"copilotBytes\":107315},{\"name\":\"workflows-discovery\",\"title\":\"Flowark workflows discovery\",\"description\":\"Discover a product's workflows (every entry point followed end to end through the calls that leave a system) from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark.\",\"order\":2,\"runAfter\":\"systems-discovery\",\"copilotFileName\":\"workflows-discovery.prompt.md\",\"skillFileName\":\"flowark-workflows-discovery.zip\",\"copilotBytes\":58617}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/onboarding/prompts\ncurl -s -o systems-discovery.prompt.md http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/copilot\ncurl -s -o flowark-systems-discovery.zip http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/claude"
+ },
+ "discover-with-ai-2": {
+  "date": "2026-11-16",
+  "output": "-shared-physical-resources\nok   09-spreadsheet-scoping\n9/9 examples pass\nworkflows-discovery\nok   01-end-to-end-create-order\nok   02-simple-read\nok   03-admin-and-health\nok   04-message-from-another-product\nok   05-nightly-batch\nok   06-cloud-event\nok   07-mdb-and-soap\nok   08-correlation-across-hops\nok   09-outbox-database-trigger\nok   10-shared-callee-no-duplicates\n10/10 examples pass\nsystems-discovery: copilot 107,315 bytes, claude skill with 11 references and 9 examples\nworkflows-discovery: copilot 58,617 bytes, claude skill with 11 references and 10 examples\nonboarding/dist is up to date\n",
+  "reason": null,
+  "status": "passed",
+  "text": "# every example must still pass\npython onboarding/check.py\n# rebuild the Copilot files and Claude skills, then rebuild the API so it serves them\npython onboarding/build.py --check"
+ },
+ "docker-1": {
+  "date": "2026-11-16",
+  "output": "",
+  "reason": "Docker is not installed where the docs were built",
+  "status": "skipped",
+  "text": "docker compose up --build -d"
+ },
+ "docker-2": {
+  "date": "2026-11-16",
+  "output": "",
+  "reason": "Docker is not installed where the docs were built",
+  "status": "skipped",
+  "text": "# both containers are up, the API is healthy, and the web app reaches it through nginx\ndocker compose ps\ncurl -s http://localhost:5173/api/v1/products"
+ },
+ "first-investigation-1": {
+  "date": "2026-11-16",
+  "output": ".com/apm/traces?query=correlationId%3A%22corr-7f3a9c21%22&start=1794881025000&end=1794884625000\",\"loginUrl\":\"https://app.datadoghq.com\",\"query\":\"correlationId:\\\"corr-7f3a9c21\\\"\",\"systemIds\":[],\"services\":[],\"warnings\":[]},{\"kind\":\"trace\",\"toolName\":\"Dynatrace\",\"toolCategory\":\"tracing\",\"url\":\"https://dt.example.live.dynatrace.com/ui/apps/dynatrace.distributedtracing/explorer?filter=correlationId%20%3D%20%22corr-7f3a9c21%22&gtf=1794881025000to1794884625000\",\"loginUrl\":\"https://dt.example.live.dynatrace.com\",\"query\":\"correlationId = \\\"corr-7f3a9c21\\\"\",\"systemIds\":[],\"services\":[],\"warnings\":[]}]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# Mode A on the demo product: identifier + workflow in production (environment 3)\ncurl -s -X POST http://localhost:8080/api/v1/products/1/investigations \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"environmentId\": 3, \"identifier\": \"corr-7f3a9c21\", \"workflowId\": 1}'"
+ },
+ "ide-1": {
+  "date": "2026-11-16",
+  "output": ".vscode/extensions.json\n.vscode/launch.json\n\n.run/:\nFlowark_API__H2_file_.run.xml\nFlowark_API__H2_in_memory_.run.xml\nFlowark_API__SQLite_.run.xml\nFlowark__API___web_.run.xml\nFlowark_check.run.xml\nFlowark_web__Vite_dev_.run.xml\nFlowark_web_tests.run.xml\n",
+  "reason": null,
+  "status": "passed",
+  "text": "ls .run/ .vscode/launch.json .vscode/extensions.json"
+ },
+ "ide-configs": {
+  "date": "2026-11-16",
+  "problems": [],
+  "status": "passed"
+ },
+ "json-definitions-3": {
+  "date": "2026-11-16",
+  "output": "pointer\":\"/systems/13\"},{\"kind\":\"workflow\",\"name\":\"Create Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/0\"},{\"kind\":\"workflow\",\"name\":\"Nightly Settlement Report\",\"action\":\"unchanged\",\"pointer\":\"/workflows/1\"},{\"kind\":\"workflow\",\"name\":\"Payment History\",\"action\":\"unchanged\",\"pointer\":\"/workflows/2\"},{\"kind\":\"workflow\",\"name\":\"Place Order\",\"action\":\"unchanged\",\"pointer\":\"/workflows/3\"},{\"kind\":\"workflow\",\"name\":\"Refund Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/4\"},{\"kind\":\"workflow\",\"name\":\"Settle Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/5\"}],\"errors\":[],\"warnings\":[]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# export the demo product (id 1) as a definition document\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json\n\n# validate it: the plan says what would change, nothing is saved\ncurl -s -X POST \"http://localhost:8080/api/v1/products/1/configuration/validate?mode=merge\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json\n\n# dry run, then apply\ncurl -s -X PUT \"http://localhost:8080/api/v1/products/1/configuration?mode=merge&dryRun=true\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json\ncurl -s -X PUT \"http://localhost:8080/api/v1/products/1/configuration?mode=merge\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json"
+ },
+ "operations-2": {
+  "date": "2026-11-16",
+  "output": "1 Flowark Demo\n2 Logistics Platform\n",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/products | python -c \"import json,sys; [print(p['id'], p['name']) for p in json.load(sys.stdin)]\"\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json"
+ },
+ "run-locally-1": {
+  "date": "2026-11-16",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "./gradlew :apps:flowark-api-service:bootRun"
+ },
+ "run-locally-2": {
+  "date": "2026-11-16",
+  "output": "26-11-17T03:03:18.666145Z\",\"updatedAt\":\"2026-11-17T03:03:19.230289Z\",\"organizationId\":1,\"environmentIds\":[1,2,3],\"toolIds\":[7,2,3,5,6,8,4,1]},{\"id\":2,\"name\":\"Logistics Platform\",\"description\":\"Shipment tracking, a smaller product in the same organization: it shares the production environment and the Datadog tool with Flowark Demo.\",\"defaultToolId\":2,\"investigationModeDefault\":\"links_only\",\"setupCompleted\":false,\"attributes\":[],\"dashboards\":[],\"metadata\":{},\"createdAt\":\"2026-11-17T03:03:19.231328Z\",\"updatedAt\":\"2026-11-17T03:03:19.271348Z\",\"organizationId\":1,\"environmentIds\":[3],\"toolIds\":[2]}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/actuator/health\ncurl -s http://localhost:8080/api/v1/products"
+ },
+ "run-locally-3": {
+  "date": "2026-11-16",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "cd apps/flowark-web\nnpm install\nnpm run dev"
+ },
+ "schema-2": {
+  "date": "2026-11-16",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/schemas/product-definition -H \"Accept: application/schema+json\" -o product-definition-v1.schema.json\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json"
+ }
+}

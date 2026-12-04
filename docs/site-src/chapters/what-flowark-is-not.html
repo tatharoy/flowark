@@ -1,0 +1,45 @@
+<h2>Not by design</h2>
+<p>These are deliberate. They are what make Flowark safe to deploy anywhere.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Flowark does not</th><th>Because</th></tr></thead>
+  <tbody>
+    <tr><td>query your logs or metrics</td><td>Links-only: the tool shows the evidence, with your access rights, in your session.</td></tr>
+    <tr><td>store raw logs or payloads</td><td>It holds configuration only, so there is nothing sensitive to leak and no data residency question.</td></tr>
+    <tr><td>call the linked tools at all</td><td>Not even to test an address. <span class="ui">Check</span> on a tool validates the URL format only.</td></tr>
+    <tr><td>write to the systems it describes</td><td>Read-only, always. It cannot restart, replay or fix anything.</td></tr>
+    <tr><td>need credentials for your tools</td><td>No API keys or passwords in links-only mode. Users sign in to each tool themselves.</td></tr>
+    <tr><td>guess</td><td>Links come from rules and the data you entered. If something is missing, Flowark says what and why.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Not yet supported</h2>
+<p>These are not built in this version. Some are planned; see the <a href="roadmap.html">Roadmap</a>.</p>
+<ul>
+  <li><b>Authentication and roles.</b> Anyone who can reach Flowark can read and change its configuration. Put it behind your SSO proxy or network controls (<a href="kubernetes.html#security">Kubernetes: security</a>).</li>
+  <li><b>AI in the product.</b> No AI calls, no natural-language questions, no PII masking. AI is used only outside Flowark, by the <a href="discover-with-ai.html">discovery prompts</a>.</li>
+  <li><b>Querying tools</b> (connectors, evidence, confidence levels), cross-workflow search, identifier chains.</li>
+  <li><b>Investigation history</b> and sessions: results are not saved.</li>
+  <li><b>Several API replicas</b> and <b>Azure SQL / SQL Server</b>. Flowark runs on PostgreSQL, MySQL (and MariaDB), Oracle, H2 and SQLite; it is meant to run as one API replica until running several is tested.</li>
+  <li><b>Dashboard and Flow Pulse</b> pages: shown as Post-MVP in the navigation.</li>
+</ul>
+
+<h2>Known limits</h2>
+<ul>
+  <li>Only systems and workflows are paged in the API (up to 200 per page); other lists are returned whole.</li>
+  <li>A link is only as good as the fields behind it: a system with no index or service name gets a broader search.</li>
+  <li>Time formats per vendor are built in and cannot be edited yet.</li>
+</ul>
+
+<h2>How Flowark compares</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>Flowark</th><th>APM service map</th><th>CMDB</th><th>Developer portal</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Find the evidence for one transaction, fast</td><td>Observe performance</td><td>Record assets and changes</td><td>Catalog services and docs</td></tr>
+    <tr><td>Source of the map</td><td>Described by teams (or AI-drafted), reviewed</td><td>Inferred from traces</td><td>Discovery and process</td><td>Catalog files in repos</td></tr>
+    <tr><td>Crosses tools</td><td class="yes">Yes, any vendor</td><td class="no">One vendor</td><td>Not for logs</td><td>Via plug-ins</td></tr>
+    <tr><td>Business workflows</td><td class="yes">First-class</td><td>Implicit</td><td class="no">No</td><td>Rarely</td></tr>
+    <tr><td>Needs agents or data access</td><td class="yes">No</td><td>Agents</td><td>Discovery tools</td><td>No</td></tr>
+    <tr><td>Per-environment addresses and fields</td><td class="yes">Yes</td><td>Partly</td><td class="no">No</td><td class="no">No</td></tr>
+  </tbody>
+</table></div>
+<p>They work well together: keep your APM for traces and metrics and your catalog for ownership; use Flowark to get from an identifier to the right view in each of them.</p>

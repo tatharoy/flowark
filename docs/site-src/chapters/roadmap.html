@@ -1,0 +1,36 @@
+<div class="callout planned"><div><p>Plans change. Phases are in order; nothing here has a date.</p></div></div>
+
+<h2>Phase 2: connectors and deterministic investigation</h2>
+<ul>
+  <li><b>Deterministic investigation:</b> Flowark queries the tools with structured queries and shows the evidence with a confidence level (Confirmed, Inferred, Unknown), with no AI.</li>
+  <li><b>Connector plug-ins and SDK:</b> transport, authentication, query adapter, evidence mapper and deep link builder as composable layers.</li>
+  <li><b>Plain intent to native queries:</b> one search turned into SPL, DQL, KQL and the rest.</li>
+  <li><b>Cross-workflow search</b> and <b>identifier chains</b> (an order id becoming a payment reference downstream).</li>
+  <li><b>Trace visualisation:</b> status per system and a timeline of hops; results streamed as they arrive.</li>
+  <li><b>Visual topology builder.</b></li>
+</ul>
+
+<h2>Phase 3: AI layer (optional)</h2>
+<ul>
+  <li>AI-assisted investigation over the collected evidence, with a model-agnostic gateway (Claude, OpenAI, Azure OpenAI, Vertex AI or local models).</li>
+  <li>PII masking before anything reaches a model; prompt injection protection; reasoning rules.</li>
+  <li>Natural-language questions mapped to workflows and systems.</li>
+</ul>
+
+<h2>Phase 4: production ready</h2>
+<ul>
+  <li><b>Dashboard</b> of active investigations and health, and <b>Flow Pulse</b> health checks that run against workflows.</li>
+  <li>Auditing, pluggable secret providers (Vault, AWS Secrets Manager, Azure Key Vault), connectivity checks.</li>
+  <li>Reference architecture templates with debugging playbooks.</li>
+</ul>
+
+<h2>Beyond</h2>
+<ul>
+  <li>Authentication, roles and multi-tenancy.</li>
+  <li>SQL Server / Azure SQL, and several API replicas.</li>
+  <li>An official Helm chart.</li>
+  <li>Dialect plug-ins as jars.</li>
+  <li>Incident history (ServiceNow) and coverage analysis: systems in a workflow with no tool or no fields.</li>
+  <li>Architecture reconciliation: compare workflows with what runs.</li>
+</ul>
+<p>The post-MVP screens are sketched in <code>docs/wireframes</code>.</p>

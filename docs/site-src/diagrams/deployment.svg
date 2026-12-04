@@ -1,0 +1,28 @@
+<svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="dp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="d-box alt" x="10" y="95" width="120" height="64" rx="10"/>
+  <text class="d-t" x="70" y="122" text-anchor="middle">Browser</text>
+  <text class="d-m" x="70" y="142" text-anchor="middle">localhost:5173</text>
+  <rect class="d-box dash" x="160" y="20" width="610" height="220" rx="14"/>
+  <text class="d-m" x="176" y="42">docker compose · project flowark</text>
+  <rect class="d-box accent" x="190" y="85" width="180" height="84" rx="10"/>
+  <text class="d-t" x="280" y="110" text-anchor="middle">web</text>
+  <text class="d-s" x="280" y="130" text-anchor="middle">nginx :8080</text>
+  <text class="d-m" x="280" y="152" text-anchor="middle">app + /api proxy</text>
+  <rect class="d-box accent" x="430" y="85" width="180" height="84" rx="10"/>
+  <text class="d-t" x="520" y="110" text-anchor="middle">api</text>
+  <text class="d-s" x="520" y="130" text-anchor="middle">Spring Boot :8080</text>
+  <text class="d-m" x="520" y="152" text-anchor="middle">profile sqlite</text>
+  <rect class="d-box" x="650" y="60" width="100" height="56" rx="10"/>
+  <text class="d-t" x="700" y="84" text-anchor="middle">/data</text>
+  <text class="d-m" x="700" y="102" text-anchor="middle">volume</text>
+  <rect class="d-box" x="650" y="140" width="100" height="56" rx="10"/>
+  <text class="d-t" x="700" y="164" text-anchor="middle">/dialects</text>
+  <text class="d-m" x="700" y="182" text-anchor="middle">./dialects</text>
+  <path class="d-line" d="M130 127 L188 127" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M370 127 L428 127" marker-end="url(#dp-a)"/>
+  <text class="d-m" x="399" y="119" text-anchor="middle">/api</text>
+  <path class="d-line" d="M610 110 L648 92" marker-end="url(#dp-a)"/>
+  <path class="d-line" d="M610 145 L648 165" marker-end="url(#dp-a)"/>
+  <text class="d-m" x="520" y="214" text-anchor="middle">api also on localhost:8080 for Swagger UI</text>
+</svg>

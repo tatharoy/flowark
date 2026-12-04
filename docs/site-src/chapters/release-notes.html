@@ -1,0 +1,31 @@
+<h2>0.1.0 (MVP, links-only)</h2>
+<p>Unreleased; this is the version these docs describe.</p>
+<h3>Investigate</h3>
+<ul>
+  <li>Modes A, B and C with links by kind per system (log search, service, trace, problems), workflow-wide links, health rows and dashboards.</li>
+  <li>Errors only, leave fields out, show systems not deployed, copy all links, explained missing links.</li>
+</ul>
+<h3>Model</h3>
+<ul>
+  <li>Organizations own environments, tools and shared platforms; products choose what they use and can override attributes.</li>
+  <li>Platform types by kind (Kubernetes, serverless, container service, relational database, CRM...). Older values are mapped.</li>
+  <li>Workflow entry types beyond HTTP (message, schedule, event, file, database trigger...) and protocols for every kind of system.</li>
+  <li>Typed attributes on six layers, learned from log samples; embedded dashboards; team owners with a filter.</li>
+</ul>
+<h3>Setup</h3>
+<ul>
+  <li>Setup wizard; product definition JSON (export, validate, dry run, merge or sync); item JSON on every page; imports.</li>
+  <li>Discover with AI: systems and workflows discovery prompts for GitHub Copilot and as Claude skills, served by the API, with a context file per product.</li>
+</ul>
+<h3>Run</h3>
+<ul>
+  <li>PostgreSQL, MySQL (and MariaDB) and Oracle for real use, next to H2 and SQLite; Docker images and Compose; IntelliJ and VS Code run configurations; Kubernetes guidance.</li>
+  <li><b>Data export:</b> one SQL script of the whole database for PostgreSQL, MySQL or Oracle, to move a database that was only for trying Flowark. Never contains a secret.</li>
+  <li>Vendor dialects for Splunk, Datadog, Dynatrace, Elastic, AWS CloudWatch and Grafana Loki; extra dialects from a folder, checked with <code>checkDialects</code>.</li>
+</ul>
+<h3>Fixed while writing these docs</h3>
+<ul>
+  <li>The Tools tab of an organization with no tools showed a blank page.</li>
+  <li>A product created by hand could not pass Setup step 4: the ticked tools were not sent with the step.</li>
+  <li>A fresh clone could not build: the Gradle wrapper jar and the onboarding prompts were ignored by Git.</li>
+</ul>

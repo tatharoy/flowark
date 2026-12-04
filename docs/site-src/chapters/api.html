@@ -1,0 +1,58 @@
+<h2>Explore it in Swagger UI</h2>
+<p>Every endpoint is documented with what it is for, how to use it, the errors it returns and examples. Open <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a> on a running API (<code>/v3/api-docs</code> has the OpenAPI document). With the demo data loaded, every <span class="ui">Try it out</span> works straight away.</p>
+<figure data-shot="swagger">Swagger UI, grouped by area.</figure>
+
+<h2>Conventions</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Topic</th><th>Rule</th></tr></thead>
+  <tbody>
+    <tr><td>Base path</td><td><code>/api/v1</code>. Products at <code>/api/v1/products</code>, organizations at <code>/api/v1/organizations</code>.</td></tr>
+    <tr><td>Product scope</td><td>Most resources live under <code>/api/v1/products/{productId}/...</code>. Its <code>environments</code> and <code>tools</code> are the organization's, limited to the ones the product uses; <code>/scope</code> lists all of them and starts or stops using one.</td></tr>
+    <tr><td>JSON</td><td>camelCase fields; lowercase enum values (<code>message_broker</code>); uppercase HTTP methods.</td></tr>
+    <tr><td>Paging</td><td>Systems and workflows only: <code>?page=0&amp;size=20&amp;sort=name,asc</code> (size at most 200). Other lists come whole.</td></tr>
+    <tr><td>Errors</td><td><code>{timestamp, status, error, message, details:[{field, message}]}</code>. <code>400</code> invalid input, <code>404</code> not found, <code>409</code> conflict (for example a system still used by a workflow).</td></tr>
+    <tr><td>Auth</td><td>None in this version. Protect the API at the network or proxy.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Common tasks</h2>
+<p>All examples assume the API on <code>localhost:8080</code> with the demo data.</p>
+<h3>List products and organizations</h3>
+<pre data-lang="bash" data-verify="run">curl -s http://localhost:8080/api/v1/products
+curl -s http://localhost:8080/api/v1/organizations</pre>
+<h3>Find systems</h3>
+<pre data-lang="bash" data-verify="run"># the Payments team's systems, by name
+curl -s "http://localhost:8080/api/v1/products/1/systems?team=Payments&amp;sort=name,asc"</pre>
+<h3>Investigate</h3>
+<pre data-lang="bash" data-verify="run"># mode C: the health of workflow 1 in environment 3
+curl -s -X POST http://localhost:8080/api/v1/products/1/investigations \
+  -H "Content-Type: application/json" -d '{"environmentId": 3, "workflowId": 1}'</pre>
+<h3>Create a system</h3>
+<pre data-lang="bash">curl -s -X POST http://localhost:8080/api/v1/products/1/systems \
+  -H "Content-Type: application/json" \
+  -d '{"name": "refund-service", "type": "application", "platformId": 1, "metadata": {"owner": "payments-team"}}'</pre>
+<h3>Upload systems as a definition</h3>
+<pre data-lang="bash">curl -s -X POST http://localhost:8080/api/v1/products/1/systems/definitions/validate \
+  -H "Content-Type: application/json" --data-binary @systems.json</pre>
+<h3>Export and apply a whole product</h3>
+<p>See <a href="json-definitions.html#from-a-script">Bulk setup with JSON: from a script</a>.</p>
+
+<h2>Areas</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Area</th><th>Paths</th></tr></thead>
+  <tbody>
+    <tr><td>Organizations</td><td><code>/api/v1/organizations</code>, and their <code>environments</code>, <code>tools</code>, <code>platforms</code></td></tr>
+    <tr><td>Products</td><td><code>/api/v1/products</code>, <code>/api/v1/products/{productId}/scope</code>, <code>/settings/essential</code></td></tr>
+    <tr><td>Inventory</td><td><code>/api/v1/products/{productId}/platforms</code>, <code>/systems</code>, <code>/systems/import</code></td></tr>
+    <tr><td>Workflows</td><td><code>/api/v1/products/{productId}/workflows</code>, <code>/workflows/{id}/topology</code>, <code>/workflows/import</code></td></tr>
+    <tr><td>Definitions</td><td><code>/api/v1/products/{productId}/configuration</code>, <code>/systems/definitions</code>, <code>/platforms/definitions</code>, <code>/workflows/definitions</code>, <code>/api/v1/schemas/product-definition</code></td></tr>
+    <tr><td>Attributes</td><td><code>/api/v1/products/{productId}/attributes</code>, <code>/attributes/detect</code>, <code>/attributes/changes</code></td></tr>
+    <tr><td>Investigate</td><td><code>/api/v1/products/{productId}/investigations</code>, <code>/investigations/context</code></td></tr>
+    <tr><td>Setup</td><td><code>/api/v1/products/{productId}/setup/state</code>, <code>/setup/complete</code></td></tr>
+    <tr><td>Catalog and onboarding</td><td><code>/api/v1/catalog/dialects</code>, <code>/api/v1/onboarding/prompts</code></td></tr>
+  </tbody>
+</table></div>
+<p>The full list, with every parameter and schema, is in Swagger UI.</p>
+
+<h2>Java and TypeScript types</h2>
+<p>Java clients can depend on <code>flowark-model</code> (<code>./gradlew :apps:flowark-model:publishToMavenLocal</code>) for the request and response records. The web app's <code>apps/flowark-web/src/api/types.ts</code> mirrors them in TypeScript.</p>

@@ -1,0 +1,38 @@
+<svg viewBox="0 0 780 360" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="en-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="d-box dash" x="14" y="14" width="752" height="120" rx="14"/>
+  <text class="d-m" x="30" y="36">organization · owns what its products share</text>
+  <rect class="d-box" x="40" y="52" width="200" height="62" rx="10"/>
+  <text class="d-t" x="140" y="78" text-anchor="middle">Environments</text>
+  <text class="d-s" x="140" y="98" text-anchor="middle">dev · test · prod</text>
+  <rect class="d-box" x="290" y="52" width="200" height="62" rx="10"/>
+  <text class="d-t" x="390" y="78" text-anchor="middle">Tools</text>
+  <text class="d-s" x="390" y="98" text-anchor="middle">vendor, addresses, link kinds</text>
+  <rect class="d-box" x="540" y="52" width="200" height="62" rx="10"/>
+  <text class="d-t" x="640" y="78" text-anchor="middle">Shared platforms</text>
+  <text class="d-s" x="640" y="98" text-anchor="middle">a cluster all products use</text>
+
+  <rect class="d-box accent" x="290" y="170" width="200" height="56" rx="10"/>
+  <text class="d-t" x="390" y="194" text-anchor="middle">Product</text>
+  <text class="d-s" x="390" y="212" text-anchor="middle">chooses what it uses</text>
+  <path class="d-line dash" d="M140 116 L330 168" marker-end="url(#en-a)"/>
+  <path class="d-line dash" d="M390 116 L390 168" marker-end="url(#en-a)"/>
+  <path class="d-line dash" d="M640 116 L450 168" marker-end="url(#en-a)"/>
+  <text class="d-m" x="400" y="150">uses</text>
+
+  <rect class="d-box" x="40" y="272" width="200" height="62" rx="10"/>
+  <text class="d-t" x="140" y="298" text-anchor="middle">Private platforms</text>
+  <text class="d-s" x="140" y="318" text-anchor="middle">this product only</text>
+  <rect class="d-box" x="290" y="272" width="200" height="62" rx="10"/>
+  <text class="d-t" x="390" y="298" text-anchor="middle">Systems</text>
+  <text class="d-s" x="390" y="318" text-anchor="middle">each runs on one platform</text>
+  <rect class="d-box" x="540" y="272" width="200" height="62" rx="10"/>
+  <text class="d-t" x="640" y="298" text-anchor="middle">Workflows</text>
+  <text class="d-s" x="640" y="318" text-anchor="middle">entry point + connections</text>
+  <path class="d-line" d="M340 228 L170 270" marker-end="url(#en-a)"/>
+  <path class="d-line" d="M390 228 L390 270" marker-end="url(#en-a)"/>
+  <path class="d-line" d="M440 228 L610 270" marker-end="url(#en-a)"/>
+  <text class="d-m" x="462" y="250">owns</text>
+  <path class="d-line" d="M540 303 L492 303" marker-end="url(#en-a)"/>
+  <text class="d-m" x="516" y="296" text-anchor="middle">links</text>
+</svg>

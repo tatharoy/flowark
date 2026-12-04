@@ -1,0 +1,88 @@
+<p>Describing fifty systems and twenty workflows by hand takes days. Flowark ships two prompts that do the reading for you. An AI assistant you already use (GitHub Copilot or Claude) reads your repositories and writes JSON files you review and upload. Flowark itself never calls an AI model, and the assistant only reads: it never pushes code, opens pull requests or changes settings.</p>
+
+<h2>The two prompts</h2>
+{{prompts}}
+<p>Run systems discovery first: workflows can only connect systems Flowark knows.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Prompt</th><th>Writes</th><th>Upload on</th></tr></thead>
+  <tbody>
+    <tr><td>Systems discovery</td><td><code>platforms.json</code>, <code>systems.json</code>, <code>resources-used.json</code> and a report</td><td>Organization or product <span class="ui">Platforms</span>, then <span class="ui">Systems</span></td></tr>
+    <tr><td>Workflows discovery</td><td><code>workflows.json</code>, an entry registry and a report</td><td><span class="ui">Workflows</span></td></tr>
+  </tbody>
+</table></div>
+
+<h2>Get them from Flowark</h2>
+<p>The prompts are served by the Flowark you run, so they always match its version. You will find a <span class="ui">Discover with AI</span> card on <span class="ui">Systems</span> and <span class="ui">Platforms</span> (systems prompt), on <span class="ui">Workflows</span> (workflows prompt), and both in <span class="ui">Setup</span> › <span class="ui">1. Load</span>.</p>
+<figure data-shot="discover-ai-workflows">The Discover with AI card on the Workflows page.</figure>
+<div class="table-wrap"><table>
+  <thead><tr><th>Button</th><th>Gives you</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Copy for Copilot</span></td><td>The prompt text, to paste into Copilot Chat.</td></tr>
+    <tr><td><span class="ui">Download for Copilot</span></td><td>The <code>.prompt.md</code> file.</td></tr>
+    <tr><td><span class="ui">Download Claude skill (.zip)</span></td><td>The skill folder: <code>SKILL.md</code>, its references and examples.</td></tr>
+    <tr><td><span class="ui">Download context</span></td><td><code>flowark-context.json</code>: this product's environments, tools, platforms, systems and workflows as Flowark has them. Give it to the assistant at the start and it asks only for what the file does not answer.</td></tr>
+  </tbody>
+</table></div>
+<p>The same files are in the repository under <code>onboarding/dist</code>, and from the API:</p>
+<pre data-lang="bash" data-verify="run">curl -s http://localhost:8080/api/v1/onboarding/prompts
+curl -s -o systems-discovery.prompt.md http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/copilot
+curl -s -o flowark-systems-discovery.zip http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/claude</pre>
+
+<h2>Run them</h2>
+<h3>GitHub Copilot in the browser</h3>
+<ol class="steps">
+  <li><b>Put the file where Copilot can see it</b>Commit the <code>.prompt.md</code> to a repository you can open, for example your organization's <code>.github</code> repository.</li>
+  <li><b>Attach and ask</b>Open Copilot Chat on github.com, attach the file (better than pasting: it is large), attach <code>flowark-context.json</code>, and say <q>Follow this prompt for product Checkout</q>.</li>
+</ol>
+<h3>VS Code, Copilot agent mode</h3>
+<ol class="steps">
+  <li><b>Install the prompt</b>Copy it to <code>.github/prompts/</code> in any workspace.</li>
+  <li><b>Give it the repositories</b>Enable the GitHub MCP server (remote endpoint <code>https://api.githubcopilot.com/mcp/</code>) with a read-only token, or clone the product's repositories into the workspace.</li>
+  <li><b>Run it</b>Type <code>/systems-discovery</code> (or <code>/workflows-discovery</code>) in the chat.</li>
+</ol>
+<h3>Claude Code</h3>
+<ol class="steps">
+  <li><b>Install the skill</b>Unzip it into <code>~/.claude/skills/</code> (for you) or the repository's <code>.claude/skills/</code> (for everyone).</li>
+  <li><b>Give it the repositories</b>Add the GitHub MCP server, or work in a folder with the repositories cloned.</li>
+  <li><b>Ask</b><q>Discover the systems of product Checkout in the acme organization</q>, and attach the context file.</li>
+</ol>
+<h3>claude.ai</h3>
+<p>Upload the skill as a skill, connect GitHub, and ask as above. Claude can also read an Excel or CSV list of repositories you upload.</p>
+<h3>Bitbucket</h3>
+<p>Neither assistant has built-in Bitbucket access. Use a Bitbucket MCP server your company approves, or clone the repositories into one folder and use VS Code agent mode or Claude Code on it.</p>
+
+<h2>What the systems prompt does</h2>
+<ol class="steps">
+  <li><b>Setup</b>Reads the context file, then asks only what is left: where the code is, your log field names, your naming style.</li>
+  <li><b>Scoping</b>Finds the product's repositories by name prefix, an application or APM id in config files, a GitHub topic or team, an owner e-mail, or your spreadsheet, and asks you to confirm the list.</li>
+  <li><b>Scan</b>Reads about ten repositories per batch, and prints a checkpoint after each batch that you can paste back later to resume. Built for 30 to 200 repositories.</li>
+  <li><b>Resolve</b>One system per physical endpoint (one per database host, broker cluster or storage account). Other products' APIs are external, and their repositories are not scanned.</li>
+  <li><b>Review</b>Asks its open questions in one go.</li>
+  <li><b>Emit</b>Writes the files and the report, with the attributes to check per technology and environment.</li>
+</ol>
+
+<h2>What the workflows prompt does</h2>
+<ol class="steps">
+  <li><b>Index</b>Finds every entry point in every repository: APIs, consumed topics and queues, schedules, events, file drops, database triggers, manual jobs.</li>
+  <li><b>Classify</b><code>edge</code> entries (reachable from outside) get a workflow; <code>inlined</code> ones (called only by other product systems) appear inside their callers' workflows; <code>orphan</code> ones are marked for review; health and admin endpoints are proposed for skipping in a single question.</li>
+  <li><b>Trace</b>From each entry it follows every call that leaves a system, across repositories and through topics to consumers, and stops at external systems.</li>
+  <li><b>Emit</b>One workflow per entry point, never two. A call already inside one workflow never becomes a second workflow when its own repository is scanned.</li>
+</ol>
+
+<h2>Upload the results</h2>
+<ol class="steps">
+  <li><b>Shared platforms</b>Organizations › Platforms › <span class="ui">Upload JSON</span> with <code>platforms.json</code>: <span class="ui">Validate</span>, <span class="ui">Dry run</span>, <span class="ui">Apply</span>.</li>
+  <li><b>Private platforms</b>If any: the product's Platforms page, the same way.</li>
+  <li><b>Systems</b>The product's Systems page with <code>systems.json</code>.</li>
+  <li><b>Attributes</b>Finish the fields the report lists, in <a href="setup-wizard.html#attributes-teach-flowark-your-log-fields">Attributes &amp; Tools</a>, from a sample log.</li>
+  <li><b>Workflows</b>The Workflows page with <code>workflows.json</code>. Do not tick <span class="ui">create missing systems</span>: a missing system means the inventory is incomplete, so run systems discovery for it.</li>
+  <li><b>Check</b>Open a few workflows' topology, then investigate a real identifier.</li>
+</ol>
+
+<h2>Tailor the prompts</h2>
+<p>The rules are Markdown in <code>onboarding/systems-discovery/rules</code> and <code>onboarding/workflows-discovery/rules</code>, with few-shot examples next to them. To change them:</p>
+<pre data-lang="bash" data-verify="run" data-cwd="."># every example must still pass
+python onboarding/check.py
+# rebuild the Copilot files and Claude skills, then rebuild the API so it serves them
+python onboarding/build.py --check</pre>
+<p>Run <code>python onboarding/build.py</code> (without <code>--check</code>) after changing rules, and commit the rules, examples and <code>onboarding/dist</code> together. Tip: try a prompt on one repository of each kind first, then add company-specific rules (your naming, your platforms) on top.</p>

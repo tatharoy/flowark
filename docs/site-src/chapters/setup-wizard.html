@@ -1,0 +1,44 @@
+<p>The wizard has five steps: <b>Load</b>, <b>Product</b>, <b>Mode</b>, <b>Tools</b> and <b>Summary</b>. It remembers the furthest step reached, so you can leave and come back. Reopen it any time from <span class="ui">Setup</span> in the sidebar.</p>
+
+<h2>1. Load</h2>
+<p>If the product is already described as JSON (an export from another Flowark, a file from the AI discovery prompts, or one written by hand), paste or upload it here and choose <span class="ui">Validate</span>, then <span class="ui">Apply</span>. The next steps then show what it contained. See <a href="json-definitions.html">Bulk setup with JSON</a>.</p>
+<p>Starting from nothing? Choose <span class="ui">Continue without loading</span>.</p>
+<figure data-shot="setup-load">Step 1. The <span class="ui">Discover with AI</span> section offers the prompts that can write this JSON from your repositories.</figure>
+
+<h2>2. Product</h2>
+<ul>
+  <li><b>Product name</b> and <b>What it covers</b>.</li>
+  <li><b>Environments:</b> the organization's environments, all ticked. Untick the ones this product does not use; the organization keeps them.</li>
+  <li><b>Teams:</b> choose <span class="ui">+ Add team</span>, type a name, then <span class="ui">Add</span>. A system's team is its owner, and the Systems page filters by team. Contact e-mails are set in <span class="ui">Settings</span>.</li>
+</ul>
+<figure data-shot="setup-product">Step 2 for Checkout, with one team.</figure>
+
+<h2>3. Mode</h2>
+<p>This version has one mode, <b>Links-Only</b>: Flowark reads no data and uses no AI. The other modes are shown for the <a href="roadmap.html">roadmap</a>. Choose <span class="ui">Save and continue</span>.</p>
+<figure data-shot="setup-mode">Step 3.</figure>
+
+<h2>4. Tools</h2>
+<p>Tick the organization's tools this product uses. Addresses and templates are the organization's; set them on the <a href="organization.html#add-the-tools">Tools tab</a>. At least one tool is needed to continue.</p>
+<figure data-shot="setup-tools">Step 4 with Splunk ticked.</figure>
+<div class="callout warn"><div><p>If the list is empty, the organization has no tools yet. Add them on the organization first, then come back.</p></div></div>
+
+<h2>5. Summary</h2>
+<p>The summary shows the product, mode, tools, attributes, platforms, systems and workflows, with readiness checks for what is still missing. Each section has <span class="ui">Edit</span> or <span class="ui">Open</span>. Choose <span class="ui">Finish setup</span> to complete the wizard.</p>
+<figure data-shot="setup-summary">The summary of a new product: platforms, systems and workflows come next.</figure>
+<figure data-shot="setup-summary-demo">The summary of the finished demo product, for comparison.</figure>
+
+<h2 id="attributes-teach-flowark-your-log-fields">Attributes: teach Flowark your log fields</h2>
+<p>Links are precise when Flowark knows the fields each tool needs: the index, the cluster, the namespace, the service name, the field that holds an order number. Open <span class="ui">Attributes &amp; Tools</span> from the sidebar. It has two tabs.</p>
+<h3>Learn from logs</h3>
+<ol class="steps">
+  <li><b>Say what the sample is from</b>Choose the <span class="ui">System</span>, optionally a <span class="ui">Workflow</span>, the <span class="ui">Tool</span> and the <span class="ui">Environment</span> the log line comes from.</li>
+  <li><b>Give a sample</b>Under <span class="ui">Where do the fields come from?</span>, choose <span class="ui">Paste tool samples</span> and paste a real line (a key=value line, JSON, an access log, a Kubernetes prefix or a search query), or start from the <span class="ui">Template library</span>, or <span class="ui">Pull from product</span> to see what is already stored.</li>
+  <li><b>Find the fields</b>Choose <span class="ui">Find the fields</span>. Each field gets a proposed name, value, meaning (its role), the layer to save it on, and the tools it applies to. Values that change with every request (a log level, a message) are ignored; the identifier becomes <code>{identifier}</code>; fields already saved say where.</li>
+  <li><b>Review and save</b>Correct anything that is wrong, then <span class="ui">Save</span> or <span class="ui">Save and view query</span>. Nothing is saved before that.</li>
+</ol>
+<figure data-shot="attributes">The Learn from logs tab.</figure>
+<figure data-shot="attributes-detected">Fields found in a Splunk line from the Payment API in production. The cluster is already saved on the platform; the index and namespace on the system.</figure>
+<h3>System attributes &amp; query</h3>
+<p>Pick a system and an environment to see every field that applies, on which layer it is saved, which value wins, and the final query Flowark builds for each tool, with <span class="ui">Copy</span> and <span class="ui">Open</span>. Add or edit single fields here with <span class="ui">Add attribute</span>.</p>
+<figure data-shot="attributes-query-full">The Payment API in production: saved fields, the effective fields, and the final Splunk query.</figure>
+<p>Then continue with <a href="platforms.html">Platforms</a>, <a href="systems.html">Systems</a> and <a href="workflows.html">Workflows</a>.</p>

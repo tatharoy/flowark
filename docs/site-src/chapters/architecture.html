@@ -1,0 +1,35 @@
+<figure data-diagram="context">Flowark in its surroundings. The browser talks to the web app and the API; the user opens the deep links in their own session. Flowark itself never calls the tools.</figure>
+
+<h2>The parts</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Part</th><th>What it is</th><th>Runs as</th></tr></thead>
+  <tbody>
+    <tr><td><b>Web app</b></td><td>React 18 single-page app: Investigate, Setup, Platforms, Systems, Workflows, Attributes &amp; Tools, Settings, Organizations.</td><td>Static files behind any web server; the Vite dev server in development.</td></tr>
+    <tr><td><b>API</b></td><td>Spring Boot 3.5 on Java 21. Every read and write, the link engine, validation of JSON definitions, the onboarding prompts.</td><td>One JVM process on port 8080.</td></tr>
+    <tr><td><b>Database</b></td><td>Configuration only: organizations, products, environments, tools, platforms, systems, workflows, settings. Schema managed by Flyway.</td><td>PostgreSQL, MySQL (and MariaDB) or Oracle for real use; H2 (in memory or a file) or a SQLite file for trying Flowark.</td></tr>
+    <tr><td><b>Dialects</b></td><td>YAML files describing each vendor's URLs. Shipped inside the API; more can be added from a folder.</td><td>Loaded once at start.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Principles in the architecture</h2>
+<ul>
+  <li><b>No calls into investigated systems or tools.</b> The API has no HTTP client for them. Links are strings built from configuration.</li>
+  <li><b>One source of truth for contracts.</b> Request and response types live in <code>flowark-model</code>; the web app mirrors them in TypeScript; the product definition has a JSON Schema in the same jar.</li>
+  <li><b>Thin controllers, services hold logic, entities stay inside.</b> What leaves the API is always a model type.</li>
+  <li><b>Everything has an API.</b> The web app has no private back door; anything it does, a script can do.</li>
+  <li><b>Same behaviour on every database.</b> Integration tests run on H2 and SQLite; the data export is checked against PostgreSQL, MySQL, MariaDB and Oracle with a script that needs Docker.</li>
+</ul>
+
+<h2>Deployment shapes</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Shape</th><th>Use it for</th><th>Guide</th></tr></thead>
+  <tbody>
+    <tr><td>Two local processes</td><td>Development, trying Flowark</td><td><a href="run-locally.html">Run locally</a>, <a href="ide.html">IntelliJ and VS Code</a></td></tr>
+    <tr><td>Docker Compose</td><td>A team server, a VM, a demo</td><td><a href="docker.html">Run with Docker</a></td></tr>
+    <tr><td>Kubernetes</td><td>Company-wide use on your platform</td><td><a href="kubernetes.html">Kubernetes and Helm</a></td></tr>
+  </tbody>
+</table></div>
+<p>In every shape, the web app and the API should be served from the same address, with <code>/api</code> routed to the API. Then the browser sees one origin and no CORS settings are needed.</p>
+
+<h2>What is stored</h2>
+<p>Names, descriptions, addresses, field names and values (an index name, a namespace), workflow shapes, team names and contact e-mails, and the setup progress. Secrets that a future version may store are encrypted with the key in <code>FLOWARK_SECURITY_SECRET</code>. No log data, no identifiers you investigated, no user accounts.</p>

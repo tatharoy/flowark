@@ -1,0 +1,40 @@
+<figure data-diagram="entities">The organization owns what products share; each product chooses what it uses and owns its systems and workflows.</figure>
+
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><b>Organization</b></td><td>The top level: usually one per company. Owns environments, tools and shared platforms. Most deployments have only one.</td></tr>
+    <tr><td><b>Product</b></td><td>What a team supports, such as <q>Checkout</q> or <q>Payments</q>. Belongs to one organization, uses some of its environments, tools and platforms, and owns its systems and workflows.</td></tr>
+    <tr><td><b>Environment</b></td><td>Where things run: <code>dev</code>, <code>test</code>, <code>prod</code>. Has a name, a label shown to users, and can be multi-region.</td></tr>
+    <tr><td><b>Tool</b></td><td>A logging, APM, metrics or tracing tool your company runs, such as Splunk or Datadog. Has a vendor, addresses (the same everywhere, production and non-production, or per environment), and the kinds of links it can open.</td></tr>
+    <tr><td><b>Vendor and dialect</b></td><td>The vendor key (<code>splunk</code>, <code>datadog</code>...) picks a dialect: a YAML file describing that vendor's query syntax and URLs. See <a href="add-a-tool-vendor.html">Add a tool vendor</a>.</td></tr>
+    <tr><td><b>Link kind</b></td><td>What a link opens: <code>log_search</code>, <code>service</code> (health), <code>trace</code>, <code>problems</code>.</td></tr>
+    <tr><td><b>Platform</b></td><td>Where systems run: a Kubernetes cluster, a serverless account, a database service, a SaaS product. Has a deployment model, a provider, a type and locations (regions). Shared by the organization or private to one product.</td></tr>
+    <tr><td><b>System</b></td><td>One thing you would look up in your logs: an application, a database server, a broker, an external API. Runs on one platform, is deployed in some environments, has a team owner.</td></tr>
+    <tr><td><b>Boundary</b></td><td><code>internal</code> (yours) or <code>external</code> (another product's API, a vendor). External systems are not searched unless a tool is named for them.</td></tr>
+    <tr><td><b>Workflow</b></td><td>One path a request takes through systems, such as <q>Create Payment</q>. Has an entry point, the systems involved, and connections.</td></tr>
+    <tr><td><b>Entry point</b></td><td>What starts a workflow: a system, a type (HTTP, message, schedule...) and an endpoint (a path, a topic, a cron expression...). HTTP entries also have a method.</td></tr>
+    <tr><td><b>Connection</b></td><td>One hop: from a system to a system, over a protocol (HTTP, Kafka, database write...), sync or async, with what it reaches (a path, a table, a topic).</td></tr>
+    <tr><td><b>Attribute</b></td><td>A field a tool needs to find a system's logs, such as an index, a cluster or a service name. Set on the layer it belongs to: tool, environment, platform, product, system or workflow.</td></tr>
+    <tr><td><b>Attribute role</b></td><td>What a field means, whatever it is called: <code>correlation_id</code>, <code>object_id</code>, <code>index</code>, <code>namespace</code>, <code>service</code>... Lets Flowark put the identifier in the right field for each system.</td></tr>
+    <tr><td><b>Region</b></td><td>A location of a platform, such as <code>us-east-1</code>. Multi-region environments let you pick one when you investigate.</td></tr>
+    <tr><td><b>Dashboard</b></td><td>A link to a static dashboard or status page, attached to a platform, system, workflow or product and listed with the results.</td></tr>
+    <tr><td><b>Product definition</b></td><td>One JSON document (<code>flowark/v1</code>) describing a whole product. See <a href="schema.html">Product definition schema</a>.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Values you will see</h2>
+<h3>Platform types</h3>
+{{enum:PlatformType}}
+<h3>Workflow entry types</h3>
+{{enum:EntryType}}
+<h3>Connection protocols</h3>
+{{enum:Protocol}}
+<h3>Attribute roles</h3>
+{{enum:AttributeRole}}
+<h3>Tool categories, deployment models and boundaries</h3>
+{{enum:ToolCategory}}
+{{enum:DeploymentModel}}
+{{enum:Boundary}}
+<p>These lists are read from the Flowark source when the docs are built, so they always match the version you run.</p>

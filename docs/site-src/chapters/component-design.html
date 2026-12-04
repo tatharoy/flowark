@@ -1,0 +1,90 @@
+<h2>An investigation, end to end</h2>
+<ol class="steps">
+  <li><b>The browser posts the question</b><code>POST /api/v1/products/{productId}/investigations</code> with the environment and any of identifier, workflow and system, plus an optional time window, region and refinements. Bean Validation checks the shape; the service checks that at least one of identifier, workflow or system is present.</li>
+  <li><b>The mode is derived</b><code>InvestigationService</code> sets mode A (identifier with a workflow or system), B (identifier only) or C (no identifier), and works out the systems in scope: the workflow's systems in flow order, or the one system.</li>
+  <li><b>Deployment is checked</b>Each system is available in its platform's environments, or the ones it lists. Systems not deployed in the chosen environment are marked, and skipped unless <code>showUndeployed</code> is set. Connections limited to some environments are dropped elsewhere.</li>
+  <li><b>The context is resolved</b><code>ContextResolver</code> collects, per system and per tool, the fields the tool needs, from six layers. The most specific value wins; regions and exclusions apply.</li>
+  <li><b>Links are built</b><code>LinkBuilder</code> takes the resolved fields, the identifier and its role, the time window and the tool's address for that environment, and fills the vendor dialect's URL pattern for each link kind the tool supports.</li>
+  <li><b>Gaps are explained</b>A system without a covering tool, a tool without an address in the environment, or a template variable with no value goes to <code>missingLinks</code> with a reason, instead of producing a broken link.</li>
+  <li><b>The result is returned</b>Links per system, workflow-level links (a trace of the whole transaction), health rows for mode C, dashboards, and the topology. Nothing is stored.</li>
+</ol>
+
+<h2>The linking engine</h2>
+<figure data-diagram="link-pipeline">From a question to links: context resolution, then the vendor dialect.</figure>
+<h3>Layers</h3>
+<p>Every attribute entry belongs to one layer. When the same field is set on several layers, the later layer in this order wins:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Layer</th><th>Typical fields</th></tr></thead>
+  <tbody>
+    <tr><td>1. Tool</td><td>The Splunk app, the Datadog site, defaults for every product</td></tr>
+    <tr><td>2. Environment (and region)</td><td><code>env=prod</code>, a cluster per environment</td></tr>
+    <tr><td>3. Platform</td><td><code>kubernetes.cluster</code>, an AWS account, a log group prefix</td></tr>
+    <tr><td>4. Product</td><td>A product-wide index</td></tr>
+    <tr><td>5. System</td><td><code>kubernetes.namespace</code>, <code>service</code>, its own index, the name of its identifier field</td></tr>
+    <tr><td>6. Workflow</td><td>A <code>flow</code> tag that narrows the search to one business flow</td></tr>
+  </tbody>
+</table></div>
+<p>A product can also override an organization's environment or tool entries for itself; the override applies right after the organization's entry in the same layer.</p>
+
+<h3>A worked example</h3>
+<p>On the demo product, investigating correlation id <code>corr-7f3a9c21</code> in <b>Create Payment</b> in production, between 09:00 and 10:00 UTC, gives this Splunk link for the Payment API (decoded for reading):</p>
+<pre data-lang="text">https://splunk.example.com/en-US/app/search/search
+  ?q=search kubernetes.cluster="eks-prod-use1" kubernetes.namespace="payments"
+          index="payments" flow="create-payment" orderId="corr-7f3a9c21"
+  &amp;earliest=2026-11-16T09:00:00Z&amp;latest=2026-11-16T10:00:00Z</pre>
+<ul>
+  <li><code>kubernetes.cluster</code> comes from the platform (the production cluster of AWS EKS).</li>
+  <li><code>kubernetes.namespace</code> and <code>index</code> come from the system.</li>
+  <li><code>flow</code> comes from the workflow.</li>
+  <li><code>orderId</code> is the Payment API's own name for the identifier, from its field with the matching role.</li>
+  <li>The query syntax, quoting, <code>earliest</code>/<code>latest</code> and the URL shape come from the Splunk dialect.</li>
+</ul>
+
+<h3>Dialects</h3>
+<p>A dialect describes, for each link kind, how to write a clause (<code>{field}={value}</code>), how to quote and escape, how to join clauses, how to pass time, and the URL pattern. Unknown vendors fall back to the <code>generic</code> dialect, which needs a link template on the tool. Details and how to add one: <a href="add-a-tool-vendor.html">Add a tool vendor</a>.</p>
+
+<h2>Data model</h2>
+<p>Tables, by owner:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Owner</th><th>Tables</th></tr></thead>
+  <tbody>
+    <tr><td>Organization</td><td><code>organizations</code>, <code>environments</code>, <code>tools</code>, <code>tool_environments</code> (addresses per environment), <code>platforms</code> (shared ones)</td></tr>
+    <tr><td>Product</td><td><code>products</code>, <code>product_environments</code>, <code>product_tools</code>, <code>product_platforms</code> (what it uses, with its overrides), <code>product_settings</code></td></tr>
+    <tr><td>Inventory</td><td><code>platforms</code> (private ones), <code>systems</code>, <code>system_environments</code></td></tr>
+    <tr><td>Workflows</td><td><code>workflows</code>, <code>workflow_systems</code>, <code>connections</code>, <code>workflow_tags</code></td></tr>
+  </tbody>
+</table></div>
+<p>Attributes, dashboards and metadata are JSON stored as text columns. Migrations live in <code>apps/flowark-api-service/src/main/resources/db/migration</code>, one folder per database (<code>h2</code>, <code>sqlite</code>), kept in step. Steps SQL cannot do (moving data between shapes, rebuilding SQLite tables) are Java migrations next to them. Upgrades run automatically at start.</p>
+
+<h2>The product definition pipeline</h2>
+<ol class="steps">
+  <li><b>Parse and validate</b>The JSON is checked against the JSON Schema, after legacy values are mapped (old platform types such as <code>aks</code> become <code>kubernetes</code>). Errors point at the field.</li>
+  <li><b>Resolve names</b>Definitions use names, not ids: <code>"platform": "AWS EKS cluster"</code>. Names are resolved to the product's and organization's items.</li>
+  <li><b>Plan</b>The plan is the difference between the current export and the export after applying: create, update, delete or unchanged, per item.</li>
+  <li><b>Apply or roll back</b>Everything runs in one transaction. <code>validate</code> and dry runs always roll back; a refused apply changes nothing. <code>merge</code> creates and updates; <code>sync</code> with <code>prune</code> also deletes what the document does not mention.</li>
+</ol>
+
+<h2>The web app</h2>
+<ul>
+  <li><b>Data:</b> every call goes through <code>src/api/client.ts</code>, which turns the error envelope into an <code>ApiError</code>; TanStack Query hooks cache reads per product, and mutations invalidate the related keys.</li>
+  <li><b>Routing:</b> React Router; a hash router in the offline mock.</li>
+  <li><b>First run:</b> with no product yet, the app opens on Organizations only.</li>
+  <li><b>Mock mode:</b> <code>npm run build:mock</code> builds the real app with an in-browser API that answers from recorded responses (<code>docs/wireframes/flowark-app-mock.html</code>).</li>
+</ul>
+
+<h2>Cross-cutting rules</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Concern</th><th>Rule</th></tr></thead>
+  <tbody>
+    <tr><td>Errors</td><td>Always the envelope <code>{timestamp, status, error, message, details:[{field, message}]}</code>. Unexpected errors return a generic 500 without internals.</td></tr>
+    <tr><td>Input</td><td>Free text is stripped of HTML; user-supplied URLs must be http or https; uploads are limited to 5 MB and imports to 5000 rows.</td></tr>
+    <tr><td>Wire format</td><td>JSON in camelCase, enum values in lowercase (<code>message_broker</code>), HTTP methods in uppercase.</td></tr>
+    <tr><td>Paging</td><td>Systems and workflows only: <code>?page=0&amp;size=20&amp;sort=name,asc</code>, size at most 200, sort fields allow-listed.</td></tr>
+    <tr><td>Secrets</td><td>Encrypted at rest with <code>FLOWARK_SECURITY_SECRET</code>.</td></tr>
+    <tr><td>Headers</td><td>Security headers on every response; CORS only for the configured origins.</td></tr>
+    <tr><td>Documentation</td><td>Every endpoint documented in OpenAPI, enforced by a test.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Quality gates</h2>
+<p><code>./gradlew check</code> runs unit and integration tests (H2 and SQLite), JaCoCo (at least 80% of lines in the service and import packages), Checkstyle and SpotBugs with Find Security Bugs, with no warnings allowed. The web app has Vitest unit and component tests, MSW integration tests and Playwright end-to-end tests against the real API.</p>
