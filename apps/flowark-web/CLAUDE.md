@@ -228,3 +228,9 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
   timeline. Every row opens to its details (model and cost, the judge rule for "Judged in code, no AI", the CLI command, exit code, rows, error,
   the prompt and reply or what it was given and returned). The footer adds up the tokens (orchestrator + subagents and tools) and names the
   slowest step. Tests `components/ask/agentTrail.test.tsx`.
+- **Two Investigate links in the left navigation** (`components/InvestigateNav.tsx`, tests `investigateNav.test.tsx`): **AI Assist** (`/investigate`) and
+  **Manual search** (`/investigate?mode=fields`), told apart by `?mode=fields`, are the entries under an "Investigate" heading. A product in AI Assisted
+  mode sees both, a Links-Only product only Manual search; the mock builds keep the single "Investigate" link. The in-page "Manual search" and "AI Assist"
+  links are gone (the Agent trail link stays in the AI Assist card); the page title follows the link ("AI Assist" or "Manual search"). The results below
+  the question or the form are the same for both.
+

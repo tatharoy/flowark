@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { parseSse, SILENCE_LIMIT_MS, streamFailureMessage } from '../../api/ask';
 import type { StreamEvent } from '../../api/askTypes';
-import { mockApi, PRODUCT, renderPage } from '../../test/helpers';
+import { mockApi, renderPage } from '../../test/helpers';
 import { InvestigatePage } from '../../pages/InvestigatePage';
 import { AskPanel } from './AskPanel';
 import { askReducer, initialAsk, tokensLine } from './askState';
@@ -222,15 +222,6 @@ describe('AskPanel', () => {
     expect(error).toHaveTextContent('Connection closed. Please start a new question.');
     expect(error.textContent).not.toMatch(/Flowark asked/);  // short, not a paragraph
     expect(screen.getByRole('button', { name: /What happened to order/ })).toBeInTheDocument();  // the suggestions are back
-  });
-
-  it('shouldOfferTheFieldsFormInsteadAndComeBack', async () => {
-    mockApi([['GET', /\/environments$/, ENVS], ['GET', /\/workflows/, { content: [] }], ['GET', /\/systems/, { content: [] }], ['GET', /\/platforms$/, []]]);
-    renderPage(<InvestigatePage />, '/', undefined, { ...PRODUCT, investigationModeDefault: 'ai_assisted' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Manual search' }));
-    expect(await screen.findByLabelText('Identifier value')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'AI Assist' }));
-    expect(await screen.findByLabelText('Ask Flowark')).toBeInTheDocument();
   });
 
   it('shouldKeepALinksOnlyProductOnTheFieldsFormWithAHintToSwitchMode', async () => {

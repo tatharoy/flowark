@@ -19,8 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The connectors of a run: how each tool the product uses can be read. They are the connectors saved in Settings → Connectors
  * for those tools (the tool's own vendor field picks the adapter in the agent service). The {@code flowark.agent.connectors}
- * properties stay as a fallback for a tool name that has no saved connector, so an installation can still be set up from
- * its deployment files. Never a secret, only its reference.
+ * properties stay as a fallback for a tool the product uses that has no saved connector, so an installation can still be
+ * set up from its deployment files; a property for a tool the product does not use is never given to its runs (a Splunk
+ * product must not get a Dynatrace connector). Never a secret, only its reference.
  */
 @Service
 @Transactional(readOnly = true)
@@ -53,8 +54,9 @@ public class ConnectorResolver {
                 covered.add(tool.getName());
             }
         }
+        Set<String> usedNames = used.stream().map(Tool::getName).collect(Collectors.toSet());
         for (Connector fallback : properties.connectors()) {
-            if (!covered.contains(fallback.tool())) {
+            if (usedNames.contains(fallback.tool()) && !covered.contains(fallback.tool())) {
                 result.add(withVendor(productId, fallback));
             }
         }

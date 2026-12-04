@@ -1,5 +1,6 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { InvestigateNav } from './components/InvestigateNav';
 import { useOrganizations, useProducts } from './api/hooks';
 import { NewProductPage } from './pages/NewProductPage';
 import { ConfirmProvider } from './components/ConfirmDialog';
@@ -14,6 +15,7 @@ import { ProductProvider, useProduct } from './product';
 import { AttributesPage } from './pages/AttributesPage';
 import { ExportPage } from './pages/ExportPage';
 import { MOCK, POST_MVP } from './design/mode';
+import { readsTools } from './utils/investigationMode';
 
 // Post-MVP mock only: loaded lazily so the MVP app and its mock never include these screens.
 const PostFrame = lazy(() => import('./post/PostShell').then((m) => ({ default: m.PostFrame })));
@@ -41,6 +43,7 @@ const NAV_ICONS: Record<string, JSX.Element> = {
   access: <><circle cx="6" cy="5" r="2.5" {...P} /><path d="M1.5 14c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4" {...P} /><path d="M11 3.5a2.2 2.2 0 010 4M12.5 10c1.4.5 2 1.6 2 3.5" {...P} /></>,
   audit: <><path d="M3 1.5h7l3 3v10H3z" {...P} /><path d="M5.5 8h5M5.5 11h5M5.5 5h2" {...P} /></>,
   export: <><ellipse cx="8" cy="4" rx="5" ry="2" {...P} /><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v3.5c0 1.1 2.2 2 5 2 1 0 1.9-.1 2.7-.4" {...P} /><path d="M12 10v5M10 13l2 2 2-2" {...P} /></>,
+  assist: <><path d="M8 1.5l1.4 4.1 4.1 1.4-4.1 1.4L8 12.5 6.6 8.4 2.5 7l4.1-1.4z" {...P} /><path d="M13 11l.6 1.6L15 13l-1.4.4L13 15l-.6-1.6L11 13l1.4-.4z" {...P} /></>,
   organizations: <><rect x="1" y="1" width="6" height="6" rx="1" {...P} /><circle cx="12" cy="4" r="3" {...P} /><path d="M4 13c0-2 1.5-3 4-3s4 1 4 3" {...P} /></>,
 };
 
@@ -73,7 +76,11 @@ function Sidebar() {
         </select>
         <NavLink to="/products/new" className="small" style={{ display: 'block', marginTop: 6 }}>+ New product</NavLink>
       </div>
-      <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
+      {MOCK ? (
+        <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
+      ) : (
+        <InvestigateNav aiAssist={readsTools(product.investigationModeDefault)} icon={(n) => <NavIcon name={n} />} />
+      )}
       {POST_MVP && later(<PostMonitorNav icon={(n) => <NavIcon name={n} />} link={link} />)}
       <div className="nav-section">Configure</div>
       <NavLink to="/setup" className={link}><NavIcon name="setup" />Setup</NavLink>

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MOCK, POST_MVP } from '../design/mode';
-import { AskPanel as LiveAskPanel, Spark } from '../components/ask/AskPanel';
+import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
 import { readsTools } from '../utils/investigationMode';
 import { DEFAULT_TIMEFRAME, TIME_RANGES, resolveTimeframe, type Timeframe } from './investigate/timeRanges';
 import { TimeframePicker } from './investigate/TimeframePicker';
@@ -109,7 +109,7 @@ export function InvestigatePage() {
   if (askMode) {
     return (
       <div>
-        <PageHead title="Investigate" description="Ask AI Assist, or use Manual search." />
+        <PageHead title="AI Assist" description="Ask in your own words. Flowark reads your tools read-only and shows the answer with the same results as Manual search." />
         <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />
       </div>
     );
@@ -117,9 +117,8 @@ export function InvestigatePage() {
 
   return (
     <div>
-      <PageHead title="Investigate" description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
-      {!MOCK && mayAsk && <p className="small"><button className="link small" onClick={() => setParams({})} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Spark size={13} />AI Assist</button><span className="muted"> · Manual search below: choose an environment and any of identifier, workflow and system.</span></p>}
-      {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To ask in plain words, switch it to AI Assisted in Setup, step 3.</p>}
+      <PageHead title={MOCK ? 'Investigate' : 'Manual search'} description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
+      {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To also ask in plain words (AI Assist), switch it to AI Assisted in Setup, step 3.</p>}
       {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
         <div className="grid query-grid">

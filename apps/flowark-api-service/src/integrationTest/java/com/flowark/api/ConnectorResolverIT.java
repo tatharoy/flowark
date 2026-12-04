@@ -52,7 +52,8 @@ class ConnectorResolverIT extends AbstractApiIT {
         Connector fallback = of(connectors, "Dynatrace APM");
         assertThat(fallback.secretRef()).isEqualTo("env:APM_PROPERTIES");
         assertThat(fallback.vendor()).as("the vendor still comes from the tool").isEqualTo("dynatrace");
-        assertThat(of(connectors, "Not a tool of the product").vendor()).isNull();
+        assertThat(connectors).extracting(Connector::tool).as("a property for a tool the product does not use")
+                .doesNotContain("Not a tool of the product");
     }
 
     @Test

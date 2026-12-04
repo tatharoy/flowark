@@ -48,7 +48,7 @@ const lastInvestigation = (api: ReturnType<typeof mockApi>) =>
   api.calls.filter((c) => c.method === 'POST' && /\/investigations$/.test(c.url)).at(-1)?.body as Record<string, unknown>;
 
 describe('AI Assist card', () => {
-  it('shouldCallOutAiAssistWithABadgeAnAskButtonAChipsRowAndManualSearch', async () => {
+  it('shouldCallOutAiAssistWithABadgeAnAskButtonAndAChipsRow', async () => {
     routes();
     renderPage(<AskPanel onUseFields={() => undefined} />, '/', undefined, ASSISTED);
     const card = screen.getByTestId('ask-panel');
@@ -57,7 +57,7 @@ describe('AI Assist card', () => {
     expect(within(card).queryByText(/paste an order, payment or customer id/)).not.toBeInTheDocument();
     expect(within(card).getByPlaceholderText('AI Assist, e.g. What happened to order ORD-F58611?')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Ask' })).toBeDisabled();
-    expect(within(card).getByRole('button', { name: 'Manual search' })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Manual search' })).not.toBeInTheDocument();  // it is in the left navigation now
     expect(within(card).queryByRole('button', { name: /Use fields instead/ })).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'What happened to order ORD-F58611?' })).toBeInTheDocument();
     expect(within(card).getAllByRole('button').filter((b) => b.closest('.chips'))).toHaveLength(6);
@@ -72,21 +72,24 @@ describe('AI Assist card', () => {
     expect(await screen.findByRole('button', { name: 'Asking…' })).toBeDisabled();
   });
 
-  it('shouldSwitchToManualSearchAndBackToAiAssist', async () => {
+  it('shouldShowAiAssistAtTheRootAndManualSearchWithModeFieldsOnTheSamePage', async () => {
     mockApi([['GET', /\/environments$/, ENVS], ['GET', /\/workflows/, { content: [] }], ['GET', /\/systems/, { content: [] }], ['GET', /\/platforms$/, []]]);
-    renderPage(<InvestigatePage />, '/', undefined, ASSISTED);
-    await userEvent.click(await screen.findByRole('button', { name: 'Manual search' }));
+    const first = renderPage(<InvestigatePage />, '/', undefined, ASSISTED);
+    expect(await screen.findByLabelText('Ask Flowark')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Identifier value')).not.toBeInTheDocument();
+    first.unmount();
+    mockApi([['GET', /\/environments$/, ENVS], ['GET', /\/workflows/, { content: [] }], ['GET', /\/systems/, { content: [] }], ['GET', /\/platforms$/, []]]);
+    renderPage(<InvestigatePage />, '/?mode=fields', undefined, ASSISTED);
     expect(await screen.findByLabelText('Identifier value')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ask in your own words instead' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'AI Assist' }));
-    expect(await screen.findByRole('heading', { name: 'AI Assist' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Ask Flowark')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AI Assist' })).not.toBeInTheDocument();  // the way back is the left navigation
+    expect(screen.getByRole('heading', { name: 'Manual search' })).toBeInTheDocument();
   });
 
-  it('shouldMentionAiAssistAndManualSearchInThePageText', async () => {
+  it('shouldTitleThePageAfterTheLinkThatOpenedIt', async () => {
     mockApi([['GET', /\/environments$/, ENVS], ['GET', /\/workflows/, { content: [] }], ['GET', /\/systems/, { content: [] }], ['GET', /\/platforms$/, []]]);
     renderPage(<InvestigatePage />, '/', undefined, ASSISTED);
-    expect(await screen.findByText(/Ask AI Assist, or use Manual search/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'AI Assist', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/Ask in your own words/)).toBeInTheDocument();
   });
 });
 

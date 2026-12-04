@@ -284,7 +284,6 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
               <span className="muted small" aria-hidden="true">·</span>
             </>
           )}
-          <button className="link small" type="button" onClick={onUseFields}>Manual search</button>
         </div>
         {(clarifying || state.history.length > 0) && (
           <div className="chat" data-testid="ask-chat" aria-live="polite">
