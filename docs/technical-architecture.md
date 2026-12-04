@@ -2,6 +2,13 @@
 
 Oct 28, 2026 · @tathagata roy
 
+> **Historical document (2026-12-04).** This is the original design, written before the MVP was built. It is kept for
+> its reasoning and is no longer maintained. It describes things that do not exist (a single-JAR distribution,
+> `application-prod.yml`/`application-azure.yml`, Azure SQL MI), and its Helm chart section predates the real chart in
+> `deploy/helm/flowark`. For the current system, read the documentation site's Architecture chapters
+> (`docs/site-src/chapters/architecture.html`, `modules.html`, `component-design.html`) and
+> [decisions.md](decisions.md).
+
 > **Status (2026-11-09).** The web app is React 18 + Vite + TypeScript with TanStack Query and plain SVG (section 3.1 below is the original plan). Section 8 is replaced by the linking engine design in [design/linking-engine.md](design/linking-engine.md), and the Attributes & Tools API is in [design/attributes-api.md](design/attributes-api.md) (section 5.10). [decisions.md](decisions.md) lists every change.
 >
 > **Implementation note.** This document was written before the MVP was built. Where it differs from the running system, [decisions.md](decisions.md) takes precedence (product-scoped paths, camelCase JSON, H2/SQLite first, hand-written mappers, no Caffeine cache, Groovy Gradle scripts and more). Sections that changed with the latest simplification are updated below: unpaged products, environments without a sort order, and tools without an identifier field or log index.

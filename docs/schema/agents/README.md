@@ -13,7 +13,7 @@ these files, and both have a contract test over the fixtures in `examples/`.
 | `adapter.schema.json` | `AdapterRequest`, `AdapterResult`, `ConnectorTestRequest`, `ConnectorTestResult` (`POST /v1/connectors/test`: one probe read through a connector) |
 | `agents.schema.json` | `Plan`, `SubagentTask` (with `successIndicators`, `failureIndicators` and `successCodes`, the success status codes of the workflow connections touching the system), `Finding`, `Clarification` (`index`, `max`, `allowText`: the run may ask several questions, each numbered, and the UI may offer a text box), `ClarificationAnswer` (`optionId`, or `other` with the user's own `text`, at most 300 characters) |
 | `answer.schema.json` | `Answer` (with the optional `verdict`: `success`, `failed` or `unclear`, computed in code, and the optional `scope`: identifier, `identifierRole`, workflowId, systemId, environmentId, window, the same scope the fields form would send, so the UI can show the links next to the answer), `AnswerScope`, `Usage` |
-| `events.schema.json` | the eight stream events and `StreamEvent` (`plan`, `progress`, `system_result`, `clarify`, `answer`, `usage`, `fallback`, `error`) |
+| `events.schema.json` | the nine stream events and `StreamEvent` (`plan`, `progress`, `system_result`, `clarify`, `answer`, `usage`, `fallback`, `error`, and `trace`: the agent trail, sent last and never stored) |
 | `pulse.schema.json` | `PulseRequest`, `PulseResult` |
 | `log-entry.schema.json` | `LogEntry` |
 

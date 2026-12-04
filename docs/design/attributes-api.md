@@ -1,4 +1,7 @@
-# Attributes and Tools: design (approved mocks, not implemented)
+# Attributes and Tools: design
+
+**Status (2026-12-04): implemented** (`AttributesService` and the Attributes & Tools page). Where the code differs from
+this design, `docs/decisions.md` wins.
 
 - UI mock: `docs/wireframes/flowark-attributes-v4.html`
 - API mock (Swagger UI style, request and response examples): `docs/wireframes/flowark-attributes-api.html`
