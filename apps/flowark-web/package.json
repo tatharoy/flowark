@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "build:mock": "python ../../docs/wireframes/src/build-mocks.py && tsc --noEmit && vite build --mode mock --outDir dist-mock --emptyOutDir && node scripts/inline-mock.mjs",
+    "build:mock-post": "tsc --noEmit && vite build --mode mock-post --outDir dist-mock-post --emptyOutDir && node scripts/inline-mock.mjs post",
     "record:mock": "node scripts/record-mock-data.mjs",
     "e2e": "playwright test",
     "test:integration": "vitest run src/integration",

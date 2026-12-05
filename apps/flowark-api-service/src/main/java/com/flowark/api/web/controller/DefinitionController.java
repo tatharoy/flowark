@@ -7,11 +7,13 @@ import com.flowark.api.service.ItemDefinitionService;
 import com.flowark.api.service.ItemDefinitionService.Kind;
 import com.flowark.model.definition.DefinitionPreview;
 import com.flowark.model.definition.DefinitionRequest;
+import com.flowark.model.enums.ChangeAction;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Platforms, systems and workflows as JSON, one kind at a time: read the current definition, validate, dry run and
  * apply a whole list (merge or sync), or edit one item. The items are the objects of the product definition schema.
  */
+@Slf4j
 @RestController
 public class DefinitionController {
 
@@ -43,7 +46,10 @@ public class DefinitionController {
                     + "validate or apply call unchanged and every item reports `unchanged`.")
     @Errors(404)
     public JsonNode getOrganizationPlatformDefinitions(@PathVariable Long organizationId) {
-        return service.all(Kind.ORGANIZATION_PLATFORM, organizationId);
+        log.info("get platform definitions for organization {}", organizationId);
+        JsonNode result = service.all(Kind.ORGANIZATION_PLATFORM, organizationId);
+        log.debug("returned {} platform definitions for organization {}", result.size(), organizationId);
+        return result;
     }
 
     @PostMapping("/api/v1/organizations/{organizationId}/platforms/definitions/validate")
@@ -60,7 +66,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateOrganizationPlatformDefinitions(@PathVariable Long organizationId,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.ORGANIZATION_PLATFORM, organizationId, null, request);
+        log.info("validate platform definitions for organization {} (mode {}, dry run {})",
+                organizationId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.ORGANIZATION_PLATFORM, organizationId, null, request);
+        log.info("platform definitions validated for organization {}: {}", organizationId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/organizations/{organizationId}/platforms/definitions")
@@ -78,7 +88,11 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyOrganizationPlatformDefinitions(@PathVariable Long organizationId,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.ORGANIZATION_PLATFORM, organizationId, null, request);
+        log.info("apply platform definitions for organization {} (mode {}, dry run {})",
+                organizationId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.ORGANIZATION_PLATFORM, organizationId, null, request);
+        log.info("platform definitions applied for organization {}: {}", organizationId, summary(result));
+        return result;
     }
 
     @GetMapping("/api/v1/organizations/{organizationId}/platforms/{id}/definition")
@@ -88,7 +102,10 @@ public class DefinitionController {
                     + "to the validate or apply call of this item.")
     @Errors(404)
     public JsonNode getOrganizationPlatformDefinition(@PathVariable Long organizationId, @PathVariable Long id) {
-        return service.one(Kind.ORGANIZATION_PLATFORM, organizationId, id);
+        log.info("get platform definition {} for organization {}", id, organizationId);
+        JsonNode result = service.one(Kind.ORGANIZATION_PLATFORM, organizationId, id);
+        log.debug("returned platform definition {} for organization {}", id, organizationId);
+        return result;
     }
 
     @PostMapping("/api/v1/organizations/{organizationId}/platforms/{id}/definition/validate")
@@ -102,7 +119,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateOrganizationPlatformDefinition(@PathVariable Long organizationId, @PathVariable Long id,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.ORGANIZATION_PLATFORM, organizationId, id, request);
+        log.info("validate platform definition {} for organization {} (mode {}, dry run {})",
+                id, organizationId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.ORGANIZATION_PLATFORM, organizationId, id, request);
+        log.info("platform definition {} validated for organization {}: {}", id, organizationId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/organizations/{organizationId}/platforms/{id}/definition")
@@ -116,7 +137,11 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyOrganizationPlatformDefinition(@PathVariable Long organizationId, @PathVariable Long id,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.ORGANIZATION_PLATFORM, organizationId, id, request);
+        log.info("apply platform definition {} for organization {} (mode {}, dry run {})",
+                id, organizationId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.ORGANIZATION_PLATFORM, organizationId, id, request);
+        log.info("platform definition {} applied for organization {}: {}", id, organizationId, summary(result));
+        return result;
     }
 
     // ---- platform (productId) ---------------------------------------------------------------------------------------
@@ -131,7 +156,10 @@ public class DefinitionController {
                     + "validate or apply call unchanged and every item reports `unchanged`.")
     @Errors(404)
     public JsonNode getPlatformDefinitions(@PathVariable Long productId) {
-        return service.all(Kind.PRODUCT_PLATFORM, productId);
+        log.info("get platform definitions for product {}", productId);
+        JsonNode result = service.all(Kind.PRODUCT_PLATFORM, productId);
+        log.debug("returned {} platform definitions for product {}", result.size(), productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/platforms/definitions/validate")
@@ -148,7 +176,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validatePlatformDefinitions(@PathVariable Long productId,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.PRODUCT_PLATFORM, productId, null, request);
+        log.info("validate platform definitions for product {} (mode {}, dry run {})",
+                productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.PRODUCT_PLATFORM, productId, null, request);
+        log.info("platform definitions validated for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/platforms/definitions")
@@ -166,7 +198,10 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyPlatformDefinitions(@PathVariable Long productId,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.PRODUCT_PLATFORM, productId, null, request);
+        log.info("apply platform definitions for product {} (mode {}, dry run {})", productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.PRODUCT_PLATFORM, productId, null, request);
+        log.info("platform definitions applied for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @GetMapping("/api/v1/products/{productId}/platforms/{id}/definition")
@@ -176,7 +211,10 @@ public class DefinitionController {
                     + "to the validate or apply call of this item.")
     @Errors(404)
     public JsonNode getPlatformDefinition(@PathVariable Long productId, @PathVariable Long id) {
-        return service.one(Kind.PRODUCT_PLATFORM, productId, id);
+        log.info("get platform definition {} for product {}", id, productId);
+        JsonNode result = service.one(Kind.PRODUCT_PLATFORM, productId, id);
+        log.debug("returned platform definition {} for product {}", id, productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/platforms/{id}/definition/validate")
@@ -190,7 +228,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validatePlatformDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.PRODUCT_PLATFORM, productId, id, request);
+        log.info("validate platform definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.PRODUCT_PLATFORM, productId, id, request);
+        log.info("platform definition {} validated for product {}: {}", id, productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/platforms/{id}/definition")
@@ -204,7 +246,11 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyPlatformDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.PRODUCT_PLATFORM, productId, id, request);
+        log.info("apply platform definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.PRODUCT_PLATFORM, productId, id, request);
+        log.info("platform definition {} applied for product {}: {}", id, productId, summary(result));
+        return result;
     }
 
     // ---- system (productId) ---------------------------------------------------------------------------------------
@@ -218,7 +264,10 @@ public class DefinitionController {
                     + "validate or apply call unchanged and every item reports `unchanged`.")
     @Errors(404)
     public JsonNode getSystemDefinitions(@PathVariable Long productId) {
-        return service.all(Kind.SYSTEM, productId);
+        log.info("get system definitions for product {}", productId);
+        JsonNode result = service.all(Kind.SYSTEM, productId);
+        log.debug("returned {} system definitions for product {}", result.size(), productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/systems/definitions/validate")
@@ -235,7 +284,10 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateSystemDefinitions(@PathVariable Long productId,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.SYSTEM, productId, null, request);
+        log.info("validate system definitions for product {} (mode {}, dry run {})", productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.SYSTEM, productId, null, request);
+        log.info("system definitions validated for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/systems/definitions")
@@ -253,7 +305,10 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applySystemDefinitions(@PathVariable Long productId,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.SYSTEM, productId, null, request);
+        log.info("apply system definitions for product {} (mode {}, dry run {})", productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.SYSTEM, productId, null, request);
+        log.info("system definitions applied for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @GetMapping("/api/v1/products/{productId}/systems/{id}/definition")
@@ -263,7 +318,10 @@ public class DefinitionController {
                     + "to the validate or apply call of this item.")
     @Errors(404)
     public JsonNode getSystemDefinition(@PathVariable Long productId, @PathVariable Long id) {
-        return service.one(Kind.SYSTEM, productId, id);
+        log.info("get system definition {} for product {}", id, productId);
+        JsonNode result = service.one(Kind.SYSTEM, productId, id);
+        log.debug("returned system definition {} for product {}", id, productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/systems/{id}/definition/validate")
@@ -277,7 +335,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateSystemDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.SYSTEM, productId, id, request);
+        log.info("validate system definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.SYSTEM, productId, id, request);
+        log.info("system definition {} validated for product {}: {}", id, productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/systems/{id}/definition")
@@ -291,7 +353,11 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applySystemDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.SYSTEM, productId, id, request);
+        log.info("apply system definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.SYSTEM, productId, id, request);
+        log.info("system definition {} applied for product {}: {}", id, productId, summary(result));
+        return result;
     }
 
     // ---- workflow (productId) ---------------------------------------------------------------------------------------
@@ -305,7 +371,10 @@ public class DefinitionController {
                     + "validate or apply call unchanged and every item reports `unchanged`.")
     @Errors(404)
     public JsonNode getWorkflowDefinitions(@PathVariable Long productId) {
-        return service.all(Kind.WORKFLOW, productId);
+        log.info("get workflow definitions for product {}", productId);
+        JsonNode result = service.all(Kind.WORKFLOW, productId);
+        log.debug("returned {} workflow definitions for product {}", result.size(), productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/workflows/definitions/validate")
@@ -322,7 +391,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateWorkflowDefinitions(@PathVariable Long productId,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.WORKFLOW, productId, null, request);
+        log.info("validate workflow definitions for product {} (mode {}, dry run {})",
+                productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.WORKFLOW, productId, null, request);
+        log.info("workflow definitions validated for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/workflows/definitions")
@@ -340,7 +413,10 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyWorkflowDefinitions(@PathVariable Long productId,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.WORKFLOW, productId, null, request);
+        log.info("apply workflow definitions for product {} (mode {}, dry run {})", productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.WORKFLOW, productId, null, request);
+        log.info("workflow definitions applied for product {}: {}", productId, summary(result));
+        return result;
     }
 
     @GetMapping("/api/v1/products/{productId}/workflows/{id}/definition")
@@ -350,7 +426,10 @@ public class DefinitionController {
                     + "to the validate or apply call of this item.")
     @Errors(404)
     public JsonNode getWorkflowDefinition(@PathVariable Long productId, @PathVariable Long id) {
-        return service.one(Kind.WORKFLOW, productId, id);
+        log.info("get workflow definition {} for product {}", id, productId);
+        JsonNode result = service.one(Kind.WORKFLOW, productId, id);
+        log.debug("returned workflow definition {} for product {}", id, productId);
+        return result;
     }
 
     @PostMapping("/api/v1/products/{productId}/workflows/{id}/definition/validate")
@@ -364,7 +443,11 @@ public class DefinitionController {
     @Errors({400, 404})
     public DefinitionPreview validateWorkflowDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                     @Valid @RequestBody DefinitionRequest request) {
-        return service.validate(Kind.WORKFLOW, productId, id, request);
+        log.info("validate workflow definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.validate(Kind.WORKFLOW, productId, id, request);
+        log.info("workflow definition {} validated for product {}: {}", id, productId, summary(result));
+        return result;
     }
 
     @PutMapping("/api/v1/products/{productId}/workflows/{id}/definition")
@@ -378,6 +461,22 @@ public class DefinitionController {
     @Errors({400, 404, 409})
     public DefinitionPreview applyWorkflowDefinition(@PathVariable Long productId, @PathVariable Long id,
                                                  @Valid @RequestBody DefinitionRequest request) {
-        return service.apply(Kind.WORKFLOW, productId, id, request);
+        log.info("apply workflow definition {} for product {} (mode {}, dry run {})",
+                id, productId, request.mode(), request.dryRun());
+        DefinitionPreview result = service.apply(Kind.WORKFLOW, productId, id, request);
+        log.info("workflow definition {} applied for product {}: {}", id, productId, summary(result));
+        return result;
+    }
+
+    /** One line of what a validate or apply call did: counts per action, errors and whether it was written. */
+    private static String summary(DefinitionPreview preview) {
+        return "valid " + preview.valid() + ", create " + count(preview, ChangeAction.CREATE) + ", update "
+                + count(preview, ChangeAction.UPDATE) + ", unchanged " + count(preview, ChangeAction.UNCHANGED)
+                + ", delete " + count(preview, ChangeAction.DELETE) + ", errors " + preview.errors().size()
+                + ", applied " + preview.applied();
+    }
+
+    private static long count(DefinitionPreview preview, ChangeAction action) {
+        return preview.items().stream().filter(item -> item.action() == action).count();
     }
 }

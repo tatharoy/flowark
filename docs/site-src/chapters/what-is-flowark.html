@@ -1,0 +1,51 @@
+<h2>The short version</h2>
+<p>A business transaction in a modern product crosses many systems: a gateway, a few services, a database, a message broker, a serverless function, a payment provider. Each one logs somewhere: different tools, different indexes, different field names, different addresses for production and test. When a customer says <q>my order failed</q>, the first hour goes on working out <em>where to look</em>.</p>
+<p>Flowark keeps that knowledge in one place and turns it into links. You describe your systems and workflows once. After that, anyone can ask:</p>
+<ul>
+  <li><b>Where did this order go?</b> An identifier plus a workflow gives one link per system on the path, each already searching for that identifier.</li>
+  <li><b>Where does this identifier appear at all?</b> An identifier alone gives one search across the tools.</li>
+  <li><b>Is this flow healthy right now?</b> A workflow or a system with no identifier gives the health and dashboard links for each system.</li>
+</ul>
+<p>Flowark then gets out of the way. The links open your existing tools, where you are already signed in, at the right time window.</p>
+
+<figure data-shot="investigate-mode-c">Mode C on the demo product: no identifier, just the Create Payment workflow in production. Each system shows where to check its health.</figure>
+
+<h2>Two ways to investigate</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Way</th><th>You give</th><th>You get</th><th>Available</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Manual search</span></td><td>An identifier, a workflow, a system and an environment, in a form</td><td>Deep links per system into your tools. Flowark reads nothing.</td><td>Every product</td></tr>
+    <tr><td><span class="ui">AI Assist</span></td><td>A question in plain words, such as <q>Why did order ORD-1234 fail?</q> or <q>Any errors in Payment API in the last hour?</q></td><td>A finding per system (OK, Failed, Affected...), an overall answer, the same deep links next to it, an incident summary and an agent trail of what was read.</td><td>Products in the <b>AI Assisted</b> mode, for Dynatrace, Datadog and Splunk (experimental)</td></tr>
+  </tbody>
+</table></div>
+<p>AI Assist is off unless you turn it on: a product starts in the <b>Links-Only</b> mode. When AI Assist cannot answer (it is not set up, AI is switched off for the environment, the monthly spend cap is reached, or the agent service fails), it falls back to the links. How to use it: <a href="ai-assist.html">AI Assist</a>. How to turn it on: <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+
+<h2>What makes it different</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Principle</th><th>What it means in practice</th></tr></thead>
+  <tbody>
+    <tr><td><b>Read-only</b></td><td>Flowark never writes to or changes the systems you investigate or the tools it links to. With links only, it does not contact the tools at all. With AI Assist, the agent service reads Dynatrace, Datadog or Splunk through read-only credentials, using an allowlist of read commands. It is safe to run next to production.</td></tr>
+    <tr><td><b>Logs stay where they are</b></td><td>Flowark stores configuration only: names, addresses, fields and workflows. No log lines, no payloads, no personal data from the systems. AI Assist reads log lines for one question, masks them before any AI model sees them, and stores nothing about the run.</td></tr>
+    <tr><td><b>Deterministic links</b></td><td>The same question gives the same links, built by rules you can read. AI Assist runs the same queries Flowark puts in the links, and judges most results in code, not with a model.</td></tr>
+    <tr><td><b>AI is optional</b></td><td>Links-Only products make no AI calls. AI helps in two places, if you choose: the <a href="discover-with-ai.html">discovery prompts</a> draft your systems and workflows from your repositories, and AI Assist answers questions about a product in the AI Assisted mode.</td></tr>
+    <tr><td><b>Runs anywhere</b></td><td>A laptop, a VM, Docker or Kubernetes, in the cloud or on premises. A web app, an API and a small database, plus the agent service when you use AI Assist.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>The three investigation modes</h2>
+<p>Manual search works out the mode from what you fill in. AI Assist uses the same modes behind the scenes, from what your question names.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Mode</th><th>You give</th><th>You get</th></tr></thead>
+  <tbody>
+    <tr><td><span class="mode a">A</span></td><td>An identifier, plus a workflow and/or a system</td><td>A table with one row per system in scope. Each row has links grouped by kind (logs, service health, trace) that search for the identifier.</td></tr>
+    <tr><td><span class="mode b">B</span></td><td>An identifier only</td><td>One aggregated search for the identifier in each tool.</td></tr>
+    <tr><td><span class="mode c">C</span></td><td>A workflow and/or a system, no identifier</td><td>A health table: service, problem and dashboard links for every system, over the time window.</td></tr>
+  </tbody>
+</table></div>
+<p>The environment is always required, and at least one of identifier, workflow or system must be given. <a href="first-investigation.html">Run your first investigation</a> shows all three.</p>
+
+<h2>Where it fits</h2>
+<p>Flowark sits in front of the observability tools you already pay for. It does not replace them: it makes them faster to use, especially for people who did not build the system they are investigating. See <a href="what-flowark-is-not.html">What Flowark is not</a> for the comparison with APM, CMDBs and developer portals.</p>
+
+<h2>Licence and status</h2>
+<p>Flowark is open source under the AGPL-3.0 licence. This documentation describes version <code>{{version}}</code>: deep links for every product, and AI Assist for products that turn it on. What comes next is on the <a href="roadmap.html">Roadmap</a>.</p>

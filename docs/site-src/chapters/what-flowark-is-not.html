@@ -1,0 +1,47 @@
+<h2>Not by design</h2>
+<p>These are deliberate. They are what make Flowark safe to deploy anywhere.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Flowark does not</th><th>Because</th></tr></thead>
+  <tbody>
+    <tr><td>write to your tools or the systems it describes</td><td>Read-only, always. It cannot restart, replay or fix anything. AI Assist runs only read commands from an allowlist, and every credential behind a connector must be read-only.</td></tr>
+    <tr><td>read your tools unless you turn AI Assist on</td><td>A Links-Only product never contacts a tool: the tool shows the evidence, with your access rights, in your session. <span class="ui">Check</span> on a tool validates the URL format only. Only the agent service reads tools, through read-only credentials, and only for a product in the AI Assisted mode, in an environment where AI is switched on. The web app and the API never call the tools.</td></tr>
+    <tr><td>store raw logs, payloads or investigations</td><td>It holds configuration only, so there is nothing sensitive to leak and no data residency question. AI Assist keeps the lines it reads in memory for one question, sends a model only masked text, and stores nothing about the run.</td></tr>
+    <tr><td>hold credentials for your tools</td><td>Links-Only needs none: users sign in to each tool themselves. A connector holds only a reference (<code>env:NAME</code>, <code>file:/path</code>); the secret stays in the agent service's environment or your secret store.</td></tr>
+    <tr><td>guess</td><td>Links come from rules and the data you entered. If something is missing, Flowark says what and why. AI Assist judges most findings in code from what it read, marks each one Confirmed or Inferred, and says Unknown or Not checked rather than make something up.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Not yet supported</h2>
+<p>These are not built in this version. Some are planned; see the <a href="roadmap.html">Roadmap</a>.</p>
+<ul>
+  <li><b>Sign-in and roles.</b> Anyone who can reach Flowark can read and change its configuration, and ask AI Assist. Put it behind your SSO proxy or network controls (<a href="kubernetes.html">Kubernetes and Helm</a>).</li>
+  <li><b>AI Assist for other tools.</b> In this version the agents read Dynatrace, Datadog and Splunk (experimental, because its CLI <code>splunkctl</code> is not generally available). Grafana, Elastic, CloudWatch, Jaeger and every other tool are links only: their systems show <span class="ui">Not checked</span> with their links.</li>
+  <li><b>MCP transport.</b> A connector can name an MCP server, but the agent service reads tools through their CLIs only for now.</li>
+  <li><b>Secret stores beyond <code>env:</code> and <code>file:</code>.</b> The API accepts references such as <code>vault:</code> or <code>aws-sm:</code>, but the agent service resolves only environment variables and files today.</li>
+  <li><b>Root-cause analysis.</b> The <b>AI Assisted RCA</b> mode is shown in Setup but not available.</li>
+  <li><b>PII Masking, API Keys and Deployment settings.</b> Shown as Post-MVP in Settings. The agent service masks log text with built-in rules that cannot be edited yet.</li>
+  <li><b>Investigation history</b> and sessions: results and agent trails are not saved.</li>
+  <li><b>Several API replicas</b> and <b>Azure SQL / SQL Server</b>. Flowark runs on PostgreSQL, MySQL (and MariaDB), Oracle, H2 and SQLite; it is meant to run as one API replica until running several is tested.</li>
+  <li><b>Dashboard and Flow Pulse</b> pages: listed as coming later in the navigation.</li>
+</ul>
+
+<h2>Known limits</h2>
+<ul>
+  <li>Only systems and workflows are paged in the API (up to 200 per page); other lists are returned whole.</li>
+  <li>A link is only as good as the fields behind it: a system with no index or service name gets a broader search.</li>
+  <li>Time formats per vendor are built in and cannot be edited yet.</li>
+</ul>
+
+<h2>How Flowark compares</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>Flowark</th><th>APM service map</th><th>CMDB</th><th>Developer portal</th></tr></thead>
+  <tbody>
+    <tr><td>Purpose</td><td>Find the evidence for one transaction, fast</td><td>Observe performance</td><td>Record assets and changes</td><td>Catalog services and docs</td></tr>
+    <tr><td>Source of the map</td><td>Described by teams (or AI-drafted), reviewed</td><td>Inferred from traces</td><td>Discovery and process</td><td>Catalog files in repos</td></tr>
+    <tr><td>Crosses tools</td><td class="yes">Yes, any vendor</td><td class="no">One vendor</td><td>Not for logs</td><td>Via plug-ins</td></tr>
+    <tr><td>Business workflows</td><td class="yes">First-class</td><td>Implicit</td><td class="no">No</td><td>Rarely</td></tr>
+    <tr><td>Needs agents or data access</td><td class="yes">No agents; read-only access only with AI Assist</td><td>Agents</td><td>Discovery tools</td><td>No</td></tr>
+    <tr><td>Per-environment addresses and fields</td><td class="yes">Yes</td><td>Partly</td><td class="no">No</td><td class="no">No</td></tr>
+  </tbody>
+</table></div>
+<p>They work well together: keep your APM for traces and metrics and your catalog for ownership; use Flowark to get from an identifier to the right view in each of them.</p>

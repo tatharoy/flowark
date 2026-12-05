@@ -1,0 +1,11 @@
+{
+  "transport": "mcp",
+  "capabilities": [
+    "search_logs",
+    "get_trace"
+  ],
+  "maxConcurrent": 2,
+  "rateLimitPerMinute": 30,
+  "mcpUrl": "https://mcp.example.com",
+  "secretRef": "vault:secret/flowark/dynatrace-ro"
+}

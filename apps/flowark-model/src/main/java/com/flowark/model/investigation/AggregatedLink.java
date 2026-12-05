@@ -32,5 +32,15 @@ public record AggregatedLink(
         List<String> unresolvedVariables,
         @Schema(description = "Problems such as conflicting values or a missing default region.",
                 example = "[]")
-        List<String> warnings) {
+        List<String> warnings,
+        @Schema(description = "The search text in the tool's own syntax, the query the link contains, to show and copy. "
+                + "The agent service runs this text as it is.",
+                example = "search correlationId=\"ord-2026-7f3a\"")
+        String query) {
+
+    public AggregatedLink(String toolName, ToolCategory toolCategory, String region, String url, String loginUrl,
+                          String filters, List<ContextField> context, List<String> unresolvedVariables,
+                          List<String> warnings) {
+        this(toolName, toolCategory, region, url, loginUrl, filters, context, unresolvedVariables, warnings, null);
+    }
 }

@@ -1,0 +1,252 @@
+{
+ "add-a-tool-vendor-2": {
+  "date": "2026-12-04",
+  "output": "pileTestJava\n> Task :apps:flowark-dialects:processTestResources NO-SOURCE\n> Task :apps:flowark-dialects:testClasses\n> Task :apps:flowark-linking:processResources NO-SOURCE\n> Task :apps:flowark-linking:classes UP-TO-DATE\n> Task :apps:flowark-linking:jar UP-TO-DATE\n> Task :apps:flowark-model:processResources UP-TO-DATE\n> Task :apps:flowark-model:classes UP-TO-DATE\n> Task :apps:flowark-model:jar UP-TO-DATE\n\n> Task :apps:flowark-dialects:checkDialects\n\nExtraDialectsTest > shouldParseEveryDialectAndPassItsGoldenExamples() PASSED\n\nBUILD SUCCESSFUL in 11s\n8 actionable tasks: 2 executed, 6 up-to-date\n",
+  "reason": null,
+  "status": "passed",
+  "text": "./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=docs/site-src/downloads/dialects"
+ },
+ "api-1": {
+  "date": "2026-12-04",
+  "output": "s the production environment and the Datadog tool with Flowark Demo.\",\"defaultToolId\":2,\"investigationModeDefault\":\"links_only\",\"setupCompleted\":false,\"attributes\":[],\"dashboards\":[],\"metadata\":{},\"createdAt\":\"2026-12-04T19:37:26.186487Z\",\"updatedAt\":\"2026-12-04T19:37:26.216440Z\",\"organizationId\":1,\"environmentIds\":[3],\"toolIds\":[2]}][{\"id\":1,\"name\":\"Demo Organization\",\"description\":\"Owns the environments and tools shared by the demo products.\",\"metadata\":{},\"productCount\":2,\"environmentCount\":3,\"toolCount\":8,\"createdAt\":\"2026-12-04T19:37:25.400289Z\",\"updatedAt\":\"2026-12-04T19:37:25.400289Z\"}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/products\ncurl -s http://localhost:8080/api/v1/organizations"
+ },
+ "api-2": {
+  "date": "2026-12-04",
+  "output": ":\"Payments\",\"boundary\":\"external\",\"kind\":\"external_api\",\"externalInfo\":{\"ownerTeam\":\"Stripe Support\",\"vendorName\":\"Stripe\",\"escalationChannel\":\"#vendor-stripe\",\"docsUrl\":\"https://docs.stripe.example.com/api\",\"pointOfContact\":\"support@stripe.example.com\",\"sla\":\"99.99% monthly\",\"notes\":\"Open a P1 ticket for charge failures lasting more than 5 minutes.\"}},\"environmentIds\":[2,3],\"workflows\":[{\"id\":1,\"name\":\"Create Payment\"},{\"id\":5,\"name\":\"Refund Payment\"}],\"createdAt\":\"2026-12-04T19:37:25.881965Z\",\"ownEnvironmentIds\":[],\"excludedToolIds\":[]}],\"totalElements\":3,\"totalPages\":1,\"number\":0,\"size\":20}",
+  "reason": null,
+  "status": "passed",
+  "text": "# the Payments team's systems, by name\ncurl -s \"http://localhost:8080/api/v1/products/1/systems?team=Payments&sort=name,asc\""
+ },
+ "api-3": {
+  "date": "2026-12-04",
+  "output": "\" flow=\\\"create-payment\\\"\",\"systemIds\":[12],\"services\":[],\"warnings\":[\"correlation_id\"]},{\"kind\":\"trace\",\"toolName\":\"Datadog APM\",\"toolCategory\":\"apm\",\"loginUrl\":\"https://app.datadoghq.com\",\"systemIds\":[],\"services\":[],\"warnings\":[],\"missing\":\"identifier_required\",\"detail\":\"A trace follows one request: add a correlation or object id\"},{\"kind\":\"trace\",\"toolName\":\"Dynatrace\",\"toolCategory\":\"tracing\",\"loginUrl\":\"https://dt.example.live.dynatrace.com\",\"systemIds\":[],\"services\":[],\"warnings\":[],\"missing\":\"identifier_required\",\"detail\":\"A trace follows one request: add a correlation or object id\"}]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# mode C: the health of workflow 1 in environment 3\ncurl -s -X POST http://localhost:8080/api/v1/products/1/investigations \\\n  -H \"Content-Type: application/json\" -d '{\"environmentId\": 3, \"workflowId\": 1}'"
+ },
+ "data-export-1": {
+  "date": "2026-12-04",
+  "output": "s\":3},{\"name\":\"products\",\"rows\":2},{\"name\":\"tools\",\"rows\":8},{\"name\":\"ai_environment_switches\",\"rows\":0},{\"name\":\"platforms\",\"rows\":8},{\"name\":\"product_environments\",\"rows\":4},{\"name\":\"product_settings\",\"rows\":2},{\"name\":\"ai_connectors\",\"rows\":0},{\"name\":\"product_tools\",\"rows\":9},{\"name\":\"tool_environments\",\"rows\":21},{\"name\":\"product_platforms\",\"rows\":7},{\"name\":\"systems\",\"rows\":16},{\"name\":\"system_environments\",\"rows\":0},{\"name\":\"workflows\",\"rows\":7},{\"name\":\"connections\",\"rows\":32},{\"name\":\"dashboard_links\",\"rows\":0},{\"name\":\"workflow_systems\",\"rows\":32},{\"name\":\"workflow_tags\",\"rows\":11}]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# where the data is now, and the rows per table\ncurl -s http://localhost:8080/api/v1/export/status\n\n# the start and end of a script, its size and checksum\ncurl -s \"http://localhost:8080/api/v1/export/preview?target=postgresql&content=data\"\n\n# the whole script\ncurl -s -o flowark-export.sql \"http://localhost:8080/api/v1/export/script?target=mysql&content=full\""
+ },
+ "discover-with-ai-1": {
+  "date": "2026-12-04",
+  "output": "that uploads into Flowark.\",\"order\":1,\"copilotFileName\":\"systems-discovery.prompt.md\",\"skillFileName\":\"flowark-systems-discovery.zip\",\"copilotBytes\":107315},{\"name\":\"workflows-discovery\",\"title\":\"Flowark workflows discovery\",\"description\":\"Discover a product's workflows (every entry point followed end to end through the calls that leave a system) from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark.\",\"order\":2,\"runAfter\":\"systems-discovery\",\"copilotFileName\":\"workflows-discovery.prompt.md\",\"skillFileName\":\"flowark-workflows-discovery.zip\",\"copilotBytes\":58617}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/onboarding/prompts\ncurl -s -o systems-discovery.prompt.md http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/copilot\ncurl -s -o flowark-systems-discovery.zip http://localhost:8080/api/v1/onboarding/prompts/systems-discovery/claude"
+ },
+ "discover-with-ai-2": {
+  "date": "2026-12-04",
+  "output": "-shared-physical-resources\nok   09-spreadsheet-scoping\n9/9 examples pass\nworkflows-discovery\nok   01-end-to-end-create-order\nok   02-simple-read\nok   03-admin-and-health\nok   04-message-from-another-product\nok   05-nightly-batch\nok   06-cloud-event\nok   07-mdb-and-soap\nok   08-correlation-across-hops\nok   09-outbox-database-trigger\nok   10-shared-callee-no-duplicates\n10/10 examples pass\nsystems-discovery: copilot 107,315 bytes, claude skill with 11 references and 9 examples\nworkflows-discovery: copilot 58,617 bytes, claude skill with 11 references and 10 examples\nonboarding/dist is up to date\n",
+  "reason": null,
+  "status": "passed",
+  "text": "# every example must still pass\npython onboarding/check.py\n# rebuild the Copilot files and Claude skills, then rebuild the API so it serves them\npython onboarding/build.py --check"
+ },
+ "docker-1": {
+  "date": "2026-12-04",
+  "output": "ed \n Volume flowark_flowark-data Created \n Network flowark_default Created \n Network flowark_default Created \n Container flowark-api-1 Creating \n Container flowark-agent-1 Creating \n Container flowark-agent-1 Created \n Container flowark-api-1 Created \n Container flowark-web-1 Creating \n Container flowark-web-1 Created \n Container flowark-agent-1 Starting \n Container flowark-api-1 Starting \n Container flowark-agent-1 Started \n Container flowark-api-1 Started \n Container flowark-api-1 Waiting \n Container flowark-api-1 Healthy \n Container flowark-web-1 Starting \n Container flowark-web-1 Started \n",
+  "reason": null,
+  "status": "passed",
+  "text": "docker compose --profile sqlite up --build -d"
+ },
+ "docker-2": {
+  "date": "2026-12-04",
+  "output": "eatedAt\":\"2026-12-04T19:40:32.279Z\",\"updatedAt\":\"2026-12-04T19:40:33.710Z\",\"organizationId\":1,\"environmentIds\":[1,2,3],\"toolIds\":[7,2,3,5,6,8,4,1]},{\"id\":2,\"name\":\"Logistics Platform\",\"description\":\"Shipment tracking, a smaller product in the same organization: it shares the production environment and the Datadog tool with Flowark Demo.\",\"defaultToolId\":2,\"investigationModeDefault\":\"links_only\",\"setupCompleted\":false,\"attributes\":[],\"dashboards\":[],\"metadata\":{},\"createdAt\":\"2026-12-04T19:40:33.714Z\",\"updatedAt\":\"2026-12-04T19:40:33.850Z\",\"organizationId\":1,\"environmentIds\":[3],\"toolIds\":[2]}]",
+  "reason": null,
+  "status": "passed",
+  "text": "# the containers are up, the API is healthy, and the web app reaches it through nginx\ndocker compose --profile sqlite ps\ncurl -s http://localhost:5173/api/v1/products"
+ },
+ "first-investigation-1": {
+  "date": "2026-12-04",
+  "output": "%22corr-7f3a9c21%22&start=1796409467000&end=1796413067000\",\"loginUrl\":\"https://app.datadoghq.com\",\"query\":\"@correlationId:\\\"corr-7f3a9c21\\\"\",\"systemIds\":[],\"services\":[],\"warnings\":[]},{\"kind\":\"trace\",\"toolName\":\"Dynatrace\",\"toolCategory\":\"tracing\",\"url\":\"https://dt.example.live.dynatrace.com/ui/apps/dynatrace.distributedtracing/explorer?v=transactions&filter=correlationId%20%3D%20%22corr-7f3a9c21%22&tf=2026-12-04T18%3A37%3A47Z%3B2026-12-04T19%3A37%3A47Z\",\"loginUrl\":\"https://dt.example.live.dynatrace.com\",\"query\":\"correlationId = \\\"corr-7f3a9c21\\\"\",\"systemIds\":[],\"services\":[],\"warnings\":[]}]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# Mode A on the demo product: identifier + workflow in production (environment 3)\ncurl -s -X POST http://localhost:8080/api/v1/products/1/investigations \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"environmentId\": 3, \"identifier\": \"corr-7f3a9c21\", \"workflowId\": 1}'"
+ },
+ "ide-1": {
+  "date": "2026-11-16",
+  "output": ".vscode/extensions.json\n.vscode/launch.json\n\n.run/:\nFlowark_API__H2_file_.run.xml\nFlowark_API__H2_in_memory_.run.xml\nFlowark_API__SQLite_.run.xml\nFlowark__API___web_.run.xml\nFlowark_check.run.xml\nFlowark_web__Vite_dev_.run.xml\nFlowark_web_tests.run.xml\n",
+  "reason": null,
+  "status": "passed",
+  "text": "ls .run/ .vscode/launch.json .vscode/extensions.json"
+ },
+ "ide-2": {
+  "date": "2026-12-04",
+  "output": ".vscode/extensions.json\n.vscode/launch.json\n\n.run/:\nFlowark_API__H2_file_.run.xml\nFlowark_API__H2_in_memory_.run.xml\nFlowark_API__SQLite_.run.xml\nFlowark__API___web_.run.xml\nFlowark_check.run.xml\nFlowark_web__Vite_dev_.run.xml\nFlowark_web_tests.run.xml\n",
+  "reason": null,
+  "status": "passed",
+  "text": "ls .run/ .vscode/launch.json .vscode/extensions.json"
+ },
+ "ide-configs": {
+  "date": "2026-12-04",
+  "problems": [],
+  "status": "passed"
+ },
+ "json-definitions-3": {
+  "date": "2026-12-04",
+  "output": "pointer\":\"/systems/13\"},{\"kind\":\"workflow\",\"name\":\"Create Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/0\"},{\"kind\":\"workflow\",\"name\":\"Nightly Settlement Report\",\"action\":\"unchanged\",\"pointer\":\"/workflows/1\"},{\"kind\":\"workflow\",\"name\":\"Payment History\",\"action\":\"unchanged\",\"pointer\":\"/workflows/2\"},{\"kind\":\"workflow\",\"name\":\"Place Order\",\"action\":\"unchanged\",\"pointer\":\"/workflows/3\"},{\"kind\":\"workflow\",\"name\":\"Refund Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/4\"},{\"kind\":\"workflow\",\"name\":\"Settle Payment\",\"action\":\"unchanged\",\"pointer\":\"/workflows/5\"}],\"errors\":[],\"warnings\":[]}",
+  "reason": null,
+  "status": "passed",
+  "text": "# export the demo product (id 1) as a definition document\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json\n\n# validate it: the plan says what would change, nothing is saved\ncurl -s -X POST \"http://localhost:8080/api/v1/products/1/configuration/validate?mode=merge\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json\n\n# dry run, then apply\ncurl -s -X PUT \"http://localhost:8080/api/v1/products/1/configuration?mode=merge&dryRun=true\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json\ncurl -s -X PUT \"http://localhost:8080/api/v1/products/1/configuration?mode=merge\" \\\n  -H \"Content-Type: application/json\" --data-binary @flowark-demo.json"
+ },
+ "kubernetes-1": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs Docker and a registry",
+  "status": "manual",
+  "text": "REGISTRY=myregistry.azurecr.io     # or <account-id>.dkr.ecr.<region>.amazonaws.com\nTAG=1.0.0\n\n# API: the context is the repository root (it needs the model, linking and dialects modules, docs/schema and onboarding/)\ndocker build -f apps/flowark-api-service/Dockerfile -t $REGISTRY/flowark-api:$TAG .\n\n# Web: the context is its own folder\ndocker build -t $REGISTRY/flowark-web:$TAG apps/flowark-web\n\n# Agent: the context is the repository root; linux/amd64 only (the bundled dtctl, pup and splunkctl are amd64 binaries)\ndocker build --platform linux/amd64 -f apps/flowark-agent/Dockerfile -t $REGISTRY/flowark-agent:$TAG ."
+ },
+ "kubernetes-10": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an Azure subscription",
+  "status": "manual",
+  "text": "az aks enable-addons -a azure-keyvault-secrets-provider -n <cluster> -g <rg>\naz aks update -n <cluster> -g <rg> --enable-oidc-issuer --enable-workload-identity --enable-app-routing\naz aks update -n <cluster> -g <rg> --attach-acr <acr-name>"
+ },
+ "kubernetes-12": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an Azure subscription",
+  "status": "manual",
+  "text": "az keyvault secret set --vault-name <vault-name> --name flowark-db-password --value '<password>'\naz keyvault secret set --vault-name <vault-name> --name flowark-security-secret --value \"$(openssl rand -base64 36)\"\naz keyvault secret set --vault-name <vault-name> --name dt-read-token --value '<read-only token>'"
+ },
+ "kubernetes-13": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an Azure subscription",
+  "status": "manual",
+  "text": "az identity create -g <rg> -n flowark\nISSUER=$(az aks show -n <cluster> -g <rg> --query oidcIssuerProfile.issuerUrl -o tsv)\naz role assignment create --role \"Key Vault Secrets User\" \\\n  --assignee $(az identity show -g <rg> -n flowark --query principalId -o tsv) \\\n  --scope $(az keyvault show -n <vault-name> --query id -o tsv)\naz identity federated-credential create -g <rg> --identity-name flowark --name flowark-api \\\n  --issuer $ISSUER --subject system:serviceaccount:flowark:flowark --audiences api://AzureADTokenExchange\naz identity federated-credential create -g <rg> --identity-name flowark --name flowark-agent \\\n  --issuer $ISSUER --subject system:serviceaccount:flowark:flowark-agent --audiences api://AzureADTokenExchange"
+ },
+ "kubernetes-14": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an AKS cluster",
+  "status": "manual",
+  "text": "cp deploy/helm/flowark/values-aks.yaml values-aks.mine.yaml   # then edit it\nhelm upgrade --install flowark deploy/helm/flowark -n flowark --create-namespace -f values-aks.mine.yaml"
+ },
+ "kubernetes-15": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an EKS cluster",
+  "status": "manual",
+  "text": "helm repo add secrets-store-csi-driver https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts\nhelm install csi-secrets-store secrets-store-csi-driver/secrets-store-csi-driver -n kube-system --set syncSecret.enabled=true\nkubectl apply -f https://raw.githubusercontent.com/aws/secrets-store-csi-driver-provider-aws/main/deployment/aws-provider-installer.yaml"
+ },
+ "kubernetes-16": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an AWS account",
+  "status": "manual",
+  "text": "aws secretsmanager create-secret --name flowark/api \\\n  --secret-string '{\"password\": \"<db password>\", \"security_secret\": \"<long random value>\"}'\naws secretsmanager create-secret --name flowark/agent \\\n  --secret-string '{\"anthropic_api_key\": \"<key>\", \"dt_read_token\": \"<read-only token>\", \"dd_api_key\": \"<key>\", \"dd_app_key\": \"<key>\", \"splunk_token\": \"<token>\"}'"
+ },
+ "kubernetes-17": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs an EKS cluster",
+  "status": "manual",
+  "text": "cp deploy/helm/flowark/values-eks.yaml values-eks.mine.yaml   # then edit it\nhelm upgrade --install flowark deploy/helm/flowark -n flowark --create-namespace -f values-eks.mine.yaml"
+ },
+ "kubernetes-18": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs a cluster",
+  "status": "manual",
+  "text": "helm upgrade flowark deploy/helm/flowark -n flowark -f my-values.yaml --set image.tag=1.0.1"
+ },
+ "kubernetes-2": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs Docker and a mirror",
+  "status": "manual",
+  "text": "docker build -f apps/flowark-api-service/Dockerfile \\\n  --build-arg JAVA_BUILD_IMAGE=mirror.acme.example/eclipse-temurin:21-jdk \\\n  --build-arg JAVA_RUNTIME_IMAGE=mirror.acme.example/eclipse-temurin:21-jre \\\n  -t $REGISTRY/flowark-api:$TAG ."
+ },
+ "kubernetes-3": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs Docker and a registry",
+  "status": "manual",
+  "text": "# Azure Container Registry\naz acr login -n <acr-name>\n\n# Amazon ECR: create the three repositories once, then log in\naws ecr create-repository --repository-name flowark-api\naws ecr create-repository --repository-name flowark-web\naws ecr create-repository --repository-name flowark-agent\naws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account-id>.dkr.ecr.<region>.amazonaws.com\n\ndocker push $REGISTRY/flowark-api:$TAG\ndocker push $REGISTRY/flowark-web:$TAG\ndocker push $REGISTRY/flowark-agent:$TAG"
+ },
+ "kubernetes-4": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube",
+  "status": "manual",
+  "text": "minikube start --cpus 4 --memory 6g\nminikube addons enable ingress"
+ },
+ "kubernetes-5": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube and Docker",
+  "status": "manual",
+  "text": "eval $(minikube docker-env)\ndocker build -f apps/flowark-api-service/Dockerfile -t flowark-api:local .\ndocker build -t flowark-web:local apps/flowark-web\ndocker build --platform linux/amd64 -f apps/flowark-agent/Dockerfile -t flowark-agent:local ."
+ },
+ "kubernetes-6": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube",
+  "status": "manual",
+  "text": "kubectl create namespace flowark\nkubectl -n flowark create secret generic flowark-agent-secrets --from-env-file=.env"
+ },
+ "kubernetes-7": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube and Helm",
+  "status": "manual",
+  "text": "helm upgrade --install flowark deploy/helm/flowark -n flowark -f deploy/helm/flowark/values-minikube.yaml \\\n  --set agent.dynatrace.environmentUrl=https://YOUR-ID.apps.dynatrace.com"
+ },
+ "kubernetes-8": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube",
+  "status": "manual",
+  "text": "kubectl -n flowark get pods -w"
+ },
+ "kubernetes-9": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": "needs minikube",
+  "status": "manual",
+  "text": "kubectl -n flowark port-forward svc/flowark-web 5173:8080"
+ },
+ "operations-2": {
+  "date": "2026-12-04",
+  "output": "1 Flowark Demo\n2 Logistics Platform\n",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/products | python -c \"import json,sys; [print(p['id'], p['name']) for p in json.load(sys.stdin)]\"\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o product-1.json"
+ },
+ "run-locally-1": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "./gradlew :apps:flowark-api-service:bootRun"
+ },
+ "run-locally-2": {
+  "date": "2026-12-04",
+  "output": "26-12-04T19:37:25.483067Z\",\"updatedAt\":\"2026-12-04T19:37:26.186487Z\",\"organizationId\":1,\"environmentIds\":[1,2,3],\"toolIds\":[7,2,3,5,6,8,4,1]},{\"id\":2,\"name\":\"Logistics Platform\",\"description\":\"Shipment tracking, a smaller product in the same organization: it shares the production environment and the Datadog tool with Flowark Demo.\",\"defaultToolId\":2,\"investigationModeDefault\":\"links_only\",\"setupCompleted\":false,\"attributes\":[],\"dashboards\":[],\"metadata\":{},\"createdAt\":\"2026-12-04T19:37:26.186487Z\",\"updatedAt\":\"2026-12-04T19:37:26.216440Z\",\"organizationId\":1,\"environmentIds\":[3],\"toolIds\":[2]}]",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/actuator/health\ncurl -s http://localhost:8080/api/v1/products"
+ },
+ "run-locally-3": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "cd apps/flowark-web\nnpm install\nnpm run dev"
+ },
+ "schema-2": {
+  "date": "2026-12-04",
+  "output": "",
+  "reason": null,
+  "status": "passed",
+  "text": "curl -s http://localhost:8080/api/v1/schemas/product-definition -H \"Accept: application/schema+json\" -o product-definition-v1.schema.json\ncurl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json"
+ }
+}

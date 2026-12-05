@@ -6,6 +6,7 @@ import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.ConfigurationService;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.model.configuration.ConfigurationPlan;
+import com.flowark.model.enums.ChangeAction;
 import com.flowark.model.enums.ConfigurationMode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -13,7 +14,9 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/configuration")
 @Tag(name = "Configuration")
@@ -48,7 +52,11 @@ public class ConfigurationController {
                     content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))))
     @Errors(404)
     public JsonNode get(@PathVariable Long productId) {
-        return service.get(productId);
+        log.info("export the product definition of product {}", productId);
+        JsonNode document = service.get(productId);
+        log.debug("exported the product definition of product {} ({} top-level sections)", productId,
+                document.size());
+        return document;
     }
 
     @PostMapping("/validate")
@@ -66,7 +74,12 @@ public class ConfigurationController {
     public ConfigurationPlan validate(@PathVariable Long productId,
                                       @RequestParam(defaultValue = "merge") String mode,
                                       @RequestBody String body) {
-        return service.validate(productId, body, parseMode(mode));
+        ConfigurationMode parsed = parseMode(mode);
+        log.info("validate a product definition for product {} in mode {}", productId, parsed);
+        ConfigurationPlan plan = service.validate(productId, body, parsed);
+        log.info("product definition for product {} checked: valid {}, {} changes planned, {} errors, {} warnings",
+                productId, plan.valid(), count(plan.changes()), count(plan.errors()), count(plan.warnings()));
+        return plan;
     }
 
     @PutMapping
@@ -87,7 +100,23 @@ public class ConfigurationController {
                                    @RequestParam(defaultValue = "false") boolean dryRun,
                                    @RequestParam(defaultValue = "false") boolean prune,
                                    @RequestBody String body) {
-        return service.apply(productId, body, parseMode(mode), prune, dryRun);
+        ConfigurationMode parsed = parseMode(mode);
+        log.info("apply a product definition to product {} in mode {} (prune {}, dry run {})", productId, parsed,
+                prune, dryRun);
+        ConfigurationPlan plan = service.apply(productId, body, parsed, prune, dryRun);
+        log.info("product definition applied to product {}: applied {}, dry run {}, created {}, updated {}, "
+                        + "deleted {}, unchanged {}, {} errors", productId, plan.applied(), plan.dryRun(),
+                changes(plan, ChangeAction.CREATE), changes(plan, ChangeAction.UPDATE),
+                changes(plan, ChangeAction.DELETE), changes(plan, ChangeAction.UNCHANGED), count(plan.errors()));
+        return plan;
+    }
+
+    private static int count(List<?> list) {
+        return list == null ? 0 : list.size();
+    }
+
+    private static long changes(ConfigurationPlan plan, ChangeAction action) {
+        return plan.changes() == null ? 0 : plan.changes().stream().filter(c -> c.action() == action).count();
     }
 
     static ConfigurationMode parseMode(String value) {

@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowark.api.config.doc.Errors;
+import com.flowark.api.support.LogText;
 import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.model.onboarding.OnboardingPromptDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -38,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Serves the onboarding prompts built from {@code onboarding/} (copied onto the classpath at build time, like the JSON
  * Schema), so people get the prompts that match the Flowark version they run.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/onboarding/prompts")
 @Tag(name = "Onboarding")
@@ -68,6 +71,8 @@ public class OnboardingController {
                     + "`/definitions` endpoints.\n\nExample: `GET /api/v1/onboarding/prompts`")
     @Errors({})
     public List<OnboardingPromptDto> list() {
+        log.info("list the onboarding prompts");
+        log.debug("listed {} onboarding prompts", prompts.size());
         return prompts;
     }
 
@@ -82,10 +87,13 @@ public class OnboardingController {
                     content = @Content(mediaType = "text/markdown", schema = @Schema(type = "string"))))
     @Errors({404})
     public ResponseEntity<byte[]> copilot(@PathVariable String name) {
+        log.info("get the Copilot onboarding prompt {}", LogText.safe(name));
         OnboardingPromptDto prompt = require(name);
+        byte[] body = read(ROOT + "copilot/" + prompt.copilotFileName());
+        log.debug("sent the Copilot onboarding prompt {} ({} bytes)", prompt.name(), body.length);
         return ResponseEntity.ok().contentType(MARKDOWN).header(HttpHeaders.CONTENT_DISPOSITION,
                         attachment(prompt.copilotFileName()))
-                .body(read(ROOT + "copilot/" + prompt.copilotFileName()));
+                .body(body);
     }
 
     @GetMapping(value = "/{name}/claude", produces = "application/zip")
@@ -99,8 +107,10 @@ public class OnboardingController {
                             format = "binary"))))
     @Errors({404})
     public ResponseEntity<byte[]> claude(@PathVariable String name) {
+        log.info("get the Claude skill of onboarding prompt {}", LogText.safe(name));
         OnboardingPromptDto prompt = require(name);
         byte[] zip = skills.computeIfAbsent(name, n -> zip(n));
+        log.debug("sent the Claude skill of onboarding prompt {} ({} bytes)", prompt.name(), zip.length);
         return ResponseEntity.ok().contentType(ZIP).header(HttpHeaders.CONTENT_DISPOSITION,
                 attachment(prompt.skillFileName())).body(zip);
     }

@@ -18,7 +18,42 @@ examples:
     tool: { address: "https://abc123.apps.dynatrace.com" }
     identifier: { role: object_id, value: RFD-1 }
     expect:
-      query: 'fetch logs | filter objectId == "RFD-1"'
+      query: 'fetch logs | filter contains(content, "RFD-1")'
+
+  - name: An object id with no mapped field is searched as free text in the log message
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+      - { name: k8s.namespace.name, value: shopflark, role: namespace }
+    identifier: { role: object_id, value: ORD-F58611 }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and k8s.namespace.name == "shopflark" and contains(content, "ORD-F58611")'
+
+  - name: An object id with a mapped field uses that field
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: object_id, field: orderId, value: ORD-F58611 }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and orderId == "ORD-F58611"'
+
+  - name: A correlation id with no mapped field keeps the default correlationId field
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: correlation_id, value: gen-1-5-order }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and correlationId == "gen-1-5-order"'
+
+  - name: Free text escapes quotes and backslashes like any value
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    identifier: { role: object_id, value: 'a"b\c' }
+    expect:
+      query: 'fetch logs | filter contains(content, "a\"b\\c")'
 
   - name: Errors only adds the log level
     kind: log_search
@@ -77,3 +112,43 @@ examples:
     tool: { address: "https://abc123.apps.dynatrace.com" }
     expect:
       missing: needs_attributes
+
+  - name: Search anywhere with no mapped field looks in the correlation field or the message, in one query
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+      - { name: k8s.namespace.name, value: shopflark, role: namespace }
+    identifier: { role: object_id, value: ORD-F58611 }
+    searchAnywhere: true
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and k8s.namespace.name == "shopflark" and (correlationId == "ORD-F58611" or contains(content, "ORD-F58611"))'
+
+  - name: Search anywhere with a mapped object id field adds that field to the alternatives
+    kind: log_search
+    tool: { address: "https://abc123.apps.dynatrace.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    identifier: { role: object_id, field: orderId, value: ORD-F58611 }
+    searchAnywhere: true
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and (correlationId == "ORD-F58611" or orderId == "ORD-F58611" or contains(content, "ORD-F58611"))'
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'fetch logs | filter service.name == "order-gateway" and loglevel == "ERROR"'

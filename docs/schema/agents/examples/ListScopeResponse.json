@@ -1,0 +1,63 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "environments": [
+    {
+      "id": 3,
+      "name": "production"
+    }
+  ],
+  "platforms": [
+    {
+      "id": 1,
+      "name": "Kubernetes",
+      "type": "kubernetes"
+    }
+  ],
+  "systems": [
+    {
+      "id": 1,
+      "name": "Order API",
+      "type": "application",
+      "platformId": 1,
+      "boundary": "internal",
+      "restricted": false,
+      "tags": [
+        "payments"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Payment API",
+      "type": "application",
+      "platformId": 1,
+      "boundary": "internal",
+      "restricted": false,
+      "tags": [
+        "payments"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Customer API",
+      "type": "application",
+      "platformId": 1,
+      "boundary": "external",
+      "restricted": false,
+      "tags": [
+        "payments"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": 1,
+      "name": "Create Payment",
+      "description": "Order to payment",
+      "systemIds": [
+        1,
+        2
+      ]
+    }
+  ]
+}

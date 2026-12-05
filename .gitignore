@@ -64,7 +64,8 @@ flowark-data/
 *.db
 *.mv.db
 dist-mock/
+dist-mock-post/
 
-# Product documentation site: generated and still in progress, not tracked for now
+# Product documentation site: the source (docs/site-src) is tracked; the built site and the block list are generated
 docs/site/
-docs/site-src/
+docs/site-src/facts/blocks.json

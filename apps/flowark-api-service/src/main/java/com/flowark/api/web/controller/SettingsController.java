@@ -2,12 +2,14 @@ package com.flowark.api.web.controller;
 
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.SettingsService;
+import com.flowark.api.support.LogText;
 import com.flowark.model.settings.AdvancedSettings;
 import com.flowark.model.settings.AnalysisSettings;
 import com.flowark.model.settings.EssentialSettings;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}/settings")
 @Tag(name = "Settings")
@@ -32,7 +35,11 @@ public class SettingsController {
                     + "are managed under `/environments`.")
     @Errors(404)
     public EssentialSettings essential(@PathVariable Long productId) {
-        return service.essential(productId);
+        log.info("get essential settings of product {}", productId);
+        EssentialSettings settings = service.essential(productId);
+        log.debug("got essential settings of product {} ({} teams)", productId,
+                settings.teams() == null ? 0 : settings.teams().size());
+        return settings;
     }
 
     @PutMapping("/essential")
@@ -42,7 +49,11 @@ public class SettingsController {
     @Errors({400, 404, 409})
     public EssentialSettings updateEssential(@PathVariable Long productId,
                                              @Valid @RequestBody EssentialSettings request) {
-        return service.updateEssential(productId, request);
+        log.info("update essential settings of product {} (name {}, {} teams)", productId,
+                LogText.safe(request.productName()), request.teams() == null ? 0 : request.teams().size());
+        EssentialSettings saved = service.updateEssential(productId, request);
+        log.info("essential settings of product {} updated (name {})", productId, LogText.safe(saved.productName()));
+        return saved;
     }
 
     @GetMapping("/analysis")
@@ -51,7 +62,11 @@ public class SettingsController {
                     + "Prepared for later releases; the links-only investigation does not use them.")
     @Errors(404)
     public AnalysisSettings analysis(@PathVariable Long productId) {
-        return service.analysis(productId);
+        log.info("get analysis settings of product {}", productId);
+        AnalysisSettings settings = service.analysis(productId);
+        log.debug("got analysis settings of product {} (pii masking {}, {} patterns)", productId,
+                settings.piiMaskingEnabled(), settings.piiPatterns() == null ? 0 : settings.piiPatterns().size());
+        return settings;
     }
 
     @PutMapping("/analysis")
@@ -62,7 +77,11 @@ public class SettingsController {
     @Errors({400, 404})
     public AnalysisSettings updateAnalysis(@PathVariable Long productId,
                                            @Valid @RequestBody AnalysisSettings request) {
-        return service.updateAnalysis(productId, request);
+        log.info("update analysis settings of product {} (pii masking {}, {} patterns)", productId,
+                request.piiMaskingEnabled(), request.piiPatterns() == null ? 0 : request.piiPatterns().size());
+        AnalysisSettings saved = service.updateAnalysis(productId, request);
+        log.info("analysis settings of product {} updated", productId);
+        return saved;
     }
 
     @GetMapping("/advanced")
@@ -71,7 +90,10 @@ public class SettingsController {
                     + "never returned; `aiApiKeySet` tells you whether one is stored.")
     @Errors(404)
     public AdvancedSettings advanced(@PathVariable Long productId) {
-        return service.advanced(productId);
+        log.info("get advanced settings of product {}", productId);
+        AdvancedSettings settings = service.advanced(productId);
+        log.debug("got advanced settings of product {} (ai provider {})", productId, settings.aiProvider());
+        return settings;
     }
 
     @PutMapping("/advanced")
@@ -83,6 +105,11 @@ public class SettingsController {
     @Errors({400, 404})
     public AdvancedSettings updateAdvanced(@PathVariable Long productId,
                                            @Valid @RequestBody AdvancedSettings request) {
-        return service.updateAdvanced(productId, request);
+        log.info("update advanced settings of product {} (ai provider {}, key sent {})", productId,
+                LogText.safe(request.aiProvider()), request.aiApiKey() != null && !request.aiApiKey().isBlank());
+        AdvancedSettings saved = service.updateAdvanced(productId, request);
+        log.info("advanced settings of product {} updated (ai provider {})", productId,
+                LogText.safe(saved.aiProvider()));
+        return saved;
     }
 }

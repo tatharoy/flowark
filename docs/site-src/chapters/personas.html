@@ -1,0 +1,91 @@
+<p>The stories below use the demo product that ships with Flowark: <b>Flowark Demo</b>, a payments platform where a payment enters through an API gateway, passes a payment API, a fraud-check Lambda, a database, Stripe and a Kafka topic, and ends in a notification service.</p>
+
+<h2>Support and operations</h2>
+
+<div class="persona">
+  <div class="avatar">PR</div>
+  <div>
+    <h3 id="on-call-engineer">Priya, on-call engineer (SRE)</h3>
+    <div class="role">Gets paged at night. Knows the platform well, not every service.</div>
+    <div class="ba">
+      <div><b>Before</b>An alert says payment <code>corr-7f3a9c21</code> timed out. She opens Datadog, guesses the service tag, then Splunk for the gateway, then CloudWatch for the Lambda, rebuilding the query and time window in each. Forty minutes before she sees the Lambda never answered.</div>
+      <div class="after"><b>With Flowark</b>Investigate, correlation id, workflow <span class="ui">Create Payment</span>, environment <span class="ui">Production</span>. One row per system, each link already filtered. The fraud-check row is where the trail stops. Five minutes.</div>
+    </div>
+    <p><b>With AI Assist:</b> Priya types <q>Why did payment corr-7f3a9c21 time out?</q>. The answer comes back per system, each row with a status, the log lines it was judged on, and the links. Systems logged in Splunk or Datadog are read for her; the Lambda, whose logs are in CloudWatch (links only in this version), is marked <span class="ui">Not checked</span> with its link. Priya posts the <span class="ui">Incident summary</span> to the channel.</p>
+    <p>Uses: <a href="first-investigation.html#mode-a-an-identifier-in-a-workflow">Mode A</a>, <span class="ui">Errors only</span>, <span class="ui">Copy all links</span> for the incident channel, <a href="ai-assist.html">AI Assist</a>.</p>
+  </div>
+</div>
+
+<div class="persona">
+  <div class="avatar" style="background:var(--mode-b)">MA</div>
+  <div>
+    <h3 id="production-support">Marco, production support (L2)</h3>
+    <div class="role">Takes tickets from customer service. Has an order reference and nothing else.</div>
+    <div class="ba">
+      <div><b>Before</b>A customer quotes a reference. Marco does not know which workflow it went through, so he asks in three team channels and waits.</div>
+      <div class="after"><b>With Flowark</b>Investigate with the identifier only. Flowark searches every tool at once and shows which systems saw it. He escalates to the right team with the links attached.</div>
+    </div>
+    <p><b>With AI Assist:</b> Marco pastes the customer's words and the reference. Flowark finds which systems logged it, works out the workflow when one workflow holds them all, and says where the request stopped. When it is not sure what he means, it asks a short question with buttons.</p>
+    <p>Uses: <a href="first-investigation.html#mode-b-an-identifier-only">Mode B</a>, <a href="ai-assist.html">AI Assist</a>.</p>
+  </div>
+</div>
+
+<h2>Engineering</h2>
+
+<div class="persona">
+  <div class="avatar" style="background:var(--mode-c)">DK</div>
+  <div>
+    <h3 id="developer">Dana, developer</h3>
+    <div class="role">Owns the payment API. Ships twice a week.</div>
+    <div class="ba">
+      <div><b>Before</b>After a deployment to test, she checks four dashboards by hand, from bookmarks that point at the production cluster half the time.</div>
+      <div class="after"><b>With Flowark</b>Mode C for the workflow in <span class="ui">Test</span>: the health and dashboard links of every system, at the test addresses. When she adds a new downstream call, she adds the connection to the workflow in the same pull request.</div>
+    </div>
+    <p><b>With AI Assist:</b> after the deployment Dana asks <q>Any errors in Payment API in the last hour?</q> and gets the error lines grouped by message, or <q>No error lines in the window.</q> The success codes recorded on each connection let it confirm a good request, not only the absence of errors.</p>
+    <p>Uses: <a href="first-investigation.html#mode-c-a-workflow-without-an-identifier">Mode C</a>, <a href="workflows.html">Workflows</a>, <a href="json-definitions.html">JSON definitions</a> in the repository, <a href="ai-assist.html">AI Assist</a>.</p>
+  </div>
+</div>
+
+<div class="persona">
+  <div class="avatar" style="background:#b45309">AO</div>
+  <div>
+    <h3 id="architect">Ade, architect / engineering manager</h3>
+    <div class="role">Needs to know what calls what, and who owns it.</div>
+    <div class="ba">
+      <div><b>Before</b>The architecture diagram is a slide from last year. Ownership lives in a spreadsheet nobody updates.</div>
+      <div class="after"><b>With Flowark</b>The workflow topology is the diagram, per environment, kept current by the teams. The systems list filters by team. New products start from the AI discovery prompts instead of a blank page.</div>
+    </div>
+    <p><b>With AI Assist:</b> Ade decides which products and environments may use it, and sees the month's AI spend against the cap. The agent trail shows exactly what each answer read, so it can be reviewed with security.</p>
+    <p>Uses: <a href="workflows.html#the-topology-view">Topology</a>, <a href="systems.html#find-systems-by-team">team filter</a>, <a href="discover-with-ai.html">Discover with AI</a>, <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+  </div>
+</div>
+
+<h2>Platform and newcomers</h2>
+
+<div class="persona">
+  <div class="avatar" style="background:#475569">SL</div>
+  <div>
+    <h3 id="platform-team">Sam, platform / observability team</h3>
+    <div class="role">Runs Splunk and Datadog for the company. Gets asked <q>which index is my service in?</q> every day.</div>
+    <div class="ba">
+      <div><b>Before</b>Answers the same question in chat, and keeps a wiki page of indexes and clusters that is always a little wrong.</div>
+      <div class="after"><b>With Flowark</b>Sets up the organization once: environments, the tools and their addresses per environment, the shared clusters, and the fields that tell environments apart. Every product inherits them. A new vendor is a YAML dialect, not a feature request.</div>
+    </div>
+    <p><b>With AI Assist:</b> Sam gives each tool a connector in <span class="ui">Settings</span> › <span class="ui">Connectors</span>: which read operations Flowark may run, and a reference to a read-only credential in the secret store, never the credential itself. <span class="ui">Test read</span> runs one small read to prove it works.</p>
+    <p>Uses: <a href="organization.html">Create the organization</a>, <a href="set-up-ai-assist.html">Set up AI Assist</a>, <a href="add-a-tool-vendor.html">Add a tool vendor</a>, <a href="docker.html">Run with Docker</a>.</p>
+  </div>
+</div>
+
+<div class="persona">
+  <div class="avatar" style="background:#7c3aed">JN</div>
+  <div>
+    <h3 id="new-joiner">Jo, new joiner</h3>
+    <div class="role">Second week on the team. Joins the on-call rotation next month.</div>
+    <div class="ba">
+      <div><b>Before</b>Learns the system by shadowing incidents and reading code.</div>
+      <div class="after"><b>With Flowark</b>Reads each workflow card and topology to see how a payment moves, then replays last month's incidents in Mode A to see what the evidence looked like.</div>
+    </div>
+    <p><b>With AI Assist:</b> Jo asks the questions nobody likes to ask a colleague, then opens the <span class="ui">Agent trail</span> to see which queries answered them, and learns the tools' query languages from there.</p>
+    <p>Uses: <a href="workflows.html">Workflows</a>, <a href="first-investigation.html">Investigate</a>, <a href="ai-assist.html">AI Assist</a>.</p>
+  </div>
+</div>

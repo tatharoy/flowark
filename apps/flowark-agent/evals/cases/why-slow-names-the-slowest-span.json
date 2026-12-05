@@ -1,0 +1,137 @@
+{
+  "name": "why-slow-names-the-slowest-span",
+  "question": "Why was order ORD-F58611 slow?",
+  "connectors": {
+    "Splunk": [
+      "search_logs",
+      "get_trace",
+      "service_health"
+    ]
+  },
+  "tools": {
+    "get_queries": [
+      {
+        "version": "flowark/v1",
+        "runId": "x",
+        "mode": "A",
+        "environment": "production",
+        "window": {
+          "from": "2026-11-05T09:00:00Z",
+          "to": "2026-11-05T10:00:00Z"
+        },
+        "systems": [
+          {
+            "systemId": 1,
+            "systemName": "Order API",
+            "queries": [
+              {
+                "queryId": "q-order",
+                "tool": "Splunk",
+                "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=order"
+              }
+            ]
+          },
+          {
+            "systemId": 2,
+            "systemName": "Payment API",
+            "queries": [
+              {
+                "queryId": "q-payment",
+                "tool": "Splunk",
+                "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=payment"
+              }
+            ]
+          },
+          {
+            "systemId": 3,
+            "systemName": "Fraud Check Lambda",
+            "queries": [
+              {
+                "queryId": "q-fraud",
+                "tool": "Datadog",
+                "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+                "url": "https://datadog.example.com/?q=fraud"
+              }
+            ]
+          }
+        ],
+        "workflowQueries": [],
+        "dashboards": [],
+        "missing": [
+          {
+            "systemId": 6,
+            "systemName": "Customer API",
+            "reason": "External system"
+          }
+        ]
+      }
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "service.name": "order-api",
+          "message": "request handled, HTTP 201",
+          "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+        }
+      ]
+    },
+    {
+      "tool": "Splunk",
+      "operation": "get_trace",
+      "result": [
+        {
+          "start_time": "2026-11-05T09:14:00Z",
+          "service.name": "order-api",
+          "span.name": "POST /orders",
+          "duration": 300000000,
+          "request.is_failed": false
+        },
+        {
+          "start_time": "2026-11-05T09:14:01Z",
+          "service.name": "payment-api",
+          "span.name": "POST /pay",
+          "duration": 840000000,
+          "request.is_failed": false
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "ORD-F58611",
+        "workflowId": 1,
+        "summary": "an order"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "x",
+        "steps": []
+      }
+    ],
+    "answer": [
+      {
+        "headline": "x"
+      }
+    ]
+  },
+  "expect": {
+    "headline~": "Slowest: Payment API, POST /pay 840 ms.",
+    "rows": {
+      "Order API": {
+        "summary": "Order API: slowest span POST /orders 300 ms"
+      },
+      "Payment API": {
+        "summary": "Payment API: slowest span POST /pay 840 ms"
+      }
+    }
+  }
+}

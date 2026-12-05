@@ -20,6 +20,8 @@ export interface RequestView {
   minutes: number;
   /** True when the request asked for links of systems that are not deployed too. */
   showUndeployed?: boolean;
+  /** AI Assist: how the identifier was searched, so the summary says "AI Assist searched: ..." (and the id it followed). */
+  assist?: { kind: 'object id' | 'correlation id' | 'id'; followed?: string };
 }
 
 type Case = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
@@ -74,7 +76,15 @@ const MISSING_TEXT: Record<string, string> = {
 };
 
 /** The results of an investigation for each of the six requests (identifier, workflow, system, in any combination). */
-export function InvestigationResults({ productId, result, request, errorsOnly, onErrorsOnly, onShowUndeployed, onPickWorkflow }: {
+/** Post-MVP: what Flowark found in one system (the Investigate answer); the table gets a Status column when given. */
+export interface Finding { st: 'ok' | 'warn' | 'err' | 'unk' | 'na'; label?: string; txt: string; src?: string[]; conf?: 'c' | 'i' | 'u'; ev?: string; extra?: ReactNode }
+const CONF = { c: 'Confirmed', i: 'Inferred', u: 'Unknown' } as const;
+/** The topology draws a system that was not read like one that could not be told: neutral, dashed. */
+const topologyStatus = (st: Finding['st']): 'ok' | 'warn' | 'err' | 'unk' => (st === 'na' ? 'unk' : st);
+const STATUS_LABEL = { ok: 'OK', warn: 'Affected', err: 'Failed', unk: 'Not reached', na: 'Not read' } as const;
+
+export function InvestigationResults({ productId, result, request, errorsOnly, onErrorsOnly, onShowUndeployed, onPickWorkflow, findings }: {
+  findings?: Record<string, Finding>;
   productId: number;
   result: InvestigationResult;
   request: RequestView;
@@ -200,12 +210,14 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
   // ---- pieces ---------------------------------------------------------------------------------------------------------
   const summary = (
     <div className="dr-sum">
+      {request.assist && <span className="understood">AI Assist searched:</span>}
       <span className="badge">{request.environmentName}</span>
       {result.regionUsed && <span className="badge info">region {result.regionUsed}</span>}
       <span className="badge">last {request.minutes >= 60 ? `${request.minutes / 60} h` : `${request.minutes} min`}</span>
       {workflow && <span className="badge info">{workflow.name}</span>}
       {request.systemId && <span className="badge info">{names[request.systemId]}</span>}
-      {request.identifier && <><span className="badge">{request.role === 'object_id' ? 'object id' : 'correlation id'}</span><span className="mono">{request.identifier}</span></>}
+      {request.identifier && <><span className="badge">{request.assist ? request.assist.kind : request.role === 'object_id' ? 'object id' : 'correlation id'}</span><span className="mono">{request.identifier}</span></>}
+      {request.assist?.followed && <><span className="understood">and followed correlation id</span><span className="mono">{request.assist.followed}</span></>}
       <span className="dr-sp" />
       <label className="inline-check" title="Adds the error clause to every log search">
         <input type="checkbox" checked={errorsOnly} onChange={(e) => onErrorsOnly(e.target.checked)} /> Errors only
@@ -250,7 +262,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
   const table = () => (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <table className="dr-res" data-testid="systems-table">
-        <thead><tr><th style={{ width: '24%' }}>System</th><th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead>
+        <thead><tr><th style={{ width: '24%' }}>System</th>{findings && <th>Status</th>}<th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead>
         <tbody>
           {rows.map((r, i) => {
             const sys = sysById[r.systemId];
@@ -264,7 +276,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
                   <button className="small" onClick={onShowUndeployed}>Show anyway</button></td>
                 : <><td>{logsCell(r)}</td><td>{healthCell(r)}</td><td>{traceCell(r)}</td></>;
             return [
-              <tr key={r.systemId} id={`dr-row-${r.systemId}`} className={off ? 'off' : ''} data-testid={`row-${r.systemName}`}>
+              <tr key={r.systemId} id={`dr-row-${r.systemId}`} className={`${off ? 'off' : ''}${findings?.[r.systemName]?.st === 'err' ? ' bad' : ''}`} data-testid={`row-${r.systemName}`}>
                 <td className="keep">
                   <div className="dr-sysname"><span className="dr-num">{i + 1}</span>{sys && <Icon icon={iconFor(sys)} size={18} />}<span>{r.systemName}<div className="dr-sysmeta">{r.systemType}, {r.platformName}{!r.deployed && <span className="badge warn" style={{ marginLeft: 6 }}>not deployed here</span>}</div></span></div>
                   {workflow && !off && (
@@ -273,10 +285,18 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
                     </button>
                   )}
                 </td>
+                {findings && <td className="stc">{(() => { const f = findings[r.systemName]; return f ? (
+                  <>
+                    <span className={`st ${f.st}`}><i />{f.label ?? STATUS_LABEL[f.st]}</span> {f.conf && <span className={`conf ${f.conf}`}>{CONF[f.conf]}</span>}
+                    <div>{f.txt}</div>
+                    {f.src && f.src.length > 0 && <div className="srcs">{f.src.map((s) => <span key={s}>{s}</span>)}</div>}
+                    {f.ev && <div className="evid">{f.ev}</div>}
+                    {f.extra}
+                  </>) : <span className="dr-miss">—</span>; })()}</td>}
                 {cells}
                 <td>{dashOf(r.systemName).length ? dashOf(r.systemName).map((d, k) => <Dash key={k} d={d} />) : <span className="dr-miss">—</span>}</td>
               </tr>,
-              isOpen && !off ? <tr key={`${r.systemId}-d`} className="detail"><td colSpan={5}>{io(r.systemId, false)}</td></tr> : null,
+              isOpen && !off ? <tr key={`${r.systemId}-d`} className="detail"><td colSpan={findings ? 6 : 5}>{io(r.systemId, false)}</td></tr> : null,
             ];
           })}
         </tbody>
@@ -373,7 +393,7 @@ export function InvestigationResults({ productId, result, request, errorsOnly, o
             onChange={setTab}
           />
           <div role="tabpanel" hidden={tab !== 'topology' || !(topology && workflow)}>
-            {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} />}
+            {topology && workflow && <TopologyGraph view={topology} systems={infos} connections={connections} status={findings ? Object.fromEntries(systems.filter((x) => findings[x.name]).map((x) => [x.id, topologyStatus(findings[x.name].st)])) : undefined} />}
           </div>
           <div role="tabpanel" hidden={tab !== 'links'}>{workflowCards()}</div>
           <div role="tabpanel" hidden={tab !== 'systems' && !(tab === 'topology' && !(topology && workflow))}>

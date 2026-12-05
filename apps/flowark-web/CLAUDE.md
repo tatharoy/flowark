@@ -90,6 +90,73 @@ so the mock always matches the app. Share or open it with no backend.
   `npm run record:mock -- http://localhost:8080` (writes `src/mock/recorded.json`), then `npm run build:mock`.
 - `npm run build:mock` also regenerates the static design pages via `docs/wireframes/src/build-mocks.py`.
 
+## Post-MVP mock (`npm run build:mock-post`)
+
+`docs/wireframes/flowark-app-mock-post-mvp-ui.html`: the same app plus the designed next-level screens, on demo data. **No backend exists for
+these screens yet**: it is a design mock, not an implementation, and its API will differ from the current one.
+
+- `vite build --mode mock-post` sets `POST_MVP` (`src/design/mode.ts`, `MOCK` is true too). Everything new is under `src/post/` and loaded
+  lazily behind `POST_MVP`, so the MVP app and `npm run build:mock` behave as before. Hooks into existing files are small and
+  optional: the Ask panel on `InvestigatePage`, the extra Settings sections, the Monitor and Account menu entries, three routes
+  (`/pulse`, `/access`, `/audit`) and, in the Investigate results, an optional `findings` prop (a Status column and a coloured topology).
+- Screens: Investigate in plain words (`AskPanel`: canned answers, real topology and links), Flow Pulse, Settings (Flow Pulse, Connectors,
+  PII masking, AI model, Deployment), Sign-in & roles, Audit log (configuration changes only). The ribbon's "Demo as" and
+  "Sign-in" pickers switch the role (Flowark Admin, Product Admin, Product Investigator) and the sign-in state to show permission states.
+- Agent screens (design in `docs/design/ai-agents.md`): Settings → Connectors (`ConnectorsPost`: MCP or CLI per tool, secret reference, capabilities, retries, circuit breaker), Settings → AI model (`AiModelPost`: AI on/off per environment, limits per investigation, monthly spend; models, gateway, retries, prices and logging are agent-service config, not UI), and, in Investigate, the `lag` answer (dashboard finding, external system with Contact block, Not checked) and the fallback "AI query failed, check directly" (ribbon picker "AI: Unavailable").
+- Design notes: `docs/design/post-mvp-ui.md`; static design pages with every state: `docs/wireframes/flowark-post-index.html`.
+
+## Ask in plain words (real, agent-driven Investigate)
+
+- Against a real API, `InvestigatePage` shows `components/ask/AskPanel` by default (question box, environment and time selectors, example
+  chips, "Use fields instead"); `/investigate?mode=fields` shows the fields form (tests and e2e use it) and the form has "Ask in your own
+  words instead". In `MOCK` builds the fields form stays the default and mock-post keeps its canned `post/AskPanel`.
+- `api/ask.ts` streams `POST /products/{id}/ask` (fetch + `ReadableStream`, `parseSse`), `answerClarification`, `cancelAsk`; `api/askTypes.ts`
+  mirrors the `flowark/v1` events. `components/ask/askState.ts` is the reducer (plan, one row per `system_result`, clarify, answer, usage,
+  fallback, error) and the status/confidence mapping; `ask.css` carries the status language (also defined in `post/post.css` for the mocks).
+- The fallback event renders the API's MVP links result with `InvestigationResults` under "AI query failed, check directly".
+- Modes (`utils/investigationMode.ts`): Links-Only, AI Assisted (`ai_assisted`, unlocks Ask and the agent settings) and AI Assisted RCA (not
+  available yet). Setup step 3 saves the product's mode; `readsTools(mode)` gates the Ask panel and the two Settings sections below.
+- **Settings → AI Model** (`components/settings/AiModelSection.tsx`, `GET/PUT /organizations/{id}/ai-model`): AI on/off per environment (off until
+  switched on), limits per investigation (time 5-600 s, reads 1-500), monthly spend cap (empty = no cap) and the read-only running total. It says
+  that models, gateway, retries, prices, concurrency and the logging level are agent-service configuration. **Settings → Connectors**
+  (`ConnectorsSection.tsx`, `/organizations/{id}/connectors`): one row per organization tool; the drawer sets CLI or MCP, version or address,
+  the secret *reference* (never a token; the API's 400 for a token-looking value is shown), the allowed reads (defaults per vendor,
+  Dynatrace all six), optional rate cap and searches at a time, Save, Remove and **Test read** (result shown once, not stored). A Links-Only
+  product sees `SwitchModeNote` (link to Setup step 3) instead. Both are real only when `!MOCK`; the mock builds keep their own canned sections.
+- The Ask answer has an **Incident summary** drawer (`IncidentSummary.tsx`, text from `incident.ts`): editable title and text, Copy and Download
+  as Markdown, nothing is posted. Fallbacks `ai_disabled`, `not_configured`, `spend_cap_reached` and `mode_links_only` show an explanation with a
+  link (Settings → AI model / Connectors, Setup step 3) instead of the red "AI query failed, check directly" banner, which stays for agent failures.
+- **Result layout (M2d):** a finished run shows the summary card on top (headline, cause, impact, "AI: tokens in/out cost", follow-ups, Incident
+  summary), then the same per-system table as the fields form. The `answer` event carries an optional `scope` {identifier, workflowId, systemId,
+  environmentId, window{from,to}} (`AgentScope` in `api/askTypes.ts`); when it names something the panel POSTs the same `/investigations` request the
+  fields form would (`investigationBody`: identifierRole correlation_id, window as timeFrom/timeTo) and renders `InvestigationResults` with
+  `findings` mapped from the answer rows by system name (`toFinding`: Status + Confirmed/Inferred chip, ONE line, source chips, evidence, contact
+  block), so each system shows its status AND the original logs, health, trace and dashboard links. Agent rows the investigation does not list
+  appear under "Also checked by the agent". No scope (e.g. "are my platforms OK?"): the own table plus "Links need an identifier, a workflow or a
+  system". A system seen by several signals keeps its best row (priority failed, affected, ok, not_applicable, unknown, not_reached, not_checked).
+- **One line per system:** rows show only `summary` cut at 140 characters (`oneLine`, full text in the title; the reason and check error are not
+  appended, a check error is a small muted note); the incident summary drawer keeps the detail.
+- **Not read (M2e, design `docs/design/ai-agents.md` section 4c, PR-19):** status `not_applicable` is a database, broker, storage, cache... judged from
+  dashboards with none attached. It renders as a muted "Not read" (`Finding.st` `na`, `.st.na`, no confidence chip, the agent's one line
+  "No logs for this system. Attach a system dashboard to see its health."), is neutral in the topology, and is never Unknown, never a problem in the
+  summary, and never counted as a problem in the incident draft (listed under "Not read").
+- **Identifier kind:** the answer's `scope.identifierRole` (`object_id` or `correlation_id`) is what `investigationBody` sends as `identifierRole` to
+  `/investigations` (correlation_id when absent) and what the "object id" / "correlation id" chip says, so the links are the fields form's for the same kind.
+- **Verdict:** `Answer.verdict` (`success`, `failed`, `unclear`) colours the card (`verdictClass`: green, red, amber when only systems are affected, grey);
+  without a verdict the rows decide as before. A success has no Likely cause/Impact block when the agent sends none. The incident draft for a success
+  starts "No failure found." then "Checked: ..." and lists not-read systems under "Not read".
+- **AI Assist card (M2f, as in `docs/wireframes/flowark-post-investigate.html`)**: the question box is the **AI Assist** card (sparkle icon, "AI Assisted mode" badge, an **Ask** button with a sparkle, the six example chips, "Manual search" at the right); the fields form is **Manual search** and its way back is the "AI Assist" link. The placeholder is "AI Assist, e.g. What happened to order ORD-F58611?"; there is no helper paragraph. The **Read-only** rule box is the first element of the panel (under the page title, above the card) in every state. After an answer the results summary says "AI Assist searched: env, window, workflow, id kind, id" and "and followed correlation id X" when `scope.correlationId` exists (`RequestView.assist`).
+- **Links call after an answer**: `investigationBody(scope)`: `scope.identifierRole` `correlation_id`/`object_id` is sent as `identifierRole`; `any` or missing is sent as `searchAnywhere: true` (new optional field of `InvestigationRequest`). Tests: `components/ask/aiAssist.test.tsx`.
+- Not in this slice: region choice.
+- Tests: `components/ask/ask.test.tsx` (SSE parser, reducer, panel with a streamed fake answer, clarification, fallback, cancel),
+  `components/ask/askVerdict.test.tsx` (Not read rows, merge priority, identifierRole in the request and chips, verdict styling, success without cause, incident draft for a success), `components/ask/askResults.test.tsx` (summary on top, status plus links per system, PARITY with the fields form for the same scope, agent-only rows, no scope, one-line cut), `components/ask/incidentFallback.test.tsx` (fallback help, incident draft, copy, download), `components/settings/agentSettings.test.tsx`
+  (AI model and Connectors sections, mode gate, validation, API errors, Test read, Remove).
+
+- **Several clarifying questions** (M2h): the agent may ask up to 4 per run (`Clarification.index/max/allowText`). Each `clarify` event replaces the pending question
+  ("Question 2 of up to 4", buttons, and a "Something else" text row when `allowText`: sent as `optionId` `other` with `text`, max 300 characters, Enter or Send,
+  blank disabled); `AskState.history` keeps the answered questions as "You answered: ..." chips while the run continues; the working card says
+  "Waiting for your answer" and Cancel stays available. Tests: `components/ask/askClarify.test.tsx`.
+
 ## Integration and end-to-end tests
 
 - `src/integration/*.test.tsx`: the whole app (`App`) against a fake backend that answers from `src/mock/recorded.json` (real API
@@ -149,4 +216,21 @@ so the mock always matches the app. Share or open it with no backend.
 - Tests: `pages/exportPage.test.tsx`, `e2e/export.spec.ts`. The mock records the status and a preview and script per target and
   content (`record-mock-data.mjs`, `recorded.json` `exports`) and serves them from `mock/install.ts`, so the page and its downloads
   work offline; the recorded database is in-memory H2, so the warning shows. Record from a fresh demo API, not one holding test data.
+
+- **A broken stream says why** (`api/ask.ts` `streamFailureMessage`): the web server (nginx, `nginx.conf.template`, block for `/api/v1/products/{id}/ask`) closes an Ask stream that stays silent for **two minutes** (`SILENCE_LIMIT_MS`), for example while a clarifying question waits for the user. The same block turns **buffering off** (and the API sends `X-Accel-Buffering: no`): with buffering on, nginx held every event until the stream ended, so the clarifying question never reached the browser and the user only saw the error. The error is short: "Connection closed. Please start a new question." (after two minutes of silence, or while a question was waiting) or "The connection was lost. Please start a new question."; one banner (`ask-error`), and the example suggestions come back (they show in the `idle` and `error` phases).
+- **Clarifying questions are a chat in the AI Assist box** (`AskPanel`): the user's question, Flowark's question as a bubble with its choices as buttons, the user's answers as bubbles (`state.history`), all inside the card (`.chat`, `.bubble.you` in the accent colour, `.bubble.bot` in `--accent-light`: the same cobalt tokens as the rest of the app, light and dark). While a question waits, the one input box at the bottom is the answer box (label "Your answer", button **Send**; disabled when the question does not allow typing); there is no second card or second Send. The bubble says to answer within 2 minutes.
+- **Nothing named** (a vague question): the agent always asks the same first question, "What should I check? Pick one, or type a workflow, a system or an id", with the choices **A workflow**, **A system** and **An id (order, refund, correlation id)**; the next question lists the workflows or systems, or asks for the id (`graph._vague_clarification`).
+- **Connectors drawer shows each tool's own access** (`components/settings/connectorGuides.ts`, `GUIDES` per vendor): only the reads the vendor's adapter supports are offered (Datadog has no service health, Splunk no traces or service health; a tool without an adapter keeps all six and no guide), each with "Needs: <scope>" (Dynatrace platform-token scopes, Datadog application-key scopes, Splunk capabilities), a "How to create the <vendor> credential" section with the steps in order, the agent-service settings that go with it (`FLOWARK_DT_*`, `FLOWARK_DD_*`, `FLOWARK_SPLUNK_*`) and a vendor example for the secret reference. A failed Test read that looks like a missing permission points to the Needs lines and the steps. Keep `GUIDES` in step with `docs/design/ai-agents.md` "Access each read needs".
+- **Agent trail** (`components/ask/AgentTrailDrawer.tsx`): the `trace` event (`AgentTrace`, `TraceSpan` in `api/askTypes.ts`, kept as
+  `AskState.trace`) shows an **Agent trail** link next to Manual search (title: time, tokens, cost); it opens a drawer from the right like the
+  connector drawer: status, run id, time asked, totals, the reason when it did not answer, Copy JSON and Download, an **Errors only** filter
+  (on by default when the run did not answer), and one row per step, children indented, each with time, tokens, status and a bar on the run's
+  timeline. Every row opens to its details (model and cost, the judge rule for "Judged in code, no AI", the CLI command, exit code, rows, error,
+  the prompt and reply or what it was given and returned). The footer adds up the tokens (orchestrator + subagents and tools) and names the
+  slowest step. Tests `components/ask/agentTrail.test.tsx`.
+- **Two Investigate links in the left navigation** (`components/InvestigateNav.tsx`, tests `investigateNav.test.tsx`): **AI Assist** (`/investigate`) and
+  **Manual search** (`/investigate?mode=fields`), told apart by `?mode=fields`, are the entries under an "Investigate" heading. A product in AI Assisted
+  mode sees both, a Links-Only product only Manual search; the mock builds keep the single "Investigate" link. The in-page "Manual search" and "AI Assist"
+  links are gone (the Agent trail link stays in the AI Assist card); the page title follows the link ("AI Assist" or "Manual search"). The results below
+  the question or the form are the same for both.
 

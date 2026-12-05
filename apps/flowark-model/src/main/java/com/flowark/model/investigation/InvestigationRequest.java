@@ -54,7 +54,34 @@ public record InvestigationRequest(
         @Schema(description = "When true, links are also built for systems that are not deployed in the environment "
                 + "(by default they are reported as not deployed and have no links).",
                 example = "false")
-        Boolean showUndeployed) {
+        Boolean showUndeployed,
+        @Schema(description = "When true, a log search looks for the identifier in its field (exact, when one is mapped or "
+                + "the vendor has a standard one) OR as free text in the log message, in one query, because object ids "
+                + "are often only in the message text. Used by the agent's `any` identifier kind. Absent or false: the "
+                + "identifier is searched as its kind says.",
+                example = "false")
+        Boolean searchAnywhere,
+        @Schema(description = "The correlation id the agent resolved from the identifier (an object id usually appears in "
+                + "logs next to the correlation id that follows the whole request). Trace links search this id instead of "
+                + "the identifier, because traces carry the correlation id and rarely the object id. Absent: trace links "
+                + "use the identifier as its kind says.",
+                example = "gen-134521-5-order")
+        @Size(max = 200) String correlationId) {
+
+    public InvestigationRequest(String identifier, Long workflowId, Long systemId, Long environmentId, String region,
+                                List<String> excludeFields, Instant timeFrom, Instant timeTo,
+                                AttributeRole identifierRole, Boolean errorsOnly, Boolean showUndeployed) {
+        this(identifier, workflowId, systemId, environmentId, region, excludeFields, timeFrom, timeTo, identifierRole,
+                errorsOnly, showUndeployed, null, null);
+    }
+
+    public InvestigationRequest(String identifier, Long workflowId, Long systemId, Long environmentId, String region,
+                                List<String> excludeFields, Instant timeFrom, Instant timeTo,
+                                AttributeRole identifierRole, Boolean errorsOnly, Boolean showUndeployed,
+                                Boolean searchAnywhere) {
+        this(identifier, workflowId, systemId, environmentId, region, excludeFields, timeFrom, timeTo, identifierRole,
+                errorsOnly, showUndeployed, searchAnywhere, null);
+    }
 
     public InvestigationRequest(String identifier, Long workflowId, Long systemId, Long environmentId,
                                 String region, List<String> excludeFields, Instant timeFrom, Instant timeTo) {

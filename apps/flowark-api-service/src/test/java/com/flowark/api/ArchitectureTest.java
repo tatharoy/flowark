@@ -49,4 +49,17 @@ class ArchitectureTest {
     void shouldReadPlatformsOnlyThroughTheCatalog() throws IOException {
         assertThat(offenders("PlatformRepository")).isEmpty();
     }
+
+    /** Every endpoint logs what it was asked and what it did, so each controller needs a logger. */
+    @Test
+    void shouldGiveEveryControllerALogger() throws IOException {
+        try (Stream<Path> files = Files.walk(SOURCES.resolve("web/controller"))) {
+            List<String> withoutLogger = files.filter(p -> p.toString().endsWith(".java"))
+                    .filter(p -> read(p).contains("@RestController"))
+                    .filter(p -> !read(p).contains("@Slf4j"))
+                    .map(p -> p.getFileName().toString())
+                    .toList();
+            assertThat(withoutLogger).isEmpty();
+        }
+    }
 }

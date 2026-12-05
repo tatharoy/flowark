@@ -10,6 +10,8 @@ errorValues: [ERROR]
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
+    # with no filter at all the search matches every log line of the time window
+    emptyQuery: "*"
     clause: { format: "{field} = {value}", quote: '"', escape: { '"': '\"' } }
     join: " AND "
     anyOf: { format: "({clauses})", join: " OR " }

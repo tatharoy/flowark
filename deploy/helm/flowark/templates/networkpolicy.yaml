@@ -1,0 +1,121 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- $dbPort := include "flowark.databasePort" . }}
+# web: reachable on 8080 (from the ingress controller); may only reach the API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flowark.web.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "web") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "web") | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - port: http
+          protocol: TCP
+      {{- with $np.webIngressFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 14 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+    {{- include "flowark.networkPolicy.dns" . | nindent 4 }}
+---
+# api: reachable from web (and the agent's callbacks); may reach the agent and the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flowark.api.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "web") | nindent 14 }}
+        {{- if .Values.agent.enabled }}
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 14 }}
+        {{- end }}
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    {{- include "flowark.networkPolicy.dns" . | nindent 4 }}
+    {{- if .Values.agent.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 14 }}
+      ports:
+        - port: 8090
+          protocol: TCP
+    {{- end }}
+    {{- if ne .Values.database.type "sqlite" }}
+    - ports:
+        - port: {{ $dbPort | int }}
+          protocol: TCP
+      {{- with $np.databaseTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+{{- if .Values.agent.enabled }}
+---
+# agent: reachable from the API only; may call the API back, DNS, and HTTPS (model endpoint or gateway, vendor APIs).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "flowark.agent.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "agent") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 14 }}
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    {{- include "flowark.networkPolicy.dns" . | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 14 }}
+      ports:
+        - port: 8080
+          protocol: TCP
+    - ports:
+        - port: 443
+          protocol: TCP
+        {{- with $np.agentExtraEgressPorts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $np.agentEgressTo }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}

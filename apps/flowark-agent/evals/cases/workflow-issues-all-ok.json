@@ -1,0 +1,157 @@
+{
+  "question": "Did anything fail in Create Payment in the last hour?",
+  "connectors": {
+    "Splunk": [
+      "search_logs",
+      "list_problems",
+      "service_health"
+    ]
+  },
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "C",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [
+        {
+          "systemId": 1,
+          "systemName": "Order API",
+          "queries": [
+            {
+              "queryId": "q-1",
+              "tool": "Splunk",
+              "query": "index=\"orders\" level=ERROR",
+              "url": "https://splunk.example.com/?q=1"
+            }
+          ]
+        },
+        {
+          "systemId": 2,
+          "systemName": "Payment API",
+          "queries": [
+            {
+              "queryId": "q-2",
+              "tool": "Splunk",
+              "query": "index=\"payments\" level=ERROR",
+              "url": "https://splunk.example.com/?q=2"
+            }
+          ]
+        },
+        {
+          "systemId": 3,
+          "systemName": "Fraud Check Lambda",
+          "queries": [
+            {
+              "queryId": "q-3",
+              "tool": "Splunk",
+              "query": "index=\"fraud\" level=ERROR",
+              "url": "https://splunk.example.com/?q=3"
+            }
+          ]
+        }
+      ],
+      "workflowQueries": [],
+      "dashboards": [],
+      "missing": []
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "result": []
+    },
+    {
+      "tool": "Splunk",
+      "operation": "list_problems",
+      "result": []
+    },
+    {
+      "tool": "Splunk",
+      "operation": "service_health",
+      "result": [
+        {
+          "service.name": "Order API",
+          "requests": 10,
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "workflowId": 1,
+        "summary": "Errors in Create Payment"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Check each system.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "No errors found in Create Payment in the last hour.",
+        "assumptions": [
+          "production"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      1,
+      2,
+      3
+    ],
+    "plan_signals": [
+      "health",
+      "logs"
+    ],
+    "queries_errors_only": [
+      true
+    ],
+    "verdict": "success",
+    "answer_lacks": [
+      "cause",
+      "impact"
+    ],
+    "rows": {
+      "Order API": {
+        "status": "ok",
+        "confidence": "inferred"
+      },
+      "Payment API": {
+        "status": "ok",
+        "confidence": "inferred"
+      },
+      "Fraud Check Lambda": {
+        "status": "ok",
+        "confidence": "inferred"
+      }
+    },
+    "headline~": "No errors found in Create Payment in the last hour",
+    "reads": 9,
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "workflow-issues-all-ok"
+}

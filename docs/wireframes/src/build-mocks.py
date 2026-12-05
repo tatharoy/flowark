@@ -30,7 +30,14 @@ def brand_icons():
 def build(template, target):
     styles = open(os.path.join(WEB, 'src', 'styles.css'), encoding='utf-8').read()
     html = open(os.path.join(SRC, template), encoding='utf-8').read()
-    html = html.replace('/*APP_STYLES*/', styles).replace('/*ICONS*/', brand_icons())
+    html = html.replace('/*APP_STYLES*/', styles)
+    if '/*ICONS*/' in html:  # only pages that draw brand marks need node_modules
+        html = html.replace('/*ICONS*/', brand_icons())
+    if '/*POST_STYLES*/' in html:  # post-MVP design pages share one stylesheet and one script
+        html = html.replace('/*POST_STYLES*/', open(os.path.join(SRC, 'post-mvp.css'), encoding='utf-8').read())
+        html = html.replace('/*POST_SCRIPT*/', open(os.path.join(SRC, 'post-mvp.js'), encoding='utf-8').read())
+        # topology, icons and links captured from the app mock, so the page shows the real Investigate results
+        html = html.replace('/*APP_CAPTURE*/', open(os.path.join(SRC, 'post-investigate.data.js'), encoding='utf-8').read())
     with open(os.path.join(OUT, target), 'w', encoding='utf-8', newline='\n') as f:
         f.write(html)
     print('wrote', target, len(html), 'bytes')
@@ -43,4 +50,7 @@ if __name__ == '__main__':
     build('investigate-results.template.html', 'flowark-investigate-results.html')
     build('organization-setup.template.html', 'flowark-organization-setup.html')
     build('organization-platforms.template.html', 'flowark-organization-platforms.html')
+    for name in ('investigate', 'pulse', 'enterprise', 'settings', 'index'):  # post-MVP design pages
+        if os.path.exists(os.path.join(SRC, 'post-%s.template.html' % name)):
+            build('post-%s.template.html' % name, 'flowark-post-%s.html' % name)
     build('export-database.template.html', 'flowark-export-database.html')

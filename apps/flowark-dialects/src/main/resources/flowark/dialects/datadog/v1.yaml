@@ -10,6 +10,8 @@ errorValues: [error]
 links:
   log_search:                   # tool entry "Datadog Logs"
     identifierRoles: [correlation_id, object_id]
+    # with no filter at all the search matches every log line of the time window
+    emptyQuery: "*"
     clause: { format: "{field}:{value}", quote: '"', escape: { '"': '\"' } }
     join: " "
     anyOf: { format: "({clauses})", join: " OR " }

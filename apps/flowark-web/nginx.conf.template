@@ -8,6 +8,23 @@ server {
     # Uploads (JSON definitions, CSV/XLSX imports) are limited to 5 MB by the API.
     client_max_body_size 6m;
 
+    # Ask in plain words streams server-sent events: nothing may be buffered (a buffered stream shows nothing until it ends, so a
+    # clarifying question never appears), and a run may stay silent for up to two minutes while it waits for the user's answer.
+    # After that the connection closes and the page tells the user to ask again. First match wins: keep this above the /api block.
+    location ~ ^/api/v1/products/[^/]+/ask$ {
+        proxy_pass ${FLOWARK_API_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
     # The browser sees one origin; the API learns the public host and scheme from the forwarded headers.
     location ~ ^/(api|v3/api-docs|swagger-ui)(/|\.html$|$) {
         proxy_pass ${FLOWARK_API_URL};

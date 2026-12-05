@@ -26,9 +26,14 @@ import java.util.Set;
  * @param time            time style of {@code {{from}}} and {@code {{to}}}
  * @param pattern         URL pattern with {@code {{placeholders}}}, or null when the dialect has none
  * @param encoding        how placeholder values are written into the URL
+ * @param freeTextFormat  how an identifier is searched as plain text in the log message when no field of its role is mapped
+ *                        (for example {@code contains(content, {value})}); null when the dialect has no such search
+ * @param emptyQuery      the query when there is no clause at all (a prefix that ends in {@code filter} would be invalid
+ *                        on its own); null means the prefix and suffix, trimmed
  */
 public record KindSpec(Set<AttributeRole> identifierRoles, Set<AttributeRole> requiredRoles, Set<AttributeRole> fieldRoles,
                        Set<AttributeRole> omitRoles, String queryPrefix, String querySuffix, String clauseFormat, String quote,
                        Map<String, String> escape, String join, String anyOfFormat, String anyOfJoin, String groupFormat,
-                       String listFormat, String listJoin, TimeStyle time, String pattern, UrlEncoding encoding) {
+                       String listFormat, String listJoin, TimeStyle time, String pattern, UrlEncoding encoding,
+                       String freeTextFormat, String emptyQuery) {
 }

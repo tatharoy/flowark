@@ -1,0 +1,21 @@
+{{- $p := .Values.database.sqlite.persistence }}
+{{- if and (eq .Values.database.type "sqlite") $p.enabled (not $p.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "flowark.api.fullname" . }}-data
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+  annotations:
+    # Kept on uninstall so the SQLite database is not lost with the release.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    {{- toYaml $p.accessModes | nindent 4 }}
+  {{- with $p.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $p.size | quote }}
+{{- end }}

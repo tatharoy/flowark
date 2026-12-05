@@ -2,6 +2,7 @@ package com.flowark.api.web.controller;
 
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.AttributesService;
+import com.flowark.api.support.LogText;
 import com.flowark.model.attributes.AttributeChangePlan;
 import com.flowark.model.attributes.AttributeChangeSet;
 import com.flowark.model.attributes.LogSampleRequest;
@@ -11,6 +12,7 @@ import com.flowark.model.enums.AttributeRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products/{productId}")
 @Tag(name = "Attributes")
@@ -47,8 +50,13 @@ public class AttributesController {
                                       @RequestParam(required = false) Long workflowId,
                                       @RequestParam(required = false) AttributeRole identifierRole,
                                       @RequestParam(required = false) String identifier) {
-        return service.systemView(productId, systemId, environmentId, region, toolId, workflowId, identifierRole,
-                identifier);
+        log.info("get attributes of system {} in environment {} for product {} (tool {}, workflow {}, region {})",
+                systemId, environmentId, productId, toolId, workflowId, LogText.safe(region));
+        SystemAttributeView view = service.systemView(productId, systemId, environmentId, region, toolId, workflowId,
+                identifierRole, identifier);
+        log.debug("attributes of system {} in environment {} for product {} resolved", systemId, environmentId,
+                productId);
+        return view;
     }
 
     @GetMapping("/attributes")
@@ -61,7 +69,11 @@ public class AttributesController {
     public SystemAttributeView product(@PathVariable Long productId, @RequestParam Long environmentId,
                                        @RequestParam(required = false) String region,
                                        @RequestParam(required = false) Long toolId) {
-        return service.productView(productId, toolId, environmentId, region);
+        log.info("get common attributes in environment {} for product {} (tool {}, region {})", environmentId,
+                productId, toolId, LogText.safe(region));
+        SystemAttributeView view = service.productView(productId, toolId, environmentId, region);
+        log.debug("common attributes in environment {} for product {} resolved", environmentId, productId);
+        return view;
     }
 
     @PostMapping("/attributes/detect")
@@ -75,7 +87,10 @@ public class AttributesController {
                     + "fields with `POST /attributes/changes`. Fails with 400 when the sample is empty or over 64 KB.")
     @Errors({400, 404})
     public LogSampleResult detect(@PathVariable Long productId, @Valid @RequestBody LogSampleRequest request) {
-        return service.detect(productId, request);
+        log.info("detect attribute fields from a pasted sample for product {}", productId);
+        LogSampleResult result = service.detect(productId, request);
+        log.info("attribute detection for product {} finished", productId);
+        return result;
     }
 
     @PostMapping("/attributes/changes")
@@ -89,6 +104,11 @@ public class AttributesController {
     @Errors({400, 404})
     public AttributeChangePlan changes(@PathVariable Long productId, @RequestBody AttributeChangeSet request,
                                        @RequestParam(defaultValue = "false") boolean dryRun) {
-        return service.changes(productId, request, dryRun);
+        int requested = request.changes() == null ? 0 : request.changes().size();
+        log.info("save {} attribute changes for product {} (dry run {})", requested, productId, dryRun);
+        AttributeChangePlan plan = service.changes(productId, request, dryRun);
+        log.info("attribute changes for product {} {}: {} items, {} errors", productId,
+                dryRun ? "planned" : "saved", plan.items().size(), plan.errors().size());
+        return plan;
     }
 }

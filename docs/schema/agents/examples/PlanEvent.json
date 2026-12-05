@@ -1,0 +1,37 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "seq": 0,
+  "type": "plan",
+  "data": {
+    "version": "flowark/v1",
+    "runId": "run-7f3a",
+    "summary": "Read the entry system, then fan out.",
+    "steps": [
+      {
+        "id": "s1",
+        "systemId": 1,
+        "signal": "logs",
+        "group": 0
+      },
+      {
+        "id": "s2",
+        "systemId": 2,
+        "signal": "logs",
+        "dependsOn": [
+          "s1"
+        ],
+        "group": 1
+      },
+      {
+        "id": "s3",
+        "systemId": 2,
+        "signal": "trace",
+        "dependsOn": [
+          "s1"
+        ],
+        "group": 1
+      }
+    ]
+  }
+}

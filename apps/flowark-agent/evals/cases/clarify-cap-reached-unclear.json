@@ -1,0 +1,104 @@
+{
+  "question": "check the thing that broke",
+  "connectors": {
+    "Datadog": [
+      "list_problems",
+      "search_logs"
+    ]
+  },
+  "choose": [
+    "kind-workflow",
+    "text:whatever"
+  ],
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "C",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [],
+      "dashboards": [],
+      "missing": []
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Datadog",
+      "operation": "list_problems",
+      "result": []
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "clarify": {
+          "question": "Which area did it break in?",
+          "options": [
+            {
+              "id": "a",
+              "label": "Orders"
+            },
+            {
+              "id": "b",
+              "label": "Payments"
+            }
+          ]
+        }
+      },
+      {
+        "clarify": {
+          "question": "What does broke mean?",
+          "options": [
+            {
+              "id": "e",
+              "label": "Errors"
+            },
+            {
+              "id": "s",
+              "label": "Slow"
+            }
+          ]
+        }
+      },
+      {
+        "clarify": {
+          "question": "Is it a database problem?",
+          "options": [
+            {
+              "id": "y",
+              "label": "Yes"
+            },
+            {
+              "id": "n",
+              "label": "No"
+            }
+          ]
+        }
+      },
+      {
+        "summary": "nothing"
+      }
+    ],
+    "plan": [],
+    "answer": []
+  },
+  "expect": {
+    "clarifications": 2,
+    "verdict": "unclear",
+    "headline~": "Name an order id, a system or a workflow",
+    "reads": 0,
+    "model_calls": {
+      "focus": 3
+    }
+  },
+  "name": "clarify-cap-reached-unclear",
+  "config": {
+    "clarify": {
+      "max": 2
+    }
+  }
+}

@@ -14,7 +14,7 @@ export async function open(page: Page, path: string) {
 }
 
 export async function investigate(page: Page, fields: { role?: string; id?: string; workflow?: string; system?: string; env?: string }) {
-  await open(page, '/investigate');
+  await open(page, '/investigate?mode=fields');
   await expect(page.getByRole('combobox', { name: 'Workflow', exact: true }).locator('option', { hasText: 'Create Payment' })).toHaveCount(1);
   if (fields.role) await option(page.getByRole('combobox', { name: 'Identifier type', exact: true }), fields.role);
   if (fields.id) await page.getByRole('textbox', { name: 'Identifier value', exact: true }).fill(fields.id);

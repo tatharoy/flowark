@@ -13,9 +13,15 @@ import java.util.List;
  * @param unresolved placeholders of the pattern that had no value; they stay literal in the URL
  * @param missing    why there is no link; null when there is one
  * @param detail     explanation of the missing reason
+ * @param warnings   things to tell the user about a link that was built, for example that the identifier is searched as free text
  */
 public record Built(String url, String query, String filters, List<ResolvedField> used, List<String> unresolved,
-                    MissingReason missing, String detail) {
+                    MissingReason missing, String detail, List<String> warnings) {
+
+    public Built(String url, String query, String filters, List<ResolvedField> used, List<String> unresolved,
+                 MissingReason missing, String detail) {
+        this(url, query, filters, used, unresolved, missing, detail, List.of());
+    }
 
     public static Built missing(MissingReason reason, String detail) {
         return new Built(null, null, null, List.of(), List.of(), reason, detail);

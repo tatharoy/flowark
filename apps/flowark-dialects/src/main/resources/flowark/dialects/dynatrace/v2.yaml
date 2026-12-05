@@ -19,9 +19,13 @@ errorValues: [ERROR]
 links:
   log_search:
     identifierRoles: [correlation_id, object_id]
+    # an object id with no mapped field is searched as plain text in the log message
+    freeText: { format: 'contains(content, {value})' }
     # DQL, opened through the Logs app's documented view_query intent: the query and the timeframe travel as JSON in the
     # URL fragment (encoding json escapes the query for the JSON string, then percent-encodes it).
     queryPrefix: "fetch logs | filter "
+    # with no filter at all (a question about nothing but the time window) the query is just the table
+    emptyQuery: "fetch logs"
     clause: { format: "{field} == {value}", quote: '"', escape: { '"': '\"', '\': '\\' } }
     join: " and "
     anyOf: { format: "({clauses})", join: " or " }

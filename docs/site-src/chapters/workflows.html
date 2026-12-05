@@ -1,0 +1,54 @@
+<h2>What makes a workflow</h2>
+<ul>
+  <li><b>A name</b> people use: <q>Place Order</q>, <q>Nightly Settlement Report</q>.</li>
+  <li><b>An entry point:</b> the system where it starts, the entry type, and the endpoint. Only HTTP entries have a method.</li>
+  <li><b>The systems</b> it touches.</li>
+  <li><b>Connections</b> between them: from, to, protocol, sync or async, and what each reaches.</li>
+</ul>
+
+<h3>Entry types</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Type</th><th>Endpoint is</th><th>Shown as</th></tr></thead>
+  <tbody>
+    <tr><td><code>http</code></td><td>A path, plus a method</td><td><code>POST /orders</code></td></tr>
+    <tr><td><code>grpc</code>, <code>soap</code>, <code>graphql</code>, <code>websocket</code></td><td>A service method, operation or path</td><td><code>grpc PaymentService/Charge</code></td></tr>
+    <tr><td><code>message</code></td><td>A topic or queue</td><td><code>message orders.created</code></td></tr>
+    <tr><td><code>schedule</code></td><td>A cron expression</td><td><code>schedule 0 2 * * *</code></td></tr>
+    <tr><td><code>event</code>, <code>file</code>, <code>database_trigger</code>, <code>manual</code></td><td>The event, path, table or action</td><td><code>file /inbound/*.csv</code></td></tr>
+  </tbody>
+</table></div>
+
+<h3>Protocols</h3>
+<p>A connection's protocol says how the call is made, and decides how Flowark describes it (an API path, a topic, a table, a bucket):</p>
+{{enum:Protocol}}
+
+<h2>Create a workflow by hand</h2>
+<ol class="steps">
+  <li><b>Start</b>Open <span class="ui">Workflows</span> and choose <span class="ui">Manual</span>.</li>
+  <li><b>Name it</b><span class="ui">Name</span> and <span class="ui">Description</span>.</li>
+  <li><b>Tick the systems</b>Tick every system the flow touches.</li>
+  <li><b>Entry point</b><span class="ui">Entry system</span>, <span class="ui">Entry type</span>, the method for HTTP, and <span class="ui">Entry endpoint</span>.</li>
+  <li><b>Connections</b>For each hop choose <span class="ui">+ Connection</span>, then from, to, protocol and mode, and a label for what it reaches (<code>orders, order_lines</code>). Tick environments only if the hop exists in some environments only.</li>
+  <li><b>Save</b><span class="ui">Save and continue</span>.</li>
+</ol>
+<figure data-shot="workflow-form">Place Order: an HTTP entry on checkout-api and a database write to orders-db.</figure>
+<figure data-shot="workflows-checkout">The workflow card shows the entry point and the systems in order.</figure>
+
+<div class="callout tip"><div><p><b>One workflow per entry point.</b> If a call is already part of a workflow (ABC calls DEF), do not make DEF its own workflow for that call. A different entry that also reaches DEF (XYZ calls DEF) is a separate workflow. Shared tables and topics can appear in several workflows.</p></div></div>
+
+<h2>The topology view</h2>
+<p>Open the <span class="ui">Topology</span> tab, pick a workflow and an environment. Systems are laid out left to right in flow order; solid lines are sync calls, dashed lines async messages; colour shows the system type. Systems or connections that do not exist in the chosen environment are left out. The <span class="ui">Connections</span> table below lists each hop with its protocol, details, request fields and response codes.</p>
+<figure data-shot="workflow-topology-full">Create Payment in production.</figure>
+
+<h2>Richer connections</h2>
+<p>Through JSON or the API, a connection can also carry what the request sends (identifier field, other fields), what the response returns (success and error codes, fields), a correlation mapping (how <code>orderId</code> upstream becomes <code>payment_ref</code> downstream) and log hints. Investigate and the topology show them. A missing correlation mapping is a warning, not an error. AI Assist uses the success codes: a log line that carries one of them lets it mark a system OK and Confirmed, rather than only Inferred.</p>
+
+<h2>Favourites and tags</h2>
+<p>Star a workflow to keep it at the top; tags group workflows for filtering.</p>
+
+<h2>Many workflows at once</h2>
+<ul>
+  <li><span class="ui">Upload JSON</span>: an array of workflows, validated with a preview. Systems that do not exist yet are listed; you can have them created on a platform you choose, marked <code>needsReview</code>.</li>
+  <li><a href="discover-with-ai.html">Discover with AI</a>: the workflows prompt follows calls across repositories from each entry point.</li>
+</ul>
+<figure data-shot="workflows-list">The demo product's workflows, with the Discover with AI card.</figure>

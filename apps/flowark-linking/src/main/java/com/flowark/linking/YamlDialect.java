@@ -135,7 +135,9 @@ public final class YamlDialect implements Dialect {
                 Collections.unmodifiableMap(escape), n.path("join").asText(" "),
                 n.path("anyOf").path("format").asText("({clauses})"), n.path("anyOf").path("join").asText(" OR "),
                 n.path("group").path("format").asText("({clauses})"), n.path("list").path("format").asText("{items}"),
-                n.path("list").path("join").asText(","), time, pattern, encoding);
+                n.path("list").path("join").asText(","), time, pattern, encoding,
+                n.path("freeText").path("format").isMissingNode() ? null : n.path("freeText").path("format").asText(),
+                n.path("emptyQuery").isMissingNode() ? null : n.path("emptyQuery").asText());
     }
 
     private static String required(JsonNode root, String key) {

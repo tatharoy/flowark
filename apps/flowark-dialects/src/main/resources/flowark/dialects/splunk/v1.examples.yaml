@@ -109,3 +109,41 @@ examples:
     kind: service
     tool: { address: "https://splunk.example.com" }
     expect: { missing: KIND_NOT_SUPPORTED }
+
+  - name: An object id with no mapped field is searched as a plain term
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields:
+      - { name: index, value: payments, role: index }
+    identifier: { role: object_id, value: ORD-F58611 }
+    expect:
+      query: 'search index="payments" "ORD-F58611"'
+
+  - name: Search anywhere matches the correlation field or the plain term, in one search
+    kind: log_search
+    tool: { address: "https://splunk.example.com" }
+    fields:
+      - { name: index, value: shopflark, role: index }
+    identifier: { role: object_id, value: ORD-F58611 }
+    searchAnywhere: true
+    expect:
+      query: 'search index="shopflark" (correlationId="ORD-F58611" OR "ORD-F58611")'
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'search service.name="order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'search service.name="order-gateway" level="ERROR"'

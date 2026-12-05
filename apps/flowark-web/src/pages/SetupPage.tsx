@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useCompleteSetup, useEnvironments, useEssentialSettings, usePlatforms, useSaveSetupStep, useSetupState, useSystems, useTools,
-  useWorkflows,
+  useUpdateProduct, useWorkflows,
 } from '../api/hooks';
-import type { SetupData, ToolDto } from '../api/types';
+import type { InvestigationMode, SetupData, ToolDto } from '../api/types';
+import { MODES, modeLabel, readsTools, withMode } from '../utils/investigationMode';
 import { ErrorAlert, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useProduct } from '../product';
@@ -20,6 +21,25 @@ const STEPS = ['Load', 'Product', 'Mode', 'Tools', 'Summary'];
 const LAST_STEP = STEPS.length;
 
 function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => void; onSave: () => void; onNext: () => void; saved: boolean; saving: boolean }) {
+  const { product, productId } = useProduct();
+  const update = useUpdateProduct(productId);
+  const [mode, setMode] = useState<InvestigationMode>(product.investigationModeDefault ?? 'links_only');
+  const pick = (m: InvestigationMode) => (MODES.find((x) => x.id === m)?.available ? setMode(m) : undefined);
+  const persist = (then: () => void) => {
+    if (mode === (product.investigationModeDefault ?? 'links_only')) { then(); return; }
+    update.mutate(withMode(product, mode), { onSuccess: then });
+  };
+  const card = (id: InvestigationMode, tag: string, name: string, text: string) => {
+    const available = MODES.find((m) => m.id === id)?.available;
+    return (
+      <button type="button" className={`mode-card${mode === id ? ' selected' : ''}${available ? '' : ' disabled'}`} aria-label={`${name} mode`} aria-pressed={mode === id}
+        disabled={!available} onClick={() => pick(id)} style={{ textAlign: 'left' }}>
+        <span className={`mode-tag${available ? '' : ' post'}`}>{tag}</span>
+        <h3>{name}</h3>
+        <p>{text}</p>
+      </button>
+    );
+  };
   return (
     <div className="card">
       <h2 className="big">Choose how Flowark works</h2>
@@ -28,27 +48,24 @@ function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => voi
         workflows and monitoring links carry over.
       </p>
       <div className="grid-3" style={{ marginBottom: 16 }}>
-        <div className="mode-card selected" aria-label="Links-Only mode">
-          <span className="mode-tag">MVP</span>
-          <h3>Links-Only</h3>
-          <p>Flowark reads nothing. It builds links into your own tools with the identifier and time range already filled in.</p>
-        </div>
-        <div className="mode-card disabled">
-          <span className="mode-tag post">Post-MVP</span>
-          <h3>Deterministic</h3>
-          <p>Flowark queries your log and APM tools itself, shows success or failure per system, and colors health.</p>
-        </div>
-        <div className="mode-card disabled">
-          <span className="mode-tag post">Post-MVP</span>
-          <h3>AI-Assisted</h3>
-          <p>Adds root-cause suggestions from any AI model you choose, with PII masking and ServiceNow history.</p>
-        </div>
+        {card('links_only', 'MVP', 'Links-Only', 'Flowark reads nothing. It builds links into your own tools with the identifier and time range already filled in.')}
+        {card('ai_assisted', 'New', 'AI Assisted', 'Flowark queries your log and APM tools itself, shows success or failure per system, and colors health. Ask in plain words in Investigate.')}
+        {card('ai_assisted_rca', 'Post-MVP', 'AI Assisted RCA', 'Adds root-cause suggestions from any AI model you choose, with PII masking and ServiceNow history.')}
       </div>
-      <div className="note">
-        <strong>Links-Only means</strong> no log data, credentials or PII pass through Flowark. Teams that are not ready to
-        share data with an AI model can stay here for as long as they like.
-      </div>
-      <StepActions onBack={onBack} onSave={onSave} onContinue={onNext} saved={saved} saving={saving} />
+      {mode === 'links_only' ? (
+        <div className="note">
+          <strong>Links-Only means</strong> no log data, credentials or PII pass through Flowark. Teams that are not ready to
+          share data with an AI model can stay here for as long as they like.
+        </div>
+      ) : (
+        <div className="note">
+          <strong>AI Assisted needs</strong> read-only access to your log and APM tools (the vendor CLI, such as <code>dtctl</code> or <code>pup</code>,
+          or an MCP server, set per tool by a Flowark Admin in Settings → Connectors) and an AI model. Flowark never writes to your
+          tools. Log text is masked before it reaches the model.
+        </div>
+      )}
+      <ErrorAlert error={update.error} />
+      <StepActions onBack={onBack} onSave={() => persist(onSave)} onContinue={() => persist(onNext)} saved={saved && !update.isPending} saving={saving || update.isPending} />
     </div>
   );
 }
@@ -106,9 +123,9 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
         </div>
         <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Mode</h2><button className="link-btn" onClick={() => onEdit(3)}>Edit</button></div>
-          <Row label="Mode"><span className="badge ok">Links-Only</span></Row>
-          <Row label="Data read by Flowark">None</Row>
-          <Row label="AI model">Not used</Row>
+          <Row label="Mode"><span className="badge ok">{modeLabel(product.investigationModeDefault)}</span></Row>
+          <Row label="Data read by Flowark">{readsTools(product.investigationModeDefault) ? 'Logs and APM, read-only, through the connectors' : 'None'}</Row>
+          <Row label="AI model">{readsTools(product.investigationModeDefault) ? 'Used to plan and summarise' : 'Not used'}</Row>
         </div>
         <div className="sheet-sec">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Tools</h2><button className="link-btn" onClick={() => onEdit(4)}>Edit</button></div>

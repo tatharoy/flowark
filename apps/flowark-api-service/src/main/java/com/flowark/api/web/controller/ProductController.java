@@ -3,6 +3,7 @@ package com.flowark.api.web.controller;
 import com.flowark.api.config.doc.ApiExamples;
 import com.flowark.api.config.doc.Errors;
 import com.flowark.api.service.ProductService;
+import com.flowark.api.support.LogText;
 import com.flowark.model.product.ProductDto;
 import com.flowark.model.product.ProductRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/products")
 @Tag(name = "Products")
@@ -40,7 +43,10 @@ public class ProductController {
                     + "`organizationId`. Not paged.\n\nExample: `GET /api/v1/products?organizationId=1`")
     @Errors(404)
     public List<ProductDto> list(@RequestParam(required = false) Long organizationId) {
-        return service.list(organizationId);
+        log.info("list products (organization {})", organizationId);
+        List<ProductDto> products = service.list(organizationId);
+        log.debug("listed {} products (organization {})", products.size(), organizationId);
+        return products;
     }
 
     @GetMapping("/{id}")
@@ -49,7 +55,10 @@ public class ProductController {
                     + "environment and tool are its defaults.")
     @Errors(404)
     public ProductDto get(@PathVariable Long id) {
-        return service.get(id);
+        log.info("get product {}", id);
+        ProductDto product = service.get(id);
+        log.debug("found product {} (setup completed: {})", LogText.safe(product.name()), product.setupCompleted());
+        return product;
     }
 
     @PostMapping
@@ -64,7 +73,11 @@ public class ProductController {
                     examples = @ExampleObject(name = "New product", value = ApiExamples.PRODUCT_CREATE))))
     @Errors({400, 409})
     public ProductDto create(@Valid @RequestBody ProductRequest request) {
-        return service.create(request);
+        log.info("create new product {} (organization {})", LogText.safe(request.name()), request.organizationId());
+        ProductDto created = service.create(request);
+        log.info("product {} (id {}) created successfully in organization {}", LogText.safe(created.name()),
+                created.id(), created.organizationId());
+        return created;
     }
 
     @PutMapping("/{id}")
@@ -77,7 +90,10 @@ public class ProductController {
                     examples = @ExampleObject(name = "Set defaults", value = ApiExamples.PRODUCT_UPDATE))))
     @Errors({400, 404, 409})
     public ProductDto update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
-        return service.update(id, request);
+        log.info("update product {}", id);
+        ProductDto updated = service.update(id, request);
+        log.info("product {} (id {}) updated successfully", LogText.safe(updated.name()), id);
+        return updated;
     }
 
     @DeleteMapping("/{id}")
@@ -87,6 +103,8 @@ public class ProductController {
                     + "while the product still has systems or workflows: delete those first.")
     @Errors({404, 409})
     public void delete(@PathVariable Long id) {
+        log.info("delete product {}", id);
         service.delete(id);
+        log.info("product {} deleted successfully", id);
     }
 }

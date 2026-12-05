@@ -1,0 +1,51 @@
+<p>The repository ships run configurations for both IDEs, so everyone starts Flowark the same way.</p>
+
+<h2>IntelliJ IDEA</h2>
+<ol class="steps">
+  <li><b>Open the project</b><span class="ui">File</span> › <span class="ui">Open</span>, choose the repository root, and trust the Gradle project. IntelliJ imports the Java modules from <code>settings.gradle</code>.</li>
+  <li><b>Set the JDK</b><span class="ui">File</span> › <span class="ui">Project Structure</span> › SDK: a JDK 21. In <span class="ui">Settings</span> › <span class="ui">Build Tools</span> › <span class="ui">Gradle</span>, set the Gradle JVM to the same JDK.</li>
+  <li><b>Pick a configuration</b>The run configurations are in the <span class="ui">Flowark</span> folder of the run widget, from <code>.run/</code>.</li>
+  <li><b>Run or debug</b>Choose <span class="ui">Run</span> or <span class="ui">Debug</span>. Debugging a Gradle configuration attaches to the API, so breakpoints work.</li>
+</ol>
+<div class="table-wrap"><table>
+  <thead><tr><th>Configuration</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><b>Flowark API (H2 in memory)</b></td><td><code>bootRun</code> with demo data, data lost on stop</td></tr>
+    <tr><td><b>Flowark API (SQLite)</b></td><td><code>bootRun</code> with <code>--spring.profiles.active=sqlite</code></td></tr>
+    <tr><td><b>Flowark API (H2 file)</b></td><td><code>bootRun</code> with <code>--spring.profiles.active=h2-file</code></td></tr>
+    <tr><td><b>Flowark web (Vite dev)</b></td><td><code>npm run dev</code> in <code>apps/flowark-web</code></td></tr>
+    <tr><td><b>Flowark web tests</b></td><td><code>npm test</code></td></tr>
+    <tr><td><b>Flowark (API + web)</b></td><td>Both, together</td></tr>
+    <tr><td><b>Flowark check (all quality gates)</b></td><td><code>./gradlew check</code></td></tr>
+  </tbody>
+</table></div>
+<div class="callout"><div><p>The API configurations use Gradle, so they work in IntelliJ IDEA Community. The npm configurations need IntelliJ IDEA Ultimate or WebStorm; in Community, run <code>npm run dev</code> in the terminal instead. Install the Lombok plugin if IntelliJ does not offer it.</p></div></div>
+
+<h2>VS Code</h2>
+<ol class="steps">
+  <li><b>Open the folder</b>Open the repository root. Accept the recommended extensions (Java, Spring Boot, Gradle, Vitest, Playwright, Python) from <code>.vscode/extensions.json</code>.</li>
+  <li><b>Wait for the Java import</b>The Java extension imports the Gradle projects; the status bar shows when it is done.</li>
+  <li><b>Pick a launch configuration</b>Open <span class="ui">Run and Debug</span> and choose one from <code>.vscode/launch.json</code>.</li>
+</ol>
+<div class="callout"><div><p>VS Code's Java launcher does not run Gradle; it uses what is already built. Each API configuration therefore runs the task <span class="ui">gradle: build modules for launch</span> (<code>.vscode/tasks.json</code>) first, which compiles every module the API needs and copies its resources, as <code>bootRun</code> would. The first launch takes a little longer.</p></div></div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Launch configuration</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><b>Flowark API (H2 in memory)</b>, <b>(SQLite)</b>, <b>(H2 file)</b></td><td>Starts <code>com.flowark.api.FlowarkApiApplication</code> under the debugger, with the profile.</td></tr>
+    <tr><td><b>Flowark web (Vite dev)</b></td><td><code>npm run dev</code> in the integrated terminal</td></tr>
+    <tr><td><b>Flowark web tests (Vitest)</b></td><td><code>npm test</code></td></tr>
+    <tr><td><b>Flowark (API + web)</b></td><td>A compound: the API and the web app together; stopping one stops both.</td></tr>
+  </tbody>
+</table></div>
+<div class="callout tip"><div><p>Your own VS Code settings (<code>.vscode/settings.json</code>) stay out of the repository; only <code>launch.json</code> and <code>extensions.json</code> are shared.</p></div></div>
+
+<h2>The agent service</h2>
+<p>There is no shared run configuration for the agent service (AI Assist). Run it from the IDE's terminal (IntelliJ: <span class="ui">View</span> › <span class="ui">Tool Windows</span> › <span class="ui">Terminal</span>; VS Code: <span class="ui">Terminal</span> › <span class="ui">New Terminal</span>), as in <a href="run-locally.html">Run locally</a>:</p>
+<pre data-lang="bash">cd apps/flowark-agent
+uv sync --extra anthropic
+uv run uvicorn flowark_agent.app:create_app --factory --port 8090</pre>
+<p>Set the agent's variables (such as <code>FLOWARK_AGENT__LLM__KEY_REF</code> and the tool credentials) in that terminal first. For the API to use it, add <code>FLOWARK_AGENT_URL=http://localhost:8090</code> to the environment of the API configuration: in IntelliJ under <span class="ui">Edit Configurations</span> › <span class="ui">Environment variables</span>, in VS Code as <code>"env"</code> in your copy of the launch configuration. To debug the agent in VS Code, point the Python extension at the <code>.venv</code> folder that <code>uv sync</code> creates in the agent folder.</p>
+
+<h2>What the configurations run</h2>
+<p>They run the same commands as <a href="run-locally.html">Run locally</a>, so anything that works there works here. The docs verification checks that every configuration points at a main class, profile, Gradle module and npm script that exist, and runs the same commands from the command line.</p>
+<pre data-lang="bash" data-verify="run">ls .run/ .vscode/launch.json .vscode/extensions.json</pre>

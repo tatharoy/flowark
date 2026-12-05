@@ -1,0 +1,21 @@
+{
+  "version": "flowark/v1",
+  "runId": "test-1",
+  "connector": {
+    "tool": "Dynatrace",
+    "vendor": "dynatrace",
+    "transport": "mcp",
+    "capabilities": [
+      "search_logs",
+      "get_trace",
+      "list_problems",
+      "service_health"
+    ],
+    "mcpUrl": "https://dt-mcp.internal.example",
+    "secretRef": "vault:secret/flowark/dynatrace-ro"
+  },
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  }
+}

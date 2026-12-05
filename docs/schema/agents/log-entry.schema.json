@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/log-entry.schema.json",
+  "title": "AI log line contract",
+  "description": "One structured log line per AI step, JSON on stdout, written by the agent service and the API. Nothing is stored in Flowark.",
+  "$defs": {
+    "LogEntry": {
+      "type": "object",
+      "required": ["version", "runId", "kind", "level"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "kind": {"enum": ["run", "plan", "model_call", "tool_call", "validation_failure", "retry", "error", "answer"]},
+        "level": {"enum": ["metadata", "full"], "description": "The logging level this entry was written at; off writes nothing."},
+        "step": {"type": "string"},
+        "agent": {"type": "string"},
+        "model": {"type": "string"},
+        "tool": {"type": "string"},
+        "status": {"type": "string"},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "durationMs": {"type": "integer", "minimum": 0},
+        "content": {"type": "string", "description": "Prompt, reply or masked tool output. Only at level full."}
+      }
+    }
+  }
+}

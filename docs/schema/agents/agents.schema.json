@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/agents.schema.json",
+  "title": "Agent messages",
+  "description": "Messages between the orchestrator and the subagents, and the one clarifying question.",
+  "$defs": {
+    "PlanStep": {
+      "type": "object",
+      "required": ["id", "systemId", "signal"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "systemId": {"type": "integer"},
+        "signal": {"$ref": "common.schema.json#/$defs/Signal"},
+        "dependsOn": {"type": "array", "items": {"type": "string"}, "description": "Step ids that must finish first."},
+        "group": {"type": "integer", "minimum": 0, "description": "Parallel group: steps with the same group run together."}
+      }
+    },
+    "Plan": {
+      "type": "object",
+      "required": ["version", "runId", "steps"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "summary": {"type": "string", "maxLength": 500},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/PlanStep"}}
+      }
+    },
+    "Budgets": {
+      "type": "object",
+      "required": ["reads", "maxTurns", "maxTokens"],
+      "properties": {
+        "reads": {"type": "integer", "minimum": 0},
+        "maxTurns": {"type": "integer", "minimum": 1},
+        "maxTokens": {"type": "integer", "minimum": 1},
+        "timeSeconds": {"type": "integer", "minimum": 1}
+      }
+    },
+    "SubagentTask": {
+      "type": "object",
+      "required": ["version", "runId", "stepId", "systemId", "systemName", "signal", "window", "budgets"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "stepId": {"type": "string"},
+        "systemId": {"type": "integer"},
+        "systemName": {"type": "string"},
+        "signal": {"$ref": "common.schema.json#/$defs/Signal"},
+        "boundary": {"type": "string"},
+        "queries": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/QueryRef"}},
+        "dashboards": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/DashboardRef"}},
+        "successIndicators": {"type": "array", "items": {"type": "string"}},
+        "failureIndicators": {"type": "array", "items": {"type": "string"}},
+        "successCodes": {"type": "array", "items": {"type": "integer"}, "description": "Status codes the workflow connections touching this system define as success (for example 200, 201). A log line with such a status confirms an OK row."},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "budgets": {"$ref": "#/$defs/Budgets"}
+      }
+    },
+    "Finding": {
+      "type": "object",
+      "required": ["version", "runId", "systemId", "status", "confidence", "summary"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "stepId": {"type": "string"},
+        "systemId": {"type": "integer"},
+        "systemName": {"type": "string"},
+        "signal": {"$ref": "common.schema.json#/$defs/Signal"},
+        "status": {"$ref": "common.schema.json#/$defs/Status"},
+        "confidence": {"$ref": "common.schema.json#/$defs/Confidence"},
+        "reason": {"type": "string", "maxLength": 500, "description": "The error or cause as seen, for example Customer API answered 503 after 30 s."},
+        "summary": {"type": "string", "maxLength": 1000},
+        "evidence": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 1000}, "description": "Masked lines, quoted data."},
+        "sources": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/Source"}},
+        "linkIds": {"type": "array", "items": {"type": "string"}, "description": "Ids of the Flowark links that stay in the row."},
+        "checkError": {"$ref": "common.schema.json#/$defs/CheckError"},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "contact": {"$ref": "common.schema.json#/$defs/Contact"},
+        "observedFrom": {"type": "string", "description": "For an external system: the caller system the finding was observed from."}
+      }
+    },
+    "ClarifyOption": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {"id": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1, "maxLength": 100}}
+    },
+    "Clarification": {
+      "type": "object",
+      "required": ["version", "runId", "question", "options"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "question": {"type": "string", "minLength": 1, "maxLength": 300},
+        "options": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/ClarifyOption"}},
+        "index": {"type": "integer", "minimum": 1, "description": "Which question of the run this is (1 for the first)."},
+        "max": {"type": "integer", "minimum": 1, "description": "How many questions the run may ask at most (agent.clarify.max)."},
+        "allowText": {"type": "boolean", "description": "The UI may offer Something else with a text box; the answer then carries `text` and optionId `other`."}
+      }
+    },
+    "ClarificationAnswer": {
+      "type": "object",
+      "required": ["version", "runId", "optionId"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "optionId": {"type": "string", "minLength": 1, "description": "The chosen option, or the reserved value `other` when `text` is given."},
+        "text": {"type": "string", "minLength": 1, "maxLength": 300, "description": "The user's own words, when none of the buttons fits (Something else)."}
+      },
+      "if": {"required": ["text"]},
+      "then": {"properties": {"optionId": {"const": "other"}}}
+    }
+  }
+}

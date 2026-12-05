@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark Next: Investigate in plain words (design review)</title>
+<style>
+/*APP_STYLES*/
+/*POST_STYLES*/
+/* ---- this page ---- */
+.askbox { display: flex; gap: 8px; align-items: stretch; }
+.askbox input { font-size: 15px; padding: 10px 12px; }
+.askbox button { white-space: nowrap; }
+.defaults { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--fg-secondary); }
+.defaults select { width: auto; padding: 3px 6px; font-size: 12px; }
+.usage { font-size: 11px; color: var(--fg-tertiary); font-family: var(--font-mono); }
+.understood { font-size: 12px; color: var(--fg-secondary); margin-right: 2px; }
+.dr-res td.stc { min-width: 260px; max-width: 420px; font-size: 13px; line-height: 1.5; }
+.dr-res td.stc .st { margin-bottom: 2px; }
+.dr-res tr.bad > td { background: var(--error-light); }
+.dr-res tr.bad > td.keep { box-shadow: inset 3px 0 0 var(--error); }
+.dr-res tr.detail.bad > td { background: var(--surface-alt); }
+.card:has(> table.dr-res), .dr-wide { overflow-x: auto; }
+details.links > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0 10px; color: var(--fg-secondary); }
+.summary-drawer textarea { font-family: var(--font-body); font-size: 13px; min-height: 260px; }
+@media (max-width: 760px) { .askbox { flex-direction: column; } .dr-res td.stc { min-width: 200px; } }
+</style>
+</head>
+<body data-active="investigate">
+<div class="shell">
+  <nav class="sidebar" id="nav" aria-label="Main"></nav>
+  <main class="main">
+    <div class="mock-ribbon">Design: post-MVP Investigate &middot; static mock on demo data &middot; nothing is built</div>
+    <div class="review-banner" id="review"></div>
+
+    <!-- ===================================== 1. EMPTY ===================================== -->
+    <section class="panel" id="start" data-title="Start">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="assist">
+        <div class="assist-head"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span><span class="dr-sp"></span><button class="link small" data-go="fields">Manual search</button></div>
+        <div class="askbox"><input placeholder="AI Assist, e.g. What happened to order ORD-F58611?"><button class="primary" data-go="working"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span>Ask</button></div>
+        <div class="defaults" style="margin-top:8px">Unless you say otherwise:
+          <select><option>Production</option><option>Staging</option><option>Development</option></select>
+          <select><option>Last 1 hr</option><option>Last 24 hrs</option></select>
+        </div>
+        <div class="chips">
+          <button data-go="success">What happened to order ORD-F58611?</button>
+          <button data-go="working">What happened to payment PAY-20261109-4829?</button>
+          <button data-go="created">Was order ORD-88213 created in every system?</button>
+          <button data-go="region">Is something wrong in us-east-1?</button>
+          <button data-go="clarify">Are settlements slow right now?</button>
+          <button data-go="region">Did anything fail in Create Payment in the last hour?</button>
+        </div>
+        <p class="small muted" style="margin:10px 0 0">Ask about one id (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).</p>
+      </div>
+    </section>
+
+    <!-- ===================================== 2. FIELDS ===================================== -->
+    <section class="panel" id="fields" data-title="Fields (as today)">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between"><p class="muted small" style="margin:0">Choose an environment and any of identifier, workflow and system.</p><button class="link small" data-go="start">Ask in plain words instead</button></div>
+        <div class="grid"><label class="field">Identifier<span><select aria-label="Identifier type"><option>Correlation id</option></select><input value="PAY-20261109-4829"></span></label><label class="field">Workflow<select><option>Settle Payment</option></select></label><label class="field">System<select><option>— none —</option></select></label><label class="field">Environment<select><option>Production</option></select></label><label class="field">Region<select><option>platform default</option></select></label><label class="field">Time range<select><option>Last 1 hr</option></select></label></div>
+        <div class="row"><button class="primary" data-go="answer">Investigate</button><label class="inline-check"><input type="checkbox" checked> Check the systems for me (read-only)</label><label class="inline-check"><input type="checkbox"> Links only</label></div>
+      </div>
+      <p class="muted small">The MVP form stays for people who prefer it. The same question asked in words fills these fields; the results page is the same.</p>
+    </section>
+
+    <!-- ===================================== 3. WORKING ===================================== -->
+    <section class="panel" id="working" data-title="Working">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span><button data-go="start">Cancel</button></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary" disabled>Asking…</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span><button class="link small" data-go="clarify">Change</button><span class="dr-sp"></span><span class="st run"><i></i>Checking 6 systems · 4 s</span></div>
+      <div class="card"><div class="topo-scroll" data-topo="working"></div></div>
+      <div class="card"><table class="dr-res" data-table="working"></table></div>
+      <p class="muted small">Each row fills in as soon as that system has been checked. The links in the row work right away.</p>
+    </section>
+
+    <!-- ===================================== 4. ANSWER: FAILED ===================================== -->
+    <section class="panel" id="answer" data-title="Answer: what failed">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span><button data-go="summary">Incident summary</button></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span><button class="link small" data-go="clarify">Change</button><span class="dr-sp"></span><label class="inline-check"><input type="checkbox"> Errors only</label><button class="small" data-toast="Copied every link.">Copy all links</button></div>
+
+      <div class="answer">
+        <div class="meta"><span class="st err"><i></i>2 with problems</span><span class="st ok"><i></i>2 OK</span><span class="st unk"><i></i>2 not reached</span><span>&middot; checked 14:31 in 9 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c1e">AI: 18,240 tokens in &middot; 1,180 out &middot; $0.11</span></div>
+        <details class="usage-detail"><summary class="small">What the AI used <span class="mono">&middot; run fwk-7c1e</span></summary>
+          <dl class="kv"><dt>Orchestrator (sonnet)</dt><dd>8,730 in &middot; 800 out</dd><dt>Log agents &times;4 (haiku)</dt><dd>7,340 in &middot; 270 out</dd><dt>Health agent (haiku)</dt><dd>2,170 in &middot; 110 out</dd><dt>Cost from</dt><dd>your AI gateway</dd></dl>
+          <div class="small muted">Every step of this run is in the application logs under this run id (at the level set in Settings &rarr; AI model).</div></details>
+        <h2 style="margin-top:8px">The payment was not saved: Payments DB is overloaded and Payment API could not get a connection.</h2>
+        <p>Payment API received the payment at 14:02:09, Fraud Check approved it, and then the write to Payments DB waited 30 s for a free connection and failed. Since 13:57 the database runs at 97% CPU with all 200 connections in use. The heaviest query is the <b>Nightly Settlement Report</b> export, which started late at 13:55 and is still running.</p>
+        <dl class="cause">
+          <dt>Stopped at</dt><dd><b>Payment API</b> &rarr; <b>Payments DB</b> (write <span class="mono">payments</span>)</dd>
+          <dt>Error</dt><dd class="mono">HikariPool-1 - Connection is not available, request timed out after 30000ms</dd>
+          <dt>Likely cause</dt><dd>Database server overloaded by the report export <span class="conf i">Inferred</span> from the Payments DB dashboard (CPU, connections, top queries).</dd>
+          <dt>Impact</dt><dd>212 payments failed since 13:57, the caller got 503. The payment was never written, so it can be retried safely.</dd>
+        </dl>
+        <div class="followups">
+          <button data-go="summary">Incident summary</button>
+          <button data-toast="Asking: which other payments failed since 13:57?">Which other payments failed?</button>
+          <button data-toast="Asking: is the report export still running?">Is the report still running?</button>
+          <button data-toast="Pulse check created for Payments DB connections.">Watch with Flow Pulse</button>
+        </div>
+      </div>
+
+      <div class="card"><div class="topo-scroll" data-topo="answer"></div></div>
+      <div class="legend" style="margin:-8px 0 14px"><span class="st ok"><i></i>OK</span><span class="st warn"><i></i>Affected</span><span class="st err"><i></i>Failed</span><span class="st unk"><i></i>Not reached / no data</span><span class="dr-sp"></span><span>Border colour = status. Hover a system for what Flowark found.</span></div>
+      <div class="card"><table class="dr-res" data-table="answer"></table></div>
+      <details class="links"><summary>Links for the whole workflow (trace, logs, problems)</summary><div data-wflinks></div></details>
+      <div data-dash></div>
+      <div class="rules"><b>How sure</b><span><span class="conf c">Confirmed</span> seen in logs, traces or metrics. <span class="conf i">Inferred</span> concluded from other evidence, which Flowark names. <span class="conf u">Unknown</span> no data. Every finding names its source, and the link to it is in the same row.</span></div>
+    </section>
+
+    <!-- ===================================== 5. ANSWER: CREATED? ===================================== -->
+    <section class="panel" id="created" data-title="Answer: was it created?">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Was order ORD-88213 created in every system?"><button class="primary">Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 24 h</span><span class="badge info">Place Order</span><span class="badge">order id</span><span class="mono">ORD-88213</span><button class="link small" data-go="clarify">Change</button></div>
+      <div class="answer ok">
+        <div class="meta"><span class="st ok"><i></i>Created everywhere</span><span>&middot; 4 systems &middot; checked in 6 s</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c2a">AI: 9,410 tokens in &middot; 520 out &middot; $0.05</span></div>
+        <h2 style="margin-top:8px">Yes. ORD-88213 was created and reached the warehouse.</h2>
+        <p>Order API accepted it at 09:14:02, Orders DB has the row (status <span class="mono">CONFIRMED</span>), the order event was published to Kafka Order Events and Warehouse Consumer picked it up 1.2 s later.</p>
+      </div>
+      <div class="card"><table class="dr-res" data-table="created"></table></div>
+    </section>
+
+    <!-- ===================================== 5b. ANSWER: SUCCESS ===================================== -->
+    <section class="panel" id="success" data-title="Answer: success (not read rows)">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="assist"><div class="assist-head"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span><span class="dr-sp"></span><button class="link small" data-go="fields">Manual search</button></div>
+        <div class="askbox"><input value="What happened to order ORD-F58611"><button class="primary"><span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg></span>Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">AI Assist searched:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Place Order</span><span class="badge">order id</span><span class="mono">ORD-F58611</span><span class="understood">and followed correlation id</span><span class="mono">ui-zfsjp8yt</span></div>
+      <div class="answer ok">
+        <div class="meta"><span class="st ok"><i></i>Success</span><span>&middot; 6 systems &middot; 3 read, 3 not read</span><span class="dr-sp"></span><span class="usage">AI: 2,900 tokens in &middot; 1,284 out &middot; $0.03</span></div>
+        <h2 style="margin-top:8px">Success: Order Gateway placed ORD-F58611 and got a 201; no system with logs shows an error.</h2>
+        <p class="small muted" style="margin:0">Databases and Kafka do not log here, so they were not read. Attach a system dashboard to see their health.</p>
+        <div class="followups"><button data-toast="Opens the incident summary drawer.">Incident summary</button><button data-toast="Asking: Is Kafka lag normal right now?">Is Kafka lag normal right now?</button></div>
+      </div>
+      <div class="card" style="padding:0;overflow-x:auto"><table class="dr-res"><thead><tr><th>System</th><th>Status</th><th>Logs</th><th>Health</th><th>Trace</th></tr></thead><tbody>
+        <tr><td class="keep"><b>Order Gateway</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Order Gateway: 4 log lines, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; query</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Product API</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Product API: 1 log line, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; by correlation id</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Fulfillment Worker</b><div class="dr-sysmeta">application, Minikube Cluster</div></td><td class="stc"><span class="st ok"><i></i>OK</span> <span class="conf i">Inferred</span><div>Fulfillment Worker: 4 log lines, no errors.</div><div class="srcs"><span>Dynatrace Logs &middot; query</span></div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td><td><a class="badge info" href="#">Dynatrace APM</a></td></tr>
+        <tr><td class="keep"><b>Orders DB</b><div class="dr-sysmeta">database, Docker PostgreSQL</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+        <tr><td class="keep"><b>Products DB</b><div class="dr-sysmeta">database, Docker PostgreSQL</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+        <tr><td class="keep"><b>Kafka Order Events</b><div class="dr-sysmeta">messaging, Docker Kafka</div></td><td class="stc"><span class="st na"><i></i>Not read</span><div class="muted">No logs for this system. Attach a system dashboard to see its health.</div></td><td><a class="badge info" href="#">Dynatrace Logs</a></td><td>&mdash;</td><td>&mdash;</td></tr>
+      </tbody></table></div>
+    </section>
+
+    <!-- ===================================== 6. ANSWER: REGION ===================================== -->
+    <section class="panel" id="region" data-title="Answer: region / outage">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Is something wrong in us-east-1?"><button class="primary">Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge info">region us-east-1</span><span class="badge">last 1 h</span><span class="badge">all workflows</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
+      <div class="answer warn">
+        <div class="meta"><span class="st warn"><i></i>1 degraded</span><span class="st ok"><i></i>8 OK</span><span>&middot; 9 systems in us-east-1 &middot; 2 external</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway, request fwk-7c31">AI: 26,900 tokens in &middot; 1,640 out &middot; $0.16</span></div>
+        <h2 style="margin-top:8px">AWS Lambda is degraded in us-east-1. Fraud Check Lambda is slow; everything else is fine.</h2>
+        <p>The AWS Health dashboard reports "Increased invocation latency, AWS Lambda, US-EAST-1" since 13:40. Fraud Check Lambda p95 went from 240 ms to 2.1 s and 3% of calls time out, so Create Payment and Settle Payment are slower but still succeed. Stripe API and the other external services report no incident.</p>
+      </div>
+      <div class="card"><table class="dr-res" data-table="region"></table></div>
+      <p class="muted small">Without an identifier Flowark checks health (errors, latency, open problems, provider status pages), like mode C today but with a status per system.</p>
+    </section>
+
+    <!-- ===================================== 6b. ANSWER: SLOW, DASHBOARD + EXTERNAL ===================================== -->
+    <section class="panel" id="lag" data-title="Answer: dashboard + external system">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="Why is order processing slow?"><button class="primary">Ask</button></div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Place Order</span><span class="badge">no identifier</span><button class="link small" data-go="clarify">Change</button></div>
+      <div class="answer warn">
+        <div class="meta"><span class="st warn"><i></i>2 affected</span><span class="st err"><i></i>1 failed (external)</span><span class="st ok"><i></i>1 OK</span><span class="st unk"><i></i>1 not checked</span><span>&middot; checked 13:41, stopped at the 30 s limit</span><span class="dr-sp"></span><span class="usage" title="Reported by the AI model or your AI gateway &middot; run fwk-7c2b">AI: 23,870 tokens in &middot; 1,420 out &middot; $0.09 (price list)</span></div>
+        <details class="usage-detail"><summary class="small">What the AI used <span class="mono">&middot; run fwk-7c2b</span></summary>
+          <dl class="kv"><dt>Orchestrator (sonnet)</dt><dd>11,020 in &middot; 920 out</dd><dt>Log agent (haiku)</dt><dd>6,310 in &middot; 190 out</dd><dt>Health agent (haiku)</dt><dd>6,540 in &middot; 310 out</dd><dt>Cost from</dt><dd>price list (the gateway sent none)</dd></dl>
+          <div class="small muted">Every step of this run is in the application logs under this run id (at the level set in Settings &rarr; AI model).</div></details>
+        <h2 style="margin-top:8px">Orders are slow because Warehouse Consumer fell behind: lag on orders.created was high from 13:00 to 13:20.</h2>
+        <p>The Kafka lag dashboard (Grafana) shows consumer lag on orders.created at 48,200 messages, above the panel's own threshold of 10,000, so Warehouse Consumer processed orders up to 20 minutes late. Order API itself is healthy. Separately, Order API's calls to Customer API (Customer 360) answered 503; that system belongs to another team, so Flowark stops at our side of the call.</p>
+        <dl class="cause"><dt>Where it slowed</dt><dd>Kafka Order Events &rarr; Warehouse Consumer (topic orders.created)</dd><dt>Likely cause</dt><dd>Warehouse Consumer behind on orders.created (inferred from the lag panel, not from the consumer's logs)</dd><dt>Handed over to</dt><dd>Customer 360 team (#cust-360-oncall): Order API's call to Customer API failed with 503 after 30 s</dd></dl>
+        <div class="followups"><button data-go="summary">Incident summary</button><button data-toast="Checking Notification Service&hellip; (the 30 s limit applies to this next step only)">Keep checking the rest</button><button data-toast="Asking: is the lag back to normal?">Is the lag back to normal?</button></div>
+      </div>
+      <div class="card"><table class="dr-res" data-table="lag"></table></div>
+      <div class="rules"><b>Dashboards and other teams</b><span>High or low is decided by the panel's own threshold or by an alert on the same metric (Confirmed), else by a comparison with the same hour yesterday (Inferred, baseline shown); otherwise Flowark reports the value and the trend only. For a system owned by another team Flowark reports only what our side of the call saw and names the owner; it never reads that system's own logs, traces or dashboards.</span></div>
+    </section>
+
+    <!-- ===================================== 6c. FALLBACK ===================================== -->
+    <section class="panel" id="fallback" data-title="AI unavailable: links only">
+      <div class="page-head"><h1>Investigate</h1><span class="spacer"></span></div>
+      <div class="rules" style="margin:0 0 12px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="card stack"><div class="askbox"><input value="What happened to payment PAY-20261109-4829?"><button class="primary">Ask</button></div></div>
+      <div class="alert err"><b>AI query failed, check directly.</b> Flowark could not check the systems automatically; use the links below. Nothing is shown as failed or OK that was not checked.
+        <div class="small" style="margin-top:4px">Run fwk-7c30 &middot; written to the logs &middot; no tokens used</div></div>
+      <div class="dr-sum"><span class="understood">Flowark understood:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge info">Settle Payment</span><span class="badge">payment id</span><span class="mono">PAY-20261109-4829</span></div>
+      <div class="card"><table class="dr-res" data-table="fallback"></table></div>
+      <p class="muted small">This is the MVP result: a link per system and tool, no statuses. The same page appears when the AI is switched off for the environment, the monthly spend is used up, or the agent service is down.</p>
+    </section>
+
+    <!-- ===================================== 7. INCIDENT SUMMARY ===================================== -->
+    <section class="panel" id="summary" data-title="Incident summary (drawer)">
+      <div class="page-head"><h1>Investigate</h1></div>
+      <div class="answer" style="opacity:.5"><h2>The payment was not saved: Payments DB is overloaded and Payment API could not get a connection.</h2><p>…</p></div>
+      <div class="drawer-backdrop" data-go="answer"></div>
+      <aside class="drawer summary-drawer stack">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Incident summary</h2><button class="icon-btn" data-go="answer" title="Close">&#10005;</button></div>
+        <p class="muted small" style="margin:0">Drafted from this investigation. Edit it, then copy it into your incident tool.</p>
+        <label class="field">Title<input value="Payments failing: Payments DB overloaded by report export"></label>
+        <label class="field">Summary<textarea>Impact: since 13:57 UTC, 212 payments in Settle Payment failed with 503 (production, us-east-1). Nothing was written, so they can be retried.
+
+What failed: Payment API could not get a connection to Payments DB (HikariPool timeout after 30 s). Fraud Check and API Gateway are healthy.
+
+Likely cause (inferred): Payments DB runs at 97% CPU with 200 of 200 connections in use. The Nightly Settlement Report export started late at 13:55 and is the top query.
+
+Evidence: Splunk (212 errors in payment-api), Datadog APM (30 s spans), Payments DB dashboard (CPU, connections, top queries).
+
+Next: stop or move the report export, then retry failed payments.</textarea></label>
+        <div class="row"><button data-toast="Copied as Markdown.">Copy</button><button data-toast="Downloaded incident-summary.md.">Download</button><span class="dr-sp"></span><button class="primary" data-go="answer">Done</button></div>
+        <p class="small muted" style="margin:0">Flowark does not post it anywhere. Posting to Slack or ServiceNow would be a write, so it is a separate connector that is off by default.</p>
+      </aside>
+    </section>
+
+    <!-- ===================================== 8. CLARIFY ===================================== -->
+    <section class="panel" id="clarify" data-title="Needs a detail">
+      <div class="page-head"><h1>Investigate</h1></div>
+      <div class="card stack"><div class="askbox"><input value="Are settlements slow right now?"><button class="primary">Ask</button></div>
+        <div class="alert" style="background:var(--accent-light);color:var(--fg);margin:0">
+          <b>Which workflow do you mean?</b> Two workflows settle payments.
+          <div class="followups"><button class="primary" data-go="answer">Settle Payment</button><button data-go="answer">Nightly Settlement Report</button><button data-go="answer">Both</button></div>
+        </div>
+        <div class="dr-sum" style="margin:0"><span class="understood">So far:</span><span class="badge">Production</span><span class="badge">last 1 h</span><span class="badge">no identifier</span><span class="badge warn">workflow?</span></div>
+      </div>
+      <p class="muted small">Flowark asks one question with buttons when it cannot decide; otherwise it shows what it understood in the chip row and you change it there.</p>
+    </section>
+
+    <!-- ===================================== 9. ERRORS ===================================== -->
+    <section class="panel" id="errors" data-title="Errors">
+      <div class="page-head"><h1>Investigate</h1></div>
+      <p class="state-title">A tool could not be read: the answer says what is missing</p>
+      <div class="answer warn"><div class="meta"><span class="st err"><i></i>1 failed</span><span class="st unk"><i></i>3 not checked</span><span class="st ok"><i></i>2 OK</span></div>
+        <h2 style="margin-top:8px">Payment API failed, but Splunk could not be read, so the exact error is missing.</h2>
+        <p>Datadog APM shows 30 s spans to Payments DB, so a database problem is likely.</p>
+        <div class="alert err" style="margin:0"><b>Splunk: 401 Unauthorized.</b> The read-only token expired on 12 Nov. <button class="small" data-toast="Opens Settings → Connectors → Splunk (Flowark Admins).">Renew token</button> <button class="small" data-toast="Retrying Splunk only.">Retry Splunk</button></div></div>
+      <p class="state-title" style="margin-top:20px">AI is unavailable: the page works like the MVP</p>
+      <div class="alert warn"><b>Flowark cannot read your question right now.</b> Use Manual search, you get the links per system as before. <button class="small" data-go="fields">Manual search</button> <button class="small" data-toast="Retrying.">Try again</button></div>
+      <p class="state-title" style="margin-top:20px">Took too long</p>
+      <div class="alert warn"><b>Stopped after 30 s.</b> 4 of 6 systems answered; the others are shown as not checked, with their links. <button class="small" data-toast="Continuing.">Keep checking</button></div>
+      <p class="state-title" style="margin-top:20px">Nothing found</p>
+      <div class="answer ok"><div class="meta"><span class="st ok"><i></i>All 6 OK</span></div><h2 style="margin-top:8px">No problem found for PAY-20261109-4829. It was settled at 14:02:14.</h2><p>Is it another payment or another environment? <button class="link-btn" data-go="start">Ask again</button></p></div>
+      <p class="state-title" style="margin-top:20px">Not understood</p>
+      <div class="alert warn"><b>I could not find a workflow, system or identifier in "the thing is broken again".</b> Name what is broken, or pick from the examples. <button class="small" data-go="start">See examples</button></div>
+    </section>
+
+    <!-- ===================================== 10. NOT ALLOWED ===================================== -->
+    <section class="panel" id="denied" data-title="Not allowed / not set up">
+      <div class="page-head"><h1>Investigate</h1></div>
+      <div class="card" style="max-width:680px"><h2>Checking systems is not set up</h2><p class="muted small">A Flowark Admin has to choose an AI model and give Flowark read-only access to your tools first. Until then Investigate builds links, as today.</p><div class="row"><button class="primary" data-toast="Opens Settings → Advanced → AI Model (Flowark Admins).">Set up (Flowark Admins)</button><button data-go="fields">Manual search</button></div></div>
+      <div class="card" style="max-width:680px"><h2>You have no role in this product</h2><p class="muted small">None of your groups has a role in Logistics Platform. Ask a Flowark Admin to map one of your groups, for example as Product Investigator.</p><button data-toast="Request sent.">Request access</button></div>
+      <div class="card" style="max-width:680px"><h2>One system is restricted</h2><p class="muted small">Payments DB metrics are visible to the Payments team only. Flowark checked the other 5 systems; that row shows only its links.</p></div>
+    </section>
+
+    <p class="mock-note">Static design page, built from the web app's stylesheet. The topology, icons and links are captured from the app mock (Settle Payment, production); statuses and answers are illustrative.</p>
+  </main>
+</div>
+<script>
+/*APP_CAPTURE*/
+/*POST_SCRIPT*/
+(function () {
+  const R = Object.fromEntries(APP.rows.map(r => [r.id, r]));
+  // 2 API Gateway, 3 Payment API, 4 Fraud Check Lambda, 5 Payments DB, 7 Kafka Order Events, 12 Notification Service
+  const LABEL = { ok: 'OK', warn: 'Affected', err: 'Failed', unk: 'Not reached', run: 'Checking…', wait: 'Waiting' };
+  const ST = {
+    answer: {
+      2: { st: 'warn', txt: 'Returned <span class="mono">503</span> to the client at 14:02:39. The error came from Payment API.', src: ['Datadog logs'], c: 'c' },
+      3: { st: 'err', label: 'Failed', txt: 'Could not get a database connection to write the payment; gave up after 30 s.', src: ['Splunk · 212 errors since 13:57', 'Datadog APM · 30 s span'], c: 'c',
+        ev: '<span class="dim">14:02:39.118 payment-api ERROR corr=PAY-20261109-4829</span>\n<span class="hl">HikariPool-1 - Connection is not available, request timed out after 30000ms</span>\n<span class="dim">  at com.acme.payment.PaymentRepository.save(PaymentRepository.java:57)</span>' },
+      4: { st: 'ok', txt: 'Approved, risk 0.12, 240 ms.', src: ['CloudWatch'], c: 'c' },
+      5: { st: 'err', label: 'Overloaded', txt: 'CPU 97%, 200 of 200 connections in use since 13:57. Top query: the Nightly Settlement Report export (since 13:55).', src: ['Payments DB dashboard', 'Datadog APM'], c: 'i',
+        ev: '<span class="dim">top queries, last 15 min (Datadog DBM)</span>\n<span class="hl">1. SELECT … FROM payments p JOIN ledger l … (report export)   92% of load</span>\n<span class="dim">2. INSERT INTO payments …                                       3%</span>' },
+      7: { st: 'unk', txt: 'No order event for this payment. Expected: the payment was never written.', src: ['Kibana'], c: 'u' },
+      12: { st: 'unk', txt: 'Not reached for this payment.', src: [], c: 'u' },
+    },
+    working: {
+      2: { st: 'ok', txt: 'Accepted at 14:02:09.', src: ['Datadog logs'], c: 'c' },
+      3: { st: 'run', txt: 'Found an error line, reading it…', src: [] },
+      4: { st: 'ok', txt: 'Approved, risk 0.12.', src: ['CloudWatch'], c: 'c' },
+      5: { st: 'run', txt: 'Reading the Payments DB dashboard…', src: [] },
+      7: { st: 'wait', txt: '', src: [] }, 12: { st: 'wait', txt: '', src: [] },
+    },
+  };
+  const stHtml = (s, label) => `<span class="st ${s === 'wait' ? 'unk' : s}"><i></i>${label || LABEL[s]}</span>`;
+
+  // edge 23 is the write from Payment API to Payments DB
+  document.querySelectorAll('[data-topo]').forEach(el => FW.paintTopo(el, ST[el.dataset.topo], el.dataset.topo === 'answer' ? ['23'] : []));
+
+  const head = '<thead><tr><th>System</th><th>Status</th><th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead>';
+  const conf = { c: '<span class="conf c">Confirmed</span>', i: '<span class="conf i">Inferred</span>', u: '' };
+  function sysCell(r, n) { return `<td class="keep"><div class="dr-sysname"><span class="dr-num">${n}</span>${r.icon}<span>${r.name}<div class="dr-sysmeta">${r.meta}</div></span></div></td>`; }
+  document.querySelectorAll('[data-table="answer"],[data-table="working"]').forEach(t => {
+    const map = ST[t.dataset.table];
+    let h = head + '<tbody>';
+    APP.rows.forEach((r, i) => {
+      const x = map[r.id];
+      const src = x.src.length ? `<div class="srcs">${x.src.map(s => `<span>${s}</span>`).join('')}</div>` : '';
+      h += `<tr class="${x.st === 'err' ? 'bad' : ''}">${sysCell(r, i + 1)}<td class="stc">${stHtml(x.st, x.label)} ${conf[x.c] || ''}<div>${x.txt}</div>${src}</td><td>${r.logs}</td><td>${r.health}</td><td>${r.trace}</td><td>${r.dash}</td></tr>`;
+      if (x.ev) h += `<tr class="detail bad"><td></td><td colspan="5"><div class="evid">${x.ev}</div></td></tr>`;
+    });
+    t.innerHTML = h + '</tbody>';
+  });
+
+  // other answers reuse the captured icons
+  const ico = { app: R[3].icon, db: R[5].icon, kafka: R[7].icon, lambda: R[4].icon, gw: R[2].icon, node: R[12].icon };
+  const link = (tool, txt) => `<a class="dr-lk" data-toast="Would open ${tool}.">${txt || tool} &#8599;</a>`;
+  const row = (n, icon, name, meta, s, label, txt, src, links) => `<tr class="${s === 'err' ? 'bad' : ''}"><td class="keep"><div class="dr-sysname"><span class="dr-num">${n}</span>${icon || '<span class="dr-num">?</span>'}<span>${name}<div class="dr-sysmeta">${meta}</div></span></div></td><td class="stc">${stHtml(s, label)}<div>${txt}</div><div class="srcs">${src.map(x => `<span>${x}</span>`).join('')}</div></td><td>${links}</td></tr>`;
+  const head2 = '<thead><tr><th>System</th><th>Status</th><th>Links</th></tr></thead><tbody>';
+  document.querySelector('[data-table="created"]').innerHTML = head2 +
+    row(1, ico.app, 'Order API', 'application · AWS EKS cluster', 'ok', 'Created', 'Accepted <span class="mono">POST /orders &rarr; 201</span> at 09:14:02.', ['Splunk'], link('Splunk')) +
+    row(2, ico.db, 'Orders DB', 'database · AWS data services', 'ok', 'Row found', 'Row in <span class="mono">orders</span>, status <span class="mono">CONFIRMED</span>, written 09:14:02.', ['Datadog APM · db span'], link('Datadog APM')) +
+    row(3, ico.kafka, 'Kafka Order Events', 'messaging · AWS MSK', 'ok', 'Published', 'Event <span class="mono">order.created</span> on <span class="mono">order-events</span>, partition 4.', ['Kibana'], link('Kibana')) +
+    row(4, ico.node, 'Warehouse Consumer', 'application · AWS EKS cluster', 'ok', 'Consumed', 'Picked up 1.2 s later, pick list created.', ['Internal Log Portal'], link('Internal Log Portal')) + '</tbody>';
+  document.querySelector('[data-table="region"]').innerHTML = head2 +
+    row(1, ico.lambda, 'Fraud Check Lambda', 'application · AWS Lambda · us-east-1', 'warn', 'Degraded', 'p95 2.1 s (normally 240 ms), 3% timeouts since 13:40. Matches the AWS Lambda incident.', ['CloudWatch metrics', 'AWS Health dashboard'], link('CloudWatch') + link('AWS Health')) +
+    row(2, '', 'AWS (provider)', 'cloud · us-east-1', 'warn', 'Incident', '"Increased invocation latency, AWS Lambda, US-EAST-1", open since 13:40.', ['AWS Health dashboard'], link('AWS Health')) +
+    row(3, '', 'Stripe API', 'external SaaS', 'ok', 'OK', 'Status page: all systems operational.', ['Status page'], link('Stripe status')) +
+    row(4, ico.app, 'Payment API', 'application · AWS EKS cluster', 'ok', 'OK', 'Slower (p95 +1.8 s, waits on Fraud Check), no errors.', ['Datadog APM'], link('Datadog APM')) +
+    row(5, ico.db, 'Payments DB', 'database · AWS data services', 'ok', 'OK', 'CPU 22%, connections 31%.', ['Datadog'], link('Datadog')) +
+    `<tr><td colspan="3" class="dr-miss">+ 4 more systems OK in us-east-1 (API Gateway, Kafka Order Events, Notification Service, Order API). <button class="link small" data-toast="Shown.">Show</button></td></tr></tbody>`;
+
+
+  // answer with a dashboard finding and an external system, and the fallback (links only)
+  const dash = `<div class="dashfind"><svg width="120" height="30" viewBox="0 0 120 30" aria-hidden="true"><polyline points="0,27 13,26 27,23 40,17 53,9 67,6 80,13 93,23 107,26 120,27" fill="none" stroke="var(--warning)" stroke-width="2"/></svg><div><b>Consumer lag by topic</b> <span class="muted">(Grafana panel)</span><div class="small">orders.created: 48,200 messages at 13:12 (peak), back under 1,000 at 13:24</div><div class="small muted">Compared with: the panel's own threshold of 10,000 (red); yesterday at this hour: 1,100</div><div class="small"><b>Verdict:</b> high (Confirmed: above the threshold set on the panel)</div></div></div>`;
+  const contact = `<div class="contact"><b>Handed over to the Customer 360 team</b><dl class="kv"><dt>Point of contact</dt><dd>Dana Whitfield &middot; dana.whitfield@acme.com</dd><dt>Escalate</dt><dd>#cust-360-oncall</dd><dt>Docs</dt><dd>wiki.acme.internal/customer-360</dd><dt>SLA</dt><dd>99.9% &middot; response within 15 min</dd><dt>Status page</dt><dd>status.customer360.acme.internal</dd></dl><div class="small muted">Seen from Order API. Flowark stops at that call: it does not read this system's own logs, traces or dashboards.</div></div>`;
+  const CONF = { c: '<span class="conf c">Confirmed</span>', i: '<span class="conf i">Inferred</span>', u: '<span class="conf u">Unknown</span>' };
+  const rowS = (n, icon, name, meta, s, label, c, txt, src, extra) => `<tr class="${s === 'err' ? 'bad' : ''}"><td class="keep"><div class="dr-sysname"><span class="dr-num">${n}</span>${icon || '<span class="dr-num">?</span>'}<span>${name}<div class="dr-sysmeta">${meta}</div></span></div></td><td class="stc">${stHtml(s, label)} ${CONF[c]}<div>${txt}</div><div class="srcs">${src.map(x => `<span>${x}</span>`).join('')}</div>${extra || ''}</td></tr>`;
+  document.querySelector('[data-table="lag"]').innerHTML = '<thead><tr><th>System</th><th>Status</th></tr></thead><tbody>' +
+    rowS(1, ico.app, 'Order API', 'application · Kubernetes', 'ok', 'OK', 'c', 'Accepting orders, p95 210 ms, no errors of its own.', ['Datadog APM']) +
+    rowS(2, ico.kafka, 'Kafka Order Events', 'messaging · Kafka', 'warn', 'Affected', 'c', 'Messages were published normally, but consumers on orders.created were behind from 13:00 to 13:20.', ['Kafka lag dashboard (Grafana)'], dash) +
+    rowS(3, ico.node, 'Warehouse Consumer', 'application · Kubernetes', 'warn', 'Affected', 'i', 'Processed orders up to 20 minutes late while the lag lasted. Likely cause: consumers behind on orders.created.', ['Kafka lag dashboard (Grafana)']) +
+    rowS(4, '', 'Customer API', 'external · Customer 360 team', 'err', 'Failed', 'c', "Order API's call to Customer API answered 503 after 30 s (14 calls since 13:05).", ['Order API logs (Splunk)', 'Order API client span (Datadog APM)'], contact) +
+    rowS(5, ico.node, 'Notification Service', 'application · Kubernetes', 'unk', 'Not checked', 'u', 'The 30 s time limit was reached before this system was read. Its links are below.', []) + '</tbody>';
+  document.querySelector('[data-table="fallback"]').innerHTML = '<thead><tr><th>System</th><th>Logs</th><th>Health</th><th>Trace</th><th>Dashboards</th></tr></thead><tbody>' +
+    APP.rows.map((r, i) => `<tr>${sysCell(r, i + 1)}<td>${r.logs}</td><td>${r.health}</td><td>${r.trace}</td><td>${r.dash}</td></tr>`).join('') + '</tbody>';
+
+  // keep the MVP workflow links and dashboards, without the old Flow Pulse placeholder
+  document.querySelectorAll('[data-wflinks]').forEach(el => { el.innerHTML = APP.wfLinks; el.querySelectorAll('.dr-post').forEach(p => p.remove()); });
+  document.querySelectorAll('[data-dash]').forEach(el => el.innerHTML = APP.dashCard);
+})();
+</script>
+</body>
+</html>

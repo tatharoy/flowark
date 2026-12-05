@@ -1,0 +1,10 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "seq": 6,
+  "type": "fallback",
+  "data": {
+    "reason": "agent_failed",
+    "message": "AI query failed, check directly"
+  }
+}
