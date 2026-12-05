@@ -305,7 +305,8 @@ def config_keys():
 def env_names():
     names, sources = set(), []
     for dirpath, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in ('node_modules', 'build', '.git', '.gradle', 'site', 'site-src', 'dist-mock', '.claude', 'test-results')]
+        # flowcli is skipped: its catalog names the variables it sets and must not vouch for itself
+        dirs[:] = [d for d in dirs if d not in ('node_modules', 'build', '.git', '.gradle', 'site', 'site-src', 'dist-mock', '.claude', 'test-results', 'flowcli')]
         for f in files:
             if f.endswith(('.java', '.yml', '.yaml', '.ts', '.mjs', '.template', '.json', '.py', '.sh', '.tpl', '.example')) or f in ('Dockerfile', 'docker-compose.yml'):
                 sources.append(os.path.join(dirpath, f))
@@ -348,6 +349,53 @@ def api_path_known(path, paths):
     return False
 
 
+CATALOG = os.path.join(ROOT, 'apps', 'flowcli', 'internal', 'catalog', 'catalog.json')
+
+
+def check_catalog(envs, relaxed_keys, fields):
+    """Every setting flowcli sets or asks for must exist in Flowark, and its credential guides must match the web app's."""
+    if not os.path.exists(CATALOG):
+        return
+    cat = json.loads(read(CATALOG))
+    names = []  # (where, env name, is a name flowcli chooses itself)
+
+    def add(where, item):
+        env = item.get('env') or item.get('key')
+        if env:
+            names.append((where, env, bool(item.get('free'))))
+
+    for d in cat.get('databases', []):
+        for f in d.get('fields', []) + d.get('sets', []):
+            add('database ' + d['id'], f)
+    for key, s in cat.get('common', {}).items():
+        add('common ' + key, s)
+    for t in cat.get('tools', []):
+        for s in t.get('settings', []):
+            add('tool ' + t['id'], s)
+    for l in cat.get('llm', []):
+        for s in l.get('fields', []) + l.get('sets', []):
+            add('AI service ' + l['id'], s)
+    for where, env, free in names:
+        if free:
+            continue
+        if '__' in env:
+            if not agent_env_known(env, fields):
+                problem('flowcli', f'{where}: {env} does not match a field in the agent service config.py')
+        elif env not in envs and relaxed(env.replace('_', '.')) not in relaxed_keys:
+            problem('flowcli', f'{where}: {env} is not used anywhere in the code or config')
+
+    guides_path = os.path.join(ROOT, 'apps', 'flowark-web', 'src', 'components', 'settings', 'connectorGuides.ts')
+    if os.path.exists(guides_path):
+        guides = read(guides_path).replace('\\', '')
+        for t in cat.get('tools', []):
+            for scope in t.get('guide', {}).get('scopes', []):
+                if scope not in guides:
+                    problem('flowcli', f'{t["id"]}: scope "{scope}" is not in the web app connectorGuides.ts')
+            for s in t.get('settings', []):
+                if s.get('env') and s['env'] not in guides:
+                    problem('flowcli', f'{t["id"]}: {s["env"]} is not in the web app connectorGuides.ts')
+
+
 def check_facts(pages):
     paths = load_openapi()
     if paths is None:
@@ -356,6 +404,7 @@ def check_facts(pages):
     relaxed_keys = {relaxed(k) for k in keys}
     envs = env_names()
     fields = agent_fields()
+    check_catalog(envs, relaxed_keys, fields)
     scripts = json.loads(read(os.path.join(ROOT, 'apps', 'flowark-web', 'package.json')))['scripts']
     for slug, body in pages.items():
         codes = [html.unescape(c) for c in re.findall(r'<code>([\s\S]*?)</code>', body)]
