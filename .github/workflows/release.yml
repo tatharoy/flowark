@@ -1,0 +1,257 @@
+name: Release
+
+# Runs when a version tag such as v1.0.0 (or v1.0.0-rc.1) is pushed. See .github/README.md.
+on:
+  push:
+    tags:
+      - "v*"
+
+# Least privilege by default; the jobs that need more say so.
+permissions:
+  contents: read
+
+# Two pushes of the same tag never run at once, and a running release is never cancelled half way.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ------------------------------------------------------------------------------------------------
+  # Version: the tag without its leading "v". Everything below uses it.
+  # ------------------------------------------------------------------------------------------------
+  version:
+    name: Derive the version from the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      owner: ${{ steps.v.outputs.owner }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not a version tag like v1.2.3 or v1.2.3-rc.1"
+            exit 1
+          fi
+          version="${TAG#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # 1.2.3-rc.1 is a pre-release: no "latest" image tag and a pre-release on GitHub.
+          if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+          # GHCR repository names must be lower case.
+          echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------------------------------------
+  # Release files: API boot jar, web build, agent wheel, Helm chart package, SHA256SUMS.
+  # ------------------------------------------------------------------------------------------------
+  build:
+    name: Build the release files
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # API: Gradle takes the version from -PreleaseVersion (apps/flowark-api-service/build.gradle).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the API boot jar
+        run: |
+          python onboarding/build.py
+          ./gradlew --no-daemon :apps:flowark-api-service:bootJar -PreleaseVersion="$VERSION"
+
+      # Web: the production build of the React app.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/flowark-web/package-lock.json
+      - name: Build the web app
+        working-directory: apps/flowark-web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      # Agent: the wheel. The version in pyproject.toml is replaced for this build only.
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the agent wheel
+        working-directory: apps/flowark-agent
+        run: |
+          sed -i -E "0,/^version = \".*\"/s//version = \"$VERSION\"/" pyproject.toml
+          grep -m1 '^version = ' pyproject.toml
+          uv build --wheel
+
+      # Helm chart: chart version and appVersion follow the tag, so the default image tag is the release.
+      - uses: azure/setup-helm@v4
+      - name: Package the Helm chart
+        run: helm package deploy/helm/flowark --version "$VERSION" --app-version "$VERSION" --destination dist-release
+
+      - name: Collect the files and write SHA256SUMS
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          jar=$(find apps/flowark-api-service/build/libs -name '*.jar' ! -name '*-plain.jar')
+          test "$(echo "$jar" | wc -l)" = 1
+          cp "$jar" "dist-release/flowark-api-$VERSION.jar"
+          tar -czf "dist-release/flowark-web-$VERSION.tar.gz" -C apps/flowark-web/dist .
+          cp apps/flowark-agent/dist/*.whl dist-release/
+          cd dist-release
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist-release/*
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------------------------------------
+  # Container images on GHCR: ghcr.io/<owner>/flowark-api, -web, -agent.
+  # ------------------------------------------------------------------------------------------------
+  images:
+    name: Image ${{ matrix.image }}
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: .
+            dockerfile: apps/flowark-api-service/Dockerfile
+            platforms: linux/amd64,linux/arm64
+            # Build args the Dockerfile accepts. Each can be overridden by a repository variable
+            # FLOWARK_<NAME> (see .github/README.md); unset variables keep the Dockerfile default.
+            arg_names: JAVA_BUILD_IMAGE JAVA_RUNTIME_IMAGE
+          - image: web
+            context: apps/flowark-web
+            dockerfile: apps/flowark-web/Dockerfile
+            platforms: linux/amd64,linux/arm64
+            arg_names: NODE_BUILD_IMAGE NGINX_RUNTIME_IMAGE
+          - image: agent
+            context: .
+            dockerfile: apps/flowark-agent/Dockerfile
+            # amd64 only: the image bundles amd64-only vendor CLIs (dtctl, pup, splunkctl).
+            platforms: linux/amd64
+            arg_names: DTCTL_VERSION DTCTL_SHA256 PUP_VERSION PUP_SHA256 SPLUNKCTL_VERSION SPLUNKCTL_SHA256
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        if: contains(matrix.platforms, 'arm64')
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Collect build args from repository variables
+        id: args
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+          ARG_NAMES: ${{ matrix.arg_names }}
+        run: |
+          {
+            echo 'list<<ARGS_EOF'
+            for name in $ARG_NAMES; do
+              value=$(echo "$VARS_JSON" | jq -r --arg k "FLOWARK_$name" '.[$k] // empty')
+              if [ -n "$value" ]; then echo "$name=$value"; fi
+            done
+            echo 'ARGS_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ needs.version.outputs.owner }}/flowark-${{ matrix.image }}
+          # 1.2.3 -> tags 1.2.3 (and "latest" unless it is a pre-release). The Helm chart's default
+          # image tag is its appVersion, which the release sets to the same version without a "v".
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ steps.args.outputs.list }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # ------------------------------------------------------------------------------------------------
+  # GitHub Release with the files. Created only after the files and all images exist.
+  # ------------------------------------------------------------------------------------------------
+  release:
+    name: Create the GitHub Release
+    needs: [version, build, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist-release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist-release/* --title "Flowark $TAG" --generate-notes "${flags[@]}"
+
+  # ------------------------------------------------------------------------------------------------
+  # DISABLED until apps/flowcli exists (built on branch feat/flowcli): the flowcli binaries.
+  #
+  # To enable: add apps/flowcli with a .goreleaser.yaml (windows, darwin and linux on amd64 and arm64, archives,
+  # checksums, and `release: mode: append` so GoReleaser adds its files to the GitHub Release the `release` job
+  # created), then delete the `if: false` line below.
+  # ------------------------------------------------------------------------------------------------
+  flowcli:
+    name: flowcli binaries (disabled)
+    if: false # DISABLED: apps/flowcli does not exist yet
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # GoReleaser reads the tag history
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/flowcli/go.mod
+          cache-dependency-path: apps/flowcli/go.sum
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean --config .goreleaser.yaml
+          workdir: apps/flowcli
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
