@@ -76,3 +76,14 @@ flowark:
     secret: ${FLOWARK_SECURITY_SECRET:change-me-local-development-only}
   import:
     max-rows: 5000
+  agent:
+    # Natural-language Investigate (docs/design/ai-agents.md). Blank url = agent service not configured: Ask answers with
+    # the links. The callback address is how the agent service reaches this API for the Flowark tools.
+    url: ${FLOWARK_AGENT_URL:}
+    callback-base-url: ${FLOWARK_AGENT_CALLBACK_URL:http://localhost:8080}
+    # How each tool is read (never a secret, only a reference into the secret store), for example:
+    # connectors:
+    #   - tool: Splunk
+    #     transport: cli
+    #     capabilities: [search_logs]
+    #     secret-ref: vault:secret/flowark/splunk-ro

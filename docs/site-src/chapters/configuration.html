@@ -1,0 +1,95 @@
+<p>Set API settings as environment variables (Docker, Kubernetes), as <code>--name=value</code> arguments (<code>bootRun --args</code>), or in an <code>application.yml</code> next to the jar. Spring's relaxed binding maps <code>flowark.cors.allowed-origins</code> to <code>FLOWARK_CORS_ALLOWED_ORIGINS</code>.</p>
+
+<h2>API settings</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Property</th><th>Environment variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>spring.profiles.active</code></td><td><code>SPRING_PROFILES_ACTIVE</code></td><td>none (H2 in memory)</td><td><code>h2-file</code>, <code>sqlite</code>, <code>postgres</code>, <code>mysql</code> or <code>oracle</code> to keep data. See <a href="#databases">Databases</a>.</td></tr>
+    <tr id="demo-data"><td><code>flowark.seed.enabled</code></td><td><code>FLOWARK_SEED_ENABLED</code></td><td><code>true</code></td><td>Loads the two demo products at start, unless already present. Set <code>false</code> for real use.</td></tr>
+    <tr><td><code>flowark.cors.allowed-origins</code></td><td><code>FLOWARK_CORS_ALLOWED_ORIGINS</code></td><td><code>http://localhost:5173</code></td><td>Browser origins allowed to call the API from another address. Comma-separated. Not needed when the app and API share an address behind a proxy that forwards the host.</td></tr>
+    <tr><td><code>flowark.security.secret</code></td><td><code>FLOWARK_SECURITY_SECRET</code></td><td>a development value</td><td>Key that encrypts stored secrets. Set your own before shared use; keep it stable.</td></tr>
+    <tr><td><code>flowark.linking.dialects-dir</code></td><td><code>FLOWARK_DIALECTS_DIR</code></td><td>none</td><td>A folder of extra vendor dialects, loaded at start.</td></tr>
+    <tr><td><code>flowark.import.max-rows</code></td><td><code>FLOWARK_IMPORT_MAX_ROWS</code></td><td><code>5000</code></td><td>Maximum rows in one systems or workflows import.</td></tr>
+    <tr><td><code>server.port</code></td><td><code>SERVER_PORT</code></td><td><code>8080</code></td><td>The API's port.</td></tr>
+    <tr><td><code>server.forward-headers-strategy</code></td><td><code>SERVER_FORWARD_HEADERS_STRATEGY</code></td><td>none; <code>framework</code> in the Docker image</td><td>Trust <code>X-Forwarded-*</code> headers from a proxy.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="ai-assist">AI Assist settings of the API</h2>
+<p>These tell the API where the agent service is. Leave <code>FLOWARK_AGENT_URL</code> blank and AI Assist answers every question with the links. What a product may do with AI (the mode, AI on or off per environment, limits, the monthly cap, connectors) is set in the app, not here; see <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Property</th><th>Environment variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>flowark.agent.url</code></td><td><code>FLOWARK_AGENT_URL</code></td><td>blank</td><td>The agent service's base address, such as <code>http://agent:8090</code>. Blank means not configured: AI Assist falls back to the links.</td></tr>
+    <tr><td><code>flowark.agent.callback-base-url</code></td><td><code>FLOWARK_AGENT_CALLBACK_URL</code></td><td><code>http://localhost:8080</code></td><td>The address the agent service uses to call this API back for Flowark's data. In Compose and Kubernetes, the API's service name, such as <code>http://api:8080</code>.</td></tr>
+  </tbody>
+</table></div>
+<p>Under <code>flowark.agent</code> there are three more keys, with tested defaults:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>token-ttl</code></td><td>10 minutes</td><td>How long a run token is valid. The token is signed with <code>FLOWARK_SECURITY_SECRET</code> and lets the agent service read one product and environment.</td></tr>
+    <tr><td><code>connect-timeout</code></td><td>3 seconds</td><td>How long the API waits to reach the agent service before it falls back to the links.</td></tr>
+    <tr><td><code>connectors</code></td><td>none</td><td>A list of connectors (<code>tool</code>, <code>transport</code>, <code>capabilities</code>, <code>secret-ref</code>...), used for a tool the product uses that has no connector saved in <span class="ui">Settings</span> › <span class="ui">Connectors</span>. Lets an installation be set up from its deployment files. As environment variables: <code>FLOWARK_AGENT_CONNECTORS_0_TOOL</code>, <code>FLOWARK_AGENT_CONNECTORS_0_TRANSPORT</code>, <code>FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_0</code>, <code>FLOWARK_AGENT_CONNECTORS_0_SECRET_REF</code>, and so on.</td></tr>
+  </tbody>
+</table></div>
+<p>As environment variables these follow Spring's relaxed binding (for example FLOWARK_AGENT_TOKEN_TTL=5m). The class that reads them is <code>apps/flowark-api-service/src/main/java/com/flowark/api/config/AgentProperties.java</code>.</p>
+
+<h2 id="agent-service">Agent service settings</h2>
+<p>The agent service (<code>apps/flowark-agent</code>) has its own settings under <code>agent.*</code>, with tested defaults. Set them as environment variables with the prefix <code>FLOWARK_</code> and a double underscore between levels, or in an <code>application.yml</code> next to the service (or the file named by <code>FLOWARK_AGENT_CONFIG</code>); environment variables win. The ones most installations set:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Environment variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_AGENT__LLM__KEY_REF</code></td><td>none</td><td>The secret reference of the model key, such as <code>env:ANTHROPIC_API_KEY</code>. Without it every question falls back to the links.</td></tr>
+    <tr><td><code>FLOWARK_AGENT__LOGGING__LEVEL</code></td><td><code>full</code></td><td><code>off</code> (no AI log lines), <code>metadata</code> (no text) or <code>full</code> (with masked, size-capped prompts, replies and tool output). Also decides whether the agent trail shows text.</td></tr>
+    <tr><td><code>FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL</code></td><td>none</td><td>Your Dynatrace environment, the <code>https://&lt;id&gt;.apps.dynatrace.com</code> address.</td></tr>
+    <tr><td><code>FLOWARK_AGENT__DATADOG__SITE</code></td><td><code>datadoghq.com</code></td><td>Your Datadog site. The application key is read from <code>env:FLOWARK_DD_APP_KEY</code> by default.</td></tr>
+    <tr><td><code>FLOWARK_AGENT__SPLUNK__URL</code>, <code>FLOWARK_AGENT__SPLUNK__INSECURE</code></td><td>none, <code>false</code></td><td>Splunk's management address (<code>https://&lt;host&gt;:8089</code>), and whether to skip TLS verification for a self-signed certificate.</td></tr>
+  </tbody>
+</table></div>
+<p>Models, turns, tokens, retries, the circuit breaker, prices, the AI gateway and the number of clarifying questions are agent settings too. The full table is in <a href="set-up-ai-assist.html">Set up AI Assist</a>. For Docker Compose, <code>docker-compose.agent.env.example</code> lists the keys to put in a <code>.env</code> file.</p>
+
+<h2 id="databases">Databases</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Profile</th><th>Database</th><th>Setting</th><th>Use for</th></tr></thead>
+  <tbody>
+    <tr><td>default</td><td>H2 in memory</td><td>none</td><td>Trying Flowark, tests</td></tr>
+    <tr><td><code>h2-file</code></td><td>H2 file <code>./flowark-data/flowark</code></td><td><code>spring.datasource.url</code></td><td>A developer's machine</td></tr>
+    <tr><td><code>sqlite</code></td><td>SQLite file</td><td><code>FLOWARK_SQLITE_PATH</code> (default <code>./flowark.db</code>; the folder must exist)</td><td>A single user or a small team</td></tr>
+    <tr><td><code>postgres</code></td><td>PostgreSQL 14 or later</td><td><code>FLOWARK_PG_HOST</code>, <code>FLOWARK_PG_PORT</code>, <code>FLOWARK_PG_DB</code>, <code>FLOWARK_PG_USER</code>, <code>FLOWARK_PG_PASSWORD</code></td><td>Servers, Docker, Kubernetes</td></tr>
+    <tr><td><code>mysql</code></td><td>MySQL 8, MariaDB 10.6 or later, Aurora MySQL, Percona</td><td><code>FLOWARK_MYSQL_HOST</code>, <code>FLOWARK_MYSQL_PORT</code>, <code>FLOWARK_MYSQL_DB</code>, <code>FLOWARK_MYSQL_USER</code>, <code>FLOWARK_MYSQL_PASSWORD</code>, or the whole URL in <code>FLOWARK_DB_URL</code> (needed for MariaDB: <code>jdbc:mariadb://host:3306/flowark</code>)</td><td>Servers</td></tr>
+    <tr><td><code>oracle</code></td><td>Oracle Database 19c or later</td><td><code>FLOWARK_ORACLE_HOST</code>, <code>FLOWARK_ORACLE_PORT</code>, <code>FLOWARK_ORACLE_SERVICE</code>, <code>FLOWARK_ORACLE_USER</code>, <code>FLOWARK_ORACLE_PASSWORD</code>, or <code>FLOWARK_DB_URL</code> (a wallet, a TNS alias)</td><td>Servers</td></tr>
+  </tbody>
+</table></div>
+<p>The schema is created and upgraded by Flyway at start. The <code>postgres</code>, <code>mysql</code> and <code>oracle</code> profiles start without demo data and need an empty database. Connection pool: HikariCP (<code>flowark-hikari</code>), 10 connections on H2 and the server databases, 1 on SQLite. To move what you set up while trying Flowark, see <a href="data-export.html">Move your data to a production database</a>.</p>
+
+<h2>Web app settings</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Where</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_API_URL</code></td><td><code>npm run dev</code></td><td><code>http://localhost:8080</code></td><td>Where the dev server proxies <code>/api</code>.</td></tr>
+    <tr><td><code>FLOWARK_API_URL</code></td><td>the <code>flowark-web</code> image</td><td><code>http://api:8080</code></td><td>Where nginx proxies <code>/api</code> and Swagger UI.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Docker Compose settings</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_PUBLIC_URL</code></td><td><code>http://localhost:5173</code></td><td>The address users open; becomes the API's allowed origin.</td></tr>
+    <tr><td><code>FLOWARK_VERSION</code></td><td><code>local</code></td><td>The tag for the images Compose builds.</td></tr>
+    <tr><td><code>FLOWARK_API_HOST_PORT</code>, <code>FLOWARK_WEB_HOST_PORT</code>, <code>FLOWARK_PG_HOST_PORT</code></td><td><code>8080</code>, <code>5173</code>, <code>5432</code></td><td>The host side of the published ports, when one is already used on the machine.</td></tr>
+    <tr><td><code>FLOWARK_JAVA_BUILD_IMAGE</code>, <code>FLOWARK_JAVA_RUNTIME_IMAGE</code>, <code>FLOWARK_NODE_BUILD_IMAGE</code>, <code>FLOWARK_NGINX_RUNTIME_IMAGE</code>, <code>FLOWARK_POSTGRES_IMAGE</code></td><td>public images (<code>eclipse-temurin:21-jdk</code>, <code>eclipse-temurin:21-jre</code>, <code>node:24-alpine</code>, <code>nginxinc/nginx-unprivileged:1.27-alpine</code>, <code>postgres:17-alpine</code>)</td><td>Base images, to build from your own vulnerability-scanned mirror. Keep the Java runtime image Debian or Ubuntu based.</td></tr>
+    <tr><td><code>ANTHROPIC_API_KEY</code>, <code>FLOWARK_DT_URL</code>, <code>FLOWARK_DT_READ_TOKEN</code>, <code>FLOWARK_DD_SITE</code>, <code>FLOWARK_DD_API_KEY</code>, <code>FLOWARK_DD_APP_KEY</code>, <code>FLOWARK_SPLUNK_URL</code>, <code>FLOWARK_SPLUNK_TOKEN</code>, <code>FLOWARK_SPLUNK_INSECURE</code>, <code>FLOWARK_AGENT_LOG_LEVEL</code></td><td>empty</td><td>The agent service's model key, tool addresses and read-only credentials, from a <code>.env</code> file (template: <code>docker-compose.agent.env.example</code>). They stay in the agent container.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Fixed limits</h2>
+<ul>
+  <li>Uploads: 5 MB per file and request.</li>
+  <li>Page size for systems and workflows: at most 200.</li>
+  <li>Health: <code>/actuator/health</code>, with <code>/liveness</code> and <code>/readiness</code> groups. Only <code>health</code> and <code>info</code> are exposed.</li>
+  <li>Agent service health: <code>GET /healthz</code> on port 8090.</li>
+  <li>AI Assist: at most four clarifying questions per run by default; a clarifying answer typed by the user is at most 300 characters.</li>
+  <li>Errors never include stack traces or internal messages.</li>
+</ul>

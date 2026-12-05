@@ -1,0 +1,323 @@
+{
+  "description": "Golden fixtures of the agent contracts. valid=false files must be rejected by the schema.",
+  "fixtures": [
+    {
+      "file": "RunRequest.json",
+      "schema": "run.schema.json",
+      "def": "RunRequest",
+      "valid": true
+    },
+    {
+      "file": "ListScopeRequest.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "ListScopeRequest",
+      "valid": true
+    },
+    {
+      "file": "ListScopeResponse.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "ListScopeResponse",
+      "valid": true
+    },
+    {
+      "file": "GetWorkflowRequest.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetWorkflowRequest",
+      "valid": true
+    },
+    {
+      "file": "GetWorkflowResponse.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetWorkflowResponse",
+      "valid": true
+    },
+    {
+      "file": "GetQueriesRequest.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetQueriesRequest",
+      "valid": true
+    },
+    {
+      "file": "GetQueriesResponse.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetQueriesResponse",
+      "valid": true
+    },
+    {
+      "file": "GetSystemContextRequest.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetSystemContextRequest",
+      "valid": true
+    },
+    {
+      "file": "GetSystemContextResponse.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetSystemContextResponse",
+      "valid": true
+    },
+    {
+      "file": "GetConnectorsRequest.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetConnectorsRequest",
+      "valid": true
+    },
+    {
+      "file": "GetConnectorsResponse.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetConnectorsResponse",
+      "valid": true
+    },
+    {
+      "file": "AdapterRequest.json",
+      "schema": "adapter.schema.json",
+      "def": "AdapterRequest",
+      "valid": true
+    },
+    {
+      "file": "AdapterResult.json",
+      "schema": "adapter.schema.json",
+      "def": "AdapterResult",
+      "valid": true
+    },
+    {
+      "file": "ConnectorTestRequest.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestRequest",
+      "valid": true
+    },
+    {
+      "file": "ConnectorTestResult.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestResult",
+      "valid": true
+    },
+    {
+      "file": "Plan.json",
+      "schema": "agents.schema.json",
+      "def": "Plan",
+      "valid": true
+    },
+    {
+      "file": "SubagentTask.json",
+      "schema": "agents.schema.json",
+      "def": "SubagentTask",
+      "valid": true
+    },
+    {
+      "file": "Finding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
+      "file": "Clarification.json",
+      "schema": "agents.schema.json",
+      "def": "Clarification",
+      "valid": true
+    },
+    {
+      "file": "ClarificationAnswer.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": true
+    },
+    {
+      "file": "Answer.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": true
+    },
+    {
+      "file": "Usage.json",
+      "schema": "answer.schema.json",
+      "def": "Usage",
+      "valid": true
+    },
+    {
+      "file": "PlanEvent.json",
+      "schema": "events.schema.json",
+      "def": "PlanEvent",
+      "valid": true
+    },
+    {
+      "file": "ProgressEvent.json",
+      "schema": "events.schema.json",
+      "def": "ProgressEvent",
+      "valid": true
+    },
+    {
+      "file": "SystemResultEvent.json",
+      "schema": "events.schema.json",
+      "def": "SystemResultEvent",
+      "valid": true
+    },
+    {
+      "file": "ClarifyEvent.json",
+      "schema": "events.schema.json",
+      "def": "ClarifyEvent",
+      "valid": true
+    },
+    {
+      "file": "AnswerEvent.json",
+      "schema": "events.schema.json",
+      "def": "AnswerEvent",
+      "valid": true
+    },
+    {
+      "file": "UsageEvent.json",
+      "schema": "events.schema.json",
+      "def": "UsageEvent",
+      "valid": true
+    },
+    {
+      "file": "FallbackEvent.json",
+      "schema": "events.schema.json",
+      "def": "FallbackEvent",
+      "valid": true
+    },
+    {
+      "file": "ErrorEvent.json",
+      "schema": "events.schema.json",
+      "def": "ErrorEvent",
+      "valid": true
+    },
+    {
+      "file": "TraceEvent.json",
+      "schema": "events.schema.json",
+      "def": "TraceEvent",
+      "valid": true
+    },
+    {
+      "file": "PulseRequest.json",
+      "schema": "pulse.schema.json",
+      "def": "PulseRequest",
+      "valid": true
+    },
+    {
+      "file": "PulseResult.json",
+      "schema": "pulse.schema.json",
+      "def": "PulseResult",
+      "valid": true
+    },
+    {
+      "file": "LogEntry.json",
+      "schema": "log-entry.schema.json",
+      "def": "LogEntry",
+      "valid": true
+    },
+    {
+      "file": "ExternalFinding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
+      "file": "ClarificationAnswerText.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": true
+    },
+    {
+      "file": "NotApplicableFinding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
+      "file": "StreamEvent.system-result.json",
+      "schema": "events.schema.json",
+      "def": "StreamEvent",
+      "valid": true
+    },
+    {
+      "file": "Finding.invalid-status.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": false
+    },
+    {
+      "file": "Finding.missing-confidence.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": false
+    },
+    {
+      "file": "RunRequest.wrong-version.json",
+      "schema": "run.schema.json",
+      "def": "RunRequest",
+      "valid": false
+    },
+    {
+      "file": "Answer.scope-without-environment.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
+      "file": "Answer.invalid-verdict.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
+      "file": "GetQueriesRequest.invalid-identifier-role.json",
+      "schema": "flowark-tools.schema.json",
+      "def": "GetQueriesRequest",
+      "valid": false
+    },
+    {
+      "file": "Answer.scope-bad-correlation-id.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": false
+    },
+    {
+      "file": "Clarification.one-option.json",
+      "schema": "agents.schema.json",
+      "def": "Clarification",
+      "valid": false
+    },
+    {
+      "file": "Clarification.index-zero.json",
+      "schema": "agents.schema.json",
+      "def": "Clarification",
+      "valid": false
+    },
+    {
+      "file": "ClarificationAnswer.text-without-other.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": false
+    },
+    {
+      "file": "ClarificationAnswer.text-too-long.json",
+      "schema": "agents.schema.json",
+      "def": "ClarificationAnswer",
+      "valid": false
+    },
+    {
+      "file": "AdapterResult.bad-transport.json",
+      "schema": "adapter.schema.json",
+      "def": "AdapterResult",
+      "valid": false
+    },
+    {
+      "file": "ConnectorTestResult.missing-ok.json",
+      "schema": "adapter.schema.json",
+      "def": "ConnectorTestResult",
+      "valid": false
+    },
+    {
+      "file": "StreamEvent.unknown-type.json",
+      "schema": "events.schema.json",
+      "def": "StreamEvent",
+      "valid": false
+    },
+    {
+      "file": "StreamEvent.plan-step-without-signal.json",
+      "schema": "events.schema.json",
+      "def": "StreamEvent",
+      "valid": false
+    }
+  ]
+}

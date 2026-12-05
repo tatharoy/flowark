@@ -82,6 +82,26 @@ final class EngineTestSupport {
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
+    /** Can search an identifier as plain text in the log message; has a standard field for correlation ids only. */
+    static final String FREETEXT = """
+            formatVersion: 1
+            vendor: freetext
+            version: 1.0.0
+            label: Free text
+            roleFields: { correlation_id: corrId }
+            links:
+              log_search:
+                identifierRoles: [correlation_id, object_id]
+                freeText: { format: "contains(msg, {value})" }
+                clause: { format: "{field} == {value}", quote: '"', escape: { '"': '\\"' } }
+                join: " and "
+                url: { pattern: "{{base_url}}?q={{query}}", encoding: query }
+            """;
+
+    /** Like FREETEXT but its standard fields include one for object ids. */
+    static final String FREETEXT_WITH_OBJECT_FIELD = FREETEXT.replace("vendor: freetext", "vendor: freetextobj")
+            .replace("roleFields: { correlation_id: corrId }", "roleFields: { correlation_id: corrId, object_id: objId }");
+
     private EngineTestSupport() {
     }
 
@@ -94,6 +114,7 @@ final class EngineTestSupport {
     }
 
     static DialectRegistry registry() {
-        return DialectRegistry.of(List.of(dialect(GENERIC), dialect(DEMO), dialect(PREFIXED), dialect(BRACED)));
+        return DialectRegistry.of(List.of(dialect(GENERIC), dialect(DEMO), dialect(PREFIXED), dialect(BRACED),
+                dialect(FREETEXT), dialect(FREETEXT_WITH_OBJECT_FIELD)));
     }
 }

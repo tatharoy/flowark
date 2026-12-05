@@ -388,3 +388,54 @@ PostgreSQL, MySQL (and variants) or Oracle.
 | Checksum | The last line of a script is `-- Checksum (SHA-256 of everything above): <hex>`; the preview returns the same value. |
 | Verification | `scripts/export-verify/verify.sh` (Docker): for PostgreSQL 17, MySQL 8.4, MariaDB 11 and Oracle Free 23, each with "data only" and "schema and data", it loads the script with the database's own client (`psql`, `mysql`, `mariadb`, `sqlplus`), starts Flowark on the result and compares rows per table, every product definition, organizations with ids and timestamps, and that a new record gets a free id (`compare.py`). The data includes awkward values (`awkward-data.py`). |
 | Known limits | Oracle: a NOT NULL text column that holds `''` cannot be loaded (Oracle has no empty string). Defaults of columns are not copied (Hibernate always writes every column). MySQL and Oracle scripts are not fully transactional (DDL). |
+
+## API logging (v0.13, built)
+
+| Topic | Decision |
+|---|---|
+| Controllers | `@Slf4j`; every endpoint logs INFO when called (`create workflow {} for product {}`); writes log INFO on success (`workflow {} (id {}) created for product {}`); reads log their result (counts) at DEBUG. `ArchitectureTest` fails a controller without a logger. |
+| Errors | Everything reaches `GlobalExceptionHandler`. 4xx (not found, validation, conflict) is one WARN `<operationId> rejected (<status>): <reason>` with **no** exception object. Unexpected errors and `DataIntegrityViolationException` (a conflict the service checks missed) are ERROR with the exception object, so the stack trace is logged. The operation name is the controller method's `@Operation(operationId)`, else `Class.method`, else method and path. |
+| Internal methods | DEBUG only where it helps diagnosis: layer, region and tool chosen per system, why a system has no link, rows read in an import, sync diffs, the configuration plan, export tables. |
+| What is never logged | Bodies, query strings, investigation identifiers, attribute values, URLs, secrets. Request text goes through `LogText.safe` (one line, 200 characters). |
+| Switching on DEBUG | `LOGGING_LEVEL_COM_FLOWARK_API=DEBUG`. The request id is in every line (`RequestLoggingFilter`). |
+
+## Agent trail in the UI (MVP, decided 2026-12-04)
+
+The record "AI activity is not stored and not shown in the UI" (docs/design/ai-agents.md section 6) is **changed for the UI part**:
+every AI Assist run shows an **Agent trail** link next to Manual search once it ends (answered, failed, timed out, cancelled or answered with
+the links), opening a drawer from the right with the whole run: the request, each orchestrator model call (model, time, tokens, cost,
+prompt and reply), each clarifying question and the answer, each call to the Flowark API, each subagent (log, trace, health; "Judged in
+code, no AI" or the model it used) with its tool reads, the exact CLI command of each attempt (never a secret), retries, timeouts and the
+circuit breaker, and the totals. **Still nothing is stored**: the trail travels as the last `trace` event of the run's stream and lives in
+the page until the next question. Text (prompts, replies, rows) is in the trail only at logging level `full`, PII-masked and capped.
+Storing trails for later (history) is a later step: as OpenTelemetry traces with the GenAI semantic conventions, sent over OTLP to a trace
+store (Tempo, Jaeger) or an LLM observability tool (Langfuse, Phoenix), with retention and access limits.
+
+## AI agents in Flowark 1.0.0: which tools (decided 2026-12-04)
+
+For **Flowark 1.0.0, the first version, AI Assist (the agents that read your tools) supports only three tools**:
+
+| Tool | Read through | Status in 1.0.0 |
+|---|---|---|
+| Dynatrace | `dtctl` | supported |
+| Datadog | `pup` | supported |
+| Splunk | `splunkctl` | **supported as experimental**: `splunkctl` is not GA (Splunk labels it experimental, no support contract), so Flowark labels Splunk reads experimental and "not GA" (Settings -> Connectors badge and note, and an assumption in every answer that read Splunk) until `splunkctl` is GA |
+
+**Everything else is links only in 1.0.0**: Grafana (Loki, Tempo, Prometheus), Elastic and Kibana, Jaeger, CloudWatch and every other tool and
+profile that was tested with ShopFlark. Their direct links keep working and a product that uses them can still use Investigate by fields
+(Manual search); the agents do not read them, so asking in plain words about such a product answers from links only ("not supported, use the
+links", the rows are Not checked). Adding another tool later is a new adapter (CLI or MCP) with its own live test, not a setting.
+
+A team that has Splunk as its logging tool and turns AI Assist on gets the Splunk reads with the experimental label. Splunk's own MCP
+server (Splunkbase app 7931, described as beta) is the later, supported route once Flowark has an MCP transport; until `splunkctl` or that
+server is GA the Splunk label stays.
+
+## Post-MVP UI (designed in mocks, not built)
+
+The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Settings sections, sign-in and roles, audit log) are in
+`docs/post-mvp-decisions.md`; the screens are in `docs/design/post-mvp-ui.md`. They cover the AI rules (opt-in, AI gateway, token
+usage, PII masking, no whole logs sent), the read-only rule after the MVP (read and query calls only, a read-only credential per
+tool), secrets (references into the organization's store, never stored) and access (SSO or username/password, groups to three roles,
+a configuration-only audit log). Phase two (agent-driven Investigate: LangGraph agent service, MCP or CLI per tool behind read-only
+adapters, AI steps and token usage written to the logs only, nothing stored; models, gateway, retries, prices and logging level are agent-service config with tested defaults, not UI) is designed in `docs/design/ai-agents.md`. The decision record that replaces "never call the
+tools" for post-MVP work: Flowark makes read and query calls only, with a read-only credential per tool.

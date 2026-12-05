@@ -25,11 +25,13 @@ import java.util.Set;
  * @param variables   the tool's own placeholder values
  * @param services    service names a problems or trace link covers (workflow-wide), or empty
  * @param excluded    lowercase field names to leave out of the query
+ * @param searchAnywhere log search only: look for the identifier in its field (exact) or as free text in the message,
+ *                    in one query
  */
 public record BuildRequest(LinkKind kind, String vendor, String toolPattern, String address, List<ResolvedField> fields,
                            List<List<ResolvedField>> groups, Identifier identifier, boolean errorsOnly, Instant from,
                            Instant to, String region, String environment, String systemName, Map<String, String> variables,
-                           List<String> services, Set<String> excluded) {
+                           List<String> services, Set<String> excluded, boolean searchAnywhere) {
 
     public static Builder builder(LinkKind kind) {
         return new Builder(kind);
@@ -53,6 +55,7 @@ public record BuildRequest(LinkKind kind, String vendor, String toolPattern, Str
         private Map<String, String> variables = Map.of();
         private List<String> services = List.of();
         private Set<String> excluded = Set.of();
+        private boolean searchAnywhere;
 
         private Builder(LinkKind kind) {
             this.kind = kind;
@@ -129,9 +132,14 @@ public record BuildRequest(LinkKind kind, String vendor, String toolPattern, Str
             return this;
         }
 
+        public Builder searchAnywhere(boolean value) {
+            this.searchAnywhere = value;
+            return this;
+        }
+
         public BuildRequest build() {
             return new BuildRequest(kind, vendor, toolPattern, address, fields, groups, identifier, errorsOnly, from, to,
-                    region, environment, systemName, variables, services, excluded);
+                    region, environment, systemName, variables, services, excluded, searchAnywhere);
         }
     }
 }

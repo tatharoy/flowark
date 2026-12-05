@@ -1,0 +1,39 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "mode": "A",
+  "environment": "production",
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "systems": [
+    {
+      "systemId": 2,
+      "systemName": "Payment API",
+      "queries": [
+        {
+          "queryId": "q-payment-splunk",
+          "tool": "Splunk",
+          "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+          "url": "https://splunk.example.com/en-US/app/search/search?q=..."
+        }
+      ]
+    }
+  ],
+  "workflowQueries": [],
+  "dashboards": [
+    {
+      "name": "Kafka lag",
+      "tool": "Grafana",
+      "ref": "kafka-lag-uid"
+    }
+  ],
+  "missing": [
+    {
+      "systemId": 6,
+      "systemName": "Customer API",
+      "reason": "External system"
+    }
+  ]
+}

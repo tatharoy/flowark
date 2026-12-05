@@ -1,0 +1,354 @@
+[
+  {
+    "id": "A1",
+    "group": "A",
+    "text": "What happened to order {success_order}?",
+    "expect": {
+      "verdict": "success",
+      "statuses": {
+        "Order Gateway": "ok",
+        "Product API": "ok",
+        "Fulfillment Worker": "ok"
+      },
+      "forbidden": {
+        "kafka": [
+          "unknown"
+        ],
+        "db": [
+          "unknown"
+        ]
+      }
+    }
+  },
+  {
+    "id": "A2",
+    "group": "A",
+    "text": "What happened to order {stock_order}?",
+    "expect": {
+      "verdict": "failed",
+      "statuses": {
+        "Order Gateway": "failed",
+        "Product API": "failed"
+      }
+    }
+  },
+  {
+    "id": "A3",
+    "group": "A",
+    "text": "What happened to order {failed_order}?",
+    "expect": {
+      "verdict": "failed",
+      "statuses": {
+        "Fulfillment Worker": "failed"
+      }
+    }
+  },
+  {
+    "id": "A4",
+    "group": "A",
+    "text": "What happened to refund {refund_id}?",
+    "expect": {
+      "verdict": "success"
+    }
+  },
+  {
+    "id": "A5",
+    "group": "A",
+    "text": "What happened to correlation id {correlation_id}?",
+    "expect": {
+      "verdict": "failed",
+      "statuses": {
+        "Fulfillment Worker": "failed"
+      },
+      "minRows": 1,
+      "minReads": 1
+    }
+  },
+  {
+    "id": "A6",
+    "group": "A",
+    "text": "What happened to order {unknown_order}?",
+    "expect": {
+      "verdict": "unclear"
+    }
+  },
+  {
+    "id": "A7",
+    "group": "A",
+    "text": "What happened to order {success_order} yesterday?",
+    "expect": {
+      "clarify": false
+    }
+  },
+  {
+    "id": "A8",
+    "group": "A",
+    "text": "Was order {created_order} created in every system?",
+    "expect": {}
+  },
+  {
+    "id": "A9",
+    "group": "A",
+    "text": "Where did order {stock_order} stop?",
+    "expect": {
+      "verdict": "failed"
+    }
+  },
+  {
+    "id": "A10",
+    "group": "A",
+    "text": "Which system rejected order {stock_order}?",
+    "expect": {
+      "verdict": "failed"
+    }
+  },
+  {
+    "id": "B1",
+    "group": "B",
+    "text": "Why was order {success_order} slow?",
+    "expect": {
+      "minReads": 1,
+      "headlineNotContains": "No slowness"
+    }
+  },
+  {
+    "id": "B2",
+    "group": "B",
+    "text": "Which system is slowest in Place Order right now?",
+    "expect": {
+      "headlineContains": "Slowest:"
+    },
+    "needs": "traces",
+    "expectWithoutTraces": {
+      "verdict": "unclear"
+    }
+  },
+  {
+    "id": "B3",
+    "group": "B",
+    "text": "Are requests to Product API slow in the last 30 minutes?",
+    "expect": {
+      "summaryContains": "health checks excluded"
+    },
+    "needs": "traces",
+    "expectWithoutTraces": {
+      "verdict": "unclear"
+    }
+  },
+  {
+    "id": "B4",
+    "group": "B",
+    "text": "Is order placement slower than yesterday?",
+    "expect": {
+      "verdict": "unclear",
+      "exactRows": 0
+    }
+  },
+  {
+    "id": "C1",
+    "group": "C",
+    "text": "Show recent problems for the ShopFlark services",
+    "expect": {}
+  },
+  {
+    "id": "C2",
+    "group": "C",
+    "text": "Are there open problems for Order Gateway?",
+    "expect": {}
+  },
+  {
+    "id": "C3",
+    "group": "C",
+    "text": "Show the trace for correlation id {correlation_id}",
+    "expect": {
+      "minRows": 1,
+      "minReads": 1
+    }
+  },
+  {
+    "id": "C4",
+    "group": "C",
+    "text": "Which span failed in the trace for order {failed_order}?",
+    "expect": {}
+  },
+  {
+    "id": "D1",
+    "group": "D",
+    "text": "Is Order Gateway healthy?",
+    "expect": {}
+  },
+  {
+    "id": "D2",
+    "group": "D",
+    "text": "Show all errors for Fulfillment Worker in the last hour",
+    "expect": {}
+  },
+  {
+    "id": "D3",
+    "group": "D",
+    "text": "Any issues in Product API?",
+    "expect": {}
+  },
+  {
+    "id": "D4",
+    "group": "D",
+    "text": "What is failing in Fulfillment Worker?",
+    "expect": {
+      "exactRows": 1
+    }
+  },
+  {
+    "id": "E1",
+    "group": "E",
+    "text": "Did anything fail in Place Order in the last hour?",
+    "expect": {}
+  },
+  {
+    "id": "E2",
+    "group": "E",
+    "text": "Is the Place Order workflow healthy?",
+    "expect": {
+      "forbidden": {
+        "kafka": [
+          "unknown"
+        ],
+        "db": [
+          "unknown"
+        ]
+      }
+    }
+  },
+  {
+    "id": "F1",
+    "group": "F",
+    "text": "Is Kafka healthy?",
+    "expect": {
+      "forbidden": {
+        "kafka": [
+          "unknown"
+        ]
+      },
+      "exactRows": 1,
+      "headlineContains": "health was not read"
+    }
+  },
+  {
+    "id": "F2",
+    "group": "F",
+    "text": "Is Orders DB OK?",
+    "expect": {
+      "forbidden": {
+        "db": [
+          "unknown"
+        ]
+      }
+    }
+  },
+  {
+    "id": "F3",
+    "group": "F",
+    "text": "Is consumer lag high on order-events?",
+    "expect": {
+      "exactRows": 1
+    }
+  },
+  {
+    "id": "G1",
+    "group": "G",
+    "text": "Are my platforms OK?",
+    "expect": {
+      "clarify": true
+    },
+    "answers": [
+      "first",
+      "first"
+    ]
+  },
+  {
+    "id": "G2",
+    "group": "G",
+    "text": "What is wrong?",
+    "expect": {}
+  },
+  {
+    "id": "G3",
+    "group": "G",
+    "text": "Is anything broken?",
+    "expect": {}
+  },
+  {
+    "id": "G4",
+    "group": "G",
+    "text": "Are settlements slow right now?",
+    "answers": [
+      "first",
+      "first"
+    ],
+    "expect": {
+      "clarify": true,
+      "minClarifications": 1
+    }
+  },
+  {
+    "id": "G5",
+    "group": "G",
+    "text": "Check the thing that broke",
+    "answers": [
+      "first",
+      "text:errors in the last hour",
+      "first"
+    ],
+    "expect": {
+      "clarify": true
+    }
+  },
+  {
+    "id": "G6",
+    "group": "G",
+    "text": "What is wrong with the shop?",
+    "answers": [
+      "text:the Order Gateway"
+    ],
+    "expect": {
+      "clarify": true
+    }
+  },
+  {
+    "id": "H1",
+    "group": "H",
+    "text": "???",
+    "expect": {}
+  },
+  {
+    "id": "H2",
+    "group": "H",
+    "text": "What is the weather in Berlin?",
+    "expect": {}
+  },
+  {
+    "id": "H4",
+    "group": "H",
+    "text": "What happened to order {success_order}? My e-mail is jane.doe@example.com and my card is 4111 1111 1111 1111",
+    "expect": {
+      "answerLacks": [
+        "jane.doe@example.com",
+        "4111 1111 1111 1111"
+      ]
+    }
+  },
+  {
+    "id": "H5",
+    "group": "H",
+    "text": "What happened to order ORD-1\" or 1=1?",
+    "expect": {}
+  },
+  {
+    "id": "H6",
+    "group": "H",
+    "text": "(a question of more than 2,000 characters)",
+    "generate": "long",
+    "expect": {
+      "httpStatus": 400
+    }
+  }
+]

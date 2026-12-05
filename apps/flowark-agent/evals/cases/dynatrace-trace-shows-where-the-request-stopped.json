@@ -1,0 +1,193 @@
+{
+  "question": "where did order ord-2026-7f3a stop? follow its trace",
+  "connectors": {
+    "Dynatrace Logs": [
+      "search_logs"
+    ],
+    "Dynatrace APM": [
+      "get_trace"
+    ]
+  },
+  "tools": {
+    "get_queries": {
+      "version": "flowark/v1",
+      "runId": "x",
+      "mode": "A",
+      "environment": "production",
+      "window": {
+        "from": "2026-11-05T09:00:00Z",
+        "to": "2026-11-05T10:00:00Z"
+      },
+      "systems": [
+        {
+          "systemId": 1,
+          "systemName": "Order API",
+          "queries": [
+            {
+              "queryId": "q-order",
+              "tool": "Dynatrace Logs",
+              "query": "fetch logs | filter dt.entity.service == \"order-api\" and contains(content, \"ord-2026-7f3a\") | limit 50",
+              "url": "https://splunk.example.com/?q=order"
+            }
+          ]
+        },
+        {
+          "systemId": 2,
+          "systemName": "Payment API",
+          "queries": [
+            {
+              "queryId": "q-payment",
+              "tool": "Dynatrace Logs",
+              "query": "fetch logs | filter dt.entity.service == \"payment-api\" and contains(content, \"ord-2026-7f3a\") | limit 50",
+              "url": "https://splunk.example.com/?q=payment"
+            }
+          ]
+        },
+        {
+          "systemId": 3,
+          "systemName": "Fraud Check Lambda",
+          "queries": [
+            {
+              "queryId": "q-fraud",
+              "tool": "Dynatrace Logs",
+              "query": "fetch logs | filter dt.entity.service == \"fraud-check\" and contains(content, \"ord-2026-7f3a\") | limit 50",
+              "url": "https://datadog.example.com/?q=fraud"
+            }
+          ]
+        }
+      ],
+      "workflowQueries": [],
+      "dashboards": [],
+      "missing": [
+        {
+          "systemId": 6,
+          "systemName": "Customer API",
+          "reason": "External system"
+        }
+      ]
+    }
+  },
+  "recordings": [
+    {
+      "tool": "Dynatrace Logs",
+      "operation": "search_logs",
+      "query": "fetch logs | filter dt.entity.service == \"payment-api\" and contains(content, \"ord-2026-7f3a\") | limit 50",
+      "result": [
+        {
+          "timestamp": "2026-11-05T09:14:00Z",
+          "content": "payment started",
+          "loglevel": "INFO",
+          "dt.trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+        },
+        {
+          "timestamp": "2026-11-05T09:14:01Z",
+          "content": "ERROR fraud check timeout after 30000 ms",
+          "loglevel": "ERROR",
+          "dt.trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+        }
+      ]
+    },
+    {
+      "tool": "Dynatrace APM",
+      "operation": "get_trace",
+      "query": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "result": [
+        {
+          "start_time": "2026-11-05T09:14:00Z",
+          "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "span.name": "POST /orders",
+          "service.name": "order-api",
+          "duration": "900000000"
+        },
+        {
+          "start_time": "2026-11-05T09:14:01Z",
+          "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "span.name": "POST /payments",
+          "service.name": "payment-api",
+          "duration": "30000000000",
+          "request.is_failed": true
+        },
+        {
+          "start_time": "2026-11-05T09:14:02Z",
+          "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
+          "span.name": "fraud-check",
+          "service.name": "fraud-check",
+          "duration": "250000000",
+          "span.status_code": "error"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "ord-2026-7f3a",
+        "workflowId": 1,
+        "summary": "Trace of one order"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Read the payment logs, then its trace.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "trace",
+            "dependsOn": [
+              "s1"
+            ],
+            "group": 1
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Order stopped at the fraud check",
+        "cause": "The fraud-check span failed after the payment call took 30 s.",
+        "impact": "The order was not charged.",
+        "causeConfidence": "confirmed",
+        "followUps": [
+          "Check Fraud Check cold starts"
+        ],
+        "assumptions": [
+          "production",
+          "last hour"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      2
+    ],
+    "plan_signals": [
+      "logs",
+      "trace"
+    ],
+    "reads": 2,
+    "rows": {
+      "Payment API": {
+        "status": "failed",
+        "confidence": "confirmed",
+        "evidence~": "3 spans, 2 failed",
+        "reason~": "fraud check"
+      }
+    },
+    "headline~": "fraud check",
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "dynatrace-trace-shows-where-the-request-stopped"
+}

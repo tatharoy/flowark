@@ -27,7 +27,7 @@ export type EntryType =
   | 'http' | 'grpc' | 'soap' | 'graphql' | 'websocket' | 'message' | 'schedule' | 'event' | 'file'
   | 'database_trigger' | 'manual';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-export type InvestigationMode = 'links_only' | 'ai_assisted';
+export type InvestigationMode = 'links_only' | 'ai_assisted' | 'ai_assisted_rca';
 
 export const TOOL_CATEGORIES: ToolCategory[] = ['logging', 'apm', 'metrics', 'tracing', 'other'];
 export const DEPLOYMENT_MODELS: DeploymentModel[] = ['cloud', 'saas', 'on-prem', 'other'];
@@ -763,6 +763,10 @@ export interface SystemLink { kind?: LinkKind; query?: string }
 export interface MissingLink { code?: MissingReason; kind?: LinkKind; toolName?: string }
 export interface InvestigationRequest {
   identifierRole?: AttributeRole;
+  /** Search the identifier in the correlation field or as free text in the message (AI Assist, kind unknown). */
+  searchAnywhere?: boolean;
+  /** The correlation id the agent resolved from the identifier: trace links search it (traces carry it, rarely the object id). */
+  correlationId?: string;
   errorsOnly?: boolean;
   showUndeployed?: boolean;
 }

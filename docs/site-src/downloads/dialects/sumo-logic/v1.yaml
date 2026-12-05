@@ -1,0 +1,23 @@
+formatVersion: 1
+# A worked example from the Flowark documentation ("Add a tool vendor"). Copy this folder into the folder that
+# FLOWARK_DIALECTS_DIR points at, adjust it, and check it with:
+#   ./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=<that folder>
+# Confirm the URL format against your own Sumo Logic deployment before you rely on it.
+vendor: sumo-logic
+version: 1.0.0
+label: Sumo Logic (log search)
+aliases: [sumo, sumologic]
+roleFields:
+  index: _sourceCategory      # the field Sumo uses where other tools have an index
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}={value}", quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/#/search/create?query={{query}}&startTime={{from}}&endTime={{to}}"
+      encoding: query

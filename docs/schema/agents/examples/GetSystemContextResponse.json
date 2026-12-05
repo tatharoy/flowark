@@ -1,0 +1,28 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "systemId": 2,
+  "name": "Payment API",
+  "type": "application",
+  "boundary": "internal",
+  "tools": [
+    "Splunk",
+    "Dynatrace"
+  ],
+  "fields": [
+    {
+      "tool": "Splunk",
+      "name": "index",
+      "role": "index",
+      "value": "payments",
+      "source": "system"
+    }
+  ],
+  "dashboards": [
+    {
+      "name": "Payments overview",
+      "tool": "Dynatrace",
+      "url": "https://dt.example.com/d/pay"
+    }
+  ]
+}

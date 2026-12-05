@@ -52,11 +52,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @Transactional
 public class WorkflowService {
@@ -281,6 +283,9 @@ public class WorkflowService {
                 if (duplicateInBatch) {
                     errors.add("Another workflow in this import has the same name");
                 }
+                log.debug("workflow import item {} rejected for product {}: {} errors, {} missing systems, "
+                        + "duplicate in batch: {}", i, productId, errors.size(), preview.missingSystems().size(),
+                        duplicateInBatch);
                 rejected.add(new WorkflowImportPreviewItem(i, preview.name(), preview.method(), preview.endpoint(),
                         preview.systemCount(), preview.connectionCount(), preview.missingSystems(), errors,
                         preview.entryType()));
@@ -289,6 +294,8 @@ public class WorkflowService {
             WorkflowDetailDto detail = create(productId, toRequest(item, inventory));
             created.add(summary(require(productId, detail.id())));
         }
+        log.debug("workflow import for product {}: {} items read, {} created, {} rejected, {} systems created",
+                productId, items.size(), created.size(), rejected.size(), createdSystems.size());
         return new WorkflowImportResult(created, rejected, createdSystems);
     }
 
@@ -502,6 +509,8 @@ public class WorkflowService {
         Map<Long, WorkflowSystem> existing = workflow.getSystems().stream()
                 .collect(Collectors.toMap(ws -> ws.getSystem().getId(), Function.identity()));
         workflow.getSystems().removeIf(ws -> !wanted.containsKey(ws.getSystem().getId()));
+        int removed = existing.size() - workflow.getSystems().size();
+        int added = 0;
         int order = 0;
         for (Map.Entry<Long, SystemEntity> entry : wanted.entrySet()) {
             WorkflowSystem ws = existing.get(entry.getKey());
@@ -510,9 +519,12 @@ public class WorkflowService {
                 ws.setWorkflow(workflow);
                 ws.setSystem(entry.getValue());
                 workflow.getSystems().add(ws);
+                added++;
             }
             ws.setSortOrder(order++);
         }
+        log.debug("workflow {} systems synced: {} added, {} removed, {} in total", workflow.getId(), added, removed,
+                workflow.getSystems().size());
     }
 
     private void syncConnections(Workflow workflow, List<ConnectionRequest> requested,
@@ -539,9 +551,12 @@ public class WorkflowService {
         workflow.getConnections().removeIf(c ->
                 !wanted.containsKey(connectionKey(c.getFromSystem().getId(), c.getToSystem().getId(),
                         c.getProtocol().name(), c.getLabel())));
+        int removed = existing.size() - workflow.getConnections().size();
+        int added = 0;
         for (Map.Entry<String, ConnectionRequest> entry : wanted.entrySet()) {
             Connection connection = existing.get(entry.getKey());
             if (connection == null) {
+                added++;
                 connection = new Connection();
                 connection.setWorkflow(workflow);
                 connection.setFromSystem(systemsById.get(entry.getValue().fromSystemId()));
@@ -559,6 +574,8 @@ public class WorkflowService {
             connection.setEnvironments(r.environmentIds() == null || r.environmentIds().isEmpty() ? null
                     : json.write(r.environmentIds().stream().distinct().toList()));
         }
+        log.debug("workflow {} connections synced: {} added, {} removed, {} in total", workflow.getId(), added, removed,
+                wanted.size());
     }
 
     /** Calls between the same two systems are told apart by their label: the table, topic or path. */

@@ -1,0 +1,94 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "scope": {
+    "identifier": "ord-2026-7f3a",
+    "identifierRole": "any",
+    "correlationId": "ui-zfsjp8yt",
+    "workflowId": 1,
+    "window": {
+      "from": "2026-11-05T09:00:00Z",
+      "to": "2026-11-05T10:00:00Z"
+    }
+  },
+  "verdict": "failed",
+  "headline": "Order ord-2026-7f3a failed at Payment API",
+  "flow": "Trace: Order Gateway \u2192 Payment API \u2192 Fraud Check. Span failed in Fraud Check: POST /score.",
+  "cause": "The fraud check timed out.",
+  "impact": "The order was not charged.",
+  "causeConfidence": "inferred",
+  "systems": [
+    {
+      "version": "flowark/v1",
+      "runId": "run-7f3a",
+      "stepId": "s2",
+      "systemId": 2,
+      "systemName": "Payment API",
+      "signal": "logs",
+      "status": "failed",
+      "confidence": "confirmed",
+      "reason": "Fraud check timed out after 30 s",
+      "summary": "Payment API failed the charge: the call to Fraud Check timed out.",
+      "evidence": [
+        "2026-11-05T09:14:02Z ERROR payment-api fraud check timeout after 30000 ms"
+      ],
+      "sources": [
+        {
+          "tool": "Splunk",
+          "kind": "query",
+          "queryId": "q-payment-splunk"
+        }
+      ],
+      "linkIds": [
+        "q-payment-splunk"
+      ],
+      "tokens": {
+        "input": 1200,
+        "output": 180
+      }
+    },
+    {
+      "version": "flowark/v1",
+      "runId": "run-7f3a",
+      "stepId": "s3",
+      "systemId": 6,
+      "systemName": "Customer API",
+      "signal": "logs",
+      "status": "failed",
+      "confidence": "confirmed",
+      "reason": "Customer API answered 503 after 30 s",
+      "summary": "Seen from Order API: the call failed.",
+      "evidence": [
+        "ERROR order-api customer-api 503 after 30000 ms"
+      ],
+      "sources": [
+        {
+          "tool": "Splunk",
+          "kind": "query",
+          "queryId": "q-order-splunk"
+        }
+      ],
+      "linkIds": [],
+      "tokens": {
+        "input": 800,
+        "output": 90
+      },
+      "observedFrom": "Order API",
+      "contact": {
+        "ownerTeam": "Customer 360",
+        "pointOfContact": "oncall@example.com",
+        "escalationChannel": "#cust-360-oncall",
+        "docsUrl": "https://docs.example.com/customer-api",
+        "sla": "99.9%",
+        "statusPageUrl": "https://status.example.com"
+      }
+    }
+  ],
+  "followUps": [
+    "Check Fraud Check Lambda cold starts"
+  ],
+  "assumptions": [
+    "Environment production",
+    "Last hour"
+  ]
+}

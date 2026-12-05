@@ -1,0 +1,35 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "seq": 2,
+  "type": "system_result",
+  "data": {
+    "version": "flowark/v1",
+    "runId": "run-7f3a",
+    "stepId": "s2",
+    "systemId": 2,
+    "systemName": "Payment API",
+    "signal": "logs",
+    "status": "failed",
+    "confidence": "confirmed",
+    "reason": "Fraud check timed out after 30 s",
+    "summary": "Payment API failed the charge: the call to Fraud Check timed out.",
+    "evidence": [
+      "2026-11-05T09:14:02Z ERROR payment-api fraud check timeout after 30000 ms"
+    ],
+    "sources": [
+      {
+        "tool": "Splunk",
+        "kind": "query",
+        "queryId": "q-payment-splunk"
+      }
+    ],
+    "linkIds": [
+      "q-payment-splunk"
+    ],
+    "tokens": {
+      "input": 1200,
+      "output": 180
+    }
+  }
+}

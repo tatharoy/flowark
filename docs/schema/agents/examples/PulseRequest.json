@@ -1,0 +1,67 @@
+{
+  "version": "flowark/v1",
+  "runId": "pulse-1",
+  "productId": 1,
+  "environmentId": 3,
+  "environment": "production",
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "businessHours": {
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri"
+    ],
+    "from": "08:00",
+    "to": "18:00",
+    "timeZone": "Europe/Berlin"
+  },
+  "workflows": [
+    {
+      "workflowId": 1,
+      "name": "Create Payment",
+      "steps": [
+        {
+          "stepId": "w1s1",
+          "systemId": 2,
+          "systemName": "Payment API",
+          "tool": "Splunk",
+          "successQuery": "index=\"payments\" \"payment created\" | stats count",
+          "failureQuery": "index=\"payments\" level=ERROR | stats count"
+        }
+      ]
+    }
+  ],
+  "dashboards": [
+    {
+      "systemId": 4,
+      "dashboard": {
+        "name": "Kafka lag",
+        "tool": "Grafana",
+        "ref": "kafka-lag-uid"
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "tool": "Splunk",
+      "vendor": "splunk",
+      "transport": "cli",
+      "capabilities": [
+        "search_logs"
+      ],
+      "maxConcurrent": 3,
+      "cliVersion": "1.2.0",
+      "secretRef": "vault:secret/flowark/splunk-ro"
+    }
+  ],
+  "limits": {
+    "timeSeconds": 60,
+    "reads": 40
+  },
+  "summaryModel": "claude-haiku-5-5"
+}

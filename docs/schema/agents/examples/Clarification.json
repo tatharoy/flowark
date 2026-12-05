@@ -1,0 +1,18 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "question": "Which environment?",
+  "options": [
+    {
+      "id": "prod",
+      "label": "production"
+    },
+    {
+      "id": "stg",
+      "label": "staging"
+    }
+  ],
+  "index": 1,
+  "max": 4,
+  "allowText": true
+}

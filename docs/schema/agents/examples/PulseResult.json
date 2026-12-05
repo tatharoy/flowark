@@ -1,0 +1,73 @@
+{
+  "version": "flowark/v1",
+  "runId": "pulse-1",
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "steps": [
+    {
+      "workflowId": 1,
+      "stepId": "w1s1",
+      "status": "ok",
+      "messages": 986,
+      "failures": 212
+    }
+  ],
+  "dashboards": [
+    {
+      "systemId": 4,
+      "dashboard": {
+        "name": "Kafka lag",
+        "tool": "Grafana",
+        "ref": "kafka-lag-uid"
+      },
+      "verdict": "amber",
+      "panels": [
+        {
+          "name": "lag orders.created",
+          "value": 4200,
+          "unit": "messages",
+          "verdict": "amber",
+          "verdictSource": "panel_threshold"
+        }
+      ]
+    }
+  ],
+  "toolsSkipped": [
+    "Kibana"
+  ],
+  "headline": "Payments flowing; Kafka lag amber.",
+  "usage": {
+    "version": "flowark/v1",
+    "runId": "run-7f3a",
+    "total": {
+      "input": 18240,
+      "output": 1180
+    },
+    "agents": [
+      {
+        "agent": "orchestrator",
+        "model": "claude-sonnet-5-5",
+        "tokens": {
+          "input": 9000,
+          "output": 700
+        }
+      },
+      {
+        "agent": "log",
+        "model": "claude-haiku-5-5",
+        "tokens": {
+          "input": 9240,
+          "output": 480
+        }
+      }
+    ],
+    "reads": 5,
+    "cost": {
+      "amount": 0.11,
+      "currency": "USD",
+      "source": "price_list"
+    }
+  }
+}

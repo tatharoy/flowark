@@ -228,7 +228,7 @@ describe('ExportPage', () => {
 
   it('shouldShowNoExportWarningOnTheInvestigatePage', async () => {
     api();
-    renderPage(<InvestigatePage />);
+    renderPage(<InvestigatePage />, '/?mode=fields');
     await screen.findByRole('option', { name: 'Payment Processing' });
     expect(screen.queryByTestId('trial-warning')).not.toBeInTheDocument();
     expect(screen.queryByText(/stored in memory/)).not.toBeInTheDocument();

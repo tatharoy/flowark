@@ -35,3 +35,22 @@ examples:
     window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
     expect:
       url: "https://abc123.apps.dynatrace.com/ui/apps/dynatrace.davis.problems/?entities=SERVICE-1%2CSERVICE-2&gtf=1794218400000to1794222000000"
+
+  # A question about a system or a workflow names no identifier: the log search is just its scope (and, for a question
+  # about failures, the error level). It must be a valid query on its own, never an empty filter.
+  - name: A log search with no identifier is the scope filters only
+    kind: log_search
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name = "order-gateway"'
+
+  - name: A log search with no identifier and errors only adds the error level
+    kind: log_search
+    errorsOnly: true
+    tool: { address: "https://abc123.example.com" }
+    fields:
+      - { name: service.name, value: order-gateway, role: service }
+    expect:
+      query: 'service.name = "order-gateway" AND loglevel = "ERROR"'

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/pulse.schema.json",
+  "title": "Flow Pulse messages",
+  "description": "Scheduled checks: the Java API scheduler sends a PulseRequest, the agent service answers with a PulseResult. Fixed graph, no planning.",
+  "$defs": {
+    "BusinessHours": {
+      "type": "object",
+      "required": ["days", "from", "to", "timeZone"],
+      "properties": {
+        "days": {"type": "array", "items": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}, "minItems": 1},
+        "from": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+        "to": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+        "timeZone": {"type": "string", "description": "IANA time zone, for example Europe/Berlin."}
+      }
+    },
+    "PulseStep": {
+      "type": "object",
+      "required": ["stepId", "systemId", "tool", "successQuery", "failureQuery"],
+      "properties": {
+        "stepId": {"type": "string"},
+        "systemId": {"type": "integer"},
+        "systemName": {"type": "string"},
+        "tool": {"type": "string"},
+        "successQuery": {"type": "string", "description": "Count query for the step's success message."},
+        "failureQuery": {"type": "string", "description": "Count query for its failure indicators."},
+        "runWindow": {"type": "string", "description": "For a scheduled workflow: when it runs, so zero messages outside it are not red."}
+      }
+    },
+    "PulseWorkflow": {
+      "type": "object",
+      "required": ["workflowId", "name", "steps"],
+      "properties": {
+        "workflowId": {"type": "integer"},
+        "name": {"type": "string"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/PulseStep"}}
+      }
+    },
+    "PulseDashboard": {
+      "type": "object",
+      "required": ["dashboard"],
+      "properties": {
+        "systemId": {"type": "integer"},
+        "dashboard": {"$ref": "common.schema.json#/$defs/DashboardRef"}
+      }
+    },
+    "PulseRequest": {
+      "type": "object",
+      "required": ["version", "runId", "productId", "environmentId", "environment", "window", "businessHours", "workflows", "dashboards", "connectors", "limits"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "productId": {"type": "integer"},
+        "environmentId": {"type": "integer"},
+        "environment": {"type": "string"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "businessHours": {"$ref": "#/$defs/BusinessHours"},
+        "workflows": {"type": "array", "items": {"$ref": "#/$defs/PulseWorkflow"}},
+        "dashboards": {"type": "array", "items": {"$ref": "#/$defs/PulseDashboard"}},
+        "connectors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/Connector"}},
+        "limits": {"$ref": "common.schema.json#/$defs/Limits"},
+        "summaryModel": {"type": "string", "description": "Model for the headline summary; without one the page shows statuses only."}
+      }
+    },
+    "PulseStepResult": {
+      "type": "object",
+      "required": ["workflowId", "stepId", "status", "messages", "failures"],
+      "properties": {
+        "workflowId": {"type": "integer"},
+        "stepId": {"type": "string"},
+        "status": {"enum": ["ok", "failed", "unknown", "skipped"], "description": "failed means zero success messages in business hours or the run window."},
+        "messages": {"type": "integer", "minimum": 0, "description": "Success messages counted."},
+        "failures": {"type": "integer", "minimum": 0, "description": "Failures counted."},
+        "checkError": {"$ref": "common.schema.json#/$defs/CheckError"}
+      }
+    },
+    "PulsePanel": {
+      "type": "object",
+      "required": ["name", "verdict"],
+      "properties": {
+        "name": {"type": "string"},
+        "value": {"type": "number"},
+        "unit": {"type": "string"},
+        "verdict": {"enum": ["ok", "amber", "red", "none"]},
+        "verdictSource": {"enum": ["panel_threshold", "monitor", "problem", "none"], "description": "Never a baseline comparison in scheduled runs."}
+      }
+    },
+    "PulseDashboardResult": {
+      "type": "object",
+      "required": ["dashboard", "verdict", "panels"],
+      "properties": {
+        "systemId": {"type": "integer"},
+        "dashboard": {"$ref": "common.schema.json#/$defs/DashboardRef"},
+        "verdict": {"enum": ["ok", "amber", "red", "none", "unreadable"]},
+        "panels": {"type": "array", "items": {"$ref": "#/$defs/PulsePanel"}},
+        "checkError": {"$ref": "common.schema.json#/$defs/CheckError"}
+      }
+    },
+    "PulseResult": {
+      "type": "object",
+      "required": ["version", "runId", "window", "steps", "dashboards", "toolsSkipped"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/PulseStepResult"}},
+        "dashboards": {"type": "array", "items": {"$ref": "#/$defs/PulseDashboardResult"}},
+        "toolsSkipped": {"type": "array", "items": {"type": "string"}, "description": "Tools skipped because their circuit breaker was open or they cannot be read."},
+        "headline": {"type": "string", "maxLength": 500},
+        "usage": {"$ref": "answer.schema.json#/$defs/Usage"}
+      }
+    }
+  }
+}

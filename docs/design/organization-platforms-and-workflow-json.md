@@ -1,4 +1,7 @@
-# Organization platforms, product organization, Setup and workflow JSON: design (for review, not implemented)
+# Organization platforms, product organization, Setup and workflow JSON: design
+
+**Status (2026-12-04): implemented** (organization platforms, JSON definitions, Setup). Where the code differs from this
+design, `docs/decisions.md` wins.
 
 - UI wireframes: `docs/wireframes/flowark-organization-platforms.html` (five screens, pick one with the buttons at the top)
 - Rebuild from the web app's current stylesheet: `python docs/wireframes/src/build-mocks.py`

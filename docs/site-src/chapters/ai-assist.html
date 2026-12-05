@@ -1,0 +1,144 @@
+<p>AI Assist lets you ask Flowark a question in plain words, such as <q>What happened to order ORD-F58611?</q>. Flowark works out which workflow, systems and identifier you mean. It reads your observability tools itself, read-only. It answers with one row per system, and every row keeps the same deep links that Manual search gives you. AI Assist is new in Flowark 1.0.0. A product must be in <b>AI Assisted</b> mode to use it; <a href="set-up-ai-assist.html">Set up AI Assist</a> explains how an admin turns it on.</p>
+<figure data-shot="ai-assist-answer">An AI Assist answer: the verdict card on top, then one row per system with its status and links.</figure>
+
+<h2>AI Assist or Manual search</h2>
+<p>The left navigation has two entries under <span class="ui">Investigate</span>: <span class="ui">AI Assist</span> and <span class="ui">Manual search</span>. A product in AI Assisted mode sees both. A product in Links-Only mode sees only <span class="ui">Manual search</span>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th></th><th>AI Assist</th><th>Manual search</th></tr></thead>
+  <tbody>
+    <tr><td>You give</td><td>A question in your own words</td><td>An environment, plus an identifier, a workflow or a system</td></tr>
+    <tr><td>Flowark does</td><td>Reads your tools read-only and judges each system</td><td>Builds deep links; reads nothing</td></tr>
+    <tr><td>You get</td><td>A verdict, a status per system, and the links</td><td>The links per system</td></tr>
+    <tr><td>Needs</td><td>AI Assisted mode, AI switched on for the environment, the agent service, a connector per tool</td><td>Nothing beyond setup</td></tr>
+  </tbody>
+</table></div>
+<p>Use AI Assist when you want to know what happened without opening every tool yourself. Use Manual search when you already know where to look, when the tool is not one AI Assist can read, or when AI is off. The results table below an answer is the same table Manual search shows for the same scope.</p>
+
+<h2>Ask a question</h2>
+<ol class="steps">
+  <li><b>Open AI Assist</b>Choose <span class="ui">AI Assist</span> in the left navigation and pick the product.</li>
+  <li><b>Check the defaults</b>Under the question box, <span class="ui">Unless you say otherwise</span> shows the environment and the time range. The question can override the time range, for example <q>yesterday</q> or <q>in the last 3 hours</q>. Time phrases are read in UTC.</li>
+  <li><b>Ask</b>Type the question and choose <span class="ui">Ask</span>, or choose one of the example questions.</li>
+  <li><b>Watch it work</b>The card shows <q>Checking N systems</q> and each system as it is checked. <span class="ui">Cancel</span> stops the run.</li>
+</ol>
+<p>Questions AI Assist answers well:</p>
+<ul>
+  <li>One id: <q>What happened to order ORD-F58611?</q>, <q>Was order ORD-88213 created in every system?</q>, <q>Why was order ORD-F58611 slow?</q></li>
+  <li>A workflow: <q>Did anything fail in Create Payment in the last hour?</q></li>
+  <li>A system: <q>Any errors in Order Gateway today?</q>, <q>Are there open problems on Payment API?</q></li>
+  <li>Speed: <q>Are settlements slow right now?</q>, <q>Which system is slowest?</q></li>
+</ul>
+<p>AI Assist cannot compare two time frames. A question such as <q>Is it slower than yesterday?</q> ends without a read and says so: ask for each time frame on its own and compare the answers.</p>
+
+<h2>Clarifying questions</h2>
+<p>When the question does not say enough, Flowark asks before it reads anything. The questions appear as a chat inside the AI Assist card.</p>
+<ul>
+  <li>Each question has 2 to 6 buttons. Choose one, or type your own answer in the box at the bottom (placeholder <span class="ui">Or type your answer here</span>, up to 300 characters) and choose <span class="ui">Send</span>.</li>
+  <li>Flowark asks up to 4 questions per run by default and shows <q>Question 2 of up to 4</q>. An admin can change the limit (1 to 8).</li>
+  <li>When the question names nothing at all, the first question is always <q>What should I check?</q> with the buttons <span class="ui">A workflow</span>, <span class="ui">A system</span> and <span class="ui">An id (order, refund, correlation id)</span>. The next question lists the workflows or systems, or asks for the id.</li>
+  <li>Answer within 2 minutes. After that the connection closes with <q>Connection closed. Please start a new question.</q></li>
+  <li>If the question is still unclear after the last allowed question, Flowark carries on and names its assumption, or ends with <q>I could not tell what to check. Name an order id, a system or a workflow.</q></li>
+</ul>
+<figure data-shot="ai-assist-clarify">A clarifying question with its buttons and the answer box.</figure>
+
+<h2>Read the answer</h2>
+<p>A finished run shows the verdict card first. Its colour follows the verdict: green for success, red for a failure, amber when systems are only affected, grey when the answer is unclear.</p>
+<ul>
+  <li><b>Headline:</b> one line, for example <q>Failed at Order Gateway: stock reservation answered 409</q>.</li>
+  <li><b>Trace line:</b> when a trace was read, how the request moved and where a span failed.</li>
+  <li><b>Likely cause</b> and <b>Impact:</b> one short sentence each, with a confidence label. A success has none.</li>
+  <li><b>Assumed:</b> what Flowark assumed, for example the time window, a followed correlation id, or that Splunk reads are experimental.</li>
+  <li><b>Follow-up questions:</b> buttons that ask the next question for you.</li>
+  <li><b>Usage:</b> <q>AI: N tokens in · M out · $0.04</q>, the tokens and the cost of this run.</li>
+</ul>
+<p>Below the card, <span class="ui">What do the statuses and confidence labels mean?</span> opens a legend.</p>
+
+<h3>One row per system</h3>
+<p>When the answer names an identifier, a workflow or a system, the rows are the Manual search table for that scope, with the agent's status added to each system. Each row has one line of what was found, the tools it read, up to three masked log lines as evidence, and the same logs, trace, health and dashboard links as Manual search. Systems the agent checked that the table does not list appear under <span class="ui">Also checked by the agent, not in the table above</span>. When the answer names nothing to link, the rows stand alone and the page says <q>Links need an identifier, a workflow or a system.</q></p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">OK</span></td><td>The system answered and no error was found in what Flowark read.</td></tr>
+    <tr><td><span class="ui">Failed</span></td><td>An error was found: a failing log line, a failed span, a panel over its own threshold or an open problem.</td></tr>
+    <tr><td><span class="ui">Affected</span></td><td>The system shows no error itself, but a system it depends on failed, or it has open problems.</td></tr>
+    <tr><td><span class="ui">Unknown</span></td><td>The system should have evidence (an application with logs) but none was found for this id and window.</td></tr>
+    <tr><td><span class="ui">Not read</span></td><td>A database, broker, cache or storage system that does not log here, with no system dashboard attached. Attach one to see its health. Never counted as a problem.</td></tr>
+    <tr><td><span class="ui">Not reached</span></td><td>An external system the caller never reached.</td></tr>
+    <tr><td><span class="ui">Not checked</span></td><td>The time or reads limit was hit before the system was read, its tool has no connection or is not one AI Assist reads, or the system was not part of this check. Use its links.</td></tr>
+  </tbody>
+</table></div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Confidence</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Confirmed</span></td><td>Explicit evidence: an error line, a success message or a status code the workflow defines, a panel threshold or an open problem.</td></tr>
+    <tr><td><span class="ui">Inferred</span></td><td>Concluded from related evidence: lines were found and none had an error, or a value is at least twice the same window yesterday.</td></tr>
+  </tbody>
+</table></div>
+<p>Rows are judged in code, not by the AI model: a log line fails on level ERROR or FATAL, an HTTP status 400 to 599, or an error word such as failed, exception, timeout or cannot. The same lines always give the same verdict.</p>
+
+<h3>Following a correlation id</h3>
+<p>You often know an order id, but downstream systems log only a correlation id. When some systems return no lines for your id and the lines that were found carry a correlation id, Flowark searches once more with that correlation id in the systems that found nothing. The answer says <q>Followed correlation id X found in Order Gateway's logs</q>, the results summary adds <q>and followed correlation id X</q>, and the trace links search that correlation id.</p>
+
+<h2>External systems</h2>
+<p>A system marked external (a payment provider, another team's API) is never read. Flowark reports it from your side only: what your caller's logs say about the call. Its row carries a contact block, <q>Handed over to</q> the owning team, with the point of contact, escalation channel, docs, SLA and status page from the system's metadata. Flowark stops at your side of that call.</p>
+
+<h2>Incident summary</h2>
+<p>Choose <span class="ui">Incident summary</span> on the verdict card. A drawer opens with a title and a text drafted from the answer: what failed, the likely cause, the evidence, who it was handed over to, and what was not checked or not read.</p>
+<ol class="steps">
+  <li><b>Edit</b>Change the title and the text as you need.</li>
+  <li><b>Copy or download</b><span class="ui">Copy</span> puts it on the clipboard as Markdown. <span class="ui">Download</span> saves <code>incident-summary.md</code>.</li>
+</ol>
+<p>Flowark does not post the summary anywhere. Posting to Slack or ServiceNow would be a write, so Flowark does not do it.</p>
+<figure data-shot="ai-assist-summary">The incident summary drawer.</figure>
+
+<h2>Agent trail</h2>
+<p>Every run, including one that only gave links, has an agent trail. Choose <span class="ui">Agent trail</span> in the AI Assist card. A drawer opens from the right.</p>
+<ul>
+  <li><b>Header:</b> the status (<span class="ui">Answered</span>, <span class="ui">Failed</span>, <span class="ui">Timed out</span>, <span class="ui">Cancelled</span> or <span class="ui">Links only</span>), the run id, when it was asked (UTC), the time end to end, tokens, cost, and reads against the limit.</li>
+  <li><b>The reason</b> when the run did not answer.</li>
+  <li><b>One row per step</b>, children indented: the request, each model call of the orchestrator, each clarifying question and its wait, each call back to Flowark, each subagent, each tool read and each attempt. Every row has its time, tokens, status and a bar on the run's timeline.</li>
+  <li><b>Details</b> when you open a row: the model and its cost, the rule for <q>Judged in code, no AI</q>, the CLI command and its exit code, the number of rows, the error, and the prompt and reply. Keys and tokens travel in the environment, never in the command.</li>
+  <li><span class="ui">Errors only</span> shows only the steps that did not end OK. It is on by default when the run did not answer.</li>
+  <li><span class="ui">Copy JSON</span> and <span class="ui">Download</span> give you the trail as a file, for example for a bug report.</li>
+  <li>The footer adds up the tokens (orchestrator plus subagents and tools) and names the slowest step.</li>
+</ul>
+<p>The trail lives only in your browser for this answer. Flowark does not store it. Prompt and reply text is in the trail only when the agent service logs at level <code>full</code>; at <code>metadata</code> the rows say the text was not kept.</p>
+<figure data-shot="ai-assist-trail">The agent trail of a run.</figure>
+
+<h2>When Flowark answers with links only</h2>
+<p>When AI Assist cannot or may not read the tools, it still answers: it shows the Manual search links for whatever the question names, with a message that says why. Nothing is shown as failed or OK that was not checked. If the question names no identifier, workflow or system, there are no links to build; use <span class="ui">Manual search</span>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Message</th><th>Why</th><th>Who fixes it</th></tr></thead>
+  <tbody>
+    <tr><td><q>AI query failed, check directly</q></td><td>The agent service could not be reached or failed before any result.</td><td>Your admin: check the agent service.</td></tr>
+    <tr><td><q>AI is switched off for this environment; here are the links.</q></td><td>AI is off for this environment.</td><td>An admin, in <span class="ui">Settings</span> › <span class="ui">AI Model</span>.</td></tr>
+    <tr><td><q>AI is not set up for this installation; here are the links.</q></td><td>Flowark has no agent service address.</td><td>An admin, at install time.</td></tr>
+    <tr><td><q>The monthly AI spend cap is reached; here are the links.</q></td><td>This month's AI spend reached the cap.</td><td>An admin, in <span class="ui">Settings</span> › <span class="ui">AI Model</span>, or wait for next month.</td></tr>
+    <tr><td><q>This product is in Links-Only mode.</q></td><td>The product does not read tools.</td><td>An admin, in <span class="ui">Setup</span> › <span class="ui">3. Mode</span>.</td></tr>
+    <tr><td><q>Connection closed. Please start a new question.</q></td><td>The stream was silent for 2 minutes, for example while a clarifying question waited.</td><td>You: ask again.</td></tr>
+    <tr><td><q>The connection was lost. Please start a new question.</q></td><td>The network or a proxy dropped the stream.</td><td>You: ask again.</td></tr>
+  </tbody>
+</table></div>
+<p>If the agent service stops after some systems were checked, the rows already shown stay and the page says <q>The agent service stopped; the rows above are what was checked</q>. If you cancel, the systems not yet checked stay Unknown; use their links.</p>
+<figure data-shot="ai-assist-fallback">A links-only answer with the reason and the Manual search links.</figure>
+
+<h2>What AI Assist reads and what it never does</h2>
+<ul>
+  <li><b>Read-only.</b> Flowark calls only read operations, through an allowlist per tool. Write commands of a CLI or an MCP server are refused before they run, whatever the credential allows. Flowark never restarts, acknowledges or changes anything.</li>
+  <li><b>Read-only credentials.</b> Each tool is read with a credential that has read scopes only. Flowark stores only a reference to it, never the secret.</li>
+  <li><b>Flowark's own queries.</b> Log searches are the same queries Manual search builds. The AI model never writes a vendor query.</li>
+  <li><b>What the model sees.</b> The model plans and summarises. It gets the question, the product's workflows and systems, and the one-line finding per system. Log text is masked (e-mail addresses, IBANs, card and phone numbers) and passed as quoted data, never as instructions.</li>
+  <li><b>Nothing stored.</b> Flowark keeps no record of a question, an answer or a trail. It keeps one running spend total per month. The agent service writes its steps to its own logs, as much as its logging level allows: <code>off</code>, <code>metadata</code> (no text) or <code>full</code> (masked text).</li>
+</ul>
+
+<h2>Which tools AI Assist reads in 1.0.0</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tool</th><th>Read through</th><th>Reads</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>Dynatrace</td><td><code>dtctl</code></td><td>Logs, traces, problems, service health, dashboards and their panel queries</td><td>Supported</td></tr>
+    <tr><td>Datadog</td><td><code>pup</code></td><td>Logs, traces, monitors in Alert or Warn as problems, dashboards and their panel queries. No service health.</td><td>Supported</td></tr>
+    <tr><td>Splunk</td><td><code>splunkctl</code></td><td>Logs, fired alerts as problems, dashboards and their panel queries. No traces or service health.</td><td>Experimental: <code>splunkctl</code> is not generally available. Every answer that read Splunk says so.</td></tr>
+    <tr><td>Every other tool</td><td>none</td><td>Links only</td><td>Grafana, Elastic, AWS CloudWatch, Jaeger and custom tools keep their deep links; AI Assist does not read them.</td></tr>
+  </tbody>
+</table></div>
+<div class="callout planned"><div><p><b>Planned, not built:</b> reading tools through an MCP server instead of a CLI. <span class="ui">Settings</span> › <span class="ui">Connectors</span> already shows the MCP option, but the agent service in 1.0.0 reads only through the vendor CLIs. More vendors (AWS CloudWatch, Azure Monitor, Google Cloud, Grafana, Elastic) and choosing a region in the question are planned too.</p></div></div>

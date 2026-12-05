@@ -1,0 +1,60 @@
+<h2>One system per thing you would look up</h2>
+<p>Record a system for each application you deploy and for each <b>physical</b> resource it uses: a database server, a broker cluster, a storage account, an external API. Tables, topics, queues and buckets are not systems; they are details of a workflow's connections.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>In your estate</th><th>In Flowark</th></tr></thead>
+  <tbody>
+    <tr><td>A Spring Boot service deployed to Kubernetes</td><td>One <code>application</code> system on the Kubernetes platform</td></tr>
+    <tr><td>One PostgreSQL server holding the <code>orders</code> and <code>order_lines</code> tables</td><td>One <code>database</code> system; the tables go on the workflow connections</td></tr>
+    <tr><td>Two PostgreSQL servers (orders, billing)</td><td>Two systems</td></tr>
+    <tr><td>One Kafka cluster with ten topics</td><td>One <code>messaging</code> system; topics are connection details</td></tr>
+    <tr><td>Stripe</td><td>One <code>external</code> system</td></tr>
+  </tbody>
+</table></div>
+
+<div class="callout tip"><div><p><b>The type matters for AI Assist.</b> AI Assist reads the logs and traces of <code>application</code> systems (and of any type it does not know). It judges <code>database</code>, <code>messaging</code>, <code>storage</code>, <code>cache</code> and similar infrastructure systems from their health only: the system dashboards attached to them, open problems and metrics. Such a system with no dashboard is shown as <span class="ui">Not read</span>, which is not a problem. Attach a dashboard to see its health.</p></div></div>
+
+<h2>Add a system by hand</h2>
+<ol class="steps">
+  <li><b>Start</b>Open <span class="ui">Systems</span> and choose <span class="ui">Manual</span>.</li>
+  <li><b>Name, platform and type</b><span class="ui">Name</span> as people say it (<code>checkout-api</code>), the <span class="ui">Platform</span> it runs on, and a coarse <span class="ui">Type</span>: <code>application</code>, <code>database</code>, <code>messaging</code>, <code>storage</code>, <code>cache</code>...</li>
+  <li><b>Where it runs</b>Leave <span class="ui">Deployed in all</span> ticked, or tick only the environments it exists in.</li>
+  <li><b>Tools that do not apply</b>Tick a tool here if it never holds this system's logs; Flowark then skips it instead of building an empty search.</li>
+  <li><b>Owner and technology</b><span class="ui">Team (owner)</span> from the product's teams, <span class="ui">Framework / technology</span> and <span class="ui">Language</span>.</li>
+  <li><b>Save</b><span class="ui">Save and continue</span>.</li>
+</ol>
+<figure data-shot="system-form">The checkout-api system.</figure>
+<figure data-shot="systems-checkout">Checkout's first two systems.</figure>
+
+<h2>Metadata</h2>
+<p>Anything else about a system goes in its metadata, as free-form keys. Common ones:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Example</th><th>Used for</th></tr></thead>
+  <tbody>
+    <tr><td><code>owner</code></td><td><code>checkout-team</code></td><td>The team filter (set by <span class="ui">Team (owner)</span>)</td></tr>
+    <tr><td><code>framework</code>, <code>language</code></td><td><code>Spring Boot</code>, <code>Java</code></td><td>Reading the inventory</td></tr>
+    <tr><td><code>identifierField</code></td><td><code>orderId</code></td><td>The field this system logs the identifier in</td></tr>
+    <tr><td><code>logIndex</code></td><td><code>checkout</code></td><td>Where its logs are</td></tr>
+    <tr><td><code>repository</code></td><td><code>acme/checkout-api</code></td><td>The AI discovery prompts</td></tr>
+    <tr><td><code>endpoints</code></td><td>hosts per environment</td><td>Resolving calls during discovery</td></tr>
+  </tbody>
+</table></div>
+<p>The fields tools search by (index, namespace, service name) are best set as <a href="setup-wizard.html#attributes-teach-flowark-your-log-fields">attributes</a>, which know the tool and environment they apply to.</p>
+
+<h2 id="find-systems-by-team">Find systems by team</h2>
+<p>The Systems page filters by name, platform, type and team.</p>
+<figure data-shot="systems-list">The demo product's systems.</figure>
+<figure data-shot="systems-team-filter">Filtered to one team.</figure>
+
+<h2>Change or delete</h2>
+<ul>
+  <li><span class="ui">Edit</span> changes a system everywhere it is used; workflows keep their connections.</li>
+  <li>A system that is part of a workflow cannot be deleted: Flowark names the workflows. Remove it from them first.</li>
+</ul>
+
+<h2>Many systems at once</h2>
+<ul>
+  <li><span class="ui">Upload JSON</span>: an array of systems; validate, dry-run, then apply. See <a href="json-definitions.html">Bulk setup with JSON</a>.</li>
+  <li>CSV or XLSX through the API (<code>/api/v1/products/{productId}/systems/import</code>): validate first, then commit, with a duplicate policy.</li>
+  <li><a href="discover-with-ai.html">Discover with AI</a> drafts the whole list from your repositories.</li>
+</ul>
+<figure data-shot="systems-json-validate">A system uploaded as JSON: <span class="ui">Validate</span> shows what would be created before anything is saved.</figure>

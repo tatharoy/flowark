@@ -1,0 +1,49 @@
+{
+  "list_scope": {
+    "version": "flowark/v1", "runId": "x",
+    "environments": [{"id": 3, "name": "production"}, {"id": 2, "name": "staging"}],
+    "platforms": [{"id": 1, "name": "Kubernetes", "type": "kubernetes"}, {"id": 2, "name": "AWS Lambda", "type": "serverless"}],
+    "systems": [
+      {"id": 1, "name": "Order API", "type": "application", "platformId": 1, "boundary": "internal", "restricted": false, "tags": ["shop"]},
+      {"id": 2, "name": "Payment API", "type": "application", "platformId": 1, "boundary": "internal", "restricted": false, "tags": ["shop"]},
+      {"id": 3, "name": "Fraud Check Lambda", "type": "application", "platformId": 2, "boundary": "internal", "restricted": false, "tags": ["shop"]},
+      {"id": 6, "name": "Customer API", "type": "application", "boundary": "external", "restricted": false, "tags": ["customer"]}
+    ],
+    "workflows": [{"id": 1, "name": "Create Payment", "description": "Order to payment", "systemIds": [1, 2, 3, 6]}]
+  },
+  "get_workflow": {
+    "version": "flowark/v1", "runId": "x", "workflowId": 1, "name": "Create Payment", "description": "Order to payment",
+    "entryPoint": {"systemId": 1, "type": "http", "method": "POST", "endpoint": "/api/v1/orders"},
+    "systems": [
+      {"id": 1, "name": "Order API", "type": "application", "boundary": "internal", "restricted": false},
+      {"id": 2, "name": "Payment API", "type": "application", "boundary": "internal", "restricted": false},
+      {"id": 3, "name": "Fraud Check Lambda", "type": "application", "boundary": "internal", "restricted": false},
+      {"id": 6, "name": "Customer API", "type": "application", "boundary": "external", "restricted": false}
+    ],
+    "connections": [
+      {"fromSystemId": 1, "toSystemId": 2, "protocol": "http", "mode": "sync", "label": "POST /payments", "successCodes": [200, 201], "errorCodes": [500], "successIndicators": ["payment created"], "failureIndicators": ["payment failed", "timeout"], "successMessage": "payment created", "correlationField": "correlationId"},
+      {"fromSystemId": 2, "toSystemId": 3, "protocol": "http", "mode": "sync", "label": "POST /fraud/check", "failureIndicators": ["timeout"]},
+      {"fromSystemId": 1, "toSystemId": 6, "protocol": "http", "mode": "sync", "label": "GET /customers/{id}"}
+    ]
+  },
+  "get_queries": {
+    "version": "flowark/v1", "runId": "x", "mode": "A", "environment": "production",
+    "window": {"from": "2026-11-05T09:00:00Z", "to": "2026-11-05T10:00:00Z"},
+    "systems": [
+      {"systemId": 1, "systemName": "Order API", "queries": [{"queryId": "q-order", "tool": "Splunk", "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"", "url": "https://splunk.example.com/?q=order"}]},
+      {"systemId": 2, "systemName": "Payment API", "queries": [{"queryId": "q-payment", "tool": "Splunk", "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"", "url": "https://splunk.example.com/?q=payment"}]},
+      {"systemId": 3, "systemName": "Fraud Check Lambda", "queries": [{"queryId": "q-fraud", "tool": "Datadog", "query": "service:fraud-check @correlationId:ord-2026-7f3a", "url": "https://datadog.example.com/?q=fraud"}]}
+    ],
+    "workflowQueries": [],
+    "dashboards": [],
+    "missing": [{"systemId": 6, "systemName": "Customer API", "reason": "External system"}]
+  },
+  "get_system_context": {
+    "by": "systemId",
+    "responses": {
+      "6": {"version": "flowark/v1", "runId": "x", "systemId": 6, "name": "Customer API", "type": "application", "boundary": "external", "fields": [],
+            "contact": {"ownerTeam": "Customer 360", "pointOfContact": "oncall@example.com", "escalationChannel": "#cust-360-oncall", "sla": "99.9%", "statusPageUrl": "https://status.customer360.example.com"}}
+    }
+  },
+  "get_connectors": {"version": "flowark/v1", "runId": "x", "connectors": []}
+}

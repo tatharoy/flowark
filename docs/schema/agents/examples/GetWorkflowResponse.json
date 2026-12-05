@@ -1,0 +1,61 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "workflowId": 1,
+  "name": "Create Payment",
+  "description": "Order to payment",
+  "entryPoint": {
+    "systemId": 1,
+    "type": "http",
+    "method": "POST",
+    "endpoint": "/api/v1/orders"
+  },
+  "systems": [
+    {
+      "id": 1,
+      "name": "Order API",
+      "type": "application",
+      "platformId": 1,
+      "boundary": "internal",
+      "restricted": false,
+      "tags": [
+        "payments"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Payment API",
+      "type": "application",
+      "platformId": 1,
+      "boundary": "internal",
+      "restricted": false,
+      "tags": [
+        "payments"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "fromSystemId": 1,
+      "toSystemId": 2,
+      "protocol": "http",
+      "mode": "sync",
+      "label": "POST /payments",
+      "successCodes": [
+        200,
+        201
+      ],
+      "errorCodes": [
+        500
+      ],
+      "successIndicators": [
+        "payment created"
+      ],
+      "failureIndicators": [
+        "payment failed"
+      ],
+      "successMessage": "payment created",
+      "correlationField": "correlationId"
+    }
+  ]
+}

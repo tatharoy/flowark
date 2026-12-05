@@ -31,6 +31,13 @@ import org.springframework.http.HttpStatus;
 @Configuration
 public class OpenApiConfig {
 
+    static {
+        // The ask endpoint streams server-sent events; the spec shows its body as plain text, not SseEmitter fields.
+        org.springdoc.core.utils.SpringDocUtils.getConfig().replaceWithClass(
+                org.springframework.web.servlet.mvc.method.annotation.SseEmitter.class, String.class);
+    }
+
+
     private static final String OVERVIEW = """
             Flowark helps support teams find where a transaction went across a distributed system, and where it \
             stopped. It is **read-only**: it never calls or changes the systems it investigates. Instead it builds \
@@ -108,6 +115,10 @@ public class OpenApiConfig {
                         tag("Onboarding", "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a "
                                 + "product's systems, platforms and workflows from its repositories and write the "
                                 + "JSON to upload."),
+                        tag("Ask", "Natural-language Investigate: ask a question in plain words and read the "
+                                + "answer as it streams in. Falls back to the links when AI is off or fails."),
+                        tag("Agent tools", "Internal callbacks of the agent service: the Flowark tools, called "
+                                + "with a short-lived signed run token. Not for users."),
                         tag("Export", "Everything in Flowark's database as a SQL script for PostgreSQL, MySQL (and variants) "
                                 + "or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) "
                                 + "into a production database once. Read-only: Flowark never connects to the target.")));
@@ -163,6 +174,7 @@ public class OpenApiConfig {
     private static String errorExample(int code) {
         String message = switch (code) {
             case 400 -> "Validation failed";
+            case 401 -> "The run token is missing, invalid or expired";
             case 404 -> "Product 99 was not found";
             case 409 -> "A system named 'Payment API' already exists";
             case 413 -> "The uploaded file is too large";
@@ -178,6 +190,7 @@ public class OpenApiConfig {
         return switch (code) {
             case 400 -> "The request is invalid: a field failed validation, the body or a parameter is malformed, "
                     + "or a referenced item does not belong to this product. `details` lists the problems.";
+            case 401 -> "The bearer run token is missing, has a bad signature, has expired, or belongs to another run.";
             case 404 -> "An item in the path (or a referenced workflow/system) does not exist, or belongs to "
                     + "another product.";
             case 409 -> "The request conflicts with existing data, for example a duplicate name or an item that "
@@ -191,6 +204,8 @@ public class OpenApiConfig {
 
     private static final Map<String, String[]> PARAMETERS = Map.ofEntries(
             Map.entry("productId", new String[] {"Product the request applies to.", "1"}),
+            Map.entry("runId", new String[] {"Id of the question's run, returned in the X-Flowark-Request "
+                    + "header of the ask call.", "run-7f3a"}),
             Map.entry("organizationId", new String[] {"Organization the request applies to.", "1"}),
             Map.entry("page", new String[] {"Zero-based page index. Optional, default 0.", "0"}),
             Map.entry("size", new String[] {"Page size. Optional, default 20, maximum 200.", "20"}),

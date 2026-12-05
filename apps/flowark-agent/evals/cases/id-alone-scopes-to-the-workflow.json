@@ -1,0 +1,170 @@
+{
+  "name": "id-alone-scopes-to-the-workflow",
+  "question": "What happened to correlation id gen-134521-5-order?",
+  "connectors": {
+    "Splunk": [
+      "search_logs"
+    ]
+  },
+  "tools": {
+    "get_queries": [
+      {
+        "version": "flowark/v1",
+        "runId": "x",
+        "mode": "B",
+        "environment": "production",
+        "window": {
+          "from": "2026-11-05T09:00:00Z",
+          "to": "2026-11-05T10:00:00Z"
+        },
+        "systems": [],
+        "workflowQueries": [],
+        "dashboards": [],
+        "missing": [],
+        "aggregated": {
+          "queryId": "q-all",
+          "tool": "Splunk",
+          "query": "search index=* \"gen-134521-5-order\"",
+          "url": "https://splunk.example.com/?q=all"
+        }
+      },
+      {
+        "version": "flowark/v1",
+        "runId": "x",
+        "mode": "A",
+        "environment": "production",
+        "window": {
+          "from": "2026-11-05T09:00:00Z",
+          "to": "2026-11-05T10:00:00Z"
+        },
+        "systems": [
+          {
+            "systemId": 1,
+            "systemName": "Order API",
+            "queries": [
+              {
+                "queryId": "q-order",
+                "tool": "Splunk",
+                "query": "index=\"orders\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=order"
+              }
+            ]
+          },
+          {
+            "systemId": 2,
+            "systemName": "Payment API",
+            "queries": [
+              {
+                "queryId": "q-payment",
+                "tool": "Splunk",
+                "query": "index=\"payments\" correlationId=\"ord-2026-7f3a\"",
+                "url": "https://splunk.example.com/?q=payment"
+              }
+            ]
+          },
+          {
+            "systemId": 3,
+            "systemName": "Fraud Check Lambda",
+            "queries": [
+              {
+                "queryId": "q-fraud",
+                "tool": "Datadog",
+                "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+                "url": "https://datadog.example.com/?q=fraud"
+              }
+            ]
+          }
+        ],
+        "workflowQueries": [],
+        "dashboards": [],
+        "missing": [
+          {
+            "systemId": 6,
+            "systemName": "Customer API",
+            "reason": "External system"
+          }
+        ]
+      }
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "query": "search index=* \"gen-134521-5-order\"",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "service.name": "order-api",
+          "message": "request handled, HTTP 201"
+        },
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "service.name": "payment-api",
+          "message": "request handled, HTTP 201"
+        }
+      ]
+    },
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "service.name": "order-api",
+          "message": "request handled, HTTP 201"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "gen-134521-5-order",
+        "summary": "a correlation id"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "x",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Success: Order API and Payment API handled it."
+      }
+    ]
+  },
+  "expect": {
+    "scope_role": "any",
+    "assumptions_include": [
+      "Scoped to workflow Create Payment: it holds the systems the identifier was found in."
+    ],
+    "rows": {
+      "Order API": {
+        "status": "ok"
+      }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  }
+}

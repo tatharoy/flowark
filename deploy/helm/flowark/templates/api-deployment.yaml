@@ -1,0 +1,225 @@
+{{- include "flowark.validate" . }}
+{{- $db := .Values.database }}
+{{- $dialects := or .Values.api.dialects.existingConfigMap .Values.api.dialects.files }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flowark.api.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+spec:
+  # Always one replica, replaced (never rolled): SQLite, the seeder and the agent's run tokens assume one instance.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.api.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/dialects: {{ toYaml .Values.api.dialects | sha256sum | trunc 16 | quote }}
+        {{- with (merge (dict) .Values.api.podAnnotations .Values.podAnnotations) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "flowark.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.api.podSecurityContext | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "flowark.image" (dict "ctx" $ "image" .Values.api.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: FLOWARK_SEED_ENABLED
+              value: {{ .Values.api.seed | quote }}
+            - name: FLOWARK_SECURITY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flowark.securitySecretName" . }}
+                  key: {{ .Values.api.securitySecret.key }}
+            - name: FLOWARK_CORS_ALLOWED_ORIGINS
+              value: {{ include "flowark.corsOrigins" . | quote }}
+            {{- if eq $db.type "sqlite" }}
+            - name: SPRING_PROFILES_ACTIVE
+              value: sqlite
+            - name: FLOWARK_SQLITE_PATH
+              value: /data/flowark.db
+            {{- else }}
+            - name: SPRING_PROFILES_ACTIVE
+              value: {{ $db.type }}
+            {{- $prefix := get (dict "postgres" "FLOWARK_PG" "mysql" "FLOWARK_MYSQL" "oracle" "FLOWARK_ORACLE") $db.type }}
+            {{- if $db.jdbcUrl }}
+            - name: SPRING_DATASOURCE_URL
+              value: {{ $db.jdbcUrl | quote }}
+            {{- else }}
+            - name: {{ $prefix }}_HOST
+              value: {{ $db.host | quote }}
+            - name: {{ $prefix }}_PORT
+              value: {{ include "flowark.databasePort" . | quote }}
+            - name: {{ $prefix }}_{{ ternary "SERVICE" "DB" (eq $db.type "oracle") }}
+              value: {{ $db.name | quote }}
+            {{- end }}
+            - name: {{ $prefix }}_USER
+              value: {{ $db.user | quote }}
+            - name: {{ $prefix }}_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db.existingSecret }}
+                  key: {{ $db.passwordKey }}
+            {{- end }}
+            {{- if $dialects }}
+            - name: FLOWARK_DIALECTS_DIR
+              value: /dialects
+            {{- end }}
+            {{- if .Values.agent.enabled }}
+            # Natural-language Ask: where the agent service is, and how it calls this API back (cluster-internal).
+            - name: FLOWARK_AGENT_URL
+              value: {{ printf "http://%s:%v" (include "flowark.agent.fullname" .) .Values.agent.service.port | quote }}
+            - name: FLOWARK_AGENT_CALLBACK_URL
+              value: {{ printf "http://%s:%v" (include "flowark.api.fullname" .) .Values.api.service.port | quote }}
+            {{- range $i, $c := .Values.agent.connectors }}
+            {{- if not $c.tool }}
+            {{- fail (printf "agent.connectors[%d].tool is required" $i) }}
+            {{- end }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_TOOL
+              value: {{ $c.tool | quote }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_TRANSPORT
+              value: {{ $c.transport | default "cli" | quote }}
+            {{- range $j, $cap := $c.capabilities }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_CAPABILITIES_{{ $j }}
+              value: {{ $cap | quote }}
+            {{- end }}
+            {{- if $c.secretRef }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_SECRET_REF
+              value: {{ $c.secretRef | quote }}
+            {{- else if $c.credential }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_SECRET_REF
+              value: {{ include "flowark.agent.secretRef" (dict "ctx" $ "key" $c.credential) | quote }}
+            {{- end }}
+            {{- with $c.vendor }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_VENDOR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $c.maxConcurrent }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_MAX_CONCURRENT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $c.rateLimitPerMinute }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_RATE_LIMIT_PER_MINUTE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $c.cliVersion }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_CLI_VERSION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $c.mcpUrl }}
+            - name: FLOWARK_AGENT_CONNECTORS_{{ $i }}_MCP_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.api.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.api.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.api.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: {{ .Values.api.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.api.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.api.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.api.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if eq $db.type "sqlite" }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+            {{- if $dialects }}
+            - name: dialects
+              mountPath: /dialects
+              readOnly: true
+            {{- end }}
+            {{- if .Values.secretsStore.api.enabled }}
+            - name: secrets-store
+              mountPath: /var/run/flowark-secrets
+              readOnly: true
+            {{- end }}
+            {{- with .Values.api.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if eq $db.type "sqlite" }}
+        - name: data
+          {{- if $db.sqlite.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $db.sqlite.persistence.existingClaim | default (printf "%s-data" (include "flowark.api.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+        {{- if $dialects }}
+        - name: dialects
+          configMap:
+            name: {{ .Values.api.dialects.existingConfigMap | default (printf "%s-dialects" (include "flowark.api.fullname" .)) }}
+        {{- end }}
+        {{- if .Values.secretsStore.api.enabled }}
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "flowark.api.fullname" . }}
+        {{- end }}
+        {{- with .Values.api.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

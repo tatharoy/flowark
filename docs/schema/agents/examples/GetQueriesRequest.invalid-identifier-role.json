@@ -1,0 +1,12 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "identifier": "ord-2026-7f3a",
+  "identifierRole": "customer_id",
+  "workflowId": 1,
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "errorsOnly": false
+}

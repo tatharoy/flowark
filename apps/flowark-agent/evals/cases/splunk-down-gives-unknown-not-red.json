@@ -1,0 +1,107 @@
+{
+  "question": "what happened to ord-2026-7f3a?",
+  "connectors": {
+    "Splunk": [
+      "search_logs"
+    ],
+    "Datadog": [
+      "search_logs"
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "search_logs",
+      "result": {
+        "error": "unavailable",
+        "message": "Splunk: unavailable",
+        "retryable": true
+      }
+    },
+    {
+      "tool": "Datadog",
+      "operation": "search_logs",
+      "query": "service:fraud-check @correlationId:ord-2026-7f3a",
+      "result": [
+        {
+          "_time": "2026-11-05T09:14:00Z",
+          "message": "fraud check received"
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "identifier": "ord-2026-7f3a",
+        "workflowId": 1,
+        "summary": "Order id in the Create Payment workflow"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Read the entry system, then fan out.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "logs",
+            "dependsOn": [],
+            "group": 0
+          },
+          {
+            "id": "s2",
+            "systemId": 2,
+            "signal": "logs",
+            "dependsOn": [
+              "s1"
+            ],
+            "group": 1
+          },
+          {
+            "id": "s3",
+            "systemId": 3,
+            "signal": "logs",
+            "dependsOn": [
+              "s1"
+            ],
+            "group": 1
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Splunk could not be read; other systems answer normally"
+      }
+    ]
+  },
+  "expect": {
+    "sleeps": [
+      1.0,
+      2.0,
+      1.0,
+      2.0
+    ],
+    "rows": {
+      "Order API": {
+        "status": "unknown",
+        "checkError.code": "unavailable",
+        "checkError.message~": "splunk"
+      },
+      "Payment API": {
+        "status": "unknown",
+        "checkError.message~": "splunk: unavailable"
+      },
+      "Fraud Check Lambda": {
+        "status": "ok"
+      }
+    },
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "splunk-down-gives-unknown-not-red"
+}

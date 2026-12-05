@@ -1,0 +1,72 @@
+<p>The product definition is the JSON form of one product: everything needed to recreate it in another Flowark. It is validated against a JSON Schema (draft 2020-12): <code>docs/schema/product-definition-v1.schema.json</code>, also served by the API at <code>/api/v1/schemas/product-definition</code> and shipped in the model jar.</p>
+
+<h2>The smallest valid document</h2>
+<pre data-lang="json">{ "version": "flowark/v1", "product": "Checkout" }</pre>
+
+<h2>Sections</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>version</code></td><td>Always <code>flowark/v1</code>. Required.</td></tr>
+    <tr><td><code>product</code></td><td>The product's name. Required. The product is matched by name when <code>id</code> is absent.</td></tr>
+    <tr><td><code>description</code>, <code>metadata</code></td><td>About the product.</td></tr>
+    <tr><td><code>investigationModeDefault</code>, <code>setupCompleted</code></td><td>Setup state.</td></tr>
+    <tr><td><code>defaultTool</code></td><td>The tool, by name, for systems that name none.</td></tr>
+    <tr><td><code>attributes</code>, <code>dashboards</code></td><td>The product layer: fields and dashboards for all its systems.</td></tr>
+    <tr><td><code>environments</code></td><td>The environments the product uses, with their attributes and regions.</td></tr>
+    <tr><td><code>tools</code></td><td>The tools it uses: vendor, category, addresses per environment, link kinds, variables, attributes.</td></tr>
+    <tr><td><code>platforms</code></td><td>Where systems run: deployment model, provider, type, locations, environments, attributes, dashboards.</td></tr>
+    <tr><td><code>systems</code></td><td>Name, type, platform, environments, boundary, excluded tools, metadata, attributes, dashboards.</td></tr>
+    <tr><td><code>workflows</code></td><td>Name, entry point, systems, connections, tags, attributes, dashboards.</td></tr>
+  </tbody>
+</table></div>
+<p>Environments and tools belong to the organization: applying a document creates them there (or links existing ones by name) and makes the product use them.</p>
+
+<h2>Rules worth knowing</h2>
+<ul>
+  <li><b>Names, not ids.</b> Items refer to each other by name: <code>"platform": "Acme EKS"</code>, <code>"systems": ["checkout-api"]</code>.</li>
+  <li><b>No unknown keys.</b> A misspelt key is an error, not ignored.</li>
+  <li><b>URLs</b> must be http or https.</li>
+  <li><b>Entry points:</b> <code>system</code> and <code>endpoint</code> are required; <code>type</code> defaults to <code>http</code>; <code>method</code> is required for <code>http</code> and not allowed for the other types.</li>
+  <li><b>Legacy values</b> are mapped before validation: platform types <code>aks</code>, <code>eks</code>, <code>gke</code>, <code>lambda</code>, <code>function</code>, <code>ecs</code>, <code>linux</code>, <code>weblogic</code>, <code>tomcat</code>, <code>kafka</code>.</li>
+</ul>
+
+<h2>Allowed values</h2>
+<h3><code>platforms[].type</code></h3>
+{{enum:PlatformType}}
+<h3><code>workflows[].entryPoint.type</code></h3>
+{{enum:EntryType}}
+<h3><code>workflows[].connections[].protocol</code></h3>
+{{enum:Protocol}}
+<h3>Attribute roles</h3>
+{{enum:AttributeRole}}
+
+<h2>A complete example</h2>
+<p><code>docs/schema/examples/flowark-demo.json</code> is the demo product as a definition, and a test applies it to a fresh database and checks it exports unchanged. Export any product to see its definition: <span class="ui">Setup</span> › <span class="ui">1. Load</span> › <span class="ui">Load current definition</span>, or:</p>
+<pre data-lang="bash" data-verify="run">curl -s http://localhost:8080/api/v1/schemas/product-definition -H "Accept: application/schema+json" -o product-definition-v1.schema.json
+curl -s http://localhost:8080/api/v1/products/1/configuration -o flowark-demo.json</pre>
+
+<h2>Validating in your editor</h2>
+<p>Point your editor's JSON schema setting at the schema file, or add <code>"$schema"</code> in a copy you edit locally, to get completion and errors as you type. Validate against the API before applying (<code>/configuration/validate</code>).</p>
+
+<h2 id="agent-contracts">Agent contracts</h2>
+<p>AI Assist has a second set of JSON Schemas (draft 2020-12), version <code>flowark/v1</code>, in <code>docs/schema/agents</code>: every message between the API, the agent service, its vendor adapters and the browser. The Java records (<code>com.flowark.model.agent</code> in the model jar) and the agent service's Python models (generated into <code>apps/flowark-agent/src/flowark_agent/contracts</code>) both follow them, and both are tested against the fixtures in <code>docs/schema/agents/examples</code>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>File</th><th>Describes</th></tr></thead>
+  <tbody>
+    <tr><td><code>common.schema.json</code></td><td>Shared pieces: the status of a system, the confidence, the identifier role, the time window, tokens, connectors, error codes.</td></tr>
+    <tr><td><code>run.schema.json</code></td><td>The request that starts a run in the agent service.</td></tr>
+    <tr><td><code>flowark-tools.schema.json</code></td><td>The API's callback endpoints the agent uses: <code>list_scope</code>, <code>get_workflow</code>, <code>get_queries</code>, <code>get_system_context</code>, <code>get_connectors</code>.</td></tr>
+    <tr><td><code>adapter.schema.json</code></td><td>A read through a vendor adapter and its result, and the connector test.</td></tr>
+    <tr><td><code>agents.schema.json</code></td><td>The plan, a task per system, a finding, a clarifying question and its answer.</td></tr>
+    <tr><td><code>answer.schema.json</code></td><td>The answer: headline, verdict, cause, impact, follow-ups, the scope the links are built for, and the usage.</td></tr>
+    <tr><td><code>events.schema.json</code></td><td>The events of the stream the browser reads: <code>plan</code>, <code>progress</code>, <code>system_result</code>, <code>clarify</code>, <code>answer</code>, <code>usage</code>, <code>fallback</code>, <code>error</code>, and <code>trace</code> (the agent trail, sent last).</td></tr>
+    <tr><td><code>log-entry.schema.json</code></td><td>One line of the agent service's AI log.</td></tr>
+    <tr><td><code>pulse.schema.json</code></td><td>Flow Pulse, which is planned and not built.</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Additive only within a version:</b> new optional fields and new enum values readers can ignore. Readers ignore unknown fields. A breaking change is a new version (<code>flowark/v2</code>).</li>
+  <li><b>Every event is checked</b> against these schemas: by the agent service before it sends it, and by the API before it passes it on, so an invalid event never reaches the browser.</li>
+  <li>The rules and the commands that regenerate and check the fixtures are in <code>docs/schema/agents/README.md</code>.</li>
+</ul>

@@ -464,6 +464,34 @@ There is nothing else to configure. The script always contains every row of the 
 
 ---
 
+### PR-19: Investigate in Plain Words (AI Assisted mode) *(built in part: see docs/design/ai-agents.md)*
+
+**Description:** In AI Assisted mode a user asks in their own words ("what happened to order ORD-F58611?") and Flowark reads the product's log and APM tools itself, read-only, and answers per system. The answer is the same investigation the fields form gives, with a status per system added, and the original tool links in every row.
+
+**Input:** A question; the environment and time range (default: last hour). Optional pre-filled identifier, workflow or system.
+
+**Output:** A summary on top (verdict, headline, likely cause and impact when something failed, tokens and cost); then one row per system, as in the fields form: status with confidence, one line, source chips, the first evidence lines, and the links to logs, health, trace and dashboards.
+
+**Flow:** The user asks in AI Assist (the card on Investigate; the fields form is called Manual search). The orchestrator understands the question and decides the identifier kind (object id by default, correlation id when stated) → asks Flowark for the workflow and the queries → plans → the log, trace and health reads run per system with no model call and are judged by rules in code → the orchestrator words the summary.
+
+**Success Criteria:**
+- **Same data as the fields form.** For the same scope (identifier and its kind, workflow, system, environment, window) the plain-words result lists the same systems and the same links, and every query the agent runs is one Flowark built (the agent never writes a vendor query). A test compares the two for every investigation mode.
+- **The identifier is searched as typed, wherever it can be.** The first query per system looks for it in the correlation field or as free text in the log message (object ids are usually only in the text). The correlation id found in the first lines is then used, exactly, for the systems that returned nothing, and the answer names both ids. An id typed as a correlation id that finds nothing is searched as free text. "Nothing found" is never said after trying one form only.
+- **Systems that do not log are not reported as problems.** Databases, brokers, storage, caches, clusters and load balancers are judged from dashboards, monitors, open problems and metrics only; with no source they show "Not read" (grey), never Unknown, and are not counted in the headline.
+- **A success is stated as a success.** When no application shows an error and at least one is confirmed ok, the headline says so with its evidence. "Could not be confirmed" is only for the case where no application has evidence either way. Likely cause and impact appear only for a failure or an effect.
+- **One short line per system.** At most 110 characters; detail lives in the incident summary and the evidence block.
+- **AI only where it adds value.** A model is called to understand the question, to plan and to word the summary. The reads and the ok/failed judgement per system run in code and spend no tokens. Tokens and cost are shown under the answer and written to the logs.
+- Read-only toward every tool; a credential that can write is refused; secrets only as references; log text is masked and treated as data.
+- A tool read that hangs ends in a timeout inside the run's time budget; the rows that were not checked say so and keep their links.
+- **It asks when it does not understand.** The orchestrator may ask as many clarifying questions as it needs (up to 4 per run), one at a time, each with buttons and a "Something else" text box, each narrowing the question toward a query that is easy to run (system or workflow, kind of problem, id, time window). It never asks what it already knows or repeats a question; after the cap it states its assumptions and proceeds, or says plainly what it could not understand and how to ask.
+- Links-Only products and environments with AI switched off get the fields form's links and a reason, never an error.
+
+**Failure Criteria:** The orchestrator guesses instead of asking when the question names nothing runnable, or asks the same question twice, or asks more than the cap. A system or link appears in the fields form but not in the plain-words result (or the other way round). An order number is searched only as a correlation id. A healthy order is described as an incident because databases or Kafka have no logs. A model is called for each system. A secret appears in a log, an event or the database. A run never ends.
+
+**Decided:** see "Phase two: agents" and "Modes" in `docs/post-mvp-decisions.md` and sections 4c and 10 of `docs/design/ai-agents.md`.
+
+---
+
 ## Success Metrics
 
 These metrics define whether Flowark is delivering value. They are measured from the MVP onward and evolve as new phases ship.

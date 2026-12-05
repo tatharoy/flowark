@@ -1,0 +1,15 @@
+{
+  "toolId": 3,
+  "toolName": "Dynatrace Logs",
+  "vendor": "dynatrace",
+  "transport": "cli",
+  "capabilities": [
+    "search_logs",
+    "run_panel_query"
+  ],
+  "maxConcurrent": 3,
+  "rateLimitPerMinute": 60,
+  "cliVersion": "0.40.0",
+  "secretRef": "env:FLOWARK_DT_READ_TOKEN",
+  "configured": true
+}

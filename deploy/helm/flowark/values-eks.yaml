@@ -1,0 +1,173 @@
+# Flowark on Amazon EKS:
+#   - Amazon RDS for PostgreSQL
+#   - the AWS Load Balancer Controller (ALB, ingress class alb) with an ACM certificate
+#   - secrets in AWS Secrets Manager, read by the Secrets Store CSI driver and the AWS provider (ASCP) with IRSA
+#   - images in Amazon ECR (the node role needs ecr:GetAuthorizationToken and pull permissions)
+#
+# Before installing (replace every <...>):
+#   # Secrets Store CSI driver with secret sync, and the AWS provider:
+#   helm repo add secrets-store-csi-driver https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
+#   helm install csi-secrets-store secrets-store-csi-driver/secrets-store-csi-driver -n kube-system --set syncSecret.enabled=true
+#   kubectl apply -f https://raw.githubusercontent.com/aws/secrets-store-csi-driver-provider-aws/main/deployment/aws-provider-installer.yaml
+#   # Two IAM roles for service accounts (IRSA) with secretsmanager:GetSecretValue (+ kms:Decrypt) on their secrets only:
+#   #   flowark-api   -> system:serviceaccount:flowark:flowark         (secret flowark/api)
+#   #   flowark-agent -> system:serviceaccount:flowark:flowark-agent   (secret flowark/agent)
+#   # Secrets Manager secrets (JSON):
+#   #   flowark/api   {"password": "...", "security_secret": "..."}
+#   #   flowark/agent {"anthropic_api_key": "...", "dt_read_token": "...", "dd_api_key": "...", "dd_app_key": "...", "splunk_token": "..."}
+#   # The RDS database "flowark" and user "flowark" must exist; Flyway creates the tables.
+#
+#   helm upgrade --install flowark deploy/helm/flowark -n flowark --create-namespace -f deploy/helm/flowark/values-eks.yaml
+#
+# Synced Kubernetes Secrets (secretObjects) exist only while a pod mounts the volume; both the api and the agent pod do.
+
+image:
+  registry: <account-id>.dkr.ecr.<region>.amazonaws.com
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/flowark-api
+
+api:
+  seed: false
+  # TLS ends at the ALB (ACM), so the origin cannot be derived from ingress.tls: set it.
+  corsAllowedOrigins:
+    - https://flowark.<your-domain>
+  securitySecret:
+    existingSecret: flowark-security
+    key: FLOWARK_SECURITY_SECRET
+
+database:
+  type: postgres
+  host: <instance>.<random>.<region>.rds.amazonaws.com
+  port: "5432"
+  name: flowark
+  user: flowark
+  # The driver negotiates TLS by default; to verify the RDS certificate mount the RDS CA bundle and use:
+  # jdbcUrl: jdbc:postgresql://<instance>.<random>.<region>.rds.amazonaws.com:5432/flowark?sslmode=verify-full&sslrootcert=/rds/global-bundle.pem
+  existingSecret: flowark-db
+  passwordKey: password
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    # ClusterIP services: the ALB targets the web pods directly.
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:<region>:<account-id>:certificate/<id>
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    # Ask streams server-sent events and may stay silent for up to 120 s (the ALB default idle timeout is 60 s).
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
+    # Flowark has no sign-in yet: put SSO in front, for example ALB authentication with Amazon Cognito or your OIDC IdP:
+    # alb.ingress.kubernetes.io/auth-type: oidc
+    # alb.ingress.kubernetes.io/auth-idp-oidc: '{"issuer":"...","authorizationEndpoint":"...","tokenEndpoint":"...","userInfoEndpoint":"...","secretName":"flowark-oidc"}'
+  hosts:
+    - host: flowark.<your-domain>
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+agent:
+  enabled: true
+  serviceAccount:
+    create: true
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/flowark-agent
+  secrets:
+    # Vendor credentials are files from Secrets Manager; Flowark stores only file:/var/run/flowark-secrets/<name> references.
+    mode: file
+    # The model key must be an env var: it is synced into this Secret (secretsStore.agent.secretObjects).
+    existingSecret: flowark-agent-model
+  dynatrace:
+    environmentUrl: https://<environment-id>.apps.dynatrace.com
+  datadog:
+    site: datadoghq.com
+  splunk:
+    url: https://<splunk-search-head>:8089
+  logLevel: metadata
+  connectors:
+    - tool: Dynatrace Logs
+      transport: cli
+      capabilities: [search_logs, run_panel_query]
+      credential: dynatraceToken
+    - tool: Dynatrace APM
+      transport: cli
+      capabilities: [get_trace, list_problems, service_health, get_dashboard]
+      credential: dynatraceToken
+    - tool: Datadog Logs
+      transport: cli
+      capabilities: [search_logs]
+      credential: datadogApiKey
+    - tool: Splunk
+      transport: cli
+      capabilities: [search_logs, list_problems, get_dashboard, run_panel_query]
+      credential: splunkToken
+
+secretsStore:
+  provider: aws
+  agent:
+    enabled: true
+    parameters:
+      region: <region>
+      # objectAlias = the file name = the key in agent.secrets.keys
+      objects: |
+        - objectName: flowark/agent
+          objectType: secretsmanager
+          jmesPath:
+            - path: anthropic_api_key
+              objectAlias: ANTHROPIC_API_KEY
+            - path: dt_read_token
+              objectAlias: FLOWARK_DT_READ_TOKEN
+            - path: dd_api_key
+              objectAlias: FLOWARK_DD_API_KEY
+            - path: dd_app_key
+              objectAlias: FLOWARK_DD_APP_KEY
+            - path: splunk_token
+              objectAlias: FLOWARK_SPLUNK_TOKEN
+    secretObjects:
+      - secretName: flowark-agent-model
+        type: Opaque
+        data:
+          - objectName: ANTHROPIC_API_KEY
+            key: ANTHROPIC_API_KEY
+  api:
+    enabled: true
+    parameters:
+      region: <region>
+      objects: |
+        - objectName: flowark/api
+          objectType: secretsmanager
+          jmesPath:
+            - path: password
+              objectAlias: db-password
+            - path: security_secret
+              objectAlias: security-secret
+    secretObjects:
+      - secretName: flowark-db
+        type: Opaque
+        data:
+          - objectName: db-password
+            key: password
+      - secretName: flowark-security
+        type: Opaque
+        data:
+          - objectName: security-secret
+            key: FLOWARK_SECURITY_SECRET
+
+networkPolicy:
+  # Needs the VPC CNI with network policies enabled (or Calico/Cilium).
+  enabled: true
+  webIngressFrom: []        # the ALB reaches pod IPs from the VPC; restrict with an ipBlock of your ALB subnets
+  databaseTo:
+    - ipBlock:
+        cidr: <rds-subnets-cidr>
+  agentExtraEgressPorts:
+    - port: 8089
+      protocol: TCP

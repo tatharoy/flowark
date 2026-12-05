@@ -21,6 +21,13 @@ import java.util.Set;
 public final class LinkBuilder {
 
     private static final String LEADING_JOIN_NONE = "";
+    /** Said on a link whose identifier is searched as plain text in the log message. */
+    public static final String FREE_TEXT_WARNING = "identifier searched as free text";
+    /** A search anywhere: the identifier is looked for in its field or as free text, in one query. */
+    public static final String ANYWHERE_WARNING = "identifier searched in its field or as free text";
+    /** A search anywhere in a dialect with no free text search: the field only. */
+    public static final String FIELD_ONLY_WARNING = "identifier searched in its field only";
+
     /** Roles that carry the identifier or are not filters. */
     private static final Set<AttributeRole> NOT_FILTERS = EnumSet.of(AttributeRole.CORRELATION_ID, AttributeRole.OBJECT_ID,
             AttributeRole.LEVEL, AttributeRole.MESSAGE, AttributeRole.TIMESTAMP);
@@ -109,9 +116,20 @@ public final class LinkBuilder {
         String filtersToken = all.isEmpty() ? LEADING_JOIN_NONE : spec.join() + String.join(spec.join(), all);
         String filters = all.isEmpty() ? null : String.join(spec.join(), all);
         String idField = null;
+        List<String> warnings = new ArrayList<>();
         if (r.identifier() != null && r.identifier().value() != null && !spec.identifierRoles().isEmpty()) {
-            idField = identifierField(r, dialect);
-            all.add(clause(spec, idField, r.identifier().value()));
+            if (r.searchAnywhere() && r.kind() == LinkKind.LOG_SEARCH) {
+                Anywhere any = anywhere(r, dialect, spec);
+                all.add(any.clause());
+                idField = any.firstField();
+                warnings.add(any.warning());
+            } else if (searchesFreeText(r, dialect, spec)) {
+                all.add(spec.freeTextFormat().replace("{value}", quote(spec, r.identifier().value())));
+                warnings.add(FREE_TEXT_WARNING);
+            } else {
+                idField = identifierField(r, dialect);
+                all.add(clause(spec, idField, r.identifier().value()));
+            }
         }
         String prefix = prefix(r, dialect, spec, filtersToken, idField, services);
         String query = queryText(r, spec, prefix, all, services);
@@ -119,7 +137,7 @@ public final class LinkBuilder {
         UrlTemplate.Filled filled = UrlTemplate.fill(pattern, values, encoding);
         boolean carries = pattern.contains("{{query}}") || pattern.contains("{{filters}}") || pattern.contains("{{attr.");
         List<ResolvedField> used = carries ? usedFields(r, selected) : List.of();
-        return new Built(filled.url(), query, filters, used, filled.unresolved(), null, null);
+        return new Built(filled.url(), query, filters, used, filled.unresolved(), null, null, List.copyOf(warnings));
     }
 
     /** The dialect's query prefix; {@code {{placeholders}}} in it (a stream selector, say) are filled, unencoded. */
@@ -139,7 +157,10 @@ public final class LinkBuilder {
             case PROBLEMS -> services.isEmpty() ? null : "problems for " + String.join(", ", services);
             default -> {
                 String body = String.join(spec.join(), clauses);
-                yield body.isEmpty() ? (prefix + spec.querySuffix()).trim() : prefix + body + spec.querySuffix();
+                if (body.isEmpty()) {
+                    yield spec.emptyQuery() != null ? spec.emptyQuery() : (prefix + spec.querySuffix()).trim();
+                }
+                yield prefix + body + spec.querySuffix();
             }
         };
     }
@@ -249,6 +270,48 @@ public final class LinkBuilder {
         }
         String field = name;
         return Optional.of(anyOf(spec, values.stream().map(v -> clause(spec, field, v)).toList()));
+    }
+
+    /**
+     * An object id (an order, a payment, a customer...) is not a field the logs carry in a fixed place: when no field with that
+     * role is mapped for the system or tool, the dialect has no standard field for it and can search plain text, it is searched
+     * in the log message.
+     * A correlation id keeps its field (the dialect's default name), because logs carry it as an attribute.
+     */
+    private static boolean searchesFreeText(BuildRequest r, Dialect dialect, KindSpec spec) {
+        return r.identifier().role() == AttributeRole.OBJECT_ID && spec.freeTextFormat() != null
+                && dialect.roleField(AttributeRole.OBJECT_ID).isEmpty()
+                && r.fields().stream().noneMatch(f -> f.role() == AttributeRole.OBJECT_ID);
+    }
+
+    /** The identifier clause of a search anywhere, the first field name it used, and what to tell the user. */
+    private record Anywhere(String clause, String firstField, String warning) {
+    }
+
+    /**
+     * Looks for the identifier in its field (exact) or as free text in the message, in one clause, so one read covers both:
+     * the correlation field (mapped, the dialect's standard one, or {@code correlationId}), the mapped object id fields and
+     * the dialect's standard object id field, then the dialect's free text search. A dialect without a free text search keeps
+     * the fields only; one whose clauses name no field (a line filter) is free text already.
+     */
+    private static Anywhere anywhere(BuildRequest r, Dialect dialect, KindSpec spec) {
+        String value = r.identifier().value();
+        Set<String> names = new LinkedHashSet<>();
+        r.fields().stream().filter(f -> f.role() == AttributeRole.CORRELATION_ID).forEach(f -> names.add(f.name()));
+        if (names.isEmpty()) {
+            names.add(dialect.roleField(AttributeRole.CORRELATION_ID).orElse("correlationId"));
+        }
+        r.fields().stream().filter(f -> f.role() == AttributeRole.OBJECT_ID).forEach(f -> names.add(f.name()));
+        dialect.roleField(AttributeRole.OBJECT_ID).ifPresent(names::add);
+        Set<String> parts = new LinkedHashSet<>();
+        names.forEach(n -> parts.add(clause(spec, n, value)));
+        boolean namesFields = spec.clauseFormat().contains("{field}");
+        boolean freeText = spec.freeTextFormat() != null;
+        if (freeText) {
+            parts.add(spec.freeTextFormat().replace("{value}", quote(spec, value)));
+        }
+        String warning = freeText || !namesFields ? ANYWHERE_WARNING : FIELD_ONLY_WARNING;
+        return new Anywhere(anyOf(spec, List.copyOf(parts)), names.iterator().next(), warning);
     }
 
     private static String identifierField(BuildRequest r, Dialect dialect) {

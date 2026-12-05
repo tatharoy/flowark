@@ -1,0 +1,98 @@
+{
+  "question": "Which system is slowest in Create Payment right now?",
+  "connectors": {
+    "Splunk": [
+      "service_health"
+    ]
+  },
+  "recordings": [
+    {
+      "tool": "Splunk",
+      "operation": "service_health",
+      "result": [
+        {
+          "service.name": "Order API",
+          "requests": 1950,
+          "failed": 0,
+          "p50": 40000000,
+          "p95": 120000000
+        },
+        {
+          "service.name": "Payment API",
+          "requests": 1900,
+          "failed": 0,
+          "p50": 300000000,
+          "p95": 840000000
+        },
+        {
+          "service.name": "Fraud Check Lambda",
+          "requests": 1890,
+          "failed": 0,
+          "p50": 20000000,
+          "p95": 60000000
+        }
+      ]
+    }
+  ],
+  "model": {
+    "focus": [
+      {
+        "workflowId": 1,
+        "summary": "Response times in Create Payment"
+      }
+    ],
+    "plan": [
+      {
+        "summary": "Check each system.",
+        "steps": [
+          {
+            "id": "s1",
+            "systemId": 1,
+            "signal": "health",
+            "dependsOn": [],
+            "group": 0
+          }
+        ]
+      }
+    ],
+    "answer": [
+      {
+        "headline": "Payment API is slowest",
+        "assumptions": [
+          "production"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "plan_systems": [
+      1,
+      2,
+      3
+    ],
+    "plan_signals": [
+      "health"
+    ],
+    "verdict": "success",
+    "headline~": "Slowest: Payment API, p95 840 ms.",
+    "rows": {
+      "Payment API": {
+        "status": "ok",
+        "confidence": "inferred",
+        "summary": "Payment API: p95 840 ms of 1,900 requests (health checks excluded)",
+        "evidence.0": "1900 requests, 0 failed",
+        "evidence.1": "p50 300 ms, p95 840 ms"
+      },
+      "Order API": {
+        "summary": "Order API: p95 120 ms of 1,950 requests (health checks excluded)"
+      }
+    },
+    "reads": 6,
+    "model_purposes": [
+      "answer",
+      "focus",
+      "plan"
+    ]
+  },
+  "name": "performance-slowest-system"
+}

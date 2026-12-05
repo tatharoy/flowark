@@ -1,0 +1,102 @@
+<figure data-diagram="modules">How the modules depend on each other.</figure>
+<p>The repository holds seven parts: six applications and libraries under <code>apps</code> (the model, the API, the link engine, the dialects, the web app and the agent service for AI Assist) and the onboarding prompts. The deployment files (<code>deploy/helm/flowark</code>, the Compose files) and the docs sit next to them.</p>
+
+<h2>flowark-model</h2>
+<p><b>The contract.</b> A plain Java 21 library, published as <code>flowark-model.jar</code>: request and response records, enums with lowercase wire values, Bean Validation constraints, the error envelope, topology types, and the JSON Schema of the product definition (<code>docs/schema/product-definition-v1.schema.json</code>, packaged in the jar). The package <code>com.flowark.model.agent</code> holds the Java records of the agent contracts (<code>docs/schema/agents</code>).</p>
+<ul>
+  <li><b>Must not:</b> contain logic, or depend on Spring, JPA or Lombok.</li>
+  <li><b>Rules:</b> changes are additive only; every DTO has a golden JSON fixture and a contract test.</li>
+  <li><b>Where:</b> <code>apps/flowark-model</code>.</li>
+</ul>
+
+<h2>flowark-api-service</h2>
+<p><b>The application.</b> Spring Boot 3.5 with JPA, Flyway and springdoc. Serves <code>/api/v1</code>, Swagger UI and the health probes.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Package</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>web</code></td><td>Thin controllers, <code>DtoMapper</code>, <code>GlobalExceptionHandler</code> (the error envelope).</td></tr>
+    <tr><td><code>service</code></td><td>All business logic: investigations, context resolution, systems, workflows, setup, settings, organizations, attributes, connectors, AI settings and the Ask flow. Never touches HTTP.</td></tr>
+    <tr><td><code>agent</code></td><td>The client of the agent service (<code>HttpAgentClient</code>) and the check of every event it sends against the <code>flowark/v1</code> contract.</td></tr>
+    <tr><td><code>export</code></td><td>The data export: reads the schema from JDBC metadata and writes a SQL script per target database.</td></tr>
+    <tr><td><code>definition</code></td><td>The product definition: export, schema validation, plan and apply.</td></tr>
+    <tr><td><code>catalog</code></td><td>The only readers of environments, tools and platforms (enforced by an architecture test).</td></tr>
+    <tr><td><code>domain</code></td><td>JPA entities and Spring Data repositories. Entities never leave the service layer.</td></tr>
+    <tr><td><code>importing</code></td><td>CSV, XLSX, JSON and YAML readers for bulk imports.</td></tr>
+    <tr><td><code>migration</code></td><td>Java data migrations next to the Flyway SQL, for the steps SQL alone cannot do.</td></tr>
+    <tr><td><code>seed</code></td><td>The demo data loader.</td></tr>
+    <tr><td><code>config</code>, <code>support</code></td><td>CORS, security headers, OpenAPI documentation, the agent settings (<code>AgentProperties</code>), text sanitizing, secret encryption, run tokens, JSON helpers.</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Must not:</b> call investigated systems or tools (reading them is the agent service's job); leak internals in errors.</li>
+  <li><b>Where:</b> <code>apps/flowark-api-service</code>.</li>
+</ul>
+
+<h2>flowark-linking</h2>
+<p><b>The link engine.</b> Plain Java with no Spring: <code>LinkBuilder</code> turns a resolved context (fields, identifier, time window, tool address and variables) into URLs; <code>DialectRegistry</code> loads vendor dialects from the classpath and an optional folder; <code>UrlTemplate</code> and <code>UrlEncoding</code> fill and encode URL patterns.</p>
+<ul>
+  <li><b>Must not:</b> know about the database or HTTP requests. It is a pure function of its input, which makes it easy to test with golden examples.</li>
+  <li><b>Where:</b> <code>apps/flowark-linking</code>.</li>
+</ul>
+
+<h2>flowark-dialects</h2>
+<p><b>Vendor knowledge as data.</b> One folder per vendor with <code>v1.yaml</code> (the dialect) and <code>v1.examples.yaml</code> (golden examples: input and the exact expected URL), listed in <code>index.yaml</code>. A test builds every example and compares the URL.</p>
+<ul>
+  <li><b>Must not:</b> contain code. Behaviour that YAML cannot express belongs in <code>flowark-linking</code>.</li>
+  <li><b>Where:</b> <code>apps/flowark-dialects</code>. How to add one: <a href="add-a-tool-vendor.html">Add a tool vendor</a>.</li>
+</ul>
+
+<h2>flowark-web</h2>
+<p><b>The user interface.</b> React 18, Vite, TypeScript and TanStack Query.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Folder</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/api</code></td><td><code>client.ts</code> (fetch and the error envelope), <code>hooks.ts</code> (queries and mutations), <code>types.ts</code> (the model in TypeScript).</td></tr>
+    <tr><td><code>src/pages</code></td><td>One file per screen; the Setup steps in <code>pages/setup</code>.</td></tr>
+    <tr><td><code>src/components</code></td><td>Shared editors (attributes, dashboards, metadata, tools), JSON definition cards, the topology graph, Discover with AI, the Investigate navigation, AI Assist (<code>components/ask</code>: the Ask panel, the incident summary, the agent trail) and the Connectors and AI Model settings (<code>components/settings</code>).</td></tr>
+    <tr><td><code>src/mock</code></td><td>The in-browser API used by the one-file offline mock.</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Must not:</b> call anything but the Flowark API.</li>
+  <li><b>Where:</b> <code>apps/flowark-web</code>.</li>
+</ul>
+
+<h2>flowark-agent</h2>
+<p><b>The agent service for AI Assist.</b> Python 3.12, FastAPI and LangGraph, managed with <code>uv</code>. The API calls it to answer a question in plain words; it answers with a stream of events. It has no database and no user-facing port.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Part</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>graph.py</code></td><td>The orchestrator: scope, clarifying questions, plan, the reads per system in waves, the answer.</td></tr>
+    <tr><td><code>subagents.py</code>, <code>rules.py</code></td><td>The log, trace and health steps. They run the reads and judge the results in code, with no model call.</td></tr>
+    <tr><td><code>adapters</code></td><td>One read-only adapter per vendor (<code>dtctl</code> for Dynatrace, <code>pup</code> for Datadog, <code>splunkctl</code> for Splunk), each with an allowlist of read commands, plus the hub that applies limits, retries and a circuit breaker.</td></tr>
+    <tr><td><code>flowark_tools.py</code></td><td>The client of the API's callback endpoints, with the run token.</td></tr>
+    <tr><td><code>contracts</code></td><td>Pydantic models generated from <code>docs/schema/agents</code>. Never edited by hand.</td></tr>
+    <tr><td><code>masking.py</code>, <code>runlog.py</code>, <code>trace.py</code></td><td>Masking of log text before a model sees it, one JSON log line per step, and the agent trail.</td></tr>
+    <tr><td><code>config.py</code>, <code>secrets.py</code></td><td>Settings with tested defaults (models, limits, retries, logging level, vendor settings) and the secret references it can resolve (<code>env:</code>, <code>file:</code>).</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Must not:</b> write to a tool, store a token or anything about a run, send unmasked tool output to a model, or read Flowark's database directly.</li>
+  <li><b>Where:</b> <code>apps/flowark-agent</code>. Its rules and commands are in <code>apps/flowark-agent/CLAUDE.md</code>; running it: <a href="run-locally.html">Run locally</a>; setting it up: <a href="set-up-ai-assist.html">Set up AI Assist</a>.</li>
+</ul>
+
+<h2>onboarding</h2>
+<p><b>The AI discovery prompts.</b> Rules in Markdown, few-shot examples and checks, built by <code>onboarding/build.py</code> into a GitHub Copilot prompt file and a Claude skill per prompt (<code>onboarding/dist</code>). The API ships <code>dist</code> on its classpath and serves it, so users always get the prompts that match the Flowark version they run.</p>
+<ul>
+  <li><b>Where:</b> <code>onboarding</code>. How to use them: <a href="discover-with-ai.html">Discover with AI</a>.</li>
+</ul>
+
+<h2>Supporting folders</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Folder</th><th>Holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>docs</code></td><td>Requirements, architecture, decisions, the JSON Schemas and their examples (the product definition, and the agent contracts in <code>docs/schema/agents</code>), designs, the mock, and this site (<code>docs/site-src</code> is the source).</td></tr>
+    <tr><td><code>deploy/helm/flowark</code></td><td>The Helm chart: the API, the web app and, optionally, the agent service. See <a href="kubernetes.html">Kubernetes and Helm</a>.</td></tr>
+    <tr><td><code>scripts</code></td><td>Helper scripts, such as the data export check against real databases (<code>scripts/export-verify</code>).</td></tr>
+    <tr><td><code>config</code></td><td>Checkstyle and SpotBugs rules for the Java modules.</td></tr>
+    <tr><td><code>dialects</code></td><td>An empty folder for your own extra dialects, mounted by Docker Compose.</td></tr>
+    <tr><td><code>.run</code>, <code>.vscode</code></td><td>Shared run configurations for <a href="ide.html">IntelliJ and VS Code</a>.</td></tr>
+    <tr><td><code>docker-compose.yml</code>, <code>docker-compose.persistent.yml</code></td><td>Compose stacks; see <a href="docker.html">Run with Docker</a>. <code>docker-compose.agent.env.example</code> lists the agent service's keys for a <code>.env</code> file.</td></tr>
+  </tbody>
+</table></div>

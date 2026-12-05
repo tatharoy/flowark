@@ -1,0 +1,64 @@
+<figure data-diagram="context">Flowark in its surroundings. The browser talks to the web app and the API; the user opens the deep links in their own session. The web app and the API never call the tools. Only the optional agent service reads them, read-only, and sends masked text to the AI model.</figure>
+
+<h2>The parts</h2>
+<p>Flowark is four parts: a web app, an API, a database and, for AI Assist, an agent service. Without the agent service Flowark works as before, with links only.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Part</th><th>What it is</th><th>Runs as</th></tr></thead>
+  <tbody>
+    <tr><td><b>Web app</b></td><td>React 18 single-page app: Investigate (AI Assist and Manual search), Setup, Platforms, Systems, Workflows, Attributes &amp; Tools, Settings, Organizations, Data export.</td><td>Static files behind any web server; the Vite dev server in development.</td></tr>
+    <tr><td><b>API</b></td><td>Spring Boot 3.5 on Java 21. Every read and write, the link engine, validation of JSON definitions, the onboarding prompts, the data export, and the front door of AI Assist: it checks the question, starts the run in the agent service and passes its events on to the browser.</td><td>One JVM process on port 8080.</td></tr>
+    <tr><td><b>Database</b></td><td>Configuration only: organizations, products, environments, tools, platforms, systems, workflows, settings, connectors (secret references, never secrets) and the AI settings with this month's spend. Schema managed by Flyway.</td><td>PostgreSQL, MySQL (and MariaDB) or Oracle for real use; H2 (in memory or a file) or a SQLite file for trying Flowark.</td></tr>
+    <tr><td><b>Agent service</b></td><td>Python 3.12, FastAPI and LangGraph (<code>apps/flowark-agent</code>). Answers AI Assist questions: plans the reads, runs them through the vendor CLIs (<code>dtctl</code> for Dynatrace, <code>pup</code> for Datadog, <code>splunkctl</code> for Splunk), judges the results, and asks the AI model to plan and summarise. No database, no user-facing port.</td><td>One process on port 8090, reached only by the API. Optional.</td></tr>
+    <tr><td><b>Dialects</b></td><td>YAML files describing each vendor's URLs. Shipped inside the API; more can be added from a folder.</td><td>Loaded once at start.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>How an AI Assist question flows</h2>
+<ol class="steps">
+  <li><b>The browser asks the API</b><code>POST /api/v1/products/{productId}/ask</code> with the question and the environment. The API checks the product's mode, that the agent service is configured, that AI is on for the environment and that the monthly cap is not reached. If not, it answers at once with the links (a fallback).</li>
+  <li><b>The API starts a run</b>It signs a short-lived run token with <code>FLOWARK_SECURITY_SECRET</code> (valid for one product and environment, 10 minutes by default) and calls the agent service with the question, the connectors of the product's tools and the limits.</li>
+  <li><b>The agent calls back for Flowark's knowledge</b>Through <code>/api/v1/internal/agent-tools/*</code> with the run token: the scope, the workflow, the queries Flowark would put in its links, a system's context, the connectors.</li>
+  <li><b>The agent reads the tools</b>Read-only, through the vendor CLIs, with the queries Flowark built. Text is masked before it reaches a model.</li>
+  <li><b>The answer streams back</b>The agent sends events (plan, progress, one result per system, clarifying questions, the answer, usage and the agent trail) to the API, which checks each against the <code>flowark/v1</code> contract and passes it to the browser as server-sent events.</li>
+</ol>
+<p>Nothing about the run is stored, only this month's running spend total. How to use AI Assist: <a href="ai-assist.html">AI Assist</a>. How to turn it on: <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+
+<h2>Principles in the architecture</h2>
+<ul>
+  <li><b>The web app and the API never call investigated systems or tools.</b> The API has no HTTP client for them. Links are strings built from configuration.</li>
+  <li><b>Only the agent service reads tools, and only reads.</b> Each vendor adapter allows a short list of read commands; credentials are read-only and given as secret references, never stored by Flowark.</li>
+  <li><b>The agent service has no database.</b> It reads Flowark's data only through the API's callback endpoints, with a run token that expires.</li>
+  <li><b>One source of truth for contracts.</b> Request and response types live in <code>flowark-model</code>; the web app mirrors them in TypeScript; the product definition has a JSON Schema in the same jar. The messages between the API and the agent service have their own JSON Schemas (<code>docs/schema/agents</code>), followed by the Java records and the agent's Python models.</li>
+  <li><b>Thin controllers, services hold logic, entities stay inside.</b> What leaves the API is always a model type.</li>
+  <li><b>Everything has an API.</b> The web app has no private back door; anything it does, a script can do.</li>
+  <li><b>Same behaviour on every database.</b> Integration tests run on H2 and SQLite; the data export is checked against PostgreSQL, MySQL, MariaDB and Oracle with a script that needs Docker.</li>
+</ul>
+
+<h2>Network traffic</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>From</th><th>To</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Browser</td><td>Web app, API (<code>/api</code>)</td><td>The app and its data. The same address, through a proxy.</td></tr>
+    <tr><td>Browser</td><td>Your tools</td><td>The user opens deep links in their own session.</td></tr>
+    <tr><td>API</td><td>Database</td><td>Configuration.</td></tr>
+    <tr><td>API</td><td>Agent service (<code>FLOWARK_AGENT_URL</code>)</td><td>Start, answer, cancel and test runs. Only when AI Assist is set up.</td></tr>
+    <tr><td>Agent service</td><td>API (<code>FLOWARK_AGENT_CALLBACK_URL</code>)</td><td>Flowark's knowledge for a run, with the run token.</td></tr>
+    <tr><td>Agent service</td><td>Dynatrace, Datadog, Splunk</td><td>Read-only reads through the vendor CLIs.</td></tr>
+    <tr><td>Agent service</td><td>The AI model: Anthropic, or your company's AI gateway</td><td>Plan the reads and write the answer, with masked text.</td></tr>
+  </tbody>
+</table></div>
+<p>The web app and the API make no other outbound connections.</p>
+
+<h2>Deployment shapes</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Shape</th><th>Use it for</th><th>Guide</th></tr></thead>
+  <tbody>
+    <tr><td>Local processes</td><td>Development, trying Flowark</td><td><a href="run-locally.html">Run locally</a>, <a href="ide.html">IntelliJ and VS Code</a></td></tr>
+    <tr><td>Docker Compose</td><td>A team server, a VM, a demo</td><td><a href="docker.html">Run with Docker</a></td></tr>
+    <tr><td>Kubernetes</td><td>Company-wide use on your platform, with the Helm chart in <code>deploy/helm/flowark</code></td><td><a href="kubernetes.html">Kubernetes and Helm</a></td></tr>
+  </tbody>
+</table></div>
+<p>In every shape, the web app and the API should be served from the same address, with <code>/api</code> routed to the API. Then the browser sees one origin and no CORS settings are needed. The agent service needs no public address: only the API calls it, and it calls only the API, the tools and the model.</p>
+
+<h2>What is stored</h2>
+<p>Names, descriptions, addresses, field names and values (an index name, a namespace), workflow shapes, team names and contact e-mails, the setup progress, connectors with their secret references, the AI switch per environment, the limits and the monthly spend total. Secrets that a future version may store are encrypted with the key in <code>FLOWARK_SECURITY_SECRET</code>; the same key signs AI Assist run tokens. No log data, no identifiers you investigated, no questions or answers, no user accounts.</p>

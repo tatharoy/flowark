@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * only for trying Flowark (in-memory H2, SQLite) into a production database once. Read-only: it never writes to the
  * source and never connects to the target.
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1/export")
 @Tag(name = "Export")
@@ -52,7 +54,11 @@ public class ExportController {
                     + "database to check that the same rows arrived.\n\nExample: `GET /api/v1/export/status`")
     @Errors({})
     public ExportStatusDto status() {
-        return service.status();
+        log.info("get the data export status");
+        ExportStatusDto status = service.status();
+        log.debug("data export status: {} {} ({}), {} tables, {} rows", status.databaseProduct(),
+                status.databaseVersion(), status.persistence(), status.tables().size(), status.totalRows());
+        return status;
     }
 
     @GetMapping("/preview")
@@ -69,7 +75,13 @@ public class ExportController {
             @Parameter(description = "`data` (default): only the rows, for a database that already has Flowark's tables. "
                     + "`full`: also the tables and Flowark's migration history, for an empty database.", example = "data")
             @RequestParam(defaultValue = "data") String content) {
-        return service.preview(targetOf(target), contentOf(content));
+        ExportTarget exportTarget = targetOf(target);
+        ExportContent exportContent = contentOf(content);
+        log.info("preview a data export for {} ({})", exportTarget, exportContent);
+        ExportPreviewDto preview = service.preview(exportTarget, exportContent);
+        log.debug("previewed a data export for {} ({}): {} tables, {} rows, {} bytes", exportTarget, exportContent,
+                preview.tables(), preview.rows(), preview.bytes());
+        return preview;
     }
 
     @GetMapping(value = "/script", produces = SQL)
@@ -91,6 +103,7 @@ public class ExportController {
             HttpServletResponse response) throws IOException {
         ExportTarget exportTarget = targetOf(target);
         ExportContent exportContent = contentOf(content);
+        log.info("download a data export script for {} ({})", exportTarget, exportContent);
         response.setContentType(SQL);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
@@ -99,6 +112,7 @@ public class ExportController {
         Writer writer = response.getWriter();
         service.write(exportTarget, exportContent, writer);
         writer.flush();
+        log.info("data export script for {} ({}) sent", exportTarget, exportContent);
     }
 
     private static ExportTarget targetOf(String target) {

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/answer.schema.json",
+  "title": "Answer and Usage",
+  "description": "The final answer of the orchestrator and what the run used.",
+  "$defs": {
+    "AnswerScope": {
+      "description": "What the question was about, as the agent resolved it: the same scope the fields form would send to the links (identifier, workflow, system, environment, window). Present only when the question named something; the UI shows the links of this scope next to the answer.",
+      "type": "object",
+      "required": ["environmentId"],
+      "properties": {
+        "identifier": {"type": "string", "description": "The identifier investigated, as typed."},
+        "identifierRole": {"$ref": "common.schema.json#/$defs/IdentifierRole", "description": "How the identifier was searched (any: as typed, in the correlation field or as free text); the fields form uses the same, so it shows the same links."},
+        "correlationId": {"type": "string", "description": "The correlation id the agent followed: found in the first systems' log lines and used, exactly, for the systems that returned nothing."},
+        "workflowId": {"type": "integer"},
+        "systemId": {"type": "integer"},
+        "environmentId": {"type": "integer", "description": "The environment of the run."},
+        "window": {"$ref": "common.schema.json#/$defs/Window"}
+      }
+    },
+    "Answer": {
+      "type": "object",
+      "required": ["version", "runId", "headline", "systems"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "scope": {"$ref": "#/$defs/AnswerScope"},
+        "verdict": {"enum": ["success", "failed", "unclear"], "description": "Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way)."},
+        "headline": {"type": "string", "minLength": 1, "maxLength": 300},
+        "flow": {"type": "string", "maxLength": 400, "description": "One line on how the request moved through the systems and where a span failed, from the trace (for example: Trace: Order Gateway → Product API → Fulfillment Worker. No span failed.). Absent when no trace was read."},
+        "cause": {"type": "string", "maxLength": 1000},
+        "impact": {"type": "string", "maxLength": 1000},
+        "causeConfidence": {"$ref": "common.schema.json#/$defs/Confidence"},
+        "systems": {"type": "array", "items": {"$ref": "agents.schema.json#/$defs/Finding"}, "description": "One row per system, in flow order."},
+        "followUps": {"type": "array", "items": {"type": "string", "maxLength": 200}},
+        "assumptions": {"type": "array", "items": {"type": "string", "maxLength": 200}}
+      }
+    },
+    "AgentUsage": {
+      "type": "object",
+      "required": ["agent", "tokens"],
+      "properties": {
+        "agent": {"type": "string", "description": "orchestrator, log, trace or health."},
+        "model": {"type": "string"},
+        "tokens": {"$ref": "common.schema.json#/$defs/Tokens"}
+      }
+    },
+    "Cost": {
+      "type": "object",
+      "required": ["amount", "currency", "source"],
+      "properties": {
+        "amount": {"type": "number", "minimum": 0},
+        "currency": {"type": "string", "minLength": 3, "maxLength": 3},
+        "source": {"enum": ["gateway", "price_list"], "description": "Where the cost came from: the gateway's response or the configured price list."}
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "required": ["version", "runId", "total", "agents", "reads"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "total": {"$ref": "common.schema.json#/$defs/Tokens"},
+        "agents": {"type": "array", "items": {"$ref": "#/$defs/AgentUsage"}},
+        "reads": {"type": "integer", "minimum": 0, "description": "Tool reads used."},
+        "cost": {"$ref": "#/$defs/Cost"}
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AiModelSettings, ConnectorDto, ConnectorRequest, ConnectorTestResult } from './agentSettingsTypes';
 import { api } from './client';
 import type {
   OnboardingPromptDto,
@@ -615,3 +616,49 @@ export function useSaveAttributeChanges(productId: number) {
     onSuccess: (plan, vars) => { if (!vars.dryRun && plan.applied) done(); },
   });
 }
+
+// ---------------------------------------------------------------- Settings → AI model and Connectors (organization level)
+export const useAiModelSettings = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'ai-model'),
+    queryFn: () => api.get<AiModelSettings>(`/organizations/${organizationId}/ai-model`),
+    enabled: !!organizationId,
+  });
+
+export function useUpdateAiModelSettings(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AiModelSettings) => api.put<AiModelSettings>(`/organizations/${organizationId}/ai-model`, body),
+    onSuccess: (saved) => client.setQueryData(keys.org(organizationId, 'ai-model'), saved),
+  });
+}
+
+export const useConnectors = (organizationId: number) =>
+  useQuery({
+    queryKey: keys.org(organizationId, 'connectors'),
+    queryFn: () => api.get<ConnectorDto[]>(`/organizations/${organizationId}/connectors`),
+    enabled: !!organizationId,
+  });
+
+export function useSaveConnector(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { toolId: number; body: ConnectorRequest }) =>
+      api.put<ConnectorDto>(`/organizations/${organizationId}/connectors/${v.toolId}`, v.body),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'connectors') }),
+  });
+}
+
+export function useDeleteConnector(organizationId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (toolId: number) => api.del(`/organizations/${organizationId}/connectors/${toolId}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.org(organizationId, 'connectors') }),
+  });
+}
+
+/** "Test read": runs now, nothing is stored, so there is nothing to invalidate. */
+export const useTestConnector = (organizationId: number) =>
+  useMutation({
+    mutationFn: (toolId: number) => api.post<ConnectorTestResult>(`/organizations/${organizationId}/connectors/${toolId}/test`),
+  });
