@@ -6,7 +6,8 @@ plugins {
 }
 
 group = 'com.flowark'
-version = '0.1.0-SNAPSHOT'
+// -PreleaseVersion=1.2.3 sets the version (the release workflow passes it); local builds stay 0.1.0-SNAPSHOT.
+version = project.findProperty('releaseVersion') ?: '0.1.0-SNAPSHOT'
 
 java {
     toolchain {
