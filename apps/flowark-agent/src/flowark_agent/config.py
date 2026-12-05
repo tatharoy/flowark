@@ -55,16 +55,40 @@ class Logging(BaseModel):
 
 
 class Gateway(BaseModel):
+    """A company AI gateway. `headers` values may be secret references (`env:NAME`, `file:/path`), read at call time.
+    `auth_header` is the header that carries the key (`llm.key_ref`): default `Authorization` with the prefix `Bearer `
+    for an OpenAI-style gateway, `x-api-key` with no prefix for an Anthropic-style one."""
+
     url: str | None = None
     api_style: Literal["openai", "anthropic", "bedrock"] | None = None
     headers: dict[str, str] = Field(default_factory=dict)
+    auth_header: str | None = None
+    auth_prefix: str | None = None
+
+
+class OpenAiSettings(BaseModel):
+    """Optional OpenAI account scoping, sent as the `OpenAI-Organization` and `OpenAI-Project` headers."""
+
+    organization: str | None = None
+    project: str | None = None
+
+
+class GoogleSettings(BaseModel):
+    """Google: the Gemini API (key in `llm.key_ref`) or Vertex AI (project, region, a service-account file)."""
+
+    vertex: bool = False
+    project: str | None = None
+    region: str | None = None
+    credentials_file: str | None = None  # a path; without it Vertex uses the platform's default credentials
 
 
 class Llm(BaseModel):
     route: Literal["direct", "gateway"] = "direct"
-    provider: str = "anthropic"
+    provider: Literal["anthropic", "openai", "google", "gateway"] = "anthropic"
     gateway: Gateway = Gateway()
     key_ref: str | None = None  # secret reference, never the key
+    openai: OpenAiSettings = OpenAiSettings()
+    google: GoogleSettings = GoogleSettings()
 
 
 class Dynatrace(BaseModel):
@@ -153,9 +177,15 @@ class Settings(BaseSettings):
     agent: AgentConfig = AgentConfig()
 
 
+_FREE_KEYS = {"pricing", "headers"}  # the keys below these are names (models, HTTP headers), not settings
+
+
 def _kebab_to_snake(value: Any) -> Any:
     if isinstance(value, dict):
-        return {str(k).replace("-", "_"): _kebab_to_snake(v) for k, v in value.items()}
+        return {
+            str(k).replace("-", "_"): v if str(k) in _FREE_KEYS else _kebab_to_snake(v)
+            for k, v in value.items()
+        }
     return value
 
 
@@ -173,10 +203,10 @@ def load_settings(yaml_path: str | os.PathLike[str] | None = None) -> Settings:
     env = Settings()
     if not file_values:
         return env
-    # environment variables win over the file: merge the file under the env-provided values
-    merged = AgentConfig.model_validate(file_values.get("agent", {}))
+    # environment variables win over the file. Merge the raw values (not full dumps) so that what was set
+    # explicitly stays known: non-Anthropic providers require explicitly set models and prices.
     from_env = env.agent.model_dump(exclude_unset=True)
-    return Settings(agent=AgentConfig.model_validate(_deep_merge(merged.model_dump(), from_env)))
+    return Settings(agent=AgentConfig.model_validate(_deep_merge(file_values.get("agent", {}), from_env)))
 
 
 def _deep_merge(base: dict[str, Any], top: dict[str, Any]) -> dict[str, Any]:

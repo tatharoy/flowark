@@ -28,6 +28,16 @@ class ChatModel(Protocol):
         ...
 
 
+class NoModel:
+    """Used when no usable model is configured: every call fails with the reason, so the run falls back to links."""
+
+    def __init__(self, message: str = "no model is configured (agent.llm.key-ref)") -> None:
+        self.message = message
+
+    async def complete(self, *, model: str, purpose: str, system: str, user: str) -> ModelReply:
+        raise ModelError(self.message)
+
+
 def cost_for(reply: ModelReply, model: str, pricing: dict[str, Price]) -> tuple[float, str]:
     """Cost of a reply and its source: the gateway's figure when given, else the price list."""
     if reply.cost is not None:

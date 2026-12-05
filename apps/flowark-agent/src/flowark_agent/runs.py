@@ -18,26 +18,16 @@ from .contracts.agents_schema import Clarification
 from .contracts.run_schema import RunRequest
 from .flowark_tools import FlowarkTools
 from .graph import Reply, run_orchestrator
-from .llm import ChatModel, ModelError, ModelReply
+from .llm import ChatModel, ModelError, NoModel
+from .llm.factory import build_model
 from .runlog import RunLogger
 
 FALLBACK_MESSAGE = "AI query failed, check directly"
 
 
-class NoModel:
-    """Used when no model is configured: every call fails, so the run falls back to links."""
-
-    async def complete(self, *, model: str, purpose: str, system: str, user: str) -> ModelReply:
-        raise ModelError("no model is configured (agent.llm.key-ref)")
-
-
 def default_model_factory(settings: Settings) -> ChatModel:
-    llm = settings.agent.llm
-    if llm.provider == "anthropic" and llm.key_ref:
-        from .llm.anthropic_model import AnthropicModel  # noqa: PLC0415 - only when a real model is needed
-
-        return AnthropicModel(llm)
-    return NoModel()
+    """The client `agent.llm.*` selects (Anthropic by default); without a usable one every call fails and the run falls back."""
+    return build_model(settings)
 
 
 @dataclass
@@ -165,3 +155,6 @@ class RunManager:
                 await tools.aclose()
             self.sessions.pop(run_id, None)
             await session.events.put(None)
+
+
+__all__ = ["DuplicateRunError", "NoModel", "RunManager", "RunSession", "default_model_factory"]

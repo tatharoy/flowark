@@ -167,15 +167,26 @@ uv run uvicorn flowark_agent.app:create_app --factory --port 8090</pre>
 
 <h3>The model key or a company gateway</h3>
 <p>The agent service calls Anthropic's models directly by default. <code>agent.llm.key-ref</code> names the key; for the model it must be an <code>env:</code> reference (Compose sets <code>FLOWARK_AGENT__LLM__KEY_REF</code> to <code>env:ANTHROPIC_API_KEY</code>). Without a key every run falls back to links with <q>AI query failed, check directly</q>.</p>
-<p>To go through your company's AI gateway instead, set <code>agent.llm.route</code> to <code>gateway</code>, <code>agent.llm.gateway.url</code> to its address and <code>agent.llm.gateway.headers</code> to any headers it needs. The gateway must accept Anthropic API requests. When the gateway reports a cost, Flowark uses that figure instead of its price list.</p>
+<p>To go through your company's AI gateway instead, set <code>agent.llm.route</code> to <code>gateway</code>, <code>agent.llm.gateway.url</code> to its address and <code>agent.llm.gateway.headers</code> to any headers it needs. The gateway speaks the OpenAI or the Anthropic API: set <code>agent.llm.gateway.api-style</code> to say which. When the gateway reports a cost, Flowark uses that figure instead of its price list.</p>
+
+<h3>Other AI services</h3>
+<p>OpenAI, Google (Gemini API or Vertex AI) and OpenAI- or Anthropic-style gateways work too. Set <code>agent.llm.provider</code> and, because Flowark does not guess model names or prices for them, <code>agent.models.orchestrator</code>, <code>.log</code>, <code>.trace</code>, <code>.health</code> and an <code>agent.pricing.&lt;model&gt;</code> for each. The Docker image ships the Anthropic client only; for the others build the agent with <code>uv sync --extra openai</code> or <code>--extra google</code>. Which observability tools can use AI does not change: Dynatrace, Datadog and Splunk.</p>
+<pre data-lang="yaml" data-verify="skip">agent:
+  llm:
+    provider: openai
+    key-ref: env:OPENAI_API_KEY
+  models: {orchestrator: your-model, log: your-small-model, trace: your-small-model, health: your-small-model}
+  pricing:
+    your-model: {input: 2.0, output: 8.0}
+    your-small-model: {input: 0.5, output: 2.0}</pre>
 
 <h3>Agent service configuration</h3>
 <p>Every key has a tested default. Set a key in an <code>application.yml</code> (the file named by <code>FLOWARK_AGENT_CONFIG</code>, or <code>application.yml</code> in the working folder) or as an environment variable: <code>FLOWARK_</code>, then the key in capitals with <code>__</code> between levels and <code>_</code> for <code>-</code>. For example <code>agent.logging.level</code> is <code>FLOWARK_AGENT__LOGGING__LEVEL</code> and <code>agent.splunk.insecure</code> is <code>FLOWARK_AGENT__SPLUNK__INSECURE</code>. Environment variables win over the file.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
   <tbody>
-    <tr><td><code>agent.models.orchestrator</code></td><td><code>claude-sonnet-5-5</code></td><td>The model that plans, asks clarifying questions and writes the answer.</td></tr>
-    <tr><td><code>agent.models.log</code>, <code>.trace</code>, <code>.health</code></td><td><code>claude-haiku-5-5</code></td><td>Models of the subagents. Used only when <code>agent.subagents.judge</code> is <code>model</code>.</td></tr>
+    <tr><td><code>agent.models.orchestrator</code></td><td><code>claude-sonnet-5-5</code> (Anthropic only)</td><td>The model that plans, asks clarifying questions and writes the answer.</td></tr>
+    <tr><td><code>agent.models.log</code>, <code>.trace</code>, <code>.health</code></td><td><code>claude-haiku-5-5</code> (Anthropic only)</td><td>Models of the subagents. Used only when <code>agent.subagents.judge</code> is <code>model</code>.</td></tr>
     <tr><td><code>agent.subagents.judge</code></td><td><code>rules</code></td><td><code>rules</code>: rows are judged in code, no model call, no tokens. <code>model</code>: a small model judges each system (for experiments).</td></tr>
     <tr><td><code>agent.limits.orchestrator.max-turns</code>, <code>.max-tokens</code></td><td>12, 60000</td><td>Model turns and tokens of the orchestrator per run.</td></tr>
     <tr><td><code>agent.limits.subagent.max-turns</code>, <code>.max-tokens</code></td><td>6, 20000</td><td>The same per subagent.</td></tr>
@@ -185,11 +196,17 @@ uv run uvicorn flowark_agent.app:create_app --factory --port 8090</pre>
     <tr><td><code>agent.circuit-breaker.failures</code></td><td>2</td><td>Failed calls in a row (after retries) before a tool is skipped for the rest of the run.</td></tr>
     <tr><td><code>agent.logging.level</code></td><td><code>full</code></td><td><code>off</code>: no step lines. <code>metadata</code>: steps, times and tokens, no text. <code>full</code>: adds the masked prompts, replies and tool text. Also decides whether the agent trail shows text.</td></tr>
     <tr><td><code>agent.clarify.max</code></td><td>4</td><td>Clarifying questions per run, 1 to 8.</td></tr>
-    <tr><td><code>agent.llm.route</code></td><td><code>direct</code></td><td><code>direct</code> or <code>gateway</code>.</td></tr>
-    <tr><td><code>agent.llm.provider</code></td><td><code>anthropic</code></td><td>The model provider.</td></tr>
-    <tr><td><code>agent.llm.key-ref</code></td><td>none</td><td>Reference to the model key, for example <code>env:ANTHROPIC_API_KEY</code>.</td></tr>
-    <tr><td><code>agent.llm.gateway.url</code>, <code>.headers</code></td><td>none</td><td>The gateway's address and extra headers.</td></tr>
-    <tr><td><code>agent.pricing.&lt;model&gt;.input</code>, <code>.output</code></td><td>Sonnet 3 / 15, Haiku 1 / 5</td><td>US dollars per million tokens, for the cost shown and the monthly total.</td></tr>
+    <tr><td><code>agent.llm.route</code></td><td><code>direct</code></td><td><code>direct</code> or <code>gateway</code>. With <code>gateway</code> and a <code>agent.llm.gateway.url</code> the calls go through your gateway.</td></tr>
+    <tr><td><code>agent.llm.provider</code></td><td><code>anthropic</code></td><td>The AI service: <code>anthropic</code>, <code>openai</code>, <code>google</code> or <code>gateway</code> (your company gateway, see <code>agent.llm.gateway.api-style</code>). For anything but Anthropic you must also set the models and prices below.</td></tr>
+    <tr><td><code>agent.llm.key-ref</code></td><td>none</td><td>Reference to the model key, for example <code>env:ANTHROPIC_API_KEY</code> or <code>file:/run/secrets/ai-key</code>. Not needed for Vertex AI, or for a gateway whose headers carry the credential.</td></tr>
+    <tr><td><code>agent.llm.openai.organization</code>, <code>.project</code></td><td>none</td><td>Optional OpenAI organization and project ids.</td></tr>
+    <tr><td><code>agent.llm.google.vertex</code></td><td><code>false</code></td><td><code>false</code>: the Gemini API with <code>key-ref</code>. <code>true</code>: Vertex AI.</td></tr>
+    <tr><td><code>agent.llm.google.project</code>, <code>.region</code>, <code>.credentials-file</code></td><td>none</td><td>Vertex AI project, region and the path of a service-account JSON file (without it, the platform's default credentials).</td></tr>
+    <tr><td><code>agent.llm.gateway.url</code></td><td>none</td><td>The gateway's base address.</td></tr>
+    <tr><td><code>agent.llm.gateway.api-style</code></td><td>none</td><td><code>openai</code> or <code>anthropic</code>: the API your gateway speaks. <code>bedrock</code> is not supported yet. Required when <code>provider</code> is <code>gateway</code>.</td></tr>
+    <tr><td><code>agent.llm.gateway.auth-header</code>, <code>.auth-prefix</code></td><td><code>Authorization</code> and <code>Bearer </code> (OpenAI style), <code>x-api-key</code> and none (Anthropic style)</td><td>The header that carries the key from <code>key-ref</code>, and the text before it.</td></tr>
+    <tr><td><code>agent.llm.gateway.headers</code></td><td>none</td><td>Extra headers. A value may be a reference (<code>env:NAME</code> or <code>file:/path</code>), read on every call and never logged. A reference that cannot be read fails the run with the header's name.</td></tr>
+    <tr><td><code>agent.pricing.&lt;model&gt;.input</code>, <code>.output</code></td><td>Sonnet 3 / 15, Haiku 1 / 5 (Anthropic only)</td><td>US dollars per million tokens, for the cost shown and the monthly total. With another AI service you must give a price for every model you set.</td></tr>
     <tr><td><code>agent.dynatrace.enabled</code></td><td><code>true</code></td><td>Read Dynatrace at all.</td></tr>
     <tr><td><code>agent.dynatrace.binary</code></td><td><code>dtctl</code></td><td>Path or name on <code>PATH</code>.</td></tr>
     <tr><td><code>agent.dynatrace.environment-url</code></td><td>none</td><td><code>https://&lt;id&gt;.apps.dynatrace.com</code>; a <code>.live.</code> address is converted.</td></tr>

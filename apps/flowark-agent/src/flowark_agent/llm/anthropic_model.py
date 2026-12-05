@@ -1,61 +1,33 @@
-"""Anthropic provider through `langchain-anthropic`.
+"""Anthropic provider through `langchain-anthropic`, direct or through an Anthropic-style company gateway.
 
-Imported only when a run really needs a real model, so tests and CI never import it and never need a key.
-The key is read from the secret store by reference at call time (`agent.llm.key-ref`). `SecretResolver` is the
-seam: M1 resolves `env:NAME` references from the environment only.
+The library is imported only when a run really needs a real model, so tests and CI never import it and never need a key.
+The key and any gateway header are secret references read at call time (`agent.llm.key-ref`, `agent.llm.gateway.headers`).
 """
 
 from __future__ import annotations
 
-import os
-from collections.abc import Callable
 from typing import Any
 
-from ..config import Llm
-from .base import ModelError, ModelReply
-
-SecretResolver = Callable[[str], str]
+from .chat import MAX_TOKENS, ChatClient, gateway_auth
 
 
-def resolve_env_ref(ref: str) -> str:
-    if not ref.startswith("env:"):
-        raise ModelError("only env: references are resolved in M1; add a secret-store resolver")
-    value = os.environ.get(ref[4:])
-    if not value:
-        raise ModelError(f"secret reference {ref} is not set")
-    return value
+class AnthropicModel(ChatClient):
+    extra = "anthropic"
 
+    def _default_chat(self, kwargs: dict[str, Any]) -> Any:  # pragma: no cover - needs the provider library
+        from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - lazy on purpose
 
-class AnthropicModel:
-    def __init__(self, llm: Llm, resolver: SecretResolver = resolve_env_ref) -> None:
-        if not llm.key_ref:
-            raise ModelError("agent.llm.key-ref is not configured")
-        self._llm = llm
-        self._resolver = resolver
+        return ChatAnthropic(**kwargs)
 
-    async def complete(self, *, model: str, purpose: str, system: str, user: str) -> ModelReply:
-        try:
-            from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - lazy on purpose
-        except ImportError as exc:
-            raise ModelError("install the anthropic extra: uv sync --extra anthropic") from exc
-        kwargs: dict[str, Any] = {
-            "model": model,
-            "api_key": self._resolver(self._llm.key_ref or ""),
-            "max_tokens": 4096,
-        }
-        if self._llm.route == "gateway" and self._llm.gateway.url:
-            kwargs["base_url"] = self._llm.gateway.url
-            kwargs["default_headers"] = self._llm.gateway.headers
-        chat = ChatAnthropic(**kwargs)
-        try:
-            message = await chat.ainvoke([("system", system), ("human", user)])
-        except Exception as exc:
-            raise ModelError(str(exc)) from exc
-        usage = getattr(message, "usage_metadata", None) or {}
-        content = message.content
-        text = (
-            content
-            if isinstance(content, str)
-            else "".join(part.get("text", "") if isinstance(part, dict) else str(part) for part in content)
-        )
-        return ModelReply(text, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)))
+    def _kwargs(self, model: str, secrets: list[str]) -> dict[str, Any]:
+        key = self._key(secrets)
+        kwargs: dict[str, Any] = {"model": model, "max_tokens": MAX_TOKENS}
+        if not self._gateway:
+            kwargs["api_key"] = key
+            return kwargs
+        kwargs["api_key"], extra = gateway_auth(self._llm, "anthropic", key, "x-api-key", "")
+        kwargs["base_url"] = self._llm.gateway.url
+        headers = {**extra, **self._gateway_headers(secrets)}
+        if headers:
+            kwargs["default_headers"] = headers
+        return kwargs
