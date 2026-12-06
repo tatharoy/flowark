@@ -16,6 +16,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/kube"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.0.0".
@@ -24,6 +25,7 @@ var version = "dev"
 func main() {
 	envFile := filepath.Join(state.Home(), "flowark.env")
 	compose := docker.NewProject(filepath.Join(state.Home(), "docker"))
+	minikube := kube.NewProject(filepath.Join(state.Home(), "minikube"))
 	deps := cli.Deps{
 		StatePath: state.DefaultPath(),
 		Version:   version,
@@ -47,6 +49,7 @@ func main() {
 					return setup.FindSource(wd, func(p string) bool { _, err := os.Stat(p); return err == nil })
 				},
 				Compose:  compose,
+				Kube:     minikube,
 				PortFree: docker.PortFree,
 				Dial: func(addr string) error {
 					conn, err := net.DialTimeout("tcp", addr, 5*time.Second)

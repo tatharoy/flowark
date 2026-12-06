@@ -89,6 +89,23 @@ command with a fake runner. Still to build: the first-run bootstrap through Flow
 mode, AI model, connectors with Test read), the process target and `--from-source` downloads, minikube and the guided server and cloud
 Kubernetes bundles. The agent gains OpenAI, Google and gateway model clients in a separate change.
 
+## The minikube target (`internal/targets/kube`)
+
+- **Same questions as Docker, different install.** The database is SQLite on a volume (no database question); the mirrors step applies
+  (release: image registry only, the PostgreSQL image is Docker-only; source: base images and download sites).
+- **Helm chart.** `deploy/helm/flowark` is embedded (`chart/`, a drift test fails when it differs: copy it after changing the chart). Values =
+  embedded `values-minikube.yaml` + generated `values-flowark.yaml` (`BuildSpec`); a real `helm template` test renders them. Release: images
+  `ghcr.io/tatharoy/flowark-*:latest`, pull policy Always; source: `docker compose build` (project `flowark-build`) + `minikube image load`,
+  tag `local`, pull policy Never.
+- **Secrets.** Two Kubernetes Secrets (`flowark-security`, `flowark-agent-secrets`) applied from `~/.flowark/minikube/secrets.yaml` (mode
+  0600, holds values; rewritten by every `start`). The state file still holds references only.
+- **Run.** Context `minikube`, namespace and release `flowark`. `start` asks before `minikube start --cpus 4 --memory 6g`, applies the
+  Secrets, `helm upgrade --install --wait`, then a detached `kubectl port-forward svc/flowark-web <port>:8080` (pid in `forward.pid`).
+  `stop` kills the forward and runs `helm uninstall`; the data volume claim and the security key Secret stay. `status` and `logs`
+  (api, web, agent) use kubectl.
+- **Earlier setup.** `HandleExisting` merges Docker and minikube leftovers (Helm release, volume claim `flowark-api-data`).
+- **Not yet run against a real cluster**: needs the user's go-ahead. Checked with fake runners, `helm template` and the drift tests.
+
 ## An earlier setup on this machine (`setup.HandleExisting`)
 
 Before the first question, `flowcli setup` looks for what an earlier setup left: saved answers (complete or not), the Docker containers of

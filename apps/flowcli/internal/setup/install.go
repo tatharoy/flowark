@@ -18,13 +18,13 @@ type installStep struct{ cat *catalog.Catalog }
 
 func (installStep) ID() string                  { return "install" }
 func (installStep) Title() string               { return "Install and start Flowark" }
-func (installStep) Applies(s *state.State) bool { return s.Str("target") == "docker" }
+func (installStep) Applies(s *state.State) bool { return runsInContainers(s) }
 func (i installStep) Run(c *steps.Context) error {
-	where := ""
-	if c.Env.Compose != nil {
-		where = " The files go in " + c.Env.Compose.Directory() + "."
+	if c.State.Str("target") == "minikube" {
+		c.Prompter.Say("Flowark runs in your local minikube cluster, installed with Helm." + dirNote(c.Env.Kube != nil, func() string { return c.Env.Kube.Directory() }))
+	} else {
+		c.Prompter.Say("Flowark runs in containers, started with Docker Compose." + dirNote(c.Env.Compose != nil, func() string { return c.Env.Compose.Directory() }))
 	}
-	c.Prompter.Say("Flowark runs in containers, started with Docker Compose." + where)
 	yes, err := c.Prompter.Confirm(prompt.Question{ID: "install.now", Title: "Install and start Flowark now?"})
 	if err != nil {
 		return err
@@ -34,11 +34,32 @@ func (i installStep) Run(c *steps.Context) error {
 		closing(c)
 		return nil
 	}
-	if err := StartDocker(c, i.cat); err != nil {
+	if err := Start(c, i.cat); err != nil {
 		return err
 	}
 	closing(c)
 	return nil
+}
+
+func dirNote(have bool, dir func() string) string {
+	if !have {
+		return ""
+	}
+	return " The files go in " + dir() + "."
+}
+
+// runsInContainers reports whether the target runs the containers for flowcli: Docker Compose, or minikube.
+func runsInContainers(s *state.State) bool {
+	t := s.Str("target")
+	return t == "docker" || t == "minikube"
+}
+
+// Start installs and starts Flowark for the chosen target, or applies changes to a running one (a key added later).
+func Start(c *steps.Context, cat *catalog.Catalog) error {
+	if c.State.Str("target") == "minikube" {
+		return StartKube(c, cat)
+	}
+	return StartDocker(c, cat)
 }
 
 // StartDocker writes the .env and the compose file from the saved answers, pulls the images (or builds from source), starts the

@@ -77,7 +77,7 @@ func BuildEnv(in Inputs) (Env, error) {
 
 	public := s.Str("security.cors")
 	set("FLOWARK_PUBLIC_URL", public)
-	if port := localPort(public); port != "" {
+	if port := LocalPort(public); port != "" {
 		set("FLOWARK_WEB_HOST_PORT", port)
 	}
 	if s.Bool("security.seed") {
@@ -131,8 +131,8 @@ func isEnvName(s string) bool {
 	return true
 }
 
-// localPort is the port of an address on this machine ("http://localhost:5173" gives "5173"), else "".
-func localPort(address string) string {
+// LocalPort is the port of an address on this machine ("http://localhost:5173" gives "5173"), else "".
+func LocalPort(address string) string {
 	u, err := url.Parse(address)
 	if err != nil || u.Host == "" {
 		return ""

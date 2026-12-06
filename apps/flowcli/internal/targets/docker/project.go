@@ -170,7 +170,7 @@ func (p *Project) Status() (string, error) {
 func (p *Project) Logs(service string) error {
 	args := append(p.base(), "logs", "--tail", "200")
 	if service != "" {
-		args = append(args, service)
+		args = append(args, composeService(service))
 	}
 	return p.Runner.Run(p.workDir(), args...)
 }
@@ -225,6 +225,17 @@ func (p *Project) Remove(keepData bool) error {
 		}
 	}
 	return nil
+}
+
+// composeService maps the short names used for every target (api, web) to the Compose services of the PostgreSQL profile.
+func composeService(name string) string {
+	switch name {
+	case "api":
+		return "api-postgres"
+	case "web":
+		return "web-postgres"
+	}
+	return name
 }
 
 // Directory is where flowcli keeps the files of this installation.

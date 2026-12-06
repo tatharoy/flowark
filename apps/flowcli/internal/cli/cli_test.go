@@ -14,6 +14,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/kube"
 	"github.com/zalando/go-keyring"
 )
 
@@ -64,7 +65,33 @@ func (okTools) InstallCommand(string) ([]string, string, bool) { return nil, "",
 func (okTools) Install([]string) error                         { return nil }
 func (okTools) Name(id string) string                          { return strings.ToUpper(id) }
 
+// fakeKube records what the commands ask minikube to do.
+type fakeKube struct {
+	source  string
+	running bool
+	ups     int
+	stops   int
+	logsFor []string
+	status  string
+}
+
+func (f *fakeKube) Prepare(kube.Spec, bool) error      { return nil }
+func (f *fakeKube) SetSource(dir string)               { f.source = dir }
+func (f *fakeKube) Use(bool)                           {}
+func (f *fakeKube) ClusterRunning() bool               { return f.running }
+func (f *fakeKube) StartCluster() error                { return nil }
+func (f *fakeKube) Up() error                          { f.ups++; return nil }
+func (f *fakeKube) WaitHealthy() error                 { return nil }
+func (f *fakeKube) Stop() error                        { f.stops++; return nil }
+func (f *fakeKube) Status() (string, error)            { return f.status, nil }
+func (f *fakeKube) Logs(s string) error                { f.logsFor = append(f.logsFor, s); return nil }
+func (f *fakeKube) WebURL() string                     { return "http://localhost:5173" }
+func (f *fakeKube) Directory() string                  { return "/x/minikube" }
+func (f *fakeKube) Existing() (docker.Existing, error) { return docker.Existing{}, nil }
+func (f *fakeKube) Remove(bool) error                  { return nil }
+
 type harness struct {
+	kube    *fakeKube
 	out     *bytes.Buffer
 	dir     string
 	state   string
@@ -77,7 +104,7 @@ func newHarness(t *testing.T, answers map[string]any) *harness {
 	t.Helper()
 	keyring.MockInit()
 	dir := t.TempDir()
-	h := &harness{out: &bytes.Buffer{}, dir: dir, state: filepath.Join(dir, "state.yaml"), p: &prompt.Scripted{Answers: answers}, compose: &fakeCompose{}}
+	h := &harness{out: &bytes.Buffer{}, dir: dir, state: filepath.Join(dir, "state.yaml"), p: &prompt.Scripted{Answers: answers}, compose: &fakeCompose{}, kube: &fakeKube{running: true}}
 	envFile := filepath.Join(dir, "flowark.env")
 	h.root = func(args ...string) error {
 		cmd := NewRoot(Deps{
@@ -85,7 +112,7 @@ func newHarness(t *testing.T, answers map[string]any) *harness {
 			Prompter: func() prompt.Prompter { return h.p },
 			Env: func() steps.Env {
 				return steps.Env{GOOS: "linux", Tools: okTools{}, EnvFile: secrets.EnvFileStore{Path: envFile}, Resolver: &secrets.Resolver{EnvFile: envFile},
-					Compose: h.compose}
+					Compose: h.compose, Kube: h.kube}
 			},
 		})
 		cmd.SetArgs(args)

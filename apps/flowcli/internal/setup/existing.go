@@ -26,7 +26,11 @@ var databaseSecrets = []string{"FLOWARK_PG_PASSWORD", "FLOWARK_SECURITY_SECRET"}
 // its data stays: then the database password and the security key stay too, because the data needs them.
 func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 	s := c.State
-	var found = existingDocker(c)
+	dockerFound, kubeFound := existingDocker(c), existingKube(c)
+	found := docker.Existing{
+		Containers: append(append([]string{}, dockerFound.Containers...), kubeFound.Containers...),
+		Volume:     joinVolumes(dockerFound.Volume, kubeFound.Volume),
+	}
 	complete := s.Bool("setup.complete")
 	anything := complete || found.Any() || (restart && len(s.Done) > 0)
 	if !anything {
@@ -41,10 +45,10 @@ func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 		c.Prompter.Say("  Saved answers:  " + s.Path() + " (setup was not finished)")
 	}
 	for _, line := range found.Containers {
-		c.Prompter.Say("  Docker:         " + line)
+		c.Prompter.Say("  Installed:      " + line)
 	}
 	if found.Volume != "" {
-		c.Prompter.Say("  Database data:  the Docker volume " + found.Volume)
+		c.Prompter.Say("  Database data:  " + found.Volume)
 	}
 	if names := secretNames(c); len(names) > 0 {
 		c.Prompter.Say("  Secrets:        " + strings.Join(names, ", ") + " (in " + storeName(c) + ")")
@@ -73,7 +77,7 @@ func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 	if found.Volume != "" {
 		keepData, err = c.Prompter.Confirm(prompt.Question{
 			ID: "existing.keepdata", Title: "Keep the database data?",
-			Help: "Yes keeps the Docker volume " + found.Volume + " and, because the data needs them, the database password and the security key. " +
+			Help: "Yes keeps " + found.Volume + " and, because the data needs them, the database password and the security key. " +
 				"No deletes everything in Flowark: the demo data and anything you added.",
 		})
 		if err != nil {
@@ -93,11 +97,17 @@ func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 		}
 	}
 
-	if c.Env.Compose != nil && found.Any() {
+	if c.Env.Compose != nil && dockerFound.Any() {
 		if err := c.Env.Compose.Remove(keepData); err != nil {
 			return ExistingResult{}, err
 		}
 		c.Prompter.Say("Removed the Docker containers" + map[bool]string{true: "; the database data is kept.", false: " and the database data."}[keepData])
+	}
+	if c.Env.Kube != nil && kubeFound.Any() {
+		if err := c.Env.Kube.Remove(keepData); err != nil {
+			return ExistingResult{}, err
+		}
+		c.Prompter.Say("Removed Flowark from minikube" + map[bool]string{true: "; the data is kept.", false: " and its data."}[keepData])
 	}
 
 	keep := map[string]bool{}
@@ -162,4 +172,23 @@ func existingDocker(c *steps.Context) docker.Existing {
 	}
 	e, _ := c.Env.Compose.Existing()
 	return e
+}
+
+// existingKube asks minikube what an earlier installation left. Without minikube, kubectl or Helm nothing was left.
+func existingKube(c *steps.Context) docker.Existing {
+	if c.Env.Kube == nil {
+		return docker.Existing{}
+	}
+	e, _ := c.Env.Kube.Existing()
+	return e
+}
+
+func joinVolumes(a, b string) string {
+	switch {
+	case a != "" && b != "":
+		return a + " and " + b
+	case a != "":
+		return a
+	}
+	return b
 }

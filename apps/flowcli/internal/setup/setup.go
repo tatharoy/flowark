@@ -390,6 +390,12 @@ func (d databaseStep) Run(c *steps.Context) error {
 		return nil
 	}
 
+	if c.State.Str("target") == "minikube" {
+		c.Prompter.Say("In minikube, Flowark keeps its data in a small SQLite database on a volume that stays when you stop Flowark. It is meant for trying Flowark; the Data export page moves it to a production database later.")
+		c.State.Set("database.type", "sqlite (volume in minikube)")
+		return nil
+	}
+
 	kind, err := c.Prompter.Select(prompt.Question{
 		ID: "database.kind", Title: "Do you have a database for Flowark, or should I use H2?",
 		Options: []prompt.Option{
@@ -728,7 +734,7 @@ func (f finishStep) Run(c *steps.Context) error {
 	}
 	c.Prompter.Say("Your answers are saved in " + s.Path() + ".")
 	s.Set("setup.complete", true)
-	if s.Str("target") == "docker" {
+	if runsInContainers(s) {
 		return nil // the install step follows, and ends with the closing note
 	}
 	c.Prompter.Say("Installing and starting Flowark for this target is added in a later version of flowcli.")

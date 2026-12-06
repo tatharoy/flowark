@@ -26,7 +26,7 @@ func TestShouldOnlyOfferTargetsThatAreBuiltAsAvailable(t *testing.T) {
 			t.Errorf("target %q needs a name and a help text", tg.ID)
 		}
 	}
-	if strings.Join(available, ",") != "processes,docker" {
+	if strings.Join(available, ",") != "processes,docker,minikube" {
 		t.Fatalf("available targets = %v", available)
 	}
 }

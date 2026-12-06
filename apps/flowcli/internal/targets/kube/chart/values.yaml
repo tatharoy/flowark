@@ -1,0 +1,425 @@
+# Default values for the Flowark chart.
+#
+# Three workloads:
+#   api    Spring Boot API (port 8080). Always ONE replica: see api.* below.
+#   web    nginx serving the React app and proxying /api to the API (port 8080). The only thing the ingress reaches.
+#   agent  optional AI agent service for Ask (port 8090, ClusterIP only, never exposed). Off by default.
+#
+# Flowark has no sign-in yet: put it behind your SSO or your ingress controller's authentication before exposing it.
+
+# -- Overrides the chart name in resource names.
+nameOverride: ""
+# -- Overrides the full resource name prefix (default: <release>-flowark, or <release> when the release name contains "flowark").
+fullnameOverride: ""
+
+# Images. Each component has its own repository; registry and tag are shared unless overridden per component.
+image:
+  # -- Registry prepended to every repository, for example myregistry.azurecr.io or 123456789012.dkr.ecr.eu-west-1.amazonaws.com. Empty: the repository is used as is.
+  registry: ""
+  # -- Tag for all three images (default: the chart's appVersion).
+  tag: ""
+  # -- Pull policy for all three images. Use Never on minikube with locally built images.
+  pullPolicy: IfNotPresent
+
+# -- Secrets for pulling from a private registry, for example [{name: acr-pull}].
+imagePullSecrets: []
+
+# Service account used by the api and web pods. The agent has its own (agent.serviceAccount) so cloud identities
+# for secret stores can be granted to the agent alone.
+serviceAccount:
+  # -- Create the service account.
+  create: true
+  # -- Name (default: the full name). When create is false, an existing account with this name ("default" if empty).
+  name: ""
+  # -- Annotations, for example azure.workload.identity/client-id or eks.amazonaws.com/role-arn.
+  annotations: {}
+  # -- Mount the API token. Flowark never calls the Kubernetes API.
+  automountServiceAccountToken: false
+
+# -- Labels added to every pod (for example azure.workload.identity/use: "true").
+podLabels: {}
+# -- Annotations added to every pod.
+podAnnotations: {}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------------------------------------------------
+api:
+  image:
+    # -- API image repository (built from apps/flowark-api-service/Dockerfile).
+    repository: flowark-api
+    # -- Tag override for the API image only.
+    tag: ""
+  # The API always runs as ONE replica with strategy Recreate: the SQLite file, the demo seeder and in-memory run
+  # tokens for the agent callbacks assume a single instance. There is deliberately no replicas value.
+
+  # -- Load the two demo products on first start. Keep false for real use.
+  seed: false
+
+  # Key that encrypts the secrets Flowark stores (FLOWARK_SECURITY_SECRET). Losing or changing it makes stored
+  # secrets unreadable.
+  securitySecret:
+    # -- Existing Secret holding the key. When empty, the chart creates one (kept on uninstall).
+    existingSecret: ""
+    # -- Key inside that Secret.
+    key: FLOWARK_SECURITY_SECRET
+    # -- Value for the chart-created Secret. Empty: a random 48-character value generated once and reused on upgrades.
+    value: ""
+
+  # -- Browser origins allowed by the API's CORS check. Empty: derived from ingress.hosts (https when the host is in ingress.tls), else http://localhost:5173.
+  corsAllowedOrigins: []
+
+  # Extra vendor dialects (YAML files, see apps/flowark-dialects) mounted at /dialects (FLOWARK_DIALECTS_DIR).
+  dialects:
+    # -- Inline dialect files, file name -> YAML content. Creates a ConfigMap.
+    files: {}
+    # -- Or an existing ConfigMap whose keys are dialect file names. Takes precedence over files.
+    existingConfigMap: ""
+
+  service:
+    # -- Service type of the API (reached by web and agent only).
+    type: ClusterIP
+    # -- Service port.
+    port: 8080
+
+  # -- Resources of the API container.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 1Gi
+
+  # -- Pod security context (runs as the image's user 10001; fsGroup makes the SQLite volume writable).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  # -- Container security context. /tmp is an emptyDir, so the root filesystem stays read-only.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+
+  # Probes use the Spring Boot actuator groups. The startup probe allows 5 minutes for Flyway migrations.
+  probes:
+    startup:
+      # -- Startup probe failure threshold (x periodSeconds).
+      failureThreshold: 60
+      periodSeconds: 5
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+
+  # -- Extra environment variables for the API, as a list of EnvVar (for example JAVA_TOOL_OPTIONS).
+  extraEnv: []
+  # -- Extra volumes for the API pod.
+  extraVolumes: []
+  # -- Extra volume mounts for the API container.
+  extraVolumeMounts: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------------------------------------------------
+database:
+  # -- sqlite (a file on a PVC, trials only), postgres, mysql (also MariaDB/Aurora MySQL) or oracle.
+  type: sqlite
+
+  # SQLite only. One ReadWriteOnce volume at /data; fine for trying Flowark, not for production. Move to a real
+  # database later with the Data export page.
+  sqlite:
+    persistence:
+      # -- Keep the database on a PersistentVolumeClaim. false: an emptyDir, lost when the pod is replaced.
+      enabled: true
+      # -- Use an existing PVC instead of creating one.
+      existingClaim: ""
+      # -- Storage class (empty: the cluster default).
+      storageClass: ""
+      # -- Size of the volume.
+      size: 1Gi
+      accessModes: ["ReadWriteOnce"]
+
+  # postgres / mysql / oracle. The database (or Oracle schema) must exist and be empty: Flyway creates the tables.
+  # -- Database host name.
+  host: ""
+  # -- Port (empty: 5432 postgres, 3306 mysql, 1521 oracle).
+  port: ""
+  # -- Database name (postgres, mysql) or service name (oracle).
+  name: flowark
+  # -- Database user.
+  user: flowark
+  # -- Full JDBC URL instead of host/port/name (TLS options, MariaDB, Oracle wallets ...), set as SPRING_DATASOURCE_URL.
+  jdbcUrl: ""
+  # -- Existing Secret holding the password (required for postgres, mysql and oracle).
+  existingSecret: ""
+  # -- Key of the password inside that Secret.
+  passwordKey: password
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Web
+# ---------------------------------------------------------------------------------------------------------------------
+web:
+  image:
+    # -- Web image repository (built from apps/flowark-web/Dockerfile).
+    repository: flowark-web
+    tag: ""
+  # -- Web replicas (stateless).
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  # -- nginx-unprivileged runs as user 101.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  # -- /tmp and /etc/nginx/conf.d are emptyDirs (nginx writes its config there at start), so the root filesystem stays read-only.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ingress (routes to web only; web proxies /api to the API)
+# ---------------------------------------------------------------------------------------------------------------------
+ingress:
+  # -- Create an Ingress for the web app.
+  enabled: false
+  # -- Ingress class, for example nginx, webapprouting.kubernetes.azure.com or alb.
+  className: ""
+  # -- Annotations. Ask streams server-sent events that may stay silent for up to 120 s: raise the idle/read timeout
+  # above that and turn response buffering off, or the answer only appears at the end (or never).
+  annotations: {}
+    # ingress-nginx (and the AKS application routing add-on):
+    # nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    # nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    # nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # nginx.ingress.kubernetes.io/proxy-body-size: "6m"
+    # AWS Load Balancer Controller (ALB):
+    # alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
+  # -- Hosts and paths.
+  hosts:
+    - host: flowark.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  # -- TLS, for example [{secretName: flowark-tls, hosts: [flowark.example.com]}].
+  tls: []
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Agent service (AI Ask). Off by default; Ask answers with links when it is off or has no model key.
+# ---------------------------------------------------------------------------------------------------------------------
+agent:
+  # -- Deploy the agent service and point the API at it.
+  enabled: false
+  image:
+    # -- Agent image repository (built from apps/flowark-agent/Dockerfile, linux/amd64 only).
+    repository: flowark-agent
+    tag: ""
+  # The agent keeps each run (and its clarifying questions) in memory, so it runs as ONE replica too.
+
+  # -- The image is linux/amd64 only (bundled vendor CLIs).
+  nodeSelector:
+    kubernetes.io/arch: amd64
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+
+  service:
+    # -- Port of the ClusterIP Service (the agent is never exposed outside the cluster).
+    port: 8090
+
+  # Own service account, so a cloud identity for a secret store (workload identity, IRSA) is granted to the agent only.
+  serviceAccount:
+    create: true
+    # -- Name (default: <fullname>-agent).
+    name: ""
+    # -- For example azure.workload.identity/client-id: <id> or eks.amazonaws.com/role-arn: <arn>.
+    annotations: {}
+    automountServiceAccountToken: false
+
+  # Credentials: the model key and read-only vendor credentials. Flowark stores only references to them
+  # (env:NAME or file:/path); the values stay in the agent pod.
+  secrets:
+    # -- env: each key of existingSecret becomes an environment variable and references are env:<VARIABLE>.
+    # file: the credentials are files under mountPath (a Secret volume, or the CSI secrets store when
+    # secretsStore.agent.enabled) and references are file:<mountPath>/<file>.
+    mode: env
+    # -- Existing Secret with the credentials. In file mode with the CSI driver it is optional and only used for
+    # the model key (sync it with secretsStore.agent.secretObjects).
+    existingSecret: ""
+    # -- Where the files are mounted in file mode.
+    mountPath: /var/run/flowark-secrets
+    # -- Keys in existingSecret (env mode) or file names (file mode) of each credential. Missing keys are allowed:
+    # that tool is then reported as not readable and Ask keeps its links.
+    keys:
+      anthropicApiKey: ANTHROPIC_API_KEY
+      dynatraceToken: FLOWARK_DT_READ_TOKEN
+      datadogApiKey: FLOWARK_DD_API_KEY
+      datadogAppKey: FLOWARK_DD_APP_KEY
+      splunkToken: FLOWARK_SPLUNK_TOKEN
+
+  # Model access. The key is always read from an environment variable (the agent resolves only env: for the model
+  # key), so in file mode the key comes from existingSecret.
+  llm:
+    # -- direct (the provider's public endpoint) or gateway (your LLM gateway).
+    route: direct
+    # -- Model provider.
+    provider: anthropic
+    gateway:
+      # -- Gateway base URL when route is gateway.
+      url: ""
+      # -- openai, anthropic or bedrock (empty: the agent default).
+      apiStyle: ""
+      # -- Extra headers sent to the gateway (plain values, never secrets).
+      headers: {}
+    # -- Model per role (empty: the agent defaults).
+    models:
+      orchestrator: ""
+      log: ""
+      trace: ""
+      health: ""
+
+  # Vendor settings (plain values, never credentials).
+  dynatrace:
+    # -- https://<id>.apps.dynatrace.com (a .live. address is rewritten to .apps.). Empty: Dynatrace reads are off.
+    environmentUrl: ""
+  datadog:
+    # -- Your Datadog site: datadoghq.com, datadoghq.eu, us3.datadoghq.com ...
+    site: datadoghq.com
+  splunk:
+    # -- Management (REST) address of the search head, https://<host>:8089 (not Splunk Web on 8000).
+    url: ""
+    # -- Skip TLS verification (self-signed certificates only).
+    insecure: false
+
+  # -- How much of each AI step is logged to stdout: off, metadata or full.
+  logLevel: metadata
+
+  # -- How each tool is read, passed to the API as FLOWARK_AGENT_CONNECTORS_<n>_*. tool must match the tool's name in
+  # Flowark. credential names a key of agent.secrets.keys (the chart builds the env: or file: reference); or set
+  # secretRef yourself. Optional: vendor, maxConcurrent, rateLimitPerMinute, cliVersion, mcpUrl.
+  # The Datadog app key is not a connector credential: it is read through agent.secrets.keys.datadogAppKey.
+  connectors: []
+    # - tool: Dynatrace Logs
+    #   transport: cli
+    #   capabilities: [search_logs, run_panel_query]
+    #   credential: dynatraceToken
+    # - tool: Dynatrace APM
+    #   transport: cli
+    #   capabilities: [get_trace, list_problems, service_health, get_dashboard]
+    #   credential: dynatraceToken
+    # - tool: Datadog Logs
+    #   transport: cli
+    #   capabilities: [search_logs]
+    #   credential: datadogApiKey
+    # - tool: Datadog APM
+    #   transport: cli
+    #   capabilities: [list_problems, get_dashboard, run_panel_query, get_trace]
+    #   credential: datadogApiKey
+    # - tool: Splunk
+    #   transport: cli
+    #   capabilities: [search_logs, list_problems, get_dashboard, run_panel_query]
+    #   credential: splunkToken
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  # -- /tmp is an emptyDir (the entrypoint writes dtctl's secret-free config there).
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  # -- Extra environment variables (for example FLOWARK_AGENT__SPLUNK__TIMEOUT_SECONDS).
+  extraEnv: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Secrets Store CSI driver (Azure Key Vault, AWS Secrets Manager ...). Needs the driver and its provider installed.
+# ---------------------------------------------------------------------------------------------------------------------
+secretsStore:
+  # -- Provider of the SecretProviderClass: azure, aws, gcp or vault.
+  provider: azure
+  # -- secrets-store.csi.x-k8s.io API version.
+  apiVersion: secrets-store.csi.x-k8s.io/v1
+  # Mounted on the agent at agent.secrets.mountPath (use with agent.secrets.mode: file). The file names must match
+  # agent.secrets.keys (objectAlias / objectName).
+  agent:
+    # -- Create a SecretProviderClass for the agent and mount it instead of a Secret volume.
+    enabled: false
+    # -- Provider parameters, rendered as is (keyvaultName, tenantId, clientID, objects ... or objects/region for aws).
+    parameters: {}
+    # -- Kubernetes Secrets to sync from the mounted objects (for the model key, which must be an env var).
+    secretObjects: []
+  # Mounted on the API at /var/run/flowark-secrets, only so its secretObjects are synced into Kubernetes Secrets
+  # (the database password and FLOWARK_SECURITY_SECRET); the API reads them as env vars from those Secrets.
+  api:
+    enabled: false
+    parameters: {}
+    secretObjects: []
+
+# ---------------------------------------------------------------------------------------------------------------------
+# NetworkPolicy: web -> api, api <-> agent, agent egress to DNS and HTTPS only, api egress to the database.
+# Needs a CNI that enforces NetworkPolicy (Calico, Cilium, Azure NPM, the VPC CNI with network policies on ...).
+# ---------------------------------------------------------------------------------------------------------------------
+networkPolicy:
+  # -- Create the NetworkPolicies.
+  enabled: false
+  # -- Who may reach web on 8080 (NetworkPolicyPeer list). Empty: anyone (your ingress controller lives elsewhere).
+  webIngressFrom: []
+    # - namespaceSelector:
+    #     matchLabels:
+    #       kubernetes.io/metadata.name: ingress-nginx
+  # -- Where the API may reach the database (NetworkPolicyPeer list). Empty: any address on the database port.
+  databaseTo: []
+    # - ipBlock:
+    #     cidr: 10.20.0.0/24
+  # -- Where the agent may go on 443 (NetworkPolicyPeer list). Empty: any address.
+  agentEgressTo: []
+  # -- Extra ports the agent may reach on the same peers, for example 8089 for Splunk's management port.
+  agentExtraEgressPorts: []
+    # - port: 8089
+    #   protocol: TCP

@@ -206,7 +206,8 @@ func values(opts []prompt.Option) []string {
 
 func TestShouldNotOfferTargetsThatAreNotBuiltYet(t *testing.T) {
 	a := dockerAnswers()
-	a["target"] = "minikube"
+	a["target.where"] = "cloud"
+	a["target"] = "gke"
 	r := newRig(t, a)
 	if err := r.run(); err == nil || !strings.Contains(err.Error(), "not available") {
 		t.Fatalf("err = %v", err)

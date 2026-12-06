@@ -17,7 +17,7 @@ type mirrorsStep struct{ cat *catalog.Catalog }
 
 func (mirrorsStep) ID() string                  { return "mirrors" }
 func (mirrorsStep) Title() string               { return "Approved download sites" }
-func (mirrorsStep) Applies(s *state.State) bool { return s.Str("target") == "docker" }
+func (mirrorsStep) Applies(s *state.State) bool { return runsInContainers(s) }
 func (m mirrorsStep) Run(c *steps.Context) error {
 	version := c.State.Str("version.source")
 	if version == "" {
@@ -35,7 +35,7 @@ func (m mirrorsStep) Run(c *steps.Context) error {
 		return nil
 	}
 
-	groups := m.cat.Mirrors.For(version)
+	groups := m.cat.Mirrors.For(version, c.State.Str("target"))
 	var opts []prompt.Option
 	for _, g := range groups {
 		opts = append(opts, prompt.Option{Value: g.ID, Label: g.Name})

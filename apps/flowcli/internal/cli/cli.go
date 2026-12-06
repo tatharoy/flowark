@@ -155,39 +155,59 @@ func loadAnswers(path string) (*prompt.Scripted, error) {
 	return &prompt.Scripted{Answers: m}, nil
 }
 
-// dockerContext loads the saved setup for the commands that run Flowark, and says so when there is nothing to run yet.
-func dockerContext(d Deps) (*steps.Context, error) {
+// running is what the stop, status and logs commands need from the installation of the chosen target.
+type running interface {
+	Stop() error
+	Status() (string, error)
+	Logs(service string) error
+}
+
+// runContext loads the saved setup for the commands that run Flowark and the installation of its target (Docker Compose or minikube),
+// and says so when there is nothing to run yet.
+func runContext(d Deps) (*steps.Context, running, error) {
 	st, err := state.Load(d.StatePath)
 	if err != nil {
-		return nil, err
-	}
-	if st.Str("target") != "docker" {
-		return nil, fmt.Errorf("nothing to run yet: flowcli can start the Docker Compose setup, so run flowcli setup and choose it first")
+		return nil, nil, err
 	}
 	env := d.Env()
-	if env.Compose == nil {
-		return nil, fmt.Errorf("Docker Compose is not available in this build")
-	}
+	fromSource := st.Str("version.source") == "source"
 	var p prompt.Prompter = prompt.Terminal{Out: d.Out}
 	if d.Prompter != nil {
 		p = d.Prompter()
 	}
-	if st.Str("version.source") == "source" {
-		env.Compose.SetSource(st.Str("version.sourcepath"))
+	ctx := &steps.Context{State: st, Prompter: p, Env: env}
+	switch st.Str("target") {
+	case "docker":
+		if env.Compose == nil {
+			return nil, nil, fmt.Errorf("Docker Compose is not available in this build")
+		}
+		if fromSource {
+			env.Compose.SetSource(st.Str("version.sourcepath"))
+		}
+		env.Compose.Use(fromSource)
+		return ctx, env.Compose, nil
+	case "minikube":
+		if env.Kube == nil {
+			return nil, nil, fmt.Errorf("minikube is not available in this build")
+		}
+		if fromSource {
+			env.Kube.SetSource(st.Str("version.sourcepath"))
+		}
+		env.Kube.Use(fromSource)
+		return ctx, env.Kube, nil
 	}
-	env.Compose.Use(st.Str("version.source") == "source")
-	return &steps.Context{State: st, Prompter: p, Env: env}, nil
+	return nil, nil, fmt.Errorf("nothing to run yet: flowcli can start Flowark with Docker Compose or in minikube, so run flowcli setup and choose one first")
 }
 
 func startCmd(d Deps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
 		Short: "Start Flowark (and apply changes, like a key you added)",
-		Long: "Writes the settings from your setup, pulls the images if needed, starts Flowark with Docker Compose and waits until it answers.\n" +
+		Long: "Writes the settings from your setup, pulls or builds the images if needed, starts Flowark with Docker Compose or in minikube, and waits until it answers.\n" +
 			"Run it again after adding a key with flowcli secret set, so Flowark picks it up.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, err := dockerContext(d)
+			ctx, _, err := runContext(d)
 			if err != nil {
 				return err
 			}
@@ -195,7 +215,7 @@ func startCmd(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := setup.StartDocker(ctx, cat); err != nil {
+			if err := setup.Start(ctx, cat); err != nil {
 				return err
 			}
 			return ctx.State.Save()
@@ -209,11 +229,11 @@ func stopCmd(d Deps) *cobra.Command {
 		Short: "Stop Flowark and keep its data",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, err := dockerContext(d)
+			_, run, err := runContext(d)
 			if err != nil {
 				return err
 			}
-			if err := ctx.Env.Compose.Stop(); err != nil {
+			if err := run.Stop(); err != nil {
 				return err
 			}
 			fmt.Fprintln(d.Out, "Flowark is stopped. Its data is kept: flowcli start brings it back.")
@@ -228,11 +248,11 @@ func statusCmd(d Deps) *cobra.Command {
 		Short: "Show what is running",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, err := dockerContext(d)
+			_, run, err := runContext(d)
 			if err != nil {
 				return err
 			}
-			out, err := ctx.Env.Compose.Status()
+			out, err := run.Status()
 			fmt.Fprint(d.Out, out)
 			return err
 		},
@@ -242,10 +262,10 @@ func statusCmd(d Deps) *cobra.Command {
 func logsCmd(d Deps) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logs [service]",
-		Short: "Show the end of the logs (service: api-postgres, web-postgres, agent or db)",
+		Short: "Show the end of the logs (service: api, web or agent; with Docker also db)",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, err := dockerContext(d)
+			_, run, err := runContext(d)
 			if err != nil {
 				return err
 			}
@@ -253,7 +273,7 @@ func logsCmd(d Deps) *cobra.Command {
 			if len(args) == 1 {
 				service = args[0]
 			}
-			return ctx.Env.Compose.Logs(service)
+			return run.Logs(service)
 		},
 	}
 }

@@ -38,6 +38,7 @@ type MirrorField struct {
 	Prompt    string   `json:"prompt"`
 	Help      string   `json:"help"`
 	AppliesTo []string `json:"appliesTo"` // "release" and/or "source"; empty means the group's
+	Targets   []string `json:"targets"`   // the targets that use it ("docker", "minikube"); empty means all
 }
 
 // MirrorGroup is a set of replaceable sites asked about together.
@@ -53,11 +54,12 @@ type Mirrors struct {
 	Groups []MirrorGroup `json:"groups"`
 }
 
-// For lists the groups, and in each the fields, that matter for a version ("release" or "source").
-func (m Mirrors) For(version string) []MirrorGroup {
-	has := func(list []string) bool {
-		for _, v := range list {
-			if v == version {
+// For lists the groups, and in each the fields, that matter for a version ("release" or "source") on a target. A group with no field left
+// is not listed.
+func (m Mirrors) For(version, target string) []MirrorGroup {
+	has := func(list []string, v string) bool {
+		for _, e := range list {
+			if e == v {
 				return true
 			}
 		}
@@ -65,14 +67,17 @@ func (m Mirrors) For(version string) []MirrorGroup {
 	}
 	var out []MirrorGroup
 	for _, g := range m.Groups {
-		if !has(g.AppliesTo) {
+		if !has(g.AppliesTo, version) {
 			continue
 		}
 		var fields []MirrorField
 		for _, f := range g.Fields {
-			if len(f.AppliesTo) == 0 || has(f.AppliesTo) {
+			if (len(f.AppliesTo) == 0 || has(f.AppliesTo, version)) && (len(f.Targets) == 0 || has(f.Targets, target)) {
 				fields = append(fields, f)
 			}
+		}
+		if len(fields) == 0 {
+			continue
 		}
 		g.Fields = fields
 		out = append(out, g)

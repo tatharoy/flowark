@@ -70,7 +70,7 @@ func TestShouldTellWhatWasFoundAndLeaveItAloneWhenKept(t *testing.T) {
 	if err != nil || res.Proceed {
 		t.Fatalf("%+v %v", res, err)
 	}
-	for _, want := range []string{"A Flowark setup already exists", "setup is complete", "flowark-api-postgres-1", "the Docker volume flowark_pgdata", "ANTHROPIC_API_KEY", "Nothing was changed"} {
+	for _, want := range []string{"A Flowark setup already exists", "setup is complete", "flowark-api-postgres-1", "Database data:  flowark_pgdata", "ANTHROPIC_API_KEY", "Nothing was changed"} {
 		if !r.said(want) {
 			t.Errorf("missing %q in:\n%s", want, strings.Join(r.script.Said, "\n"))
 		}
