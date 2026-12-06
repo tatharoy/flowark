@@ -12,10 +12,6 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     api libs.jackson.annotations
     api libs.jakarta.validation.api

@@ -1,7 +1,45 @@
+// Where libraries and Gradle plugins come from. The default is the public sites (Gradle Plugin Portal and Maven Central).
+// Behind a company firewall, set FLOWARK_MAVEN_REPO_URL (or -Dflowark.mavenRepo=...) to ONE repository that serves both, such as an
+// Artifactory or Nexus virtual repository: it then replaces them. If it needs a login, also set FLOWARK_MAVEN_USER and FLOWARK_MAVEN_PASSWORD.
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        mavenCentral()
+        def mirror = System.getenv('FLOWARK_MAVEN_REPO_URL') ?: System.getProperty('flowark.mavenRepo')
+        if (mirror) {
+            maven {
+                url = uri(mirror)
+                allowInsecureProtocol = mirror.startsWith('http://')
+                if (System.getenv('FLOWARK_MAVEN_USER')) {
+                    credentials {
+                        username = System.getenv('FLOWARK_MAVEN_USER')
+                        password = System.getenv('FLOWARK_MAVEN_PASSWORD')
+                    }
+                }
+            }
+        } else {
+            gradlePluginPortal()
+            mavenCentral()
+        }
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        def mirror = System.getenv('FLOWARK_MAVEN_REPO_URL') ?: System.getProperty('flowark.mavenRepo')
+        if (mirror) {
+            maven {
+                url = uri(mirror)
+                allowInsecureProtocol = mirror.startsWith('http://')
+                if (System.getenv('FLOWARK_MAVEN_USER')) {
+                    credentials {
+                        username = System.getenv('FLOWARK_MAVEN_USER')
+                        password = System.getenv('FLOWARK_MAVEN_PASSWORD')
+                    }
+                }
+            }
+        } else {
+            mavenCentral()
+        }
     }
 }
 

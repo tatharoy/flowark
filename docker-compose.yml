@@ -68,7 +68,9 @@ services:
       args:
         JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
         JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
-    image: flowark-api:${FLOWARK_VERSION:-local}
+        MAVEN_REPO_URL: ${FLOWARK_MAVEN_REPO_URL:-}
+        GRADLE_DISTRIBUTION_URL: ${FLOWARK_GRADLE_DISTRIBUTION_URL:-}
+    image: ${FLOWARK_API_IMAGE:-flowark-api:${FLOWARK_VERSION:-local}}
     profiles: ["sqlite"]
     environment:
       FLOWARK_SEED_ENABLED: ${FLOWARK_SEED_ENABLED:-true}
@@ -102,7 +104,8 @@ services:
       args:
         NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
         NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
-    image: flowark-web:${FLOWARK_VERSION:-local}
+        NPM_REGISTRY: ${FLOWARK_NPM_REGISTRY:-}
+    image: ${FLOWARK_WEB_IMAGE:-flowark-web:${FLOWARK_VERSION:-local}}
     profiles: ["sqlite"]
     environment:
       FLOWARK_API_URL: http://api:8080
@@ -140,7 +143,9 @@ services:
       args:
         JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
         JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
-    image: flowark-api:${FLOWARK_VERSION:-local}
+        MAVEN_REPO_URL: ${FLOWARK_MAVEN_REPO_URL:-}
+        GRADLE_DISTRIBUTION_URL: ${FLOWARK_GRADLE_DISTRIBUTION_URL:-}
+    image: ${FLOWARK_API_IMAGE:-flowark-api:${FLOWARK_VERSION:-local}}
     profiles: ["postgres"]
     environment:
       SPRING_PROFILES_ACTIVE: postgres
@@ -149,8 +154,8 @@ services:
       FLOWARK_PG_DB: flowark
       FLOWARK_PG_USER: flowark
       FLOWARK_PG_PASSWORD: ${FLOWARK_PG_PASSWORD:-flowark}
-      # A persisted database starts empty: no demo organization or products.
-      FLOWARK_SEED_ENABLED: "false"
+      # A persisted database starts empty (no demo organization or products) unless FLOWARK_SEED_ENABLED=true.
+      FLOWARK_SEED_ENABLED: ${FLOWARK_SEED_ENABLED:-false}
       FLOWARK_SECURITY_SECRET: ${FLOWARK_SECURITY_SECRET:-change-me-local-development-only}
       FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
       FLOWARK_DIALECTS_DIR: /dialects
@@ -178,7 +183,8 @@ services:
       args:
         NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
         NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
-    image: flowark-web:${FLOWARK_VERSION:-local}
+        NPM_REGISTRY: ${FLOWARK_NPM_REGISTRY:-}
+    image: ${FLOWARK_WEB_IMAGE:-flowark-web:${FLOWARK_VERSION:-local}}
     profiles: ["postgres"]
     environment:
       FLOWARK_API_URL: http://api-postgres:8080
@@ -197,18 +203,28 @@ services:
       context: .
       dockerfile: apps/flowark-agent/Dockerfile
       args:
+        PYTHON_IMAGE: ${FLOWARK_PYTHON_IMAGE:-python:3.12-slim}
+        UV_IMAGE: ${FLOWARK_UV_IMAGE:-ghcr.io/astral-sh/uv:0.11}
+        PYPI_INDEX_URL: ${FLOWARK_PYPI_INDEX_URL:-}
         DTCTL_VERSION: ${FLOWARK_DTCTL_VERSION:-0.40.0}
+        DTCTL_URL: ${FLOWARK_DTCTL_URL:-https://github.com/Dynatrace/dtctl/releases/download/v${FLOWARK_DTCTL_VERSION:-0.40.0}/dtctl_${FLOWARK_DTCTL_VERSION:-0.40.0}_linux_amd64.tar.gz}
         PUP_VERSION: ${FLOWARK_PUP_VERSION:-2.7.5}
+        PUP_URL: ${FLOWARK_PUP_URL:-https://github.com/DataDog/pup/releases/download/v${FLOWARK_PUP_VERSION:-2.7.5}/pup_${FLOWARK_PUP_VERSION:-2.7.5}_Linux_x86_64.tar.gz}
         PUP_SHA256: ${FLOWARK_PUP_SHA256:-c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b}
         SPLUNKCTL_VERSION: ${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}
+        SPLUNKCTL_URL: ${FLOWARK_SPLUNKCTL_URL:-https://github.com/splunk/splunkctl/releases/download/v${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}/splunkctl_${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}_linux_amd64.tar.gz}
         SPLUNKCTL_SHA256: ${FLOWARK_SPLUNKCTL_SHA256:-8344a81c33a87c7809655fd02cb93eaed88c7528f6cbf6d03a26f6e9433a592b}
-    image: flowark-agent:${FLOWARK_VERSION:-local}
+    image: ${FLOWARK_AGENT_IMAGE:-flowark-agent:${FLOWARK_VERSION:-local}}
     platform: linux/amd64
     profiles: ["sqlite", "postgres"]
     environment:
       # Without a key the agent still starts and Ask falls back to links.
-      FLOWARK_AGENT__LLM__KEY_REF: env:ANTHROPIC_API_KEY
+      FLOWARK_AGENT__LLM__KEY_REF: ${FLOWARK_AGENT__LLM__KEY_REF:-env:ANTHROPIC_API_KEY}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # A company AI gateway instead of the provider: route=gateway, its base URL and the key it expects.
+      FLOWARK_AGENT__LLM__ROUTE: ${FLOWARK_AGENT__LLM__ROUTE:-direct}
+      FLOWARK_AGENT__LLM__GATEWAY__URL: ${FLOWARK_AGENT__LLM__GATEWAY__URL:-}
+      FLOWARK_AGENT_GATEWAY_KEY: ${FLOWARK_AGENT_GATEWAY_KEY:-}
       FLOWARK_DT_READ_TOKEN: ${FLOWARK_DT_READ_TOKEN:-}
       DT_ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
       FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}

@@ -14,10 +14,6 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     implementation project(':apps:flowark-model')
     implementation project(':apps:flowark-linking')

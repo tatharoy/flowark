@@ -308,7 +308,7 @@ def env_names():
         # flowcli is skipped: its catalog names the variables it sets and must not vouch for itself
         dirs[:] = [d for d in dirs if d not in ('node_modules', 'build', '.git', '.gradle', 'site', 'site-src', 'dist-mock', '.claude', 'test-results', 'flowcli')]
         for f in files:
-            if f.endswith(('.java', '.yml', '.yaml', '.ts', '.mjs', '.template', '.json', '.py', '.sh', '.tpl', '.example')) or f in ('Dockerfile', 'docker-compose.yml'):
+            if f.endswith(('.java', '.yml', '.yaml', '.ts', '.mjs', '.template', '.json', '.py', '.sh', '.tpl', '.example', '.gradle')) or f in ('Dockerfile', 'docker-compose.yml'):
                 sources.append(os.path.join(dirpath, f))
     for path in sources:
         try:
@@ -369,6 +369,9 @@ def check_catalog(envs, relaxed_keys, fields):
             add('database ' + d['id'], f)
     for key, s in cat.get('common', {}).items():
         add('common ' + key, s)
+    for g in cat.get('mirrors', {}).get('groups', []):
+        for f in g.get('fields', []):
+            add('mirror ' + g['id'], f)
     for t in cat.get('tools', []):
         for s in t.get('settings', []):
             add('tool ' + t['id'], s)
