@@ -1,8 +1,11 @@
 name: Release
 
-# Runs when a version tag such as v1.0.0 (or v1.0.0-rc.1) is pushed. See .github/README.md.
+# Runs when a version tag such as v1.0.0 (or v1.0.0-rc.1) is pushed, and on every push to main, which makes a
+# pre-release such as 1.0.1-main.42. See .github/README.md. Put [skip ci] in a commit message to skip a push.
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -26,18 +29,41 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       owner: ${{ steps.v.outputs.owner }}
+      tag: ${{ steps.v.outputs.tag }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - id: v
         env:
-          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Tag '$TAG' is not a version tag like v1.2.3 or v1.2.3-rc.1"
-            exit 1
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+              echo "::error::Tag '$TAG' is not a version tag like v1.2.3 or v1.2.3-rc.1"
+              exit 1
+            fi
+            version="${TAG#v}"
+          else
+            # Push to main: a pre-release of the NEXT version, so it sorts after the last stable release.
+            # Latest stable tag v1.0.0 -> 1.0.1-main.<run>; no stable tag yet -> 1.0.0-main.<run>.
+            last=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -Ev -- '-' | head -n1 || true)
+            if [ -z "$last" ]; then
+              base="1.0.0"
+            else
+              IFS=. read -r major minor patch <<< "${last#v}"
+              base="$major.$minor.$((patch + 1))"
+            fi
+            version="$base-main.$RUN_NUMBER"
+            TAG="v$version"
           fi
-          version="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # 1.2.3-rc.1 is a pre-release: no "latest" image tag and a pre-release on GitHub.
           if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
@@ -217,13 +243,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           set -euo pipefail
           flags=()
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
-          gh release create "$TAG" dist-release/* --title "Flowark $TAG" --generate-notes "${flags[@]}"
+          gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "Flowark $TAG" --generate-notes "${flags[@]}"
 
   # ------------------------------------------------------------------------------------------------
   # DISABLED until apps/flowcli exists (built on branch feat/flowcli): the flowcli binaries.

@@ -20,8 +20,14 @@ git-ignored, so a clean checkout lacks it.
 
 ## Release (`release.yml`)
 
-Runs on a tag `v*`. Only `vMAJOR.MINOR.PATCH` and `vMAJOR.MINOR.PATCH-suffix` (for example `v1.0.0-rc.1`) are accepted;
-anything else fails the first job. The version is the tag without the `v`.
+Runs on a tag `v*` and on every push to `main`.
+
+- **Tag** (stable release): only `vMAJOR.MINOR.PATCH` and `vMAJOR.MINOR.PATCH-suffix` (for example `v1.0.0-rc.1`) are
+  accepted; anything else fails the first job. The version is the tag without the `v`.
+- **Push to `main`** (pre-release): the version is the next patch after the latest stable tag plus `-main.<run number>`,
+  for example `1.0.1-main.42` after `v1.0.0` (`1.0.0-main.N` before any tag). The workflow creates the tag
+  `v1.0.1-main.42` on that commit and a pre-release. Pre-releases never move the `latest` image tag. Add `[skip ci]` to a
+  commit message to skip a push. These runs are not gated on CI: they build, but do not run the test suites.
 
 1. **build**: the API boot jar (`flowark-api-<version>.jar`), the web build (`flowark-web-<version>.tar.gz`, the contents
    of `dist`), the agent wheel (`flowark_agent-<version>-py3-none-any.whl`), the Helm chart package
