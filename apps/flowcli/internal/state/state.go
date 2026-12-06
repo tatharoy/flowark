@@ -13,10 +13,12 @@ import (
 
 // State is what is saved in ~/.flowark/state.yaml.
 type State struct {
-	Version int               `yaml:"version"`
-	Answers map[string]any    `yaml:"answers,omitempty"`
-	Done    []string          `yaml:"done,omitempty"`
-	Secrets map[string]string `yaml:"secrets,omitempty"`
+	Version int            `yaml:"version"`
+	Answers map[string]any `yaml:"answers,omitempty"`
+	Done    []string       `yaml:"done,omitempty"`
+	// Interactive lists the steps that asked the person something, so "back" skips steps that only check things.
+	Interactive []string          `yaml:"interactive,omitempty"`
+	Secrets     map[string]string `yaml:"secrets,omitempty"`
 
 	path string
 }
@@ -82,7 +84,27 @@ func (s *State) Save() error {
 func (s *State) Reset() {
 	s.Answers = map[string]any{}
 	s.Done = nil
+	s.Interactive = nil
 	s.Secrets = map[string]string{}
+}
+
+// ResetKeeping forgets everything except the named secrets (their references and the note that flowcli created them).
+func (s *State) ResetKeeping(secretNames ...string) {
+	keep := map[string]string{}
+	gen := map[string]bool{}
+	for _, n := range secretNames {
+		if ref, ok := s.Secrets[n]; ok {
+			keep[n] = ref
+			gen[n] = s.Bool("secretgen." + n)
+		}
+	}
+	s.Reset()
+	for n, ref := range keep {
+		s.Secrets[n] = ref
+		if gen[n] {
+			s.Set("secretgen."+n, true)
+		}
+	}
 }
 
 // Path is the file this state is saved to.
@@ -148,6 +170,26 @@ func (s *State) MarkDone(id string) {
 	if !s.IsDone(id) {
 		s.Done = append(s.Done, id)
 	}
+}
+
+// MarkInteractive records that a step asked the person something.
+func (s *State) MarkInteractive(id string) {
+	for _, d := range s.Interactive {
+		if d == id {
+			return
+		}
+	}
+	s.Interactive = append(s.Interactive, id)
+}
+
+// IsInteractive reports whether a step asked the person something.
+func (s *State) IsInteractive(id string) bool {
+	for _, d := range s.Interactive {
+		if d == id {
+			return true
+		}
+	}
+	return false
 }
 
 // IsDone reports whether a step finished.

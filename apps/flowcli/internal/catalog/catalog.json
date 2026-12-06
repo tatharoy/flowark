@@ -541,29 +541,27 @@
     {
       "id": "off",
       "name": "Off",
-      "help": "Nothing about AI steps is logged."
+      "help": "nothing is logged"
     },
     {
       "id": "metadata",
       "name": "Metadata",
-      "help": "What ran, statuses, tokens and timings."
+      "help": "what ran, statuses, tokens, timings"
     },
     {
       "id": "full",
       "name": "Full",
-      "help": "Metadata plus prompts, replies and tool output (personal data masked)."
+      "help": "also prompts and replies, personal data masked"
     }
   ],
   "places": [
     {
       "id": "local",
-      "name": "On this machine",
-      "help": "to try Flowark or work with it on your own computer"
+      "name": "On this machine"
     },
     {
       "id": "cloud",
-      "name": "On a server or in the cloud",
-      "help": "for your team: your own server, or a cloud such as Azure, AWS or Google"
+      "name": "On a hosted server or cloud"
     }
   ],
   "home": "https://github.com/tatharoy/flowark",
@@ -596,5 +594,134 @@
       "title": "Which tools do you use for traces?",
       "help": "Following one request through your services. Pick all that apply, or none."
     }
-  ]
+  ],
+  "mirrors": {
+    "groups": [
+      {
+        "id": "images",
+        "name": "Where the Flowark and PostgreSQL images are pulled from",
+        "appliesTo": [
+          "release",
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "registry",
+            "kind": "registry",
+            "appliesTo": [
+              "release"
+            ],
+            "prompt": "Registry path of the Flowark images (public: ghcr.io/tatharoy)",
+            "help": "flowcli pulls <path>/flowark-api, flowark-web and flowark-agent. If the registry needs a login, run docker login first."
+          },
+          {
+            "id": "postgres-image",
+            "env": "FLOWARK_POSTGRES_IMAGE",
+            "kind": "image",
+            "appliesTo": [
+              "release",
+              "source"
+            ],
+            "prompt": "PostgreSQL image (public: postgres:17-alpine)"
+          }
+        ]
+      },
+      {
+        "id": "base",
+        "name": "Base images for a build from source",
+        "appliesTo": [
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "java-build",
+            "env": "FLOWARK_JAVA_BUILD_IMAGE",
+            "kind": "image",
+            "prompt": "Java 21 build image (public: eclipse-temurin:21-jdk)"
+          },
+          {
+            "id": "java-runtime",
+            "env": "FLOWARK_JAVA_RUNTIME_IMAGE",
+            "kind": "image",
+            "prompt": "Java 21 runtime image (public: eclipse-temurin:21-jre)"
+          },
+          {
+            "id": "node-build",
+            "env": "FLOWARK_NODE_BUILD_IMAGE",
+            "kind": "image",
+            "prompt": "Node build image (public: node:24-alpine)"
+          },
+          {
+            "id": "nginx",
+            "env": "FLOWARK_NGINX_RUNTIME_IMAGE",
+            "kind": "image",
+            "prompt": "nginx image (public: nginxinc/nginx-unprivileged:1.27-alpine)"
+          },
+          {
+            "id": "python",
+            "env": "FLOWARK_PYTHON_IMAGE",
+            "kind": "image",
+            "prompt": "Python 3.12 image (public: python:3.12-slim)"
+          },
+          {
+            "id": "uv",
+            "env": "FLOWARK_UV_IMAGE",
+            "kind": "image",
+            "prompt": "uv image (public: ghcr.io/astral-sh/uv:0.11)"
+          }
+        ]
+      },
+      {
+        "id": "packages",
+        "name": "Download sites for a build from source",
+        "appliesTo": [
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "maven",
+            "env": "FLOWARK_MAVEN_REPO_URL",
+            "kind": "url",
+            "prompt": "Maven repository (one that serves Maven Central and the Gradle plugins; public: Maven Central)"
+          },
+          {
+            "id": "gradle",
+            "env": "FLOWARK_GRADLE_DISTRIBUTION_URL",
+            "kind": "url",
+            "prompt": "Gradle download address (public: services.gradle.org)"
+          },
+          {
+            "id": "npm",
+            "env": "FLOWARK_NPM_REGISTRY",
+            "kind": "url",
+            "prompt": "npm registry (public: registry.npmjs.org)"
+          },
+          {
+            "id": "pypi",
+            "env": "FLOWARK_PYPI_INDEX_URL",
+            "kind": "url",
+            "prompt": "Python package index (public: pypi.org)"
+          },
+          {
+            "id": "dtctl",
+            "env": "FLOWARK_DTCTL_URL",
+            "kind": "url",
+            "prompt": "dtctl (Dynatrace) download (public: GitHub releases)"
+          },
+          {
+            "id": "pup",
+            "env": "FLOWARK_PUP_URL",
+            "kind": "url",
+            "prompt": "pup (Datadog) download (public: GitHub releases)"
+          },
+          {
+            "id": "splunkctl",
+            "env": "FLOWARK_SPLUNKCTL_URL",
+            "kind": "url",
+            "prompt": "splunkctl (Splunk) download (public: GitHub releases)"
+          }
+        ]
+      }
+    ]
+  }
 }

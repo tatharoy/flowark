@@ -43,7 +43,7 @@ func NewRoot(d Deps) *cobra.Command {
 	}
 	root.SetOut(d.Out)
 	root.SetErr(d.Out)
-	root.AddCommand(setupCmd(d), secretCmd(d), doctorCmd(d), configCmd(d), versionCmd(d))
+	root.AddCommand(setupCmd(d), startCmd(d), stopCmd(d), statusCmd(d), logsCmd(d), secretCmd(d), doctorCmd(d), configCmd(d), versionCmd(d))
 	return root
 }
 
@@ -84,7 +84,21 @@ func setupCmd(d Deps) *cobra.Command {
 				p.Say(fmt.Sprintf("\nStep %d of %d: %s", n, total, title))
 			}}
 
-			if restart {
+			// An earlier setup on this machine (answers, containers, database data, secrets): keep it, or delete it and start again.
+			existing, err := setup.HandleExisting(&steps.Context{State: st, Prompter: p, Env: d.Env()}, restart)
+			if err != nil {
+				if err == prompt.ErrAborted {
+					return nil
+				}
+				return err
+			}
+			if !existing.Proceed {
+				return nil
+			}
+
+			if existing.Reset {
+				// the earlier setup was deleted just now: the answers are already forgotten
+			} else if restart {
 				st = freshState(st)
 			} else if next, _ := engine.NextStep(st); len(st.Done) > 0 {
 				if next == "" {
@@ -95,7 +109,7 @@ func setupCmd(d Deps) *cobra.Command {
 					ID: "setup.resume", Title: fmt.Sprintf("You stopped at: %s", engine.Title(next)),
 					Options: []prompt.Option{
 						{Value: "continue", Label: "Continue from there"},
-						{Value: "restart", Label: "Start over", Help: "forget the answers and begin again"},
+						{Value: "restart", Label: "Start over (forget the answers)"},
 					},
 				})
 				if err != nil {
@@ -139,6 +153,106 @@ func loadAnswers(path string) (*prompt.Scripted, error) {
 		return nil, fmt.Errorf("%s is not valid YAML: %w", path, err)
 	}
 	return &prompt.Scripted{Answers: m}, nil
+}
+
+// dockerContext loads the saved setup for the commands that run Flowark, and says so when there is nothing to run yet.
+func dockerContext(d Deps) (*steps.Context, error) {
+	st, err := state.Load(d.StatePath)
+	if err != nil {
+		return nil, err
+	}
+	if st.Str("target") != "docker" {
+		return nil, fmt.Errorf("nothing to run yet: flowcli can start the Docker Compose setup, so run flowcli setup and choose it first")
+	}
+	env := d.Env()
+	if env.Compose == nil {
+		return nil, fmt.Errorf("Docker Compose is not available in this build")
+	}
+	var p prompt.Prompter = prompt.Terminal{Out: d.Out}
+	if d.Prompter != nil {
+		p = d.Prompter()
+	}
+	env.Compose.Use(st.Str("version.source") == "source")
+	return &steps.Context{State: st, Prompter: p, Env: env}, nil
+}
+
+func startCmd(d Deps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "start",
+		Short: "Start Flowark (and apply changes, like a key you added)",
+		Long: "Writes the settings from your setup, pulls the images if needed, starts Flowark with Docker Compose and waits until it answers.\n" +
+			"Run it again after adding a key with flowcli secret set, so Flowark picks it up.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, err := dockerContext(d)
+			if err != nil {
+				return err
+			}
+			cat, err := catalog.Load()
+			if err != nil {
+				return err
+			}
+			if err := setup.StartDocker(ctx, cat); err != nil {
+				return err
+			}
+			return ctx.State.Save()
+		},
+	}
+}
+
+func stopCmd(d Deps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "stop",
+		Short: "Stop Flowark and keep its data",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, err := dockerContext(d)
+			if err != nil {
+				return err
+			}
+			if err := ctx.Env.Compose.Stop(); err != nil {
+				return err
+			}
+			fmt.Fprintln(d.Out, "Flowark is stopped. Its data is kept: flowcli start brings it back.")
+			return nil
+		},
+	}
+}
+
+func statusCmd(d Deps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "status",
+		Short: "Show what is running",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, err := dockerContext(d)
+			if err != nil {
+				return err
+			}
+			out, err := ctx.Env.Compose.Status()
+			fmt.Fprint(d.Out, out)
+			return err
+		},
+	}
+}
+
+func logsCmd(d Deps) *cobra.Command {
+	return &cobra.Command{
+		Use:   "logs [service]",
+		Short: "Show the end of the logs (service: api-postgres, web-postgres, agent or db)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, err := dockerContext(d)
+			if err != nil {
+				return err
+			}
+			service := ""
+			if len(args) == 1 {
+				service = args[0]
+			}
+			return ctx.Env.Compose.Logs(service)
+		},
+	}
 }
 
 func secretCmd(d Deps) *cobra.Command {
@@ -216,9 +330,9 @@ func doctorCmd(d Deps) *cobra.Command {
 				ctx := &steps.Context{State: st, Env: env}
 				for _, s := range setup.Secrets(ctx) {
 					if s.Present {
-						fmt.Fprintf(d.Out, "  ready          %s\n", s.Name)
+						fmt.Fprintf(d.Out, "  %-20s %s\n", s.Label(), s.Name)
 					} else {
-						fmt.Fprintf(d.Out, "  not added yet  %s   (flowcli secret set %s)\n", s.Name, s.Name)
+						fmt.Fprintf(d.Out, "  %-20s %s   (flowcli secret set %s)\n", s.Label(), s.Name, s.Name)
 					}
 				}
 			}

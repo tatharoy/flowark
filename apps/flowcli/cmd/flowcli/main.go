@@ -14,6 +14,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.0.0".
@@ -21,6 +22,12 @@ var version = "dev"
 
 func main() {
 	envFile := filepath.Join(state.Home(), "flowark.env")
+	compose := docker.NewProject(filepath.Join(state.Home(), "docker"))
+	if wd, err := os.Getwd(); err == nil {
+		if _, err := os.Stat(filepath.Join(wd, "docker-compose.yml")); err == nil {
+			compose.Source = wd // a Flowark checkout: "build from source" uses it
+		}
+	}
 	deps := cli.Deps{
 		StatePath: state.DefaultPath(),
 		Version:   version,
@@ -32,6 +39,8 @@ func main() {
 				EnvFile:  secrets.EnvFileStore{Path: envFile},
 				Resolver: &secrets.Resolver{EnvFile: envFile},
 				Getenv:   os.Getenv,
+				Compose:  compose,
+				PortFree: docker.PortFree,
 				Dial: func(addr string) error {
 					conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 					if err != nil {

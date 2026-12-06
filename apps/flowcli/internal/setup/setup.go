@@ -25,12 +25,14 @@ func Steps(cat *catalog.Catalog) []steps.Step {
 		targetStep{cat},
 		prereqStep{cat: cat, id: "prerequisites", title: "Check what Flowark needs", ai: false},
 		versionStep{cat},
+		mirrorsStep{cat},
 		secretsStep{},
 		databaseStep{cat},
 		securityStep{cat},
 		aiStep{cat},
 		prereqStep{cat: cat, id: "prerequisites-ai", title: "Check what AI Assist needs", ai: true},
 		finishStep{cat},
+		installStep{cat},
 	}
 }
 
@@ -44,21 +46,23 @@ func (targetStep) Applies(*state.State) bool { return true }
 func (t targetStep) Run(c *steps.Context) error {
 	var places []prompt.Option
 	for _, p := range t.cat.Places {
-		places = append(places, prompt.Option{Value: p.ID, Label: p.Name, Help: p.Help})
+		places = append(places, prompt.Option{Value: p.ID, Label: p.Name})
 	}
-	place, err := c.Prompter.Select(prompt.Question{ID: "target.where", Title: "Where do you want to run Flowark?", Options: places, Default: "local"})
+	place, err := c.Prompter.Select(prompt.Question{ID: "target.where", Title: "Where do you want to run Flowark?", Options: places,
+		Default: remembered(places, c.State.Str("target.where"), "local")})
 	if err != nil {
 		return err
 	}
+	c.State.Set("target.where", place) // remembered at once, so "back" from the next question preselects it
 	var opts []prompt.Option
 	for _, tg := range t.cat.TargetsIn(place) {
-		opts = append(opts, prompt.Option{Value: tg.ID, Label: tg.Name, Help: tg.Help, Disabled: !tg.Available})
+		opts = append(opts, prompt.Option{Value: tg.ID, Label: tg.Name, Disabled: !tg.Available})
 	}
 	title := "How do you want to run it on this machine?"
 	if place == "cloud" {
 		title = "Which one?"
 	}
-	v, err := c.Prompter.Select(prompt.Question{ID: "target", Title: title, Options: opts})
+	v, err := c.Prompter.Select(prompt.Question{ID: "target", Title: title, Options: opts, Default: remembered(opts, c.State.Str("target"), "")})
 	if err != nil {
 		return err
 	}
@@ -149,8 +153,8 @@ func ensureTool(c *steps.Context, id string) error {
 			ID: "prereq.again." + id, Title: "What now?",
 			Options: []prompt.Option{
 				{Value: "recheck", Label: "Check again"},
-				{Value: "skip", Label: "Continue without it", Help: "setup goes on, but it will not work until it is installed"},
-				{Value: "quit", Label: "Stop here", Help: "run flowcli setup again when it is installed"},
+				{Value: "skip", Label: "Continue without it"},
+				{Value: "quit", Label: "Stop here (setup continues where it stopped next time)"},
 			},
 		})
 		if err != nil {
@@ -181,12 +185,13 @@ func (v versionStep) Run(c *steps.Context) error {
 		c.Prompter.Say("The latest release is downloaded from " + r.AssetsURL + " (" + r.AssetsWhat + "). flowcli checks every file against the checksums before it uses it.")
 	}
 	c.Prompter.Say("Or build it yourself from this source checkout (needs Node as well).")
+	versions := []prompt.Option{
+		{Value: "release", Label: "The latest release"},
+		{Value: "source", Label: "Build it from source"},
+	}
 	choice, err := c.Prompter.Select(prompt.Question{
-		ID: "version", Title: "Which version of Flowark?",
-		Options: []prompt.Option{
-			{Value: "release", Label: "1) The latest release"},
-			{Value: "source", Label: "2) Build it from source"},
-		},
+		ID: "version", Title: "Which version of Flowark?", Options: versions,
+		Default: remembered(versions, c.State.Str("version.source"), "release"),
 	})
 	if err != nil {
 		return err
@@ -204,18 +209,17 @@ func (secretsStep) Title() string             { return "Where should passwords a
 func (secretsStep) Applies(*state.State) bool { return true }
 func (secretsStep) Run(c *steps.Context) error {
 	opts := []prompt.Option{
-		{Value: "keychain", Label: "The operating system's keychain", Help: "recommended for a program on this machine: only your user can read it"},
-		{Value: "envfile", Label: "A private .env file", Help: "what Docker Compose reads"},
+		{Value: "keychain", Label: "The operating system's keychain (recommended)"},
+		{Value: "envfile", Label: "A private .env file"},
 	}
 	// HashiCorp Vault only makes sense for people who already run one, which shows as VAULT_ADDR in their environment.
 	if c.Env.Get("VAULT_ADDR") != "" {
-		opts = append(opts, prompt.Option{Value: "vault", Label: "HashiCorp Vault (found at " + c.Env.Get("VAULT_ADDR") + ")",
-			Help: "flowcli reads each secret from Vault when it starts Flowark; you give the Vault path"})
+		opts = append(opts, prompt.Option{Value: "vault", Label: "HashiCorp Vault (found at " + c.Env.Get("VAULT_ADDR") + ")"})
 	}
 	v, err := c.Prompter.Select(prompt.Question{
 		ID: "secrets.store", Title: "Where should passwords and keys be kept?",
 		Help:    "flowcli never writes a secret into its own files or into application.yaml: it keeps only a label that says where the secret is.",
-		Options: opts,
+		Options: opts, Default: remembered(opts, c.State.Str("secrets.store"), "keychain"),
 	})
 	if err != nil {
 		return err
@@ -293,6 +297,7 @@ func StoreValue(c *steps.Context, name, value string) error {
 // keepGenerated stores a value flowcli made itself. When the person's own secrets live in Vault, which flowcli only reads,
 // generated ones go to the keychain.
 func keepGenerated(c *steps.Context, name, value string) error {
+	c.State.Set("secretgen."+name, true) // remembered, so the review can say flowcli created it
 	if c.State.Str("secrets.store") == "vault" {
 		ref, err := c.Env.Keychain.Put(name, value)
 		if err != nil {
@@ -335,8 +340,8 @@ func (d databaseStep) Run(c *steps.Context) error {
 	kind, err := c.Prompter.Select(prompt.Question{
 		ID: "database.kind", Title: "Do you have a database for Flowark, or should I use H2?",
 		Options: []prompt.Option{
-			{Value: "h2", Label: "Use H2 (a file on this machine)", Help: "nothing to install: good for a trial; data is kept under ~/.flowark/data"},
-			{Value: "own", Label: "I have a database", Help: "PostgreSQL, MySQL/MariaDB or Oracle: empty, reachable, running in UTC"},
+			{Value: "h2", Label: "Use H2 (a file on this machine, good for a trial)"},
+			{Value: "own", Label: "I have a database (PostgreSQL, MySQL, MariaDB or Oracle)"},
 		},
 	})
 	if err != nil {
@@ -526,7 +531,7 @@ func (a aiStep) Run(c *steps.Context) error {
 
 	var llmOpts []prompt.Option
 	for _, l := range a.cat.LLM {
-		llmOpts = append(llmOpts, prompt.Option{Value: l.ID, Label: l.Name, Help: l.Help, Disabled: !l.Available})
+		llmOpts = append(llmOpts, prompt.Option{Value: l.ID, Label: l.Name, Disabled: !l.Available})
 	}
 	provider, err := c.Prompter.Select(prompt.Question{ID: "llm.provider", Title: "Which AI service should answer?", Options: llmOpts})
 	if err != nil {
@@ -555,7 +560,7 @@ func (a aiStep) Run(c *steps.Context) error {
 
 	var lvl []prompt.Option
 	for _, l := range a.cat.LogLevels {
-		lvl = append(lvl, prompt.Option{Value: l.ID, Label: l.Name, Help: l.Help})
+		lvl = append(lvl, prompt.Option{Value: l.ID, Label: l.Name + ": " + l.Help})
 	}
 	level, err := c.Prompter.Select(prompt.Question{ID: "ai.loglevel", Title: "How much of each AI step should be logged?", Options: lvl})
 	if err != nil {
@@ -593,9 +598,21 @@ func (finishStep) Applies(*state.State) bool { return true }
 
 // SecretStatus is whether a secret the setup needs can be read yet.
 type SecretStatus struct {
-	Name    string
-	Present bool
-	Detail  string
+	Name      string
+	Present   bool
+	Generated bool // flowcli created it itself (the security key, the compose database password)
+	Detail    string
+}
+
+// Label says in a few words where a secret stands: what the person sees in the review and in doctor.
+func (s SecretStatus) Label() string {
+	switch {
+	case !s.Present:
+		return "not added yet"
+	case s.Generated:
+		return "created by flowcli"
+	}
+	return "stored"
 }
 
 // Secrets lists every secret in the state and whether it can be read now.
@@ -607,7 +624,7 @@ func Secrets(c *steps.Context) []SecretStatus {
 	sort.Strings(names)
 	out := make([]SecretStatus, 0, len(names))
 	for _, n := range names {
-		st := SecretStatus{Name: n}
+		st := SecretStatus{Name: n, Generated: c.State.Bool("secretgen." + n)}
 		if c.Env.Resolver != nil {
 			if _, err := c.Env.Resolver.Resolve(secrets.Ref(c.State.Secrets[n])); err == nil {
 				st.Present = true
@@ -638,17 +655,17 @@ func (f finishStep) Run(c *steps.Context) error {
 		c.Prompter.Say("  AI Assist: off")
 	}
 	var missing []string
-	c.Prompter.Say("  Secrets (kept in " + s.Str("secrets.store") + "; only labels are saved):")
+	c.Prompter.Say("  Secrets (kept in " + storeName(c) + "; only labels are saved):")
 	for _, st := range Secrets(c) {
-		status := "ready"
+		label := st.Label()
 		if !st.Present {
-			status = "not added yet"
+			label = "add it at the end of the installation"
 			missing = append(missing, st.Name)
 		}
-		c.Prompter.Say(fmt.Sprintf("    %-28s %s", st.Name, status))
+		c.Prompter.Say(fmt.Sprintf("    %-28s %s", st.Name, label))
 	}
 	if len(missing) > 0 {
-		c.Prompter.Say("Add the missing ones before starting Flowark (flowcli doctor shows this list again):")
+		c.Prompter.Say("At the end of the installation, add what is still missing (flowcli doctor shows this list again):")
 		for _, n := range missing {
 			c.Prompter.Say("    flowcli secret set " + n)
 		}
@@ -656,9 +673,44 @@ func (f finishStep) Run(c *steps.Context) error {
 			c.Prompter.Say("  (or add NAME=value lines to " + envPath(c) + " yourself)")
 		}
 	}
-	c.Prompter.Say("Your answers are saved in " + s.Path() + ". Installing and starting Flowark for this target is added in the next version of flowcli.")
+	c.Prompter.Say("Your answers are saved in " + s.Path() + ".")
 	s.Set("setup.complete", true)
+	if s.Str("target") == "docker" {
+		return nil // the install step follows, and ends with the closing note
+	}
+	c.Prompter.Say("Installing and starting Flowark for this target is added in a later version of flowcli.")
+	closing(c)
 	return nil
+}
+
+// closing is the last thing setup says: what the security key is for, because losing it cannot be undone.
+func closing(c *steps.Context) {
+	if _, ok := c.State.Secrets["FLOWARK_SECURITY_SECRET"]; ok {
+		c.Prompter.Say("About FLOWARK_SECURITY_SECRET: it is the key that encrypts the secrets Flowark stores. flowcli created it and keeps it in " +
+			storeName(c) + ". Back it up: if it is lost, the secrets Flowark has stored can no longer be read.")
+	}
+}
+
+// storeName says where secrets are kept, in words for the person.
+func storeName(c *steps.Context) string {
+	switch c.State.Str("secrets.store") {
+	case "envfile":
+		return "the .env file " + envPath(c)
+	case "vault":
+		return "Vault (and the keychain for what flowcli created)"
+	}
+	return "the keychain"
+}
+
+// remembered gives the earlier answer as the preselected choice when it is one of the options (after going back), else the
+// fallback.
+func remembered(opts []prompt.Option, earlier, fallback string) string {
+	for _, o := range opts {
+		if o.Value == earlier && !o.Disabled {
+			return earlier
+		}
+	}
+	return fallback
 }
 
 func inList(list []string, s string) bool {

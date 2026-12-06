@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -12,8 +13,45 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 	"github.com/zalando/go-keyring"
 )
+
+// fakeCompose records what the commands ask Docker Compose to do.
+type fakeCompose struct {
+	existing   docker.Existing
+	removed    []bool
+	prepared   []docker.Env
+	fromSource []bool
+	ups        int
+	waits      int
+	stops      int
+	logsFor    []string
+	statusText string
+}
+
+func (f *fakeCompose) Prepare(env docker.Env, fromSource bool) error {
+	f.prepared = append(f.prepared, env)
+	f.fromSource = append(f.fromSource, fromSource)
+	return nil
+}
+func (f *fakeCompose) Existing() (docker.Existing, error) { return f.existing, nil }
+func (f *fakeCompose) Remove(keepData bool) error {
+	f.removed = append(f.removed, keepData)
+	return nil
+}
+func (f *fakeCompose) Use(bool)                { f.fromSource = append(f.fromSource, false) }
+func (f *fakeCompose) Up() error               { f.ups++; return nil }
+func (f *fakeCompose) WaitHealthy() error      { f.waits++; return nil }
+func (f *fakeCompose) Stop() error             { f.stops++; return nil }
+func (f *fakeCompose) Status() (string, error) { return f.statusText, nil }
+func (f *fakeCompose) Logs(service string) error {
+	f.logsFor = append(f.logsFor, service)
+	return nil
+}
+func (f *fakeCompose) WebURL() string    { return "http://localhost:5173" }
+func (f *fakeCompose) APIURL() string    { return "http://localhost:8080" }
+func (f *fakeCompose) Directory() string { return "/x/docker" }
 
 type okTools struct{}
 
@@ -25,25 +63,27 @@ func (okTools) Install([]string) error                         { return nil }
 func (okTools) Name(id string) string                          { return strings.ToUpper(id) }
 
 type harness struct {
-	out   *bytes.Buffer
-	dir   string
-	state string
-	root  func(args ...string) error
-	p     *prompt.Scripted
+	out     *bytes.Buffer
+	dir     string
+	state   string
+	root    func(args ...string) error
+	p       *prompt.Scripted
+	compose *fakeCompose
 }
 
 func newHarness(t *testing.T, answers map[string]any) *harness {
 	t.Helper()
 	keyring.MockInit()
 	dir := t.TempDir()
-	h := &harness{out: &bytes.Buffer{}, dir: dir, state: filepath.Join(dir, "state.yaml"), p: &prompt.Scripted{Answers: answers}}
+	h := &harness{out: &bytes.Buffer{}, dir: dir, state: filepath.Join(dir, "state.yaml"), p: &prompt.Scripted{Answers: answers}, compose: &fakeCompose{}}
 	envFile := filepath.Join(dir, "flowark.env")
 	h.root = func(args ...string) error {
 		cmd := NewRoot(Deps{
 			Out: h.out, StatePath: h.state, Version: "9.9.9",
 			Prompter: func() prompt.Prompter { return h.p },
 			Env: func() steps.Env {
-				return steps.Env{GOOS: "linux", Tools: okTools{}, EnvFile: secrets.EnvFileStore{Path: envFile}, Resolver: &secrets.Resolver{EnvFile: envFile}}
+				return steps.Env{GOOS: "linux", Tools: okTools{}, EnvFile: secrets.EnvFileStore{Path: envFile}, Resolver: &secrets.Resolver{EnvFile: envFile},
+					Compose: h.compose}
 			},
 		})
 		cmd.SetArgs(args)
@@ -58,7 +98,7 @@ func (h *harness) heard() string { return strings.Join(h.p.Said, "\n") + h.out.S
 func dockerAnswers() map[string]any {
 	return map[string]any{
 		"target.where": "local", "target": "docker", "version": "release", "secrets.store": "envfile",
-		"security.cors": "http://localhost:5173", "security.seed": true, "ai.enabled": false,
+		"security.cors": "http://localhost:5173", "security.seed": true, "ai.enabled": false, "install.now": false, "mirrors.use": false,
 	}
 }
 
@@ -92,7 +132,7 @@ func TestShouldRunSetupToTheEndAndRememberIt(t *testing.T) {
 	if err := h.root("setup"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.heard(), "Step 1 of 9") {
+	if !strings.Contains(h.heard(), "Step 1 of 11") {
 		t.Errorf("each step is announced:\n%s", h.heard())
 	}
 	st, _ := state.Load(h.state)
@@ -101,11 +141,12 @@ func TestShouldRunSetupToTheEndAndRememberIt(t *testing.T) {
 	}
 
 	h.p.Said = nil
+	h.p.Answers["existing.action"] = "keep"
 	if err := h.root("setup"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.heard(), "Setup is complete") {
-		t.Errorf("a finished setup says so:\n%s", h.heard())
+	if !strings.Contains(h.heard(), "A Flowark setup already exists") || !strings.Contains(h.heard(), "Nothing was changed") {
+		t.Errorf("a finished setup is found and left alone when kept:\n%s", h.heard())
 	}
 }
 
@@ -144,6 +185,7 @@ func TestShouldStartOverWithRestart(t *testing.T) {
 	}
 
 	asked := len(h.p.Asked)
+	h.p.Answers["existing.action"] = "delete"
 	if err := h.root("setup", "--restart"); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +197,7 @@ func TestShouldStartOverWithRestart(t *testing.T) {
 func TestShouldReadAnswersFromAFile(t *testing.T) {
 	h := newHarness(t, nil)
 	file := filepath.Join(h.dir, "answers.yaml")
-	_ = os.WriteFile(file, []byte("target.where: local\ntarget: docker\nversion: release\nsecrets.store: envfile\nsecurity.cors: http://localhost:5173\nsecurity.seed: true\nai.enabled: false\n"), 0o600)
+	_ = os.WriteFile(file, []byte("target.where: local\ntarget: docker\nversion: release\nsecrets.store: envfile\nsecurity.cors: http://localhost:5173\nsecurity.seed: true\nai.enabled: false\ninstall.now: false\nmirrors.use: false\n"), 0o600)
 	h.p = &prompt.Scripted{} // the file must replace this prompter
 	if err := h.root("setup", "--answers", file); err != nil {
 		t.Fatal(err)
@@ -214,7 +256,7 @@ func TestShouldWelcomeThePersonWithABannerAndTwoLinesAboutFlowark(t *testing.T) 
 			t.Errorf("missing %q", want)
 		}
 	}
-	if strings.Index(heard, "Welcome to flowcli") > strings.Index(heard, "Step 1 of 9") {
+	if strings.Index(heard, "Welcome to flowcli") > strings.Index(heard, "Step 1 of 11") {
 		t.Error("the welcome comes before the first question")
 	}
 }
@@ -266,7 +308,7 @@ func TestShouldStoreASecretTheUserAddsWithoutPrintingIt(t *testing.T) {
 	if err := h.root("doctor"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.out.String(), "ready          ANTHROPIC_API_KEY") {
+	if !regexp.MustCompile(`stored\s+ANTHROPIC_API_KEY`).MatchString(h.out.String()) {
 		t.Errorf("doctor should now show the key as ready:\n%s", h.out)
 	}
 }
@@ -298,7 +340,7 @@ func TestShouldListMissingSecretsInDoctor(t *testing.T) {
 	if err := h.root("doctor"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.out.String(), "not added yet  ANTHROPIC_API_KEY") {
+	if !regexp.MustCompile(`not added yet\s+ANTHROPIC_API_KEY`).MatchString(h.out.String()) {
 		t.Errorf("doctor:\n%s", h.out)
 	}
 }

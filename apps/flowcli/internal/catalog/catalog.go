@@ -19,6 +19,7 @@ type Catalog struct {
 	Version   int                `json:"version"`
 	Home      string             `json:"home"` // where the project and its README live
 	Places    []Place            `json:"places"`
+	Mirrors   Mirrors            `json:"mirrors"`
 	Signals   []Signal           `json:"signals"`
 	Release   Release            `json:"release"`
 	Targets   []Target           `json:"targets"`
@@ -29,11 +30,60 @@ type Catalog struct {
 	LogLevels []LogLevel         `json:"logLevels"`
 }
 
+// MirrorField is one place a company may replace: an image, a registry or a download address. Empty always means the public one.
+type MirrorField struct {
+	ID        string   `json:"id"`
+	Env       string   `json:"env"`
+	Kind      string   `json:"kind"` // "image", "url" or "registry"
+	Prompt    string   `json:"prompt"`
+	Help      string   `json:"help"`
+	AppliesTo []string `json:"appliesTo"` // "release" and/or "source"; empty means the group's
+}
+
+// MirrorGroup is a set of replaceable sites asked about together.
+type MirrorGroup struct {
+	ID        string        `json:"id"`
+	Name      string        `json:"name"`
+	AppliesTo []string      `json:"appliesTo"`
+	Fields    []MirrorField `json:"fields"`
+}
+
+// Mirrors are the sites a company with its own approved registries and repositories can replace.
+type Mirrors struct {
+	Groups []MirrorGroup `json:"groups"`
+}
+
+// For lists the groups, and in each the fields, that matter for a version ("release" or "source").
+func (m Mirrors) For(version string) []MirrorGroup {
+	has := func(list []string) bool {
+		for _, v := range list {
+			if v == version {
+				return true
+			}
+		}
+		return false
+	}
+	var out []MirrorGroup
+	for _, g := range m.Groups {
+		if !has(g.AppliesTo) {
+			continue
+		}
+		var fields []MirrorField
+		for _, f := range g.Fields {
+			if len(f.AppliesTo) == 0 || has(f.AppliesTo) {
+				fields = append(fields, f)
+			}
+		}
+		g.Fields = fields
+		out = append(out, g)
+	}
+	return out
+}
+
 // Place is the first choice: on this machine, or on a server or in the cloud.
 type Place struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Help string `json:"help"`
 }
 
 // Release says where the ready-made files and images come from, so the person is told before anything is downloaded.
@@ -290,6 +340,11 @@ func (c *Catalog) collect(free bool) Names {
 	}
 	for _, s := range c.Common {
 		add(s.Env, false)
+	}
+	for _, g := range c.Mirrors.Groups {
+		for _, f := range g.Fields {
+			add(f.Env, false)
+		}
 	}
 	for _, t := range c.Tools {
 		for _, f := range t.Settings {

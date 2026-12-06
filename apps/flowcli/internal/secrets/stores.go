@@ -75,6 +75,39 @@ func unquoteEnv(v string) string {
 	return v
 }
 
+// Remove deletes the stored value a reference points to: a keychain entry, or a line of the private .env. A secret in a file or in
+// Vault is not flowcli's to delete, so nothing happens and false is returned.
+func Remove(ref Ref, envFile string) (bool, error) {
+	scheme, rest, err := Parse(string(ref))
+	if err != nil {
+		return false, err
+	}
+	switch scheme {
+	case Keychain:
+		name := strings.TrimPrefix(rest, ServiceName+"/")
+		if err := keyring.Delete(ServiceName, name); err != nil && err != keyring.ErrNotFound {
+			return false, err
+		}
+		return true, nil
+	case Env:
+		if envFile == "" {
+			return false, nil
+		}
+		data, err := os.ReadFile(envFile)
+		if err != nil {
+			return false, nil
+		}
+		var kept []string
+		for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
+			if !strings.HasPrefix(line, rest+"=") {
+				kept = append(kept, line)
+			}
+		}
+		return true, os.WriteFile(envFile, []byte(strings.Join(kept, "\n")+"\n"), 0o600)
+	}
+	return false, nil
+}
+
 // Resolver turns a reference into the value, at the moment a process is started.
 type Resolver struct {
 	EnvFile    string // a .env file to look in for env: references, before the process environment

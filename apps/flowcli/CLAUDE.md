@@ -66,12 +66,67 @@ FLOWARK_HOME=/tmp/fx ./bin/flowcli.exe setup        # state goes to $FLOWARK_HOM
   referenced by `key_ref`) is marked `"free": true`. Edit the catalog when the code changes, not the other way round.
 - Only the AI services the agent supports are offered (`available: true`). OpenAI and Google are `false` until the agent has them.
 - A target that is not built yet is `available: false` and cannot be chosen.
+- **Going back.** Every question except the very first offers a way back: a menu or a yes/no gets a last choice "← Back", a list gets a
+  "← Back" item to tick instead of choosing, and a text question accepts `<`. The engine (`steps.Engine`) sets `Question.AllowBack` through a
+  counting prompter; steps never do. After a back, a step that already asked something in this run starts over from its first question,
+  otherwise setup returns to the nearest earlier step that asked something (`State.Interactive`; steps that only check things are skipped,
+  and that survives a stop and continue). Earlier answers are preselected (`remembered`). Tests walk back and forward with
+  `prompt.Seq{"<back>", "x"}`. The terminal rendering (`prompt/huh.go`) is not unit-tested: try it by hand after changing it.
+- **Keep the screen short.** A choice is a short label, shown by the terminal as `a) ...`, `b) ...` (not-yet-built ones add "(coming soon)");
+  long explanations go in the question's help or a line of its own, never beside every option. `Option.Help` is not shown in the terminal.
 - New steps: write the test first with `prompt.Scripted`, using `setup_test.go` as the model (a `rig` with fake tools and a temp state).
 - Use the editor tools for Go files; run `gofmt -w .` before committing. The `bin/` folder is git-ignored.
 
 ## Status
 
-Phase 1 (this code): step engine, state and resume, `--help`, prerequisites and installers, secret stores, the catalog and its docs check,
-and the questions up to the review. **Installing and starting Flowark is not built yet.** Next phases: the Docker Compose target
-(generates `.env`, starts it, first-run setup through Flowark's API), the release pipeline and the process target, minikube and the guided
-server and cloud Kubernetes bundles. The agent gains OpenAI, Google and gateway model clients in a separate change.
+Phase 1: step engine, state and resume, `--help`, prerequisites and installers, secret stores, the catalog and its docs check, and the
+questions up to the review.
+
+Phase 2 (Docker Compose target): the install step after the review, and `flowcli start|stop|status|logs`. **Not yet run against real
+containers**: the released images do not exist until the release pipeline publishes them, and a real start needs the user's go-ahead (no
+Docker runs without it). What is checked: the generated files with `docker compose config` (read-only, in `docker_test.go`) and every
+command with a fake runner. Still to build: the first-run bootstrap through Flowark's API (organization, environments, tools, product
+mode, AI model, connectors with Test read), the process target and `--from-source` downloads, minikube and the guided server and cloud
+Kubernetes bundles. The agent gains OpenAI, Google and gateway model clients in a separate change.
+
+## An earlier setup on this machine (`setup.HandleExisting`)
+
+Before the first question, `flowcli setup` looks for what an earlier setup left: saved answers (complete or not), the Docker containers of
+the `flowark` Compose project, the database volume `flowark_pgdata`, and the stored secrets. If it finds anything beyond an unfinished
+setup, it lists it and asks "Keep it" or "Delete it and set up again". `--restart` asks the same question.
+- **Keep** changes nothing (a complete setup ends there; an unfinished one carries on where it stopped).
+- **Delete**, when the database volume exists, asks "Keep the database data?". Yes removes the containers and the saved answers, keeps the
+  volume **and** the database password and the security key (the data needs them: `State.ResetKeeping`), and deletes every other stored secret.
+  No asks once more ("cannot be undone") and then removes the volume and every stored secret. Declining that last question changes nothing.
+- Stored secrets are deleted with `secrets.Remove`: a keychain entry, or the line in flowcli's private `.env`. Secrets in Vault or a file are
+  not flowcli's: they stay, and the message says so.
+- Docker is asked through `steps.Compose.Existing()` and `Remove(keepData)`, by the project label, so it works without the compose file and when
+  the answers are gone. Docker not being available means nothing was left.
+
+## Company download sites (the `mirrors` step)
+
+Step 4 (Docker target only) asks "Does your company require its own download sites?". No keeps every public site and asks nothing more. Yes
+asks which groups to replace (`mirrors` in the catalog: the image registry and PostgreSQL image for a release; base images and package
+repositories for a source build) and then one optional question per site: empty keeps the public one, so nothing is saved for it. Answers are
+`mirrors.<ENV>` and go straight into the `.env` (`BuildEnv`); `mirrors.registry` changes the prefix of the released image names. The variable
+names must exist in the compose file and Dockerfiles: `build.py --check` verifies every `env` of the catalog, mirrors included. Logins for a
+registry are not asked: the person runs `docker login` (the question says so), and Docker build arguments never carry a password.
+
+## The Docker target (`internal/targets/docker`)
+
+- **One source for the compose file.** `docker-compose.yml` at the repository root is embedded (`go:embed`) from the copy next to the code;
+  `TestShouldKeepTheEmbeddedComposeFileTheSameAsTheRepositorys` fails when they differ: copy the root file here after changing it.
+- **What the `.env` holds.** `BuildEnv` turns the answers into the variables the compose file reads (public address and web port, demo data,
+  the released image names `ghcr.io/tatharoy/flowark-*:latest` unless building from source, the AI answers, and the secrets read back from the
+  keychain, the private `.env` or Vault). A secret that is not stored yet is left out, never written empty, and reported as missing.
+  This file holds secret **values** because Compose can read them nowhere else: it lives in `~/.flowark/docker/.env` (mode 0600), never
+  in a repository, and `flowcli start` rewrites it from the current secrets, so a key added later is picked up.
+  `TestShouldOnlyUseVariablesTheComposeFileReads` fails if a variable is written that the compose file never reads.
+- **Commands.** Released images: `docker compose pull` then `up -d`; from source (the current folder holds `docker-compose.yml`): `up -d --build`.
+  Always `--project-name flowark ... --profile postgres`. `WaitHealthy` polls the API readiness and the web app and ends with a hint to run
+  `flowcli logs`. `stop` keeps the data.
+- **Ports.** On the first install a port another program holds is moved for the API and the database (remembered in the state); the web
+  port belongs to the address the person chose, so it must be free. Later starts skip the check, because the containers hold the ports.
+- **Compose changes made for flowcli** (all backward compatible): the three images can be named with `FLOWARK_API_IMAGE`,
+  `FLOWARK_WEB_IMAGE`, `FLOWARK_AGENT_IMAGE`; the PostgreSQL profile reads `FLOWARK_SEED_ENABLED` (default `false`, as before); the agent takes
+  `FLOWARK_AGENT__LLM__KEY_REF`, `..__ROUTE`, `..__GATEWAY__URL` and `FLOWARK_AGENT_GATEWAY_KEY` from the `.env`.

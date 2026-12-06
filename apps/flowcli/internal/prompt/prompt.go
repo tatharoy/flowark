@@ -12,6 +12,15 @@ import (
 // ErrAborted is returned when the person stops (Ctrl+C). Setup saves its progress and ends without an error message.
 var ErrAborted = errors.New("stopped by the user")
 
+// ErrBack is returned when the person chose to go back to the previous question.
+var ErrBack = errors.New("go back")
+
+// BackValue is the value of the "Back" choice a terminal adds to a menu or a list.
+const BackValue = "\x00back"
+
+// BackText is what a person types in a text question to go back.
+const BackText = "<"
+
 // Option is one choice in a select.
 type Option struct {
 	Value    string
@@ -28,7 +37,13 @@ type Question struct {
 	Options  []Option
 	Default  string
 	Validate func(string) error
+	// AllowBack adds a way back to the previous question. The step engine sets it; steps never do.
+	AllowBack bool
 }
+
+// Seq is a scripted answer that changes each time the question is asked: the first value now, the next one after a
+// "back". The last value repeats. It lets tests walk back and forward.
+type Seq []any
 
 // Prompter asks the person. Implementations must never echo a Password answer.
 type Prompter interface {
@@ -58,10 +73,23 @@ func (s *Scripted) take(q Question) (any, error) {
 		s.Questions = map[string]Question{}
 	}
 	s.Questions[q.ID] = q
-	if v, ok := s.Answers[q.ID]; ok {
-		return v, nil
+	v, ok := s.Answers[q.ID]
+	if !ok {
+		return nil, fmt.Errorf("no scripted answer for %q", q.ID)
 	}
-	return nil, fmt.Errorf("no scripted answer for %q", q.ID)
+	if seq, isSeq := v.(Seq); isSeq && len(seq) > 0 {
+		v = seq[0]
+		if len(seq) > 1 {
+			s.Answers[q.ID] = seq[1:]
+		}
+	}
+	if str, isStr := v.(string); isStr && str == "<back>" {
+		if !q.AllowBack {
+			return nil, fmt.Errorf("%q cannot go back: it is the first question", q.ID)
+		}
+		return nil, ErrBack
+	}
+	return v, nil
 }
 
 func (s *Scripted) Select(q Question) (string, error) {

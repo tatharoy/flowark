@@ -104,7 +104,7 @@ func dockerAnswers() map[string]any {
 	return map[string]any{
 		"target.where": "local", "target": "docker", "version": "release", "secrets.store": "envfile",
 		"security.cors": "http://localhost:5173", "security.seed": true,
-		"ai.enabled": false,
+		"ai.enabled": false, "install.now": false, "mirrors.use": false,
 	}
 }
 
@@ -145,8 +145,8 @@ func TestShouldCollectTheAnswersForADockerSetupWithoutAi(t *testing.T) {
 	if !r.said("Docker Compose") {
 		t.Errorf("the compose database must be explained, said: %v", r.script.Said)
 	}
-	if !r.said("ready") || r.said("not added yet") {
-		t.Errorf("generated secrets are ready, nothing is missing: %v", r.script.Said)
+	if !r.said("created by flowcli") || r.said("add it at the end") {
+		t.Errorf("generated secrets are created by flowcli, nothing is missing: %v", r.script.Said)
 	}
 }
 
@@ -250,8 +250,8 @@ func TestShouldNeverAskForASecretValue(t *testing.T) {
 	if !r.said("FLOWARK_DT_READ_TOKEN=<paste it here>") || !r.said(filepath.Join(r.dir, ".env")) {
 		t.Errorf("the .env instructions name the line and the file: %v", r.script.Said)
 	}
-	if !r.said("not added yet") {
-		t.Error("the review must list the secrets that are still to be added")
+	if !r.said("add it at the end of the installation") {
+		t.Error("the review must say which secrets are still to be added, and when")
 	}
 }
 

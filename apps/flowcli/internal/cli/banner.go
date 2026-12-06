@@ -28,6 +28,7 @@ func Banner(home string) []string {
 		"Flowark links you straight to the right logs, traces and dashboards for every system a request went through.",
 		"flowcli sets it up with you, one question at a time, and remembers your answers if you stop.",
 		"More about Flowark: "+home,
+		"At any question: choose \u2190 Back to go back, or press Ctrl+C to stop: your answers are saved.",
 	)
 	return lines
 }
