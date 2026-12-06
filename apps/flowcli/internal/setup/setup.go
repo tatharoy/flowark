@@ -184,7 +184,7 @@ func (v versionStep) Run(c *steps.Context) error {
 	} else {
 		c.Prompter.Say("The latest release is downloaded from " + r.AssetsURL + " (" + r.AssetsWhat + "). flowcli checks every file against the checksums before it uses it.")
 	}
-	c.Prompter.Say("Or build it yourself from this source checkout (needs Node as well).")
+	c.Prompter.Say("Or build it yourself from the Flowark source code: you will be asked where it is.")
 	versions := []prompt.Option{
 		{Value: "release", Label: "The latest release"},
 		{Value: "source", Label: "Build it from source"},
@@ -197,7 +197,60 @@ func (v versionStep) Run(c *steps.Context) error {
 		return err
 	}
 	c.State.Set("version.source", choice)
+	if choice != "source" {
+		delete(c.State.Answers, "version.sourcepath") // an earlier source folder no longer matters
+		return nil
+	}
+	return askSourcePath(c)
+}
+
+// askSourcePath asks where the Flowark source code is: the folder with docker-compose.yml. The folder found from where flowcli was
+// started is suggested, and an earlier answer is preselected after going back.
+func askSourcePath(c *steps.Context) error {
+	def := c.State.Str("version.sourcepath")
+	if def == "" && c.Env.SourceGuess != nil {
+		def = c.Env.SourceGuess()
+	}
+	path, err := c.Prompter.Input(prompt.Question{
+		ID: "version.sourcepath", Title: "Where is the Flowark source code?",
+		Help:    "The folder with docker-compose.yml and settings.gradle, for example a checkout of the repository.",
+		Default: def,
+		Validate: func(v string) error {
+			v = strings.TrimSpace(v)
+			if v == "" {
+				return fmt.Errorf("give the folder of the Flowark source code")
+			}
+			if c.Env.HasFile == nil {
+				return nil
+			}
+			for _, f := range []string{"docker-compose.yml", "settings.gradle"} {
+				if !c.Env.HasFile(filepath.Join(v, f)) {
+					return fmt.Errorf("%s was not found in %s: this is not the Flowark source folder", f, v)
+				}
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	c.State.Set("version.sourcepath", filepath.Clean(strings.TrimSpace(path)))
 	return nil
+}
+
+// FindSource looks for the Flowark source folder from start and upwards, the way git finds its root. "" when there is none.
+func FindSource(start string, has func(path string) bool) string {
+	dir := filepath.Clean(start)
+	for {
+		if has(filepath.Join(dir, "docker-compose.yml")) && has(filepath.Join(dir, "settings.gradle")) {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
 
 // ---- 4. where secrets live -----------------------------------------------------------------------------------------

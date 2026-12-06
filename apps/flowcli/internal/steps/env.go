@@ -22,6 +22,10 @@ type Env struct {
 	Compose Compose
 	// PortFree reports whether a TCP port on this machine can be used (nil: not checked).
 	PortFree func(port int) bool
+	// SourceGuess is the Flowark source folder found from where flowcli was started ("" when there is none).
+	SourceGuess func() string
+	// HasFile reports whether a file exists (os.Stat in the real tool).
+	HasFile func(path string) bool
 	// Getenv reads an environment variable (os.Getenv in the real tool; nil means none are set).
 	Getenv func(key string) string
 }
@@ -29,6 +33,8 @@ type Env struct {
 // Compose is the Docker Compose installation (implemented by docker.Project).
 type Compose interface {
 	Prepare(env docker.Env, fromSource bool) error
+	// SetSource says where the Flowark source code is, for a build from source.
+	SetSource(dir string)
 	// Use points the commands at the files of an installation that is already written.
 	Use(fromSource bool)
 	Up() error

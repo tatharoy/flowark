@@ -2,6 +2,7 @@ package setup
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 )
 
 type fakeCompose struct {
+	source     string
 	existing   docker.Existing
 	removed    []bool // the keepData argument of every Remove
 	removeErr  error
@@ -32,6 +34,7 @@ func (f *fakeCompose) Remove(keepData bool) error {
 	f.removed = append(f.removed, keepData)
 	return f.removeErr
 }
+func (f *fakeCompose) SetSource(dir string)    { f.source = dir }
 func (f *fakeCompose) Use(bool)                {}
 func (f *fakeCompose) Up() error               { f.ups++; return f.upErr }
 func (f *fakeCompose) WaitHealthy() error      { f.waits++; return f.waitErr }
@@ -196,12 +199,16 @@ func TestShouldNotMarkItInstalledWhenStartingFails(t *testing.T) {
 func TestShouldBuildFromSourceWhenThatWasChosen(t *testing.T) {
 	a := dockerAnswers()
 	a["version"] = "source"
+	a["version.sourcepath"] = "/work/flowark"
 	r, f := installRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)
 	}
 	if !f.fromSource[0] {
 		t.Error("the source build was chosen")
+	}
+	if filepath.ToSlash(f.source) != "/work/flowark" {
+		t.Errorf("the build runs in the folder the person gave, not where flowcli was started: %q", f.source)
 	}
 	if _, ok := f.prepared[0].Values["FLOWARK_API_IMAGE"]; ok {
 		t.Error("no released image is named for a source build")

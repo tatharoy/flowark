@@ -359,7 +359,7 @@ func TestShouldExplainAFailedPull(t *testing.T) {
 
 func TestShouldBuildFromTheCheckoutWhenAsked(t *testing.T) {
 	p, f := newProject(t)
-	p.Source = t.TempDir()
+	p.SetSource(t.TempDir())
 	if err := p.Prepare(Env{Values: map[string]string{}}, true); err != nil {
 		t.Fatal(err)
 	}

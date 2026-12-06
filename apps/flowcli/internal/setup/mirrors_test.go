@@ -39,6 +39,7 @@ func TestShouldOnlyOfferTheImageSitesForAReleaseAndEverythingForASourceBuild(t *
 	}
 
 	a["version"] = "source"
+	a["version.sourcepath"] = "/work/flowark"
 	r2 := newRig(t, a)
 	if err := r2.run(); err != nil {
 		t.Fatal(err)
@@ -51,6 +52,7 @@ func TestShouldOnlyOfferTheImageSitesForAReleaseAndEverythingForASourceBuild(t *
 func TestShouldAskOnlyAboutTheChosenGroupsAndSaveWhatWasGiven(t *testing.T) {
 	a := dockerAnswers()
 	a["version"] = "source"
+	a["version.sourcepath"] = "/work/flowark"
 	a["mirrors.use"] = true
 	a["mirrors.groups"] = []string{"base", "packages"}
 	a["mirrors.FLOWARK_JAVA_BUILD_IMAGE"] = "art.example.com/docker/eclipse-temurin:21-jdk"
@@ -104,6 +106,7 @@ func TestShouldAskForTheRegistryOfTheReleasedImages(t *testing.T) {
 func TestShouldRefuseAnAddressThatIsNotOneAndAnImageWithSpaces(t *testing.T) {
 	a := dockerAnswers()
 	a["version"] = "source"
+	a["version.sourcepath"] = "/work/flowark"
 	a["mirrors.use"] = true
 	a["mirrors.groups"] = []string{"packages"}
 	a["mirrors.FLOWARK_MAVEN_REPO_URL"] = "artifactory.example.com/maven"

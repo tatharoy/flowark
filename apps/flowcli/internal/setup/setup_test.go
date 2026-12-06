@@ -67,8 +67,10 @@ func newRig(t *testing.T, answers map[string]any) *rig {
 		State: s, Prompter: script,
 		Env: steps.Env{
 			GOOS: "linux", Tools: tools, EnvFile: secrets.EnvFileStore{Path: envFile},
-			Resolver: &secrets.Resolver{EnvFile: envFile},
-			Getenv:   func(k string) string { return r.env[k] },
+			Resolver:    &secrets.Resolver{EnvFile: envFile},
+			Getenv:      func(k string) string { return r.env[k] },
+			HasFile:     func(string) bool { return true },
+			SourceGuess: func() string { return "/work/flowark" },
 		},
 	}
 	return r

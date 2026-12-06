@@ -73,7 +73,11 @@ func StartDocker(c *steps.Context, cat *catalog.Catalog) error {
 		}
 	}
 
-	if err := compose.Prepare(env, s.Str("version.source") == "source"); err != nil {
+	fromSource := s.Str("version.source") == "source"
+	if fromSource {
+		compose.SetSource(s.Str("version.sourcepath"))
+	}
+	if err := compose.Prepare(env, fromSource); err != nil {
 		return err
 	}
 	c.Prompter.Say("Starting Flowark. The first start downloads the images and can take a few minutes.")

@@ -94,7 +94,7 @@ func (p *Project) base() []string {
 func (p *Project) Prepare(env Env, fromSource bool) error {
 	p.fromSource = fromSource
 	if fromSource && p.Source == "" {
-		return fmt.Errorf("building from source needs the Flowark repository: run flowcli from its folder")
+		return fmt.Errorf("building from source needs the folder of the Flowark source code: run flowcli setup --restart and give it")
 	}
 	if err := os.MkdirAll(p.Dir, 0o700); err != nil {
 		return err
@@ -229,6 +229,9 @@ func (p *Project) Remove(keepData bool) error {
 
 // Directory is where flowcli keeps the files of this installation.
 func (p *Project) Directory() string { return p.Dir }
+
+// SetSource says where the Flowark source code is, for a build from source.
+func (p *Project) SetSource(dir string) { p.Source = dir }
 
 // Use points the commands at the files of an installation that is already written (stop, status and logs need no Prepare).
 func (p *Project) Use(fromSource bool) { p.fromSource = fromSource }

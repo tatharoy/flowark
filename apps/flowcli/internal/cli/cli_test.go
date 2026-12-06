@@ -19,6 +19,7 @@ import (
 
 // fakeCompose records what the commands ask Docker Compose to do.
 type fakeCompose struct {
+	source     string
 	existing   docker.Existing
 	removed    []bool
 	prepared   []docker.Env
@@ -40,6 +41,7 @@ func (f *fakeCompose) Remove(keepData bool) error {
 	f.removed = append(f.removed, keepData)
 	return nil
 }
+func (f *fakeCompose) SetSource(dir string)    { f.source = dir }
 func (f *fakeCompose) Use(bool)                { f.fromSource = append(f.fromSource, false) }
 func (f *fakeCompose) Up() error               { f.ups++; return nil }
 func (f *fakeCompose) WaitHealthy() error      { f.waits++; return nil }

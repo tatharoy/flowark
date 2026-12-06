@@ -122,7 +122,9 @@ registry are not asked: the person runs `docker login` (the question says so), a
   This file holds secret **values** because Compose can read them nowhere else: it lives in `~/.flowark/docker/.env` (mode 0600), never
   in a repository, and `flowcli start` rewrites it from the current secrets, so a key added later is picked up.
   `TestShouldOnlyUseVariablesTheComposeFileReads` fails if a variable is written that the compose file never reads.
-- **Commands.** Released images: `docker compose pull` then `up -d`; from source (the current folder holds `docker-compose.yml`): `up -d --build`.
+- **Commands.** Released images: `docker compose pull` then `up -d`; from source: `up -d --build`, run in the folder the person gave (`version.sourcepath`, asked in the version step: it must hold `docker-compose.yml` and
+  `settings.gradle`; the folder found by looking upward from where flowcli was started is suggested, `setup.FindSource`). `start`, `stop`, `status` and
+  `logs` use the saved folder, so they work from any folder.
   Always `--project-name flowark ... --profile postgres`. `WaitHealthy` polls the API readiness and the web app and ends with a hint to run
   `flowcli logs`. `stop` keeps the data.
 - **Ports.** On the first install a port another program holds is moved for the API and the database (remembered in the state); the web

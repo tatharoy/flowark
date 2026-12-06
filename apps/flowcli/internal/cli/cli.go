@@ -172,6 +172,9 @@ func dockerContext(d Deps) (*steps.Context, error) {
 	if d.Prompter != nil {
 		p = d.Prompter()
 	}
+	if st.Str("version.source") == "source" {
+		env.Compose.SetSource(st.Str("version.sourcepath"))
+	}
 	env.Compose.Use(st.Str("version.source") == "source")
 	return &steps.Context{State: st, Prompter: p, Env: env}, nil
 }
