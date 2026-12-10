@@ -71,7 +71,7 @@ jobs:
           echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------------------------------------
-  # Release files: API boot jar, web build, agent wheel, Helm chart package, SHA256SUMS.
+  # Release files: API boot jar, web build, agent wheel, Helm chart package, flowcli install scripts.
   # ------------------------------------------------------------------------------------------------
   build:
     name: Build the release files
@@ -132,9 +132,8 @@ jobs:
           cp "$jar" "dist-release/flowark-api-$VERSION.jar"
           tar -czf "dist-release/flowark-web-$VERSION.tar.gz" -C apps/flowark-web/dist .
           cp apps/flowark-agent/dist/*.whl dist-release/
-          cd dist-release
-          sha256sum -- * > SHA256SUMS
-          cat SHA256SUMS
+          # SHA256SUMS is written by the release job, once flowcli's files are there too.
+          cp apps/flowcli/scripts/install.sh apps/flowcli/scripts/install.ps1 dist-release/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -230,7 +229,7 @@ jobs:
   # ------------------------------------------------------------------------------------------------
   release:
     name: Create the GitHub Release
-    needs: [version, build, images]
+    needs: [version, build, images, flowcli]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,6 +238,16 @@ jobs:
         with:
           name: release-files
           path: dist-release
+      - uses: actions/download-artifact@v4
+        with:
+          name: flowcli-files
+          path: dist-release
+      - name: Write SHA256SUMS for every file
+        working-directory: dist-release
+        run: |
+          set -euo pipefail
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -252,32 +261,47 @@ jobs:
           gh release create "$TAG" dist-release/* --target "$GITHUB_SHA" --title "Flowark $TAG" --generate-notes "${flags[@]}"
 
   # ------------------------------------------------------------------------------------------------
-  # DISABLED until apps/flowcli exists (built on branch feat/flowcli): the flowcli binaries.
-  #
-  # To enable: add apps/flowcli with a .goreleaser.yaml (windows, darwin and linux on amd64 and arm64, archives,
-  # checksums, and `release: mode: append` so GoReleaser adds its files to the GitHub Release the `release` job
-  # created), then delete the `if: false` line below.
+  # flowcli: the setup CLI cross-built for Windows, macOS and Linux on amd64 and arm64 (no cgo, so every
+  # binary is built here). Files: flowcli_<version>_<os>_<arch>.zip (Windows) or .tar.gz. The install scripts
+  # (apps/flowcli/scripts) rely on exactly these names; scripts/install_test.go checks it. The `release` job
+  # adds them to the release and to SHA256SUMS.
   # ------------------------------------------------------------------------------------------------
   flowcli:
-    name: flowcli binaries (disabled)
-    if: false # DISABLED: apps/flowcli does not exist yet
-    needs: release
+    name: Build flowcli for every platform
+    needs: version
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # GoReleaser reads the tag history
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/flowcli/go.mod
           cache-dependency-path: apps/flowcli/go.sum
-      - uses: goreleaser/goreleaser-action@v6
+      - name: Cross-build and archive
+        working-directory: apps/flowcli
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/dist-flowcli"
+          mkdir -p "$out"
+          for target in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
+            os="${target%/*}"; arch="${target#*/}"
+            name="flowcli_${VERSION}_${os}_${arch}"
+            bin=flowcli; if [ "$os" = windows ]; then bin=flowcli.exe; fi
+            stage=$(mktemp -d)
+            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$stage/$bin" ./cmd/flowcli
+            if [ "$os" = windows ]; then
+              (cd "$stage" && zip -q "$out/$name.zip" "$bin")
+            else
+              chmod 755 "$stage/$bin"
+              tar -czf "$out/$name.tar.gz" --owner=0 --group=0 -C "$stage" "$bin"
+            fi
+          done
+          ls -l "$out"
+      - uses: actions/upload-artifact@v4
         with:
-          distribution: goreleaser
-          version: "~> v2"
-          args: release --clean --config .goreleaser.yaml
-          workdir: apps/flowcli
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: flowcli-files
+          path: dist-flowcli/*
+          if-no-files-found: error

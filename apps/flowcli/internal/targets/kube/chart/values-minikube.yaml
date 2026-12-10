@@ -1,0 +1,93 @@
+# Flowark on minikube: SQLite, demo data, images built locally, the agent service with credentials as env vars.
+#
+#   minikube start --cpus 4 --memory 6g
+#   minikube addons enable ingress
+#   eval $(minikube docker-env)          # build straight into minikube's Docker (PowerShell: & minikube -p minikube docker-env --shell powershell | Invoke-Expression)
+#   docker build -f apps/flowark-api-service/Dockerfile -t flowark-api:local .
+#   docker build -t flowark-web:local apps/flowark-web
+#   docker build --platform linux/amd64 -f apps/flowark-agent/Dockerfile -t flowark-agent:local .
+#
+#   # The agent's keys: the same .env as docker-compose (see docker-compose.agent.env.example). Any key may be missing.
+#   kubectl create namespace flowark
+#   kubectl -n flowark create secret generic flowark-agent-secrets --from-env-file=.env
+#
+#   helm upgrade --install flowark deploy/helm/flowark -n flowark -f deploy/helm/flowark/values-minikube.yaml \
+#     --set agent.dynatrace.environmentUrl=https://YOUR-ID.apps.dynatrace.com
+#
+# Then add "$(minikube ip) flowark.local" to your hosts file and open http://flowark.local (with the docker driver on
+# macOS or Windows run `minikube tunnel` and use 127.0.0.1 instead). Without the ingress add-on set ingress.enabled=false
+# and use: kubectl -n flowark port-forward svc/flowark-web 5173:8080, then http://localhost:5173.
+#
+# The agent image is linux/amd64 only: on an arm64 machine minikube needs an amd64 node (or leave agent.enabled=false).
+
+image:
+  tag: local
+  # The images exist only in minikube's Docker: never pull.
+  pullPolicy: Never
+
+api:
+  # A trial: load the two demo products on first start.
+  seed: true
+
+database:
+  type: sqlite
+  sqlite:
+    persistence:
+      enabled: true
+      size: 1Gi
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    # Ask streams server-sent events and may stay silent for up to 120 s.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-body-size: "6m"
+  hosts:
+    - host: flowark.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+agent:
+  enabled: true
+  secrets:
+    # Each key of the Secret becomes an env var; Flowark stores only env:<NAME> references.
+    mode: env
+    existingSecret: flowark-agent-secrets
+  datadog:
+    site: datadoghq.com
+  splunk:
+    # From minikube to a Splunk on your machine: https://host.minikube.internal:8089
+    url: ""
+    insecure: false
+  logLevel: full
+  # The tool names of the demo data; credential names a key of agent.secrets.keys.
+  connectors:
+    - tool: Dynatrace Logs
+      transport: cli
+      capabilities: [search_logs, run_panel_query]
+      credential: dynatraceToken
+    - tool: Dynatrace APM
+      transport: cli
+      capabilities: [get_trace, list_problems, service_health, get_dashboard]
+      credential: dynatraceToken
+    - tool: Datadog Logs
+      transport: cli
+      capabilities: [search_logs]
+      credential: datadogApiKey
+    - tool: Datadog APM
+      transport: cli
+      capabilities: [list_problems, get_dashboard, run_panel_query, get_trace]
+      credential: datadogApiKey
+    - tool: Splunk
+      transport: cli
+      capabilities: [search_logs, list_problems, get_dashboard, run_panel_query]
+      credential: splunkToken
+
+networkPolicy:
+  # minikube's default CNI does not enforce NetworkPolicy; start minikube with --cni=calico to try it.
+  enabled: false

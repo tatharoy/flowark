@@ -1,0 +1,40 @@
+Flowark {{ .Chart.AppVersion }} is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+{{- if .Values.ingress.enabled }}
+
+Open:
+{{- range $origin := splitList "," (include "flowark.corsOrigins" .) }}
+  {{ $origin }}
+{{- end }}
+{{- else }}
+
+No ingress. Reach the web app with a port-forward:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "flowark.web.fullname" . }} 5173:{{ .Values.web.service.port }}
+  then open http://localhost:5173
+{{- end }}
+
+Database: {{ .Values.database.type }}
+{{- if eq .Values.database.type "sqlite" }}
+  SQLite on {{ if .Values.database.sqlite.persistence.enabled }}a PersistentVolumeClaim{{ else }}an emptyDir (lost when the pod is replaced){{ end }}: for trying Flowark only.
+  Move to PostgreSQL, MySQL or Oracle later with the Data export page.
+{{- end }}
+Demo data: {{ ternary "loaded on first start" "off" .Values.api.seed }}
+
+{{- if .Values.agent.enabled }}
+
+AI Ask: the agent service runs at http://{{ include "flowark.agent.fullname" . }}:{{ .Values.agent.service.port }} (cluster-internal).
+  Credentials: {{ .Values.agent.secrets.mode }} mode{{ with .Values.agent.secrets.existingSecret }}, Secret "{{ . }}"{{ end }}.
+  Without a model key Ask still answers with links. Logs: kubectl --namespace {{ .Release.Namespace }} logs deploy/{{ include "flowark.agent.fullname" . }}
+{{- else }}
+
+AI Ask is off (agent.enabled=false): Ask answers with links.
+{{- end }}
+
+{{- if not .Values.api.securitySecret.existingSecret }}
+
+FLOWARK_SECURITY_SECRET is in Secret "{{ include "flowark.securitySecretName" . }}" (kept on uninstall). Back it up:
+stored secrets cannot be read without it.
+{{- end }}
+
+Flowark has no sign-in yet. Do not expose it without your SSO or ingress authentication in front of it.
+The API runs as exactly one replica; do not scale it.

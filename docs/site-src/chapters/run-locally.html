@@ -1,3 +1,10 @@
+<h2>Install flowcli</h2>
+<p><code>flowcli</code> is the guided setup tool: it checks what your machine needs, asks how you want to run Flowark and starts it. You do not need Go. The install scripts put it in a folder of your own (<code>%LOCALAPPDATA%\flowcli\bin</code> on Windows, <code>~/.local/bin</code> elsewhere), need no administrator rights, check the download against the release's <code>SHA256SUMS</code> and add the folder to your <code>PATH</code> if it is missing.</p>
+<pre data-lang="powershell">irm https://github.com/tatharoy/flowark/releases/latest/download/install.ps1 | iex</pre>
+<pre data-lang="bash">curl -fsSL https://github.com/tatharoy/flowark/releases/latest/download/install.sh | sh</pre>
+<p>Open a new terminal if the script says it changed your <code>PATH</code>, then run <code>flowcli setup</code>. To install a given version, set <code>FLOWCLI_VERSION</code> (for example <code>1.0.0</code>) first. The files are named <code>flowcli_&lt;version&gt;_&lt;os&gt;_&lt;arch&gt;</code> (<code>.zip</code> on Windows, <code>.tar.gz</code> elsewhere; windows, darwin and linux on amd64 and arm64), so you can also download one by hand from the release page.</p>
+<div class="callout"><div><p>If a download answers <b>404</b>, the Flowark repository or its releases are not public. Either ask for a public release, or create a GitHub token that can read the repository and set it in your own environment (<code>$env:GITHUB_TOKEN</code> in PowerShell, <code>export GITHUB_TOKEN=...</code> in a shell) before running the script from a copy of the repository (<code>apps/flowcli/scripts</code>). The scripts only read the variable for that run; they never ask for a token and never store it.</p></div></div>
+
 <h2>Prerequisites</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>Need</th><th>Version</th><th>For</th></tr></thead>

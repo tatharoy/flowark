@@ -37,9 +37,9 @@ Runs on a tag `v*` and on every push to `main`.
    pre-release. The owner is lower-cased.
 3. **release**: once both are done, creates the GitHub Release (a pre-release when the version has a suffix) with the files
    and generated notes.
-4. **flowcli**: **disabled** (`if: false`). It builds the flowcli binaries with GoReleaser for Windows, macOS and Linux on
-   amd64 and arm64. To enable it, add `apps/flowcli` with a `.goreleaser.yaml` (using `release: mode: append`) and remove
-   the `if: false` line.
+4. **flowcli** (runs in parallel with the others, before `release`): cross-builds `apps/flowcli` without cgo for Windows, macOS and
+   Linux on amd64 and arm64 as `flowcli_<version>_<os>_<arch>` (`.zip` on Windows, `.tar.gz` elsewhere). The `release` job adds them and
+   the install scripts (`install.sh`, `install.ps1`) and writes `SHA256SUMS` over every file. See `apps/flowcli/CLAUDE.md`.
 
 ### Secrets and permissions
 
@@ -47,7 +47,7 @@ No secrets need to be created. The jobs use the built-in `GITHUB_TOKEN`:
 
 - CI: `contents: read`.
 - `images`: `packages: write` (push to GHCR).
-- `release` and `flowcli`: `contents: write` (create the Release).
+- `release`: `contents: write` (create the Release).
 
 Repository settings: Actions must be allowed to run workflows, and **Settings > Actions > General > Workflow permissions**
 must not block the per-job permissions above (the default "read" setting is fine, jobs raise their own). The first
