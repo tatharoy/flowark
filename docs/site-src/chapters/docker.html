@@ -58,6 +58,37 @@ docker compose --profile sqlite up --build -d</pre>
 </table></div>
 <p>Because nginx serves the app and the API on one address, the browser sees one origin. nginx forwards the original host and scheme, and the API trusts them (<code>SERVER_FORWARD_HEADERS_STRATEGY=framework</code>), so this also works behind your own load balancer or ingress at any address.</p>
 
+<h2 id="approved-download-sites">Approved download sites</h2>
+<p>Many companies allow downloads only from their own registry, Artifactory or Nexus. Every site Flowark downloads from can be replaced; the defaults are the public ones (Docker Hub, ghcr.io, Maven Central and the Gradle Plugin Portal, npm, PyPI and GitHub releases), and an empty value keeps the default. Put the variables in the <code>.env</code> file next to <code>docker-compose.yml</code>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>What is downloaded</th><th>Public default</th><th>Variable</th></tr></thead>
+  <tbody>
+    <tr><td>The released Flowark images (pulled, not built)</td><td><code>ghcr.io/&lt;owner&gt;/flowark-api</code>, <code>-web</code>, <code>-agent</code></td><td><code>FLOWARK_API_IMAGE</code>, <code>FLOWARK_WEB_IMAGE</code>, <code>FLOWARK_AGENT_IMAGE</code> (full image names with a tag)</td></tr>
+    <tr><td>The PostgreSQL image</td><td><code>postgres:17-alpine</code></td><td><code>FLOWARK_POSTGRES_IMAGE</code></td></tr>
+    <tr><td>Java 21 base images (build and runtime)</td><td><code>eclipse-temurin:21-jdk</code>, <code>eclipse-temurin:21-jre</code></td><td><code>FLOWARK_JAVA_BUILD_IMAGE</code>, <code>FLOWARK_JAVA_RUNTIME_IMAGE</code></td></tr>
+    <tr><td>Node and nginx base images</td><td><code>node:24-alpine</code>, <code>nginxinc/nginx-unprivileged:1.27-alpine</code></td><td><code>FLOWARK_NODE_BUILD_IMAGE</code>, <code>FLOWARK_NGINX_RUNTIME_IMAGE</code></td></tr>
+    <tr><td>Python 3.12 base image and the uv installer image</td><td><code>python:3.12-slim</code>, <code>ghcr.io/astral-sh/uv:0.11</code></td><td><code>FLOWARK_PYTHON_IMAGE</code>, <code>FLOWARK_UV_IMAGE</code></td></tr>
+    <tr><td>Java libraries and Gradle plugins</td><td>Maven Central and the Gradle Plugin Portal</td><td><code>FLOWARK_MAVEN_REPO_URL</code>: one repository that serves both (an Artifactory or Nexus virtual repository)</td></tr>
+    <tr><td>Gradle itself</td><td><code>services.gradle.org</code></td><td><code>FLOWARK_GRADLE_DISTRIBUTION_URL</code></td></tr>
+    <tr><td>npm packages</td><td><code>registry.npmjs.org</code></td><td><code>FLOWARK_NPM_REGISTRY</code></td></tr>
+    <tr><td>Python packages</td><td><code>pypi.org</code></td><td><code>FLOWARK_PYPI_INDEX_URL</code></td></tr>
+    <tr><td>The vendor command line tools in the agent image</td><td>GitHub releases</td><td><code>FLOWARK_DTCTL_URL</code>, <code>FLOWARK_PUP_URL</code>, <code>FLOWARK_SPLUNKCTL_URL</code> (the checksums are still checked)</td></tr>
+  </tbody>
+</table></div>
+<pre data-lang="bash" data-verify="manual" data-reason="needs your company's sites">FLOWARK_JAVA_BUILD_IMAGE=artifactory.acme.example/docker/eclipse-temurin:21-jdk
+FLOWARK_JAVA_RUNTIME_IMAGE=artifactory.acme.example/docker/eclipse-temurin:21-jre
+FLOWARK_MAVEN_REPO_URL=https://artifactory.acme.example/artifactory/maven-all
+FLOWARK_NPM_REGISTRY=https://artifactory.acme.example/artifactory/api/npm/npm-all
+FLOWARK_PYPI_INDEX_URL=https://artifactory.acme.example/artifactory/api/pypi/pypi-all/simple</pre>
+<p>Which of these you need depends on how you run Flowark:</p>
+<ul>
+  <li><b>Released images:</b> only the first two rows. The images are pulled from your registry, so mirror <code>flowark-api</code>, <code>flowark-web</code> and <code>flowark-agent</code> there first.</li>
+  <li><b>Building from source:</b> all of them. The Python packages are installed from your index with the versions and hashes of <code>uv.lock</code>, and every hash is checked. The npm hashes in <code>package-lock.json</code> are checked too.</li>
+  <li><b>Building on your own machine (not in Docker):</b> <code>FLOWARK_MAVEN_REPO_URL</code> (or <code>-Dflowark.mavenRepo=...</code>) works for Gradle there as well. If the repository needs a login, set <code>FLOWARK_MAVEN_USER</code> and <code>FLOWARK_MAVEN_PASSWORD</code> in the environment.</li>
+</ul>
+<div class="callout warn"><b>Logins in a Docker build.</b> Build arguments are not secret, so do not put a password into them. Inside a Docker build use a repository your network allows anonymous reads on, or build the three images in your own CI and publish them to your registry (then use the released images). For a registry that needs a login, run <code>docker login</code> first.</div>
+<p>If <code>apt</code> is blocked, use a Java build image that already contains <code>python3</code>: the API build stage only installs it when it is missing. <span class="ui">flowcli setup</span> asks whether your company requires its own download sites and writes these variables for you.</p>
+
 <h2>Publish to your registry</h2>
 <pre data-lang="bash">docker build -f apps/flowark-api-service/Dockerfile -t registry.acme.example/flowark/api:0.1.0 .
 docker build -t registry.acme.example/flowark/web:0.1.0 apps/flowark-web

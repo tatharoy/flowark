@@ -69,7 +69,7 @@ docker build --platform linux/amd64 -f apps/flowark-agent/Dockerfile -t $REGISTR
   --build-arg JAVA_BUILD_IMAGE=mirror.acme.example/eclipse-temurin:21-jdk \
   --build-arg JAVA_RUNTIME_IMAGE=mirror.acme.example/eclipse-temurin:21-jre \
   -t $REGISTRY/flowark-api:$TAG .</pre>
-<p>The agent image's base (<code>python:3.12-slim</code>) is fixed in its Dockerfile.</p>
+<p>The agent image takes its Python base image as <code>PYTHON_IMAGE</code> (default <code>python:3.12-slim</code>) and the uv image as <code>UV_IMAGE</code>. The Maven, npm and PyPI repositories, the Gradle download and the vendor tool downloads can be replaced too: see <a href="docker.html#approved-download-sites">Approved download sites</a>.</p>
 
 <h3>Push</h3>
 <p>Log in to the registry, then push:</p>
