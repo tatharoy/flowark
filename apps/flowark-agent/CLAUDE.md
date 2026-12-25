@@ -48,6 +48,7 @@ No `docker` runs are part of M1; the Dockerfile builds from the repo root (`dock
 ## Dynatrace (M2)
 
 - Config `agent.dynatrace.*` (`binary`, `environment-url`, `config-file`, `timeout-seconds`, `max-rows`); the token is the connector's `secretRef`, passed to `dtctl` as `DT_API_TOKEN` (platform token, read scopes only: `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `document:documents:read`, `storage:metrics:read` for metric panels). Full table of scopes per read: `docs/design/ai-agents.md` "Access each read needs". `config-file` is a `dtctl config init` file with `${DT_ENVIRONMENT_URL}`/`${DT_API_TOKEN}` placeholders and safety level `readonly`.
+- `dtctl query` always gets `--spill=never`: above 50 KB it otherwise writes the rows to a file and answers with its path, which read as "no records" for any busy system (found on a trial tenant).
 - Flowark's DQL runs as it is on stdin; trace, problems and service-health use fixed templates marked UNVERIFIED in `adapters/dynatrace.py` (field names, `dt.davis.problems`, dashboard tile shape): confirm them in the live test against a real tenant. `dtctl` documents no problems command, so problems go through DQL.
 - Not done yet: the MCP transport for Dynatrace, a Vault/cloud secret resolver, an OAuth client-credentials flow, and the Windows binary.
 
