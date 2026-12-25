@@ -64,11 +64,12 @@ public class OnboardingController {
 
     @GetMapping
     @Operation(operationId = "listOnboardingPrompts", summary = "List the onboarding prompts",
-            description = "Returns the AI prompts that discover a product from its source repositories, in the order "
-                    + "to run them: systems and platforms first, then workflows. Each can be downloaded as a GitHub "
-                    + "Copilot prompt file or as a Claude skill. They read the repositories through the GitHub MCP "
-                    + "server (or a local clone) and write JSON that is uploaded with the Upload JSON buttons or the "
-                    + "`/definitions` endpoints.\n\nExample: `GET /api/v1/onboarding/prompts`")
+            description = "Returns the AI prompts that discover a product from its source repositories. There is "
+                    + "one, `product-discovery`: it finds the platforms, systems, workflows and log fields in one "
+                    + "run. It can be downloaded as a GitHub Copilot prompt file, a Claude skill or a Cursor rule. "
+                    + "It reads the repositories through the GitHub MCP server (or a local clone) and writes one "
+                    + "file, `flowark-product.json`, that is loaded in Setup step 1 or with "
+                    + "`PUT /products/{productId}/configuration`.\n\nExample: `GET /api/v1/onboarding/prompts`")
     @Errors({})
     public List<OnboardingPromptDto> list() {
         log.info("list the onboarding prompts");
@@ -82,7 +83,7 @@ public class OnboardingController {
                     + "worked examples). Attach it in Copilot Chat on github.com, or save it as "
                     + "`.github/prompts/<name>.prompt.md` and run it from VS Code in agent mode with the GitHub MCP "
                     + "server enabled. The `name` comes from the list.\n\n"
-                    + "Example: `GET /api/v1/onboarding/prompts/systems-discovery/copilot`",
+                    + "Example: `GET /api/v1/onboarding/prompts/product-discovery/copilot`",
             responses = @ApiResponse(responseCode = "200", description = "The prompt file.",
                     content = @Content(mediaType = "text/markdown", schema = @Schema(type = "string"))))
     @Errors({404})
@@ -96,12 +97,35 @@ public class OnboardingController {
                 .body(body);
     }
 
+    @GetMapping(value = "/{name}/cursor", produces = "text/markdown;charset=UTF-8")
+    @Operation(operationId = "getOnboardingCursorRule", summary = "Download a prompt as a Cursor rule",
+            description = "Returns one self-contained Cursor project rule (`.mdc`: frontmatter, the rules and worked "
+                    + "examples). Save it under `.cursor/rules/` of the folder that holds the repositories, then in "
+                    + "Cursor's Agent chat ask it to follow the rule for your product. The `name` comes from the "
+                    + "list; a prompt without a Cursor form answers 404.\n\n"
+                    + "Example: `GET /api/v1/onboarding/prompts/product-discovery/cursor`",
+            responses = @ApiResponse(responseCode = "200", description = "The rule file.",
+                    content = @Content(mediaType = "text/markdown", schema = @Schema(type = "string"))))
+    @Errors({404})
+    public ResponseEntity<byte[]> cursor(@PathVariable String name) {
+        log.info("get the Cursor rule of onboarding prompt {}", LogText.safe(name));
+        OnboardingPromptDto prompt = require(name);
+        if (prompt.cursorFileName() == null) {
+            throw ResourceNotFoundException.of("Cursor rule of onboarding prompt", name);
+        }
+        byte[] body = read(ROOT + "cursor/" + prompt.cursorFileName());
+        log.debug("sent the Cursor rule of onboarding prompt {} ({} bytes)", prompt.name(), body.length);
+        return ResponseEntity.ok().contentType(MARKDOWN).header(HttpHeaders.CONTENT_DISPOSITION,
+                        attachment(prompt.cursorFileName()))
+                .body(body);
+    }
+
     @GetMapping(value = "/{name}/claude", produces = "application/zip")
     @Operation(operationId = "getOnboardingClaudeSkill", summary = "Download a prompt as a Claude skill",
             description = "Returns a zip of the Claude skill folder `flowark-<name>/` (`SKILL.md`, `references/` with "
                     + "the rules, `examples/`). Unzip it into `~/.claude/skills/` or a repository's `.claude/skills/` "
                     + "for Claude Code, or upload the folder as a skill in claude.ai with the GitHub connector. The "
-                    + "`name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/workflows-discovery/claude`",
+                    + "`name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/product-discovery/claude`",
             responses = @ApiResponse(responseCode = "200", description = "The zip archive.",
                     content = @Content(mediaType = "application/zip", schema = @Schema(type = "string",
                             format = "binary"))))

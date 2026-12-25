@@ -1,0 +1,6 @@
+{
+  "version": "flowark/v1",
+  "runId": "attr-1",
+  "understood": [],
+  "proposal": {"changes": [{"ownerType": "tool", "ownerId": 1, "name": "index", "value": "pay"}]}
+}

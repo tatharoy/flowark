@@ -1,46 +1,53 @@
-# Flowark onboarding prompts
+# Flowark onboarding prompt
 
-These prompts let an AI assistant read a company's source repositories and produce the JSON you upload into Flowark,
-so onboarding a product does not start with typing every system by hand.
+This prompt lets an AI assistant read a company's source repositories and write the whole product as one JSON file
+you load into Flowark, so onboarding a product does not start with typing every system by hand.
 
-| Prompt | What it produces | Status |
-|---|---|---|
-| `systems-discovery` | `platforms.json`, `systems.json`, `resources-used.json`, `discovery-report.md` | ready |
-| `workflows-discovery` | `workflows.json`, `entry-registry.json`, `discovery-report.md` | ready |
+| Prompt | What it produces |
+|---|---|
+| `product-discovery` | `flowark-product.json` (platforms, systems, workflows and the log fields it finds) and `discovery-report.md` |
 
-**Get them from Flowark.** The Systems and Platforms pages have a **Discover with AI** card (systems and platforms
-prompt), the Workflows page has one for workflows, and Setup step 1 has both. Each card offers:
-- **Copy for Copilot** and **Download for Copilot** (the `.prompt.md` file)
-- **Download Claude skill (.zip)**
+**Get it from Flowark.** Setup step 1, **Set up with AI**, offers it for three assistants:
+- **GitHub Copilot**: Copy prompt, or Download prompt file (the `.prompt.md` file)
+- **Claude Code**: Download Claude skill (.zip)
+- **Cursor**: Download Cursor rule (the `.mdc` file), or Copy rule
 - **Download context**: `flowark-context.json`, the product's own environments, tools, platforms, systems and
   workflows. Give it to the assistant at the start and it asks only what that file does not answer.
+
+The same step loads the result: upload or paste `flowark-product.json`, then **Validate**, **Dry run**, **Apply**.
 
 The API serves the same files (`GET /api/v1/onboarding/prompts`), built from this folder, so they always match the
 Flowark version you run. They are also in `dist/` here.
 
-**Run them in this order:** systems first (upload its output), then workflows. The workflows prompt only connects
-systems that Flowark already knows.
+**One run, two parts.** Part A finds the platforms and systems; part B finds the workflows on those systems. They
+were two prompts once (run one, upload, run the other, upload on three pages); now the assistant does both and writes
+one file. Environments and tools are not discovered: they belong to the organization and are set up in Flowark.
 
-The rules are written once: `common/rules/` holds what both prompts share, and each prompt has its own `rules/` and
-`examples/`. `build.py` packages them for each assistant into `dist/`. **Do not edit `dist/` by hand.**
+The rules are written once and put together by `build.py` into `dist/`. **Do not edit `dist/` by hand.**
 
 ```
 onboarding/
-  common/rules/                  golden rules and repository access, shared (published as common-*)
-  systems-discovery/rules/       the systems rules (00 protocol ... 80 exclusions)
-  systems-discovery/examples/    few-shot examples: input excerpts, expected JSON, notes
-  workflows-discovery/rules/     the workflows rules (00 protocol ... 80 output contract)
-  workflows-discovery/examples/  few-shot examples: input excerpts, inventory, expected workflows and registry, notes
+  common/rules/                  golden rules and repository access (published as common-*)
+  product-discovery/rules/       the role and the phases of the one run (00) and the one output contract (90)
+  systems-discovery/rules/       part A: the platform and system rules (published as systems-*)
+  systems-discovery/examples/    part A few-shot examples: input excerpts, expected JSON, notes
+  workflows-discovery/rules/     part B: the workflow rules (published as workflows-*)
+  workflows-discovery/examples/  part B few-shot examples: input excerpts, inventory, expected workflows and registry, notes
   build.py                       writes dist/ (python onboarding/build.py; --check to verify it is current)
-  check.py                       validates the examples of both prompts (check_workflows.py for workflows)
-  dist/copilot/<prompt>.prompt.md          GitHub Copilot (one file per prompt)
-  dist/claude/flowark-<prompt>/            Claude skill (SKILL.md, references/, examples/)
+  check.py                       validates the examples and the whole document (check_workflows.py for workflows)
+  dist/copilot/product-discovery.prompt.md       GitHub Copilot (one file)
+  dist/cursor/flowark-product-discovery.mdc      Cursor project rule (one file)
+  dist/claude/flowark-product-discovery/         Claude skill (SKILL.md, references/, examples/)
 ```
 
-## What the workflows prompt does
+Each part folder still holds its own `00-role-and-protocol.md` and output contract from when it ran alone. They are
+not published: `product-discovery/rules` replaces them, and `build.py` rewrites every reference to a rule to its
+published name.
 
-1. **Setup.** It takes the systems inventory (`systems.json` and `resources-used.json`, or a Flowark download),
-   reuses the systems checkpoint's repos and answers, and asks only for the workflow naming style.
+## Part B: what it does for workflows
+
+1. **Setup.** It works on the systems confirmed in part A (and those already in Flowark), with the same
+   repositories and answers; nothing is asked twice.
 2. **Index.** It finds every entry point in every repo:
    - HTTP, gRPC, SOAP and GraphQL APIs
    - consumed topics and queues
@@ -63,7 +70,7 @@ onboarding/
    - a call already inside one workflow never becomes a second workflow when its own repo is scanned
    - the same table, topic or bucket may appear in many workflows
 
-## What the systems prompt does
+## Part A: what it does for platforms and systems
 
 The assistant works through six phases:
 
@@ -83,77 +90,70 @@ The assistant works through six phases:
    - It classifies each system as internal or external. Other products' APIs are external, and their repos are
      never scanned.
 5. **Review.** It asks the open questions.
-6. **Emit.** It writes the files and tells you how to upload them.
+6. Part B follows, on these systems.
 
-Topics, tables, queues, buckets and URL paths are **not** systems. They go to `resources-used.json` for the
-workflows prompt.
+Topics, tables, queues, buckets and URL paths are **not** systems. They are working notes for part B, where they
+become the labels of the calls in a workflow.
 
 ## Running it
 
 You need read access to the repositories through one of the options below. The assistant only reads: it never pushes,
-opens pull requests or changes settings.
+opens pull requests or changes settings. The single file is about 150 KB (around 40k tokens): attach it, do not paste it.
 
 ### GitHub Copilot
 
-- **In the browser (Copilot Chat on github.com).**
-  - Put `dist/copilot/systems-discovery.prompt.md` in a repository you can open, for example the company's
-    `.github` repo.
-  - Open Copilot Chat, attach the file as context, and say: "Follow this prompt for product X".
-  - Attaching works better than pasting. The file is about 100 KB (around 28k tokens).
-  - Copilot on github.com can read the organisation's repos you have access to, and you can move from repo to repo
-    in the same chat.
+- **In the browser (Copilot Chat on github.com).** Open Copilot Chat, attach `product-discovery.prompt.md` and
+  `flowark-context.json` as context, and say: "Follow this prompt for product X". Copilot on github.com reads the
+  organisation's repos you have access to, and you can move from repo to repo in the same chat.
 - **In VS Code (agent mode).**
-  1. Copy the file to `.github/prompts/systems-discovery.prompt.md` in any workspace.
+  1. Copy the file to `.github/prompts/product-discovery.prompt.md` in any workspace.
   2. Enable the **GitHub MCP server**: remote endpoint `https://api.githubcopilot.com/mcp/`, or the
      `github/github-mcp-server` container. A read-only token is enough.
-  3. Run the prompt with `/systems-discovery`.
+  3. Run the prompt with `/product-discovery`.
   4. Without the MCP server, clone the product's repos into the workspace folder instead.
 
-### Claude
+### Claude Code
 
-- **Claude Code.** Copy `dist/claude/flowark-systems-discovery/` to `~/.claude/skills/` (for you) or to
-  `.claude/skills/` (for a repo). Then ask for it, for example: "discover the systems of product Orders in the acme
-  org". For GitHub access, add the GitHub MCP server (`claude mcp add`), or work in a folder with the repos cloned.
-- **claude.ai (browser).** Upload the skill folder as a skill and connect GitHub. The connector reads repositories
-  you grant. Claude can also read an uploaded Excel or CSV repo list directly.
+Copy `dist/claude/flowark-product-discovery/` (or unzip the download) to `~/.claude/skills/` (for you) or to
+`.claude/skills/` (for a repo). Then ask for it, for example: "discover product Orders in the acme org". For GitHub
+access, add the GitHub MCP server (`claude mcp add`), or work in a folder with the repos cloned.
+
+### Cursor
+
+Save the rule as `.cursor/rules/flowark-product-discovery.mdc` in the folder that holds the cloned repositories (or
+add the GitHub MCP server under Settings, MCP). In the Agent chat, type `@flowark-product-discovery` and say
+"discover product Orders". The rule is not applied on its own (`alwaysApply: false`).
 
 ### Bitbucket
 
-Copilot and Claude have no built-in Bitbucket integration. Use one of these:
+No assistant has a built-in Bitbucket integration. Use one of these:
 - a Bitbucket MCP server your company approves, for Bitbucket Cloud or Data Center
-- clone the confirmed repos into one folder and point the assistant at it (VS Code agent mode or Claude Code)
+- clone the confirmed repos into one folder and point the assistant at it
 
-## Uploading workflows
+## Loading the result into Flowark
 
-1. Upload the systems first (below). Every system named in `workflows.json` must exist. **Do not** tick "create
-   missing systems": a missing system means the inventory is incomplete. Run systems discovery for it instead.
-2. Go to Workflows → Add: **Upload JSON**, paste `workflows.json`, then **Validate**, then **Dry run**, then
-   **Apply** (merge).
+1. The environments and tools named in the file must exist in your organization, and the product must use them.
+2. Open the product → **Setup** → step 1 **Set up with AI** → "Bring the result back". Upload or paste
+   `flowark-product.json`, then **Validate**, then **Dry run**, then **Apply** (merge). It is one transaction.
 3. Open a few workflows (Topology, then Investigate with a real identifier) to check them.
+4. Finish the fields listed under "Log fields to check" in the report, in **Attributes & Tools**, using a sample log.
 
-## Uploading systems into Flowark
-
-1. The environments and tools named in the files must exist in your organization, and the product must use them.
-2. **Shared platforms.** Go to Organizations → Platforms → **Upload JSON**, paste `platforms.json`, then
-   **Validate**, then **Dry run**, then **Apply** (merge). Then, on the product's Platforms page, choose **Use an
-   organization platform** for each one.
-3. **Private platforms**, if you asked for any. Go to the product's Platforms page → Upload JSON and use
-   `platforms-private.json`.
-4. **Systems.** Go to the product's Systems page → **Upload JSON** and use `systems.json`. Validate, dry run, apply
-   (merge).
-5. Finish the fields listed under "Attributes to check" in the report, in **Attributes & Tools**, using a sample log.
+Platforms in the file become the product's own. A platform shared by several products is created once under
+Organizations → Platforms and referred to by name. Anything can also be added or corrected by hand on the Platforms,
+Systems and Workflows pages (form or Upload JSON).
 
 Always use **merge** for onboarding. Sync deletes what is not in the file.
 
 ## Changing the prompt
 
-1. Edit `systems-discovery/rules/*.md` or the examples. When you add a rule, add or extend an example that shows it.
+1. Edit the rules (`product-discovery/rules`, `systems-discovery/rules`, `workflows-discovery/rules`) or the examples.
+   When you add a rule, add or extend an example that shows it.
 2. Run `python onboarding/check.py`. It needs `pip install jsonschema`. Every example must pass:
-   - the Flowark schema
+   - the Flowark schema, per item and as a whole `flowark-product.json`
    - names instead of ids
    - known tools and environments
    - one system per physical endpoint
    - no system named after a topic, table, queue or bucket
    - no secrets
 3. Run `python onboarding/build.py`, then commit the rules, the examples and `dist/` together. Check that `dist/` is
-   current with `python onboarding/build.py --check`.
+   current with `python onboarding/build.py --check`. The build fails when the Copilot file passes 165 KB.

@@ -318,6 +318,30 @@
       "schema": "events.schema.json",
       "def": "StreamEvent",
       "valid": false
+    },
+    {
+      "file": "AttributesAssistRequest.json",
+      "schema": "attributes.schema.json",
+      "def": "AttributesAssistRequest",
+      "valid": true
+    },
+    {
+      "file": "AttributesAssistTurn.json",
+      "schema": "attributes.schema.json",
+      "def": "AttributesAssistTurn",
+      "valid": true
+    },
+    {
+      "file": "AttributesAssistTurn.question.json",
+      "schema": "attributes.schema.json",
+      "def": "AttributesAssistTurn",
+      "valid": true
+    },
+    {
+      "file": "AttributesAssistTurn.bad-owner.json",
+      "schema": "attributes.schema.json",
+      "def": "AttributesAssistTurn",
+      "valid": false
     }
   ]
 }

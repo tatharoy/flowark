@@ -330,12 +330,22 @@ public final class AgentMessages {
             @Schema(description = "The MVP investigation result with the links.") Object result) {
     }
 
-    @Schema(description = "API to agent service: try one read through a connector (Settings → Connectors, Test read).")
+    @Schema(description = "API to agent service: try one read through a connector (Settings → Connectors, Test read), "
+            + "or, with a query, run that log search once to see whether it finds anything (Attributes & Tools, Check "
+            + "all systems).")
     public record ConnectorTestRequest(
             @Schema(description = "Contract version.", example = "flowark/v1") String version,
             @Schema(description = "Id of this test, for the logs.", example = "test-7f3a") String runId,
             @Schema(description = "The connector to try, without any secret.") Connector connector,
-            @Schema(description = "Window to read; the last 15 minutes when absent.") Window window) {
+            @Schema(description = "Window to read; the last 15 minutes when absent.") Window window,
+            @Schema(description = "A log search in the tool's own language, run as it is in place of the fixed probe. "
+                    + "Left out for a plain test read.", example = "fetch logs | filter k8s.deployment.name == \"payment-api\"",
+                    nullable = true) String query) {
+
+        /** A plain test read: the fixed probe of the vendor. */
+        public ConnectorTestRequest(String version, String runId, Connector connector, Window window) {
+            this(version, runId, connector, window, null);
+        }
     }
 
     @Schema(description = "Agent service to API: whether one read through the connector worked. Never carries a secret.")
@@ -345,7 +355,15 @@ public final class AgentMessages {
             @Schema(description = "True when the read worked.", example = "true") boolean ok,
             @Schema(description = "What happened in a sentence.", example = "Dynatrace: read worked (1 row)") String message,
             @Schema(description = "Duration in milliseconds.", example = "420") long durationMs,
-            @Schema(description = "Rows the probe read, when it worked.", example = "1") Integer rows) {
+            @Schema(description = "Rows the read returned, when it worked: at most 1. With a query, 0 means the search "
+                    + "found nothing.", example = "1") Integer rows,
+            @Schema(description = "How many records the query matched, when the tool says.", example = "42",
+                    nullable = true) Integer matches) {
+
+        /** A result without a match count. */
+        public ConnectorTestResult(String version, String runId, boolean ok, String message, long durationMs, Integer rows) {
+            this(version, runId, ok, message, durationMs, rows, null);
+        }
     }
 
     @Schema(description = "One structured AI log line (JSON on stdout). Nothing is stored in Flowark.")

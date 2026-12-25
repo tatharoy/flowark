@@ -38,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SetupService {
 
     static final int LAST_STEP = 5;
-    private static final String LINKS_ONLY = "links_only";
+    /** The modes the wizard may carry; the product's own mode is saved on the product, never by the wizard. */
+    private static final java.util.Set<String> MODES = java.util.Set.of("links_only", "ai_assisted");
     private static final String DEFAULT_ENVIRONMENT = "default";
 
     private final ProductService products;
@@ -63,7 +64,7 @@ public class SetupService {
         SetupStateDto saved = json.read(product.getSetupState(), SetupStateDto.class);
         if (saved == null) {
             return new SetupStateDto(1, product.isSetupCompleted(),
-                    new SetupData(product.getName(), LINKS_ONLY, List.of()));
+                    new SetupData(product.getName(), product.getInvestigationModeDefault(), List.of()));
         }
         return new SetupStateDto(saved.currentStep(), product.isSetupCompleted(), saved.data());
     }
@@ -109,12 +110,12 @@ public class SetupService {
     /**
      * The wizard builds a product definition from what it collected and applies it like any other definition: the
      * current definition is exported, the wizard's tools and name are merged in, and the result is applied with
-     * mode merge, so everything the wizard does not ask about is left as it was.
+     * mode merge, so everything the wizard does not ask about is left as it was. The investigation mode is one of
+     * those things: step 3 saves it on the product, so finishing never puts a product back to another mode.
      */
     private void applyDefinition(Long productId, String name, SetupData data) {
         ObjectNode document = definitions.load(productId);
         document.put("product", name);
-        document.put("investigationModeDefault", data.defaultMode());
         ArrayNode envs = document.withArray("environments");
         if (envs.isEmpty()) {
             envs.addObject().put("name", DEFAULT_ENVIRONMENT);
@@ -181,8 +182,8 @@ public class SetupService {
                 }
             }
             case 3 -> {
-                if (!LINKS_ONLY.equals(data.defaultMode())) {
-                    problems.add(new FieldErrorDetail("defaultMode", "Only links_only is available in this release"));
+                if (data.defaultMode() != null && !data.defaultMode().isBlank() && !MODES.contains(data.defaultMode())) {
+                    problems.add(new FieldErrorDetail("defaultMode", "The mode must be ai_assisted or links_only"));
                 }
             }
             case 4 -> validateTools(data, problems);

@@ -33,6 +33,11 @@ for (const prompt of out.gets['/onboarding/prompts']) {
   const copilot = await fetch(`${API}/onboarding/prompts/${prompt.name}/copilot`);
   if (!copilot.ok) throw new Error(`GET copilot ${prompt.name} -> ${copilot.status}`);
   out.gets[`/onboarding/prompts/${prompt.name}/copilot`] = await copilot.text();
+  if (prompt.cursorFileName) {
+    const cursor = await fetch(`${API}/onboarding/prompts/${prompt.name}/cursor`);
+    if (!cursor.ok) throw new Error(`cursor rule ${prompt.name}: ${cursor.status}`);
+    out.gets[`/onboarding/prompts/${prompt.name}/cursor`] = await cursor.text();
+  }
   const skill = await fetch(`${API}/onboarding/prompts/${prompt.name}/claude`);
   if (!skill.ok) throw new Error(`GET claude ${prompt.name} -> ${skill.status}`);
   out.gets[`/onboarding/prompts/${prompt.name}/claude`] = Buffer.from(await skill.arrayBuffer()).toString('base64');

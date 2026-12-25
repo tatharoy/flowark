@@ -112,9 +112,9 @@ public class OpenApiConfig {
                         tag("Catalog", "What Flowark knows by itself, for example the vendors it builds links for."),
                         tag("Schemas", "Machine-readable schemas, for example the JSON Schema of the product "
                                 + "definition document."),
-                        tag("Onboarding", "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a "
-                                + "product's systems, platforms and workflows from its repositories and write the "
-                                + "JSON to upload."),
+                        tag("Onboarding", "The AI prompt (a GitHub Copilot prompt file, a Claude skill, a Cursor rule) "
+                                + "that discovers a product's platforms, systems, workflows and log fields from its "
+                                + "repositories and writes one JSON file to load."),
                         tag("Ask", "Natural-language Investigate: ask a question in plain words and read the "
                                 + "answer as it streams in. Falls back to the links when AI is off or fails."),
                         tag("Agent tools", "Internal callbacks of the agent service: the Flowark tools, called "
@@ -216,7 +216,7 @@ public class OpenApiConfig {
             Map.entry("type", new String[] {"Optional system type filter, for example `database`.", "database"}),
             Map.entry("platformId", new String[] {"Optional platform filter.", "1"}),
             Map.entry("name", new String[] {"Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: "
-                    + "`systems-discovery` or `workflows-discovery`.", "systems-discovery"}),
+                    + "`product-discovery`.", "product-discovery"}),
             Map.entry("team", new String[] {"Optional team filter: the exact owning team (the system's `owner` "
                     + "metadata), case-insensitive.", "Payments"}),
             Map.entry("region", new String[] {"Optional region (a platform location) for multi-region "

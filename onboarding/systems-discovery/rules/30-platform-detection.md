@@ -90,6 +90,7 @@ How to choose:
 | `mule-artifact.json` + CloudHub deploy (`mule-maven-plugin` `<cloudHubDeployment>`) | `saas`, `integration` (technology `cloudhub`) |
 | S3 + CloudFront deploy of a UI build (`aws s3 sync dist/`), `staticwebapp.config.json` | `static_hosting` |
 | COBOL, JCL, CICS definitions | `mainframe`; ask how it is deployed |
+| A Compose file, `docker run` or Swarm stack used by the **deploy** (ssh or Ansible running `docker compose up -d`) | `container_service` (technology `docker-compose`, `docker`, `swarm`) on the named hosts: `cloud` when they are cloud VMs, else `on-prem`. A Compose file for local test dependencies is not a platform |
 | Only a `Dockerfile`, no deploy evidence | ask the user where it runs |
 
 ## Platforms for resources and external systems

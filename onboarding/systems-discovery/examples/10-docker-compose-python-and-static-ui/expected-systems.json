@@ -1,0 +1,79 @@
+[
+  {
+    "name": "bkg-api",
+    "description": "Bookings API: creates and lists bookings.",
+    "type": "application",
+    "platform": "On-prem Docker hosts DC1 (Bookings)",
+    "attributes": [
+      {
+        "type": "logging",
+        "tool": "Splunk",
+        "fields": [
+          { "name": "source", "value": "bkg-api", "role": "stream" },
+          { "name": "sourcetype", "value": "_json", "role": "other" },
+          { "name": "index", "value": "bkg_test", "environment": "test", "role": "index" },
+          { "name": "index", "value": "bkg_prod", "environment": "prod", "role": "index" },
+          { "name": "host", "value": "bkg-app-01.test.acme.internal", "environment": "test", "role": "other" },
+          { "name": "host", "value": "bkg-app-01.prod.acme.internal", "environment": "prod", "role": "other" }
+        ]
+      },
+      {
+        "type": "apm",
+        "tool": "Datadog",
+        "fields": [
+          { "name": "service", "value": "bkg-api", "role": "service" },
+          { "name": "env", "value": "test", "environment": "test", "role": "environment_tag" },
+          { "name": "env", "value": "prod", "environment": "prod", "role": "environment_tag" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/bookings-team",
+      "kind": "service",
+      "boundary": "internal",
+      "language": "python",
+      "framework": "FastAPI 0.115",
+      "version": "2.4.1",
+      "repository": "https://github.com/acme/bkg-api",
+      "identifierField": "correlation_id"
+    }
+  },
+  {
+    "name": "bkg-web",
+    "description": "Bookings web front end (React single-page app on S3 and CloudFront).",
+    "type": "application",
+    "platform": "AWS S3 + CloudFront eu-west-1",
+    "attributes": [
+      {
+        "type": "apm",
+        "tool": "Datadog",
+        "fields": [
+          { "name": "service", "value": "bkg-web", "role": "service" },
+          { "name": "env", "value": "test", "environment": "test", "role": "environment_tag" },
+          { "name": "env", "value": "prod", "environment": "prod", "role": "environment_tag" }
+        ]
+      }
+    ],
+    "metadata": {
+      "owner": "@acme/bookings-team",
+      "kind": "ui",
+      "boundary": "internal",
+      "language": "typescript",
+      "framework": "React 18 (Vite)",
+      "version": "1.3.0",
+      "repository": "https://github.com/acme/bkg-web"
+    }
+  },
+  {
+    "name": "PostgreSQL bkg-db",
+    "description": "Bookings database, a PostgreSQL container in the same Compose stack as the API.",
+    "type": "database",
+    "platform": "On-prem PostgreSQL DC1",
+    "metadata": {
+      "owner": "@acme/bookings-team",
+      "kind": "postgresql",
+      "boundary": "internal",
+      "endpoints": { "test": "bkg-app-01.test.acme.internal:5432", "prod": "bkg-app-01.prod.acme.internal:5432" }
+    }
+  }
+]

@@ -4,6 +4,8 @@ import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
 import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
 import com.flowark.model.agent.AgentMessages.ConnectorTestResult;
 import com.flowark.model.agent.AgentMessages.RunRequest;
+import com.flowark.model.agent.AttributesAssistMessages.AttributesAssistRequest;
+import com.flowark.model.agent.AttributesAssistMessages.AttributesAssistTurn;
 import java.util.function.Consumer;
 
 /** The API's side of the conversation with the agent service (a separate pod). Port, so tests can replace it. */
@@ -24,4 +26,7 @@ public interface AgentClient {
 
     /** Tries one read through a connector (Settings → Connectors, Test read). The answer is shown once, never stored. */
     ConnectorTestResult testConnector(ConnectorTestRequest request) throws AgentUnavailableException;
+
+    /** One turn of the attributes assistant: one model call, no tool read. A missing model is an answer with an error. */
+    AttributesAssistTurn assistAttributes(AttributesAssistRequest request) throws AgentUnavailableException;
 }

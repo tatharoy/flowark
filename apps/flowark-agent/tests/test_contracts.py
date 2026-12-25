@@ -30,6 +30,7 @@ MODULES = {
     "events.schema.json": "events_schema",
     "pulse.schema.json": "pulse_schema",
     "log-entry.schema.json": "log_entry_schema",
+    "attributes.schema.json": "attributes_schema",
 }
 
 

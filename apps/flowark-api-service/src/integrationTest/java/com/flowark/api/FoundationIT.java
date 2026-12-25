@@ -13,13 +13,13 @@ import org.junit.jupiter.api.Test;
 class FoundationIT extends AbstractApiIT {
 
     @Test
-    void shouldCreateAndReadProduct() throws Exception {
+    void shouldCreateAProductInAiAssistedModeAndReadIt() throws Exception {
         long id = product("Payments");
         mvc.perform(get("/api/v1/products/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name", is("Payments")))
                 .andExpect(jsonPath("$.setupCompleted", is(false)))
-                .andExpect(jsonPath("$.investigationModeDefault", is("links_only")));
+                .andExpect(jsonPath("$.investigationModeDefault", is("ai_assisted")));
     }
 
     @Test

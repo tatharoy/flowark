@@ -1,16 +1,22 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { DEMO, API, environmentId, get, open, option, systemId } from './helpers';
 
 const unique = () => `e2e_${Date.now().toString(36)}`;
 
+/** Opens Attributes & Tools and the system in its list (the page opens on what is common to every system). */
+async function openSystem(page: Page, name: string) {
+  await open(page, '/attributes');
+  await page.getByTestId('system-list').getByTestId(`row-${name}`).click();
+  await expect(page.getByRole('heading', { name: new RegExp(`^${name} in `) })).toBeVisible();
+}
+
 /** Attributes & Tools end to end: what reaches a system, the final query per tool, learning from a sample, saving. */
 test.describe('Attributes & Tools', () => {
   test('LE-14 a system shows every value that reaches it, the effective fields and the query per tool', async ({ page }) => {
-    await open(page, '/attributes');
-    await page.getByRole('tab', { name: 'System attributes & query' }).click();
-    await option(page.getByRole('combobox', { name: 'Environment', exact: true }), 'Production');
-    await option(page.getByRole('combobox', { name: 'System', exact: true }), 'Payment API');
-    const rows = page.getByTestId('attribute-rows');
+    await openSystem(page, 'Payment API');
+    await expect(page.getByTestId('attribute-rows')).toContainText('This system');
+    await page.getByTestId('more').locator('summary').click();
+    const rows = page.getByTestId('attribute-rows-detailed');
     await expect(rows).toContainText('kubernetes.namespace');
     await expect(rows).toContainText('platform');
     const effective = page.getByTestId('effective-rows');
@@ -23,29 +29,25 @@ test.describe('Attributes & Tools', () => {
   });
 
   test('values of other environments are marked and a layer can be filtered', async ({ page }) => {
-    await open(page, '/attributes');
-    await page.getByRole('tab', { name: 'System attributes & query' }).click();
-    await option(page.getByRole('combobox', { name: 'Environment', exact: true }), 'Production');
-    await option(page.getByRole('combobox', { name: 'System', exact: true }), 'Payment API');
-    await expect(page.getByTestId('attribute-rows')).toContainText('other environment');
+    await openSystem(page, 'Payment API');
+    await page.getByTestId('more').locator('summary').click();
+    const all = page.getByTestId('attribute-rows-detailed');
+    await expect(all).toContainText('other environment');
     await page.getByRole('group', { name: 'Layers' }).getByRole('button', { name: /^system/ }).click();
-    await expect(page.getByTestId('attribute-rows').getByRole('row').nth(1)).toContainText('system');
+    await expect(all.getByRole('row').nth(1)).toContainText('system');
   });
 
   test('an attribute is added to a system, changes the query, and is removed again', async ({ page, request }) => {
     const field = unique();
-    await open(page, '/attributes');
-    await page.getByRole('tab', { name: 'System attributes & query' }).click();
-    await option(page.getByRole('combobox', { name: 'Environment', exact: true }), 'Production');
-    await option(page.getByRole('combobox', { name: 'System', exact: true }), 'Payment API');
+    await openSystem(page, 'Payment API');
     await expect(page.getByTestId('attribute-rows')).toBeVisible();
-    await page.getByRole('button', { name: 'Add attribute' }).click();
-    await page.getByRole('textbox', { name: 'Field name', exact: true }).fill(field);
-    await page.getByRole('textbox', { name: 'Field value', exact: true }).fill('v1');
-    await page.getByRole('button', { name: 'Add attribute' }).last().click();
+    await page.getByTestId('system-detail').getByRole('button', { name: 'Add attribute' }).first().click();
+    await page.getByRole('textbox', { name: 'Field name', exact: true }).first().fill(field);
+    await page.getByRole('textbox', { name: 'Field value', exact: true }).first().fill('v1');
+    await page.locator('button.primary', { hasText: 'Add attribute' }).first().click();
     const row = page.getByTestId('attribute-rows').getByRole('row', { name: new RegExp(field) });
     await expect(row).toBeVisible();
-    await expect(page.getByTestId('queries').getByTestId('query-log_search').first()).toContainText(`${field}="v1"`);
+    await expect(page.getByTestId('searches').getByText(`${field}="v1"`).first()).toBeVisible();
     // it is stored by the API
     const id = await systemId(request, 'Payment API');
     const prod = await environmentId(request, 'production');
@@ -55,7 +57,7 @@ test.describe('Attributes & Tools', () => {
     await row.getByRole('button', { name: 'Edit' }).click();
     await row.getByRole('textbox', { name: 'New value', exact: true }).fill('v2');
     await row.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByTestId('queries').getByTestId('query-log_search').first()).toContainText(`${field}="v2"`);
+    await expect(page.getByTestId('searches').getByText(`${field}="v2"`).first()).toBeVisible();
     // remove it
     await page.getByTestId('attribute-rows').getByRole('row', { name: new RegExp(field) }).getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByTestId('attribute-rows').getByRole('row', { name: new RegExp(field) })).toHaveCount(0);
@@ -65,8 +67,8 @@ test.describe('Attributes & Tools', () => {
 
   test('LE-48 fields are learned from a pasted sample, confirmed and saved on the right objects', async ({ page, request }) => {
     const field = unique();
-    await open(page, '/attributes');
-    await option(page.getByRole('combobox', { name: 'System', exact: true }), 'Payment API');
+    await openSystem(page, 'Payment API');
+    await page.getByRole('button', { name: 'Learn from a sample log instead' }).click({ timeout: 2000 }).catch(() => undefined);
     await page.getByRole('textbox', { name: 'Sample', exact: true }).fill(`level=INFO service=payment-api correlationId=abc-123 ${field}=value-1 kubernetes.cluster=aks-e2e`);
     await page.getByRole('button', { name: 'Find the fields' }).click();
     const table = page.getByTestId('learn-rows');
@@ -75,8 +77,8 @@ test.describe('Attributes & Tools', () => {
     // the cluster goes to the platform of the chosen system, the service to the system
     await expect(table.getByRole('row', { name: /kubernetes.cluster/ }).getByLabel(/Saved on for/)).toContainText('Platform: ');
     await expect(table.getByRole('row', { name: /service=payment-api/ }).getByLabel(/Saved on for/)).toHaveValue(/^system:/);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Saved');
+    await page.getByTestId('sample-box').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('sample-box').getByRole('status')).toContainText('Saved');
     const id = await systemId(request, 'Payment API');
     const prod = await environmentId(request, 'production');
     const view = await get<{ rows: Array<{ name: string; value: string; layer: string; ownerType: string; ownerId: number }> }>(request, `/products/${DEMO}/systems/${id}/attributes?environmentId=${prod}`);

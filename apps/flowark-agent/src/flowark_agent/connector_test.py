@@ -1,5 +1,8 @@
 """Test read of one connector (Settings -> Connectors): one probe read through the adapter hub, shown once, never stored.
 
+With a `query` in the request (Attributes & Tools -> Check all systems) the same single read runs that log search
+in place of the vendor's fixed probe, and the answer says whether it found anything. Only counts leave: never a record.
+
 The probe goes through the same guard as every read (allowlist, retries, circuit breaker, secret resolution). The answer says
 in a sentence whether it worked and never carries a secret: a value the connector's secret reference resolves to is
 replaced if it ever shows up in an error text.
@@ -26,7 +29,12 @@ PROBE_SECONDS = 30
 
 
 def _result(
-    request: ConnectorTestRequest, ok: bool, message: str, started: float, rows: int | None = None
+    request: ConnectorTestRequest,
+    ok: bool,
+    message: str,
+    started: float,
+    rows: int | None = None,
+    matches: int | None = None,
 ) -> ConnectorTestResult:
     body: dict[str, Any] = {
         "version": VERSION,
@@ -37,6 +45,8 @@ def _result(
     }
     if rows is not None:
         body["rows"] = rows
+    if matches is not None:
+        body["matches"] = matches
     return ConnectorTestResult.model_validate(body)
 
 
@@ -63,14 +73,31 @@ async def probe_connector(
             who = f"vendor {connector.vendor}" if connector.vendor else f"tool {connector.tool}"
             return _result(request, False, f"no adapter for {who}", started)
         capabilities = {c.value for c in connector.capabilities}
-        operation = next(
-            (o for o in PROBE_ORDER if o in capabilities and o in adapter.supports and o in adapter.probes),
-            None,
-        )
-        if operation is None:
-            return _result(
-                request, False, f"{connector.tool}: no read to test with these capabilities", started
+        if request.query is not None:
+            # a given log search: only through search_logs, and only when this connection allows it
+            if "search_logs" not in capabilities or "search_logs" not in adapter.supports:
+                return _result(
+                    request,
+                    False,
+                    f"{connector.tool}: searching logs is not allowed for this connection",
+                    started,
+                )
+            operation: str | None = "search_logs"
+            arguments: dict[str, Any] = {"query": request.query}
+        else:
+            operation = next(
+                (
+                    o
+                    for o in PROBE_ORDER
+                    if o in capabilities and o in adapter.supports and o in adapter.probes
+                ),
+                None,
             )
+            if operation is None:
+                return _result(
+                    request, False, f"{connector.tool}: no read to test with these capabilities", started
+                )
+            arguments = adapter.probes[operation]
         end = request.window.to if request.window else datetime.now(UTC)
         start = request.window.from_ if request.window else end - DEFAULT_WINDOW
         read = AdapterRequest.model_validate(
@@ -81,7 +108,7 @@ async def probe_connector(
                 "tool": connector.tool,
                 "window": {"from": start.isoformat(), "to": end.isoformat()},
                 "maxRows": 1,
-                **adapter.probes[operation],
+                **arguments,
             }
         )
         hub = AdapterHub(
@@ -100,6 +127,10 @@ async def probe_connector(
             text = reason if code in reason else f"{reason} ({code})"
             return _result(request, False, _redact(text, connector), started)
         rows = len(result.rows or [])
+        if request.query is not None:
+            matches = result.count if result.count is not None else rows
+            found = f"found {matches} record{'' if matches == 1 else 's'}" if matches else "found nothing"
+            return _result(request, True, f"{connector.tool}: the search {found}", started, rows, matches)
         return _result(
             request,
             True,

@@ -28,6 +28,8 @@ public class FakeAgentConfig {
         public String cancelled;
         public ConnectorTestResult testResult;
         public ConnectorTestRequest lastTest;
+        public com.flowark.model.agent.AttributesAssistMessages.AttributesAssistTurn assistTurn;
+        public final List<com.flowark.model.agent.AttributesAssistMessages.AttributesAssistRequest> assists = new ArrayList<>();
 
         public void reset() {
             events.clear();
@@ -38,6 +40,8 @@ public class FakeAgentConfig {
             cancelled = null;
             testResult = null;
             lastTest = null;
+            assistTurn = null;
+            assists.clear();
         }
 
         @Override
@@ -67,6 +71,17 @@ public class FakeAgentConfig {
                 throw failure;
             }
             return testResult;
+        }
+
+        @Override
+        public com.flowark.model.agent.AttributesAssistMessages.AttributesAssistTurn assistAttributes(
+                com.flowark.model.agent.AttributesAssistMessages.AttributesAssistRequest request)
+                throws AgentUnavailableException {
+            assists.add(request);
+            if (failure != null) {
+                throw failure;
+            }
+            return assistTurn;
         }
     }
 

@@ -1,63 +1,58 @@
-"""Packages the onboarding prompts from their single source (common/rules, <prompt>/rules and <prompt>/examples).
+"""Packages the onboarding prompt from its single source.
 
 Usage:
   python onboarding/build.py           write onboarding/dist/
   python onboarding/build.py --check   exit 1 if onboarding/dist/ is out of date
 
-Outputs, per prompt (systems-discovery, workflows-discovery):
-  dist/copilot/<prompt>.prompt.md                  one self-contained file: attach it in Copilot Chat on github.com,
+There is one prompt, product-discovery: it finds a product's platforms, systems, workflows and log fields in one run
+and writes one file, flowark-product.json. It is put together from parts:
+  common/rules                      golden rules and repository access (published as common-<name>)
+  product-discovery/rules           the role and phases (00) and the one output contract (90)
+  systems-discovery/rules           part A, platforms and systems (published as systems-<name>)
+  workflows-discovery/rules         part B, workflows (published as workflows-<name>)
+The parts' own 00 protocol and output contract files are the stand-alone history of each part and are not published;
+references to them and to the other rules are rewritten to the published names.
+
+Outputs:
+  dist/copilot/product-discovery.prompt.md         one self-contained file: attach it in Copilot Chat on github.com,
                                                    or use it as a VS Code prompt file (agent mode)
-  dist/claude/flowark-<prompt>/SKILL.md            Claude skill, with references/ (the rules) and examples/
+  dist/cursor/flowark-product-discovery.mdc        the same rules as a Cursor project rule (.cursor/rules/)
+  dist/claude/flowark-product-discovery/SKILL.md   Claude skill, with references/ (the rules) and examples/
   dist/index.json                                  the list the Flowark API serves (name, title, order, sizes...)
-The rules in common/rules apply to every prompt; they are published as common-<name>.
 Standard library only.
 """
 import json
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 COMMON = ROOT / "common" / "rules"
-# bytes (~28k tokens). The rules alone are ~65 KB; two full examples plus the summaries of the rest add ~35 KB.
-# Fits the context of the Copilot and Claude models comfortably; attach the file rather than pasting it.
-COPILOT_BUDGET = 110_000
+# bytes (~40k tokens). The rules of both parts are ~100 KB; one full example per part plus the summaries of the rest
+# add the remainder. Fits the context of the Copilot, Cursor and Claude models; attach the file rather than pasting it.
+COPILOT_BUDGET = 165_000
 
-PROMPTS = {
-    "systems-discovery": {
-        "order": 1,
-        "run_after": None,
-        "title": "Flowark systems discovery",
-        "description": (
-            "Discover a product's systems (applications, databases, messaging, storage, external APIs) and their "
-            "platforms from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark."
-        ),
-        "skill_description": (
-            "Discover the systems and platforms of one product from its source repositories and produce Flowark "
-            "upload JSON (platforms.json, systems.json) plus an evidence report. Use when onboarding a company or "
-            "product into Flowark, or when asked to inventory the applications, databases, queues, cloud services "
-            "and external APIs a product's repos use."
-        ),
-        "full_examples": ["01-spring-boot-eks-helm", "08-shared-physical-resources"],
-    },
-    "workflows-discovery": {
-        "order": 2,
-        "run_after": "systems-discovery",
-        "title": "Flowark workflows discovery",
-        "description": (
-            "Discover a product's workflows (every entry point followed end to end through the calls that leave a "
-            "system) from its GitHub or Bitbucket repositories, and produce JSON that uploads into Flowark."
-        ),
-        "skill_description": (
-            "Discover the workflows of one product from its source repositories: every entry point (HTTP, gRPC, SOAP, "
-            "messages, schedules, events, files, database triggers) traced end to end through the calls that leave a "
-            "system, one workflow per entry point, and produce Flowark upload JSON (workflows.json) plus an entry "
-            "registry and an evidence report. Use after systems discovery, when onboarding a product into Flowark."
-        ),
-        "full_examples": ["01-end-to-end-create-order", "10-shared-callee-no-duplicates"],
-    },
-}
+NAME = "product-discovery"
+TITLE = "Flowark product discovery"
+DESCRIPTION = (
+    "Discover a whole product from its GitHub or Bitbucket repositories in one run: its platforms, its systems "
+    "(applications, databases, messaging, storage, external APIs), its workflows (every entry point followed end to "
+    "end) and its log fields, and produce one JSON file that loads into Flowark."
+)
+SKILL_DESCRIPTION = (
+    "Discover one product from its source repositories and produce one Flowark product definition file "
+    "(flowark-product.json: platforms, systems, workflows and log fields) plus an evidence report. Use when onboarding "
+    "a company or product into Flowark, or when asked to inventory the applications, databases, queues, cloud "
+    "services and external APIs a product's repos use and the flows between them."
+)
+# (folder, published prefix, the part's own files that the product prompt replaces)
+PARTS = [
+    ("systems-discovery", "systems", {"00-role-and-protocol.md", "70-output-contract.md"}),
+    ("workflows-discovery", "workflows", {"00-role-and-protocol.md", "80-output-contract.md"}),
+]
+FULL_EXAMPLES = ["systems-01-spring-boot-eks-helm", "workflows-01-end-to-end-create-order"]
 
 
 def demote(markdown, levels=1):
@@ -95,8 +90,8 @@ def summary(folder):
                      for w in flows) or "no workflows"
 
 
-def example_block(folder, full):
-    parts = [f"### Example {folder.name}\n"]
+def example_block(folder, full, published):
+    parts = [f"### Example {published}\n"]
     if full:
         parts.append(demote((folder / "input.md").read_text(encoding="utf-8"), 3))
         for path in sorted(folder.glob("expected-*.json")):
@@ -108,10 +103,41 @@ def example_block(folder, full):
     return "\n".join(parts)
 
 
-def rule_files(src):
-    """Common rules first (published as common-<name>), then the prompt's own: (published name, path)."""
-    common = [(f"common-{p.name}", p) for p in sorted(COMMON.glob("*.md"))]
-    return common + [(p.name, p) for p in sorted((src / "rules").glob("*.md"))]
+def rule_files():
+    """(published file name, path) in reading order: common, the protocol, part A, part B, the output contract."""
+    own = sorted((ROOT / NAME / "rules").glob("*.md"))
+    rules = [(f"common-{p.name}", p) for p in sorted(COMMON.glob("*.md"))]
+    rules += [(p.name, p) for p in own if p.name.startswith("00-")]
+    for folder, prefix, replaced in PARTS:
+        rules += [(f"{prefix}-{p.name}", p) for p in sorted((ROOT / folder / "rules").glob("*.md"))
+                  if p.name not in replaced]
+    return rules + [(p.name, p) for p in own if not p.name.startswith("00-")]
+
+
+def example_folders():
+    """(published folder name, path): the examples of part A, then part B."""
+    return [(f"{prefix}-{p.name}", p) for folder, prefix, _ in PARTS
+            for p in sorted((ROOT / folder / "examples").iterdir()) if p.is_dir()]
+
+
+def renames():
+    """A part's rule name as its own text writes it -> the published name."""
+    contract = next(p.stem for p in (ROOT / NAME / "rules").glob("9*.md"))
+    table = {}
+    for folder, prefix, replaced in PARTS:
+        for p in (ROOT / folder / "rules").glob("*.md"):
+            if p.name in replaced:
+                if "output-contract" in p.name:
+                    table[p.stem] = contract
+            else:
+                table[p.stem] = f"{prefix}-{p.stem}"
+    return table
+
+
+def rewriter():
+    table = renames()
+    pattern = re.compile(r"(?<![\w-])(" + "|".join(sorted(map(re.escape, table), key=len, reverse=True)) + r")(?![\w-])")
+    return lambda text: pattern.sub(lambda m: table[m.group(1)], text)
 
 
 def first_heading(path):
@@ -121,58 +147,62 @@ def first_heading(path):
     return path.stem
 
 
+def rules_and_examples(fix, rules, examples):
+    body = []
+    for published, rule in rules:
+        body.append(f"## {published.removesuffix('.md')}\n")
+        body.append(demote(fix(rule.read_text(encoding="utf-8")), 2))
+    body.append("## Few-shot examples\n")
+    body.append("Each example shows repository excerpts and the exact output expected, as the arrays that go into "
+                "`flowark-product.json` (`platforms`, `systems`, `workflows`) and the working notes (`resources-used`, "
+                "`registry`). The first of each part is complete; the rest show only the result and the reasoning.\n")
+    for published, folder in examples:
+        body.append(fix(example_block(folder, published in FULL_EXAMPLES, published)))
+    return body
+
+
 def build(dist):
-    index = []
-    for name, cfg in PROMPTS.items():
-        src = ROOT / name
-        rules = rule_files(src)
-        examples = sorted(p for p in (src / "examples").iterdir() if p.is_dir())
+    fix = rewriter()
+    rules = rule_files()
+    examples = example_folders()
+    source = "<!-- Generated by onboarding/build.py from onboarding/. Do not edit by hand. -->"
+    intro = ("Follow every rule below. Sections are numbered; other sections refer to them by name "
+             "(for example `systems-50-boundary-and-naming`, `common-00-golden-rules`).")
+    shared = rules_and_examples(fix, rules, examples)
 
-        # Copilot: one self-contained file.
-        body = [
-            "---",
-            "mode: agent",
-            f"description: {cfg['description']}",
-            "---",
-            "",
-            f"# {cfg['title']}",
-            "",
-            "<!-- Generated by onboarding/build.py from onboarding/" + name + "/. Do not edit by hand. -->",
-            "",
-            "Follow every rule below. Sections are numbered; other sections refer to them by name "
-            "(for example `50-boundary-and-naming`, `common-00-golden-rules`).",
-            "",
-        ]
-        for published, rule in rules:
-            body.append(f"## {published.removesuffix('.md')}\n")
-            body.append(demote(rule.read_text(encoding="utf-8"), 2))
-        body.append("## Few-shot examples\n")
-        body.append("Each example shows repository excerpts and the exact output expected. The first ones are "
-                    "complete; the rest show only the result and the reasoning.\n")
-        for folder in examples:
-            body.append(example_block(folder, folder.name in cfg["full_examples"]))
-        copilot = dist / "copilot" / f"{name}.prompt.md"
-        copilot.parent.mkdir(parents=True, exist_ok=True)
-        copilot.write_text("\n".join(body), encoding="utf-8", newline="\n")
+    # Copilot: one self-contained prompt file.
+    copilot = dist / "copilot" / f"{NAME}.prompt.md"
+    copilot.parent.mkdir(parents=True, exist_ok=True)
+    copilot.write_text("\n".join(["---", "mode: agent", f"description: {DESCRIPTION}", "---", "", f"# {TITLE}", "",
+                                  source, "", intro, ""] + shared), encoding="utf-8", newline="\n")
 
-        # Claude: SKILL.md plus references and examples.
-        skill_dir = dist / "claude" / f"flowark-{name}"
-        (skill_dir / "references").mkdir(parents=True, exist_ok=True)
-        for published, rule in rules:
-            shutil.copyfile(rule, skill_dir / "references" / published)
-        for folder in examples:
-            shutil.copytree(folder, skill_dir / "examples" / folder.name, dirs_exist_ok=True)
-        protocol = (src / "rules" / "00-role-and-protocol.md").read_text(encoding="utf-8")
-        reference_list = "\n".join(f"- `references/{published}`: {first_heading(rule)}" for published, rule in rules
-                                   if published != "00-role-and-protocol.md")
-        example_list = "\n".join(f"- `examples/{f.name}/`: {first_heading(f / 'input.md')}" for f in examples)
-        must_read = " and ".join(f"`{e[:2]}`" for e in cfg["full_examples"])
-        skill = f"""---
-name: flowark-{name}
-description: {cfg['skill_description']}
+    # Cursor: the same text as a project rule the user calls by name (@flowark-product-discovery) in Agent mode.
+    cursor = dist / "cursor" / f"flowark-{NAME}.mdc"
+    cursor.parent.mkdir(parents=True, exist_ok=True)
+    cursor.write_text("\n".join(["---", f"description: {DESCRIPTION}", "alwaysApply: false", "---", "", f"# {TITLE}", "",
+                                 source, "", intro, ""] + shared), encoding="utf-8", newline="\n")
+
+    # Claude: SKILL.md plus references and examples.
+    skill_dir = dist / "claude" / f"flowark-{NAME}"
+    (skill_dir / "references").mkdir(parents=True, exist_ok=True)
+    for published, rule in rules:
+        (skill_dir / "references" / published).write_text(fix(rule.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    for published, folder in examples:
+        target = skill_dir / "examples" / published
+        shutil.copytree(folder, target, dirs_exist_ok=True)
+        for text in target.glob("*.md"):
+            text.write_text(fix(text.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    protocol = fix((ROOT / NAME / "rules" / "00-role-and-protocol.md").read_text(encoding="utf-8"))
+    reference_list = "\n".join(f"- `references/{published}`: {first_heading(rule)}" for published, rule in rules
+                               if published != "00-role-and-protocol.md")
+    example_list = "\n".join(f"- `examples/{published}/`: {first_heading(f / 'input.md')}" for published, f in examples)
+    must_read = " and ".join(f"`{e}`" for e in FULL_EXAMPLES)
+    skill = f"""---
+name: flowark-{NAME}
+description: {SKILL_DESCRIPTION}
 ---
 
-<!-- Generated by onboarding/build.py from onboarding/{name}/. Do not edit by hand. -->
+{source}
 
 {demote(protocol, 0)}
 ## Rules to load
@@ -184,24 +214,25 @@ Read these before Phase 2 and follow them exactly:
 ## Few-shot examples
 
 Each folder has `input.md` (repository excerpts), `context.json` (what Flowark already knows, where there is one),
-the expected output files (`expected-*.json`) and `notes.md` (which rule decided what). Read the ones that match what
-you meet; always read {must_read} before emitting the first output.
+the expected output (`expected-*.json`: the arrays that go into `flowark-product.json` and the working notes) and
+`notes.md` (which rule decided what). Read the ones that match what you meet; always read {must_read} before emitting
+the output.
 
 {example_list}
 """
-        (skill_dir / "SKILL.md").write_text(skill, encoding="utf-8", newline="\n")
-        size = copilot.stat().st_size
-        index.append({
-            "name": name, "title": cfg["title"], "description": cfg["description"], "order": cfg["order"],
-            "runAfter": cfg["run_after"], "copilotFileName": f"{name}.prompt.md", "skillFileName": f"flowark-{name}.zip",
-            "copilotBytes": size,
-        })
-        print(f"{name}: copilot {size:,} bytes, claude skill with {len(rules)} references and {len(examples)} examples")
-        if size > COPILOT_BUDGET:
-            raise SystemExit(f"{copilot} is {size:,} bytes, over the {COPILOT_BUDGET:,} budget")
-    # what the API lists: the prompts in the order to run them (the API reads this file from the classpath)
-    listing = json.dumps(sorted(index, key=lambda e: e["order"]), indent=2) + "\n"
-    (dist / "index.json").write_text(listing, encoding="utf-8", newline="\n")
+    (skill_dir / "SKILL.md").write_text(skill, encoding="utf-8", newline="\n")
+    size, cursor_size = copilot.stat().st_size, cursor.stat().st_size
+    print(f"{NAME}: copilot {size:,} bytes, cursor {cursor_size:,} bytes, "
+          f"claude skill with {len(rules)} references and {len(examples)} examples")
+    if size > COPILOT_BUDGET:
+        raise SystemExit(f"{copilot} is {size:,} bytes, over the {COPILOT_BUDGET:,} budget")
+    # what the API lists (the API reads this file from the classpath)
+    index = [{
+        "name": NAME, "title": TITLE, "description": DESCRIPTION, "order": 1, "runAfter": None,
+        "copilotFileName": copilot.name, "skillFileName": f"flowark-{NAME}.zip", "copilotBytes": size,
+        "cursorFileName": cursor.name, "cursorBytes": cursor_size,
+    }]
+    (dist / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def tree(folder):

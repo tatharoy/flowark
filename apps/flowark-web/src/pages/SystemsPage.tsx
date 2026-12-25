@@ -6,7 +6,6 @@ import type { AttributeEntry, Dashboard, Metadata, SystemDto, SystemRequest } fr
 import { AttributesEditor, cleanAttributes } from '../components/AttributesEditor';
 import { DashboardsEditor, cleanDashboards } from '../components/DashboardsEditor';
 import { MetadataEditor, SYSTEM_METADATA_KEYS } from '../components/MetadataEditor';
-import { DiscoverWithAi } from '../components/DiscoverWithAi';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
 import { StepActions } from '../components/StepActions';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -178,7 +177,7 @@ function SystemForm({ initial, onDone }: { initial?: SystemDto; onDone: () => vo
 }
 
 export function SystemsPage() {
-  const { productId, product } = useProduct();
+  const { productId } = useProduct();
   const [q, setQ] = useState('');
   const [platformId, setPlatformId] = useState('');
   const [type, setType] = useState('');
@@ -210,7 +209,6 @@ export function SystemsPage() {
       <PageHead title="Systems">
         <AddChoice onManual={() => { setJsonOf(null); setEditing('new'); }} onJson={() => { setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
-      <DiscoverWithAi productId={productId} productName={product.name} only="systems-discovery" collapsed />
       {editing && <SystemForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
       {jsonOf === 'upload' && (
         <JsonUploadCard kind="system" schemaDef="system" scopeNote="All of this product's systems" base={`/products/${productId}/systems`} scope={['product', productId]}

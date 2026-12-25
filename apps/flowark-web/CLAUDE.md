@@ -25,7 +25,7 @@ Set `FLOWARK_API_URL` to proxy to another API address.
 - All server calls go through `src/api/client.ts` (`ApiError` carries the error envelope) and the TanStack Query hooks in
   `src/api/hooks.ts`. Mutations invalidate the related query keys (`['product', id, name]`).
 - `src/api/types.ts` mirrors the `flowark-model` DTOs (camelCase, lowercase enum values). Update it when the model changes.
-- Pages: `Investigate`, `Setup` (5 steps: Load, Product, Mode, Tools, Summary), `Platforms`, `Systems`, `Workflows` (definitions + topology), `Settings`
+- Pages: `Investigate`, `Setup` (5 steps: Set up with AI, Product, Mode, Tools, Summary), `Platforms`, `Systems`, `Workflows` (definitions + topology), `Settings`
   (Essential: Product, Environments, Teams with e-mail; Analysis and Advanced greyed as post-MVP), `Organizations`
   (`OrganizationsPage`: create an organization, manage the environments and tools it owns, and create products in it —
   the only place products are created). There is no Dashboard Links page: dashboards are embedded and edited on
@@ -194,14 +194,50 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
 - Protocols are grouped (`PROTOCOL_GROUPS`) and classified by `protocolFamily()` (api, messaging, database, cache, storage,
   file, other). Topology wording (`unitOf`, `detailOf`) and Investigate use the family, never a hard-coded list.
 
-## Discover with AI (v0.10)
+## Set up with AI (Setup step 1, v1.0)
 
-- `components/DiscoverWithAi.tsx`: `DiscoverWithAi` (one card per onboarding prompt, or `only="<name>"`, optionally `collapsed`) and
-  `saveFile`. Copy and download fetch the files on click through `api.text` / `api.blob` (no query cache). "Download context" is the
-  product's configuration export saved as `flowark-context.json`.
-- Placement: Systems and Platforms pages (systems prompt, collapsed), Workflows page (workflows prompt), Setup step 1 (both).
-  The old "Extract a workflow with AI" card is gone; `useOnboardingPrompts` lists the prompts.
-- The mock records the files (`record-mock-data.mjs`, zips as base64) and serves them from `mock/install.ts`.
+- `components/DiscoverWithAi.tsx`: `SetupWithAi` (the whole of Setup step 1) and `saveFile`. One prompt, `product-discovery`
+  (`useOnboardingPrompts()[0]`), for three assistants picked with tiles (`icons/assistants.tsx`: GitHub Copilot and Claude from
+  simple-icons, a drawn cube for Cursor): the buttons and the "Run it on your repositories" instructions follow the tile. Copy and
+  download fetch the files on click through `api.text` / `api.blob` (`/copilot`, `/cursor`, `/claude`; no query cache). "Download
+  context" is the product's configuration export saved as `flowark-context.json`.
+- Step 3 of the card, "Bring the result back", is `ConfigurationApply` (its `title` and `lead` props): the assistant's one file,
+  `flowark-product.json`, goes through Validate, Dry run and Apply.
+- There is **no** AI card on Platforms, Systems or Workflows (`shouldNotOfferAiDiscoveryOnThePlatformsSystemsAndWorkflowsPages`).
+- The mock serves the list, the Copilot and Cursor files and the zip from `recorded.json` (`mock/install.ts`, `record-mock-data.mjs`).
+- Tests: `pages/discoverWithAi.test.tsx`, `e2e/onboarding.spec.ts`. Decision: `docs/decisions.md` "One product discovery prompt".
+
+## Mode default and Attributes & Tools as one page (v1.0)
+
+- A new product starts in AI Assisted; Setup step 3 shows AI Assisted first (MVP, Default), Links-Only as "No data read". The mode is
+  saved on the product by step 3; Finish setup no longer touches it.
+- **Attributes & Tools is one page, no tabs** (`pages/AttributesPage.tsx` holds the environment, look-back, the open system and the
+  check results; parts in `pages/attributes/`):
+  - `SystemList`: every system with what the check found per log tool (Not checked yet, Logs found with the count, Nothing found,
+    Failed, Not checked with the reason), **Check all systems** (`checkSystemAttributes` once per system, three at a time, Stop,
+    never cached), the tally, "Only problems", and a first row "Common to every system". After a run the first system with a
+    problem opens. A Links-Only product sees a note instead of the check (link to Setup step 3).
+  - `SystemDetail`: the system that is open. The simple `AttributeTable` (the values that win, "Set on": This system, Platform: AKS,
+    Product; edit, remove, Add attribute), the search Flowark runs per log tool with its result and Check again, the `SampleBox`,
+    and **More** (a `<details>`): tool, workflow, region, search by identifier, every stored value by layer
+    (`attribute-rows-detailed`), Effective fields and the other link kinds.
+  - `SampleBox`: paste or upload ONE sample, **Find the fields** (`useDetectAttributes` with the open system, tool and environment),
+    a table that proposes the level each field is saved on (product, platform, system...), **Save** or **Save and check again**
+    (saves, then re-checks that system). It is open when the check found nothing, failed, or the system has no attributes;
+    otherwise folded behind "Learn from a sample log instead" (kept mounted, so what was typed survives).
+  - Removed: the three tabs, "Where do the fields come from?" and "Pull from product".
+  - **Attributes assistant** (`AssistantPanel`, AI Assisted products): the first message is the pasted sample ("Read this line"), each
+    turn POSTs `/attributes/assist` (`assistAttributes`, never cached) with the same sample and the answered `history`; the bot bubble lists
+    what it understood and asks one question (answer chips or the input) or shows the proposal table (ticks, place, field, value,
+    environment) with "Save N change(s) and check all systems" (`/attributes/changes`, then `onCheckAll`). `status: unavailable` shows the
+    reason with "Find the fields without AI". "Find the fields without AI instead" / "Ask the attributes assistant instead" switch between it
+    and `SampleBox`.
+  - `SampleBox` also offers **Use the same fields for your other systems** (`othersFor`): a field whose value is the open system's name goes
+    to the other systems on its platform with their own names (not databases, caches, brokers, storage); "Save for N systems and check again".
+  - Tests: `pages/attributesAssistant.test.tsx`.
+- Types `AttributeCheck*` in `api/types.ts`; the mock answers the check with canned statuses (`mock/install.ts`).
+- Tests: `pages/attributesPage.test.tsx`, `integration/attributes.test.tsx`, `e2e/attributes.spec.ts`,
+  `pages/pages.test.tsx` (`shouldShowAiAssistedFirstAsTheMvpDefault...`).
 
 ## Data export (PR-18)
 

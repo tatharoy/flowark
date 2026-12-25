@@ -16,27 +16,38 @@ function zipEntries(bytes: Buffer): string[] {
   return names;
 }
 
-test.describe('Discover with AI', () => {
-  test('the Workflows page downloads the workflows skill, the Copilot file and the product context', async ({ page }) => {
-    await open(page, '/workflows');
-    await expect(page.getByText('Extract a workflow with AI')).toHaveCount(0);
-    const card = page.getByTestId('discover-workflows-discovery');
-    await expect(card).toContainText('Run it after the systems discovery');
+test.describe('Set up with AI (Setup step 1)', () => {
+  test('the step downloads the Claude skill, the Copilot file, the Cursor rule and the product context', async ({ page }) => {
+    await open(page, '/setup');
+    await page.getByRole('button', { name: '1. Set up with AI' }).click();
+    const card = page.getByTestId('setup-with-ai');
+    await expect(card.getByText('Let AI set up your product')).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Validate', exact: true })).toBeVisible();
 
+    const copilot = page.waitForEvent('download');
+    await card.getByRole('button', { name: /Download prompt file/ }).click();
+    const file = await copilot;
+    expect(file.suggestedFilename()).toBe('product-discovery.prompt.md');
+    expect(readFileSync((await file.path())!, 'utf8')).toMatch(/^---\nmode: agent\n/);
+
+    await card.getByRole('button', { name: 'Claude Code', exact: true }).click();
     const skill = page.waitForEvent('download');
     await card.getByRole('button', { name: 'Download Claude skill (.zip)' }).click();
     const download = await skill;
-    expect(download.suggestedFilename()).toBe('flowark-workflows-discovery.zip');
+    expect(download.suggestedFilename()).toBe('flowark-product-discovery.zip');
     const names = zipEntries(readFileSync((await download.path())!));
-    expect(names).toContain('flowark-workflows-discovery/SKILL.md');
-    expect(names).toContain('flowark-workflows-discovery/references/common-00-golden-rules.md');
-    expect(names.every((n) => n.startsWith('flowark-workflows-discovery/'))).toBe(true);
+    expect(names).toContain('flowark-product-discovery/SKILL.md');
+    expect(names).toContain('flowark-product-discovery/references/common-00-golden-rules.md');
+    expect(names).toContain('flowark-product-discovery/references/90-output-contract.md');
+    expect(names.every((n) => n.startsWith('flowark-product-discovery/'))).toBe(true);
 
-    const copilot = page.waitForEvent('download');
-    await card.getByRole('button', { name: /Download for Copilot/ }).click();
-    const file = await copilot;
-    expect(file.suggestedFilename()).toBe('workflows-discovery.prompt.md');
-    expect(readFileSync((await file.path())!, 'utf8')).toMatch(/^---\nmode: agent\n/);
+    await card.getByRole('button', { name: 'Cursor', exact: true }).click();
+    await expect(card.getByTestId('how-to-run')).toContainText('.cursor/rules/flowark-product-discovery.mdc');
+    const cursor = page.waitForEvent('download');
+    await card.getByRole('button', { name: /Download Cursor rule/ }).click();
+    const rule = await cursor;
+    expect(rule.suggestedFilename()).toBe('flowark-product-discovery.mdc');
+    expect(readFileSync((await rule.path())!, 'utf8')).toContain('alwaysApply: false');
 
     const context = page.waitForEvent('download');
     await card.getByRole('button', { name: /Download context/ }).click();
@@ -45,19 +56,23 @@ test.describe('Discover with AI', () => {
     expect(document.systems.length).toBeGreaterThan(0);
   });
 
-  test('the Systems page offers the systems prompt, and the API serves the same bytes as the download', async ({ page, request }) => {
-    await open(page, '/systems');
-    await page.getByText('Discover with AI').first().click();
-    const card = page.getByTestId('discover-systems-discovery');
-    await expect(card).toBeVisible();
-    await expect(page.getByTestId('discover-workflows-discovery')).toHaveCount(0);
+  test('the API serves the same bytes as the download, and the other pages have no AI card', async ({ page, request }) => {
+    await open(page, '/setup');
+    await page.getByRole('button', { name: '1. Set up with AI' }).click();
     const clicked = page.waitForEvent('download');
-    await card.getByRole('button', { name: /Download for Copilot/ }).click();
+    await page.getByTestId('setup-with-ai').getByRole('button', { name: /Download prompt file/ }).click();
     const downloaded = readFileSync((await (await clicked).path())!);
-    const served = await request.get(`${API}/onboarding/prompts/systems-discovery/copilot`);
+    const served = await request.get(`${API}/onboarding/prompts/product-discovery/copilot`);
     expect(served.status()).toBe(200);
     expect(downloaded.equals(await served.body())).toBe(true);
     expect((await request.get(`${API}/onboarding/prompts/nothing/claude`)).status()).toBe(404);
+    expect((await request.get(`${API}/onboarding/prompts/systems-discovery/copilot`)).status()).toBe(404);
+
+    for (const path of ['/platforms', '/systems', '/workflows']) {
+      await open(page, path);
+      await expect(page.getByText('Discover with AI')).toHaveCount(0);
+      await expect(page.getByText('Extract a workflow with AI')).toHaveCount(0);
+    }
     expect(DEMO).toBeTruthy();
   });
 });

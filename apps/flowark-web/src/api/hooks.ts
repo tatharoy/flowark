@@ -11,6 +11,10 @@ import type {
   DefinitionRequest,
   AttributeChange,
   AttributeChangePlan,
+  AttributeAssistRequest,
+  AttributeAssistResult,
+  AttributeCheckRequest,
+  AttributeCheckResult,
   ConfigurationPlan,
   ContextPreview,
   DialectInfo,
@@ -603,6 +607,14 @@ export const useProductAttributes = (productId: number, q: { environmentId?: num
     retry: false,
     placeholderData: keepPreviousData,
   });
+
+/** Runs one system's own log search in its tools (read-only) and says whether logs were found. Shown once, never cached. */
+export const checkSystemAttributes = (productId: number, systemId: number, body: AttributeCheckRequest) =>
+  api.post<AttributeCheckResult>(`${p(productId)}/systems/${systemId}/attributes/check`, body);
+
+/** One turn of the attributes assistant (a small AI model reads a pasted sample). Nothing is saved; never cached. */
+export const assistAttributes = (productId: number, body: AttributeAssistRequest) =>
+  api.post<AttributeAssistResult>(`${p(productId)}/attributes/assist`, body);
 
 export function useDetectAttributes(productId: number) {
   return useMutation({ mutationFn: (body: LogSampleRequest) => api.post<LogSampleResult>(`${p(productId)}/attributes/detect`, body) });

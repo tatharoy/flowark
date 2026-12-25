@@ -1,0 +1,51 @@
+[
+  {
+    "name": "On-prem Docker hosts DC1 (Bookings)",
+    "description": "Docker hosts running the Bookings Compose stack in data centre DC1.",
+    "deploymentModel": "on-prem",
+    "type": "container_service",
+    "locations": [
+      {
+        "name": "dc1",
+        "label": "Data centre 1",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "docker-compose"
+    }
+  },
+  {
+    "name": "On-prem PostgreSQL DC1",
+    "description": "Self-hosted PostgreSQL in data centre DC1.",
+    "deploymentModel": "on-prem",
+    "type": "relational_database",
+    "locations": [
+      {
+        "name": "dc1",
+        "label": "Data centre 1",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "postgresql"
+    }
+  },
+  {
+    "name": "AWS S3 + CloudFront eu-west-1",
+    "description": "Static web hosting on S3 behind CloudFront, deployed from eu-west-1.",
+    "deploymentModel": "cloud",
+    "provider": "aws",
+    "type": "static_hosting",
+    "locations": [
+      {
+        "name": "eu-west-1",
+        "label": "EU (Ireland)",
+        "default": true
+      }
+    ],
+    "metadata": {
+      "technology": "s3-cloudfront"
+    }
+  }
+]

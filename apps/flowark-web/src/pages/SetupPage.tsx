@@ -17,7 +17,7 @@ import { StepTools } from './setup/StepTools';
 export { VENDORS } from './setup/StepTools';
 
 // Attribute entries are set from the separate Attributes & Tools page, not in the wizard.
-const STEPS = ['Load', 'Product', 'Mode', 'Tools', 'Summary'];
+const STEPS = ['Set up with AI', 'Product', 'Mode', 'Tools', 'Summary'];
 const LAST_STEP = STEPS.length;
 
 function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => void; onSave: () => void; onNext: () => void; saved: boolean; saving: boolean }) {
@@ -29,12 +29,13 @@ function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => voi
     if (mode === (product.investigationModeDefault ?? 'links_only')) { then(); return; }
     update.mutate(withMode(product, mode), { onSuccess: then });
   };
-  const card = (id: InvestigationMode, tag: string, name: string, text: string) => {
+  const card = (id: InvestigationMode, tag: string, name: string, text: string, extraTag?: string) => {
     const available = MODES.find((m) => m.id === id)?.available;
     return (
       <button type="button" className={`mode-card${mode === id ? ' selected' : ''}${available ? '' : ' disabled'}`} aria-label={`${name} mode`} aria-pressed={mode === id}
         disabled={!available} onClick={() => pick(id)} style={{ textAlign: 'left' }}>
-        <span className={`mode-tag${available ? '' : ' post'}`}>{tag}</span>
+        <span className={`mode-tag${available ? (tag === 'MVP' ? '' : ' plain') : ' post'}`}>{tag}</span>
+        {extraTag && <span className="mode-tag plain" style={{ marginLeft: 6 }}>{extraTag}</span>}
         <h3>{name}</h3>
         <p>{text}</p>
       </button>
@@ -44,12 +45,12 @@ function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => voi
     <div className="card">
       <h2 className="big">Choose how Flowark works</h2>
       <p className="lead">
-        The mode decides whether Flowark reads any of your data. You can move up later without redoing setup: systems,
-        workflows and monitoring links carry over.
+        The mode decides whether Flowark reads any of your data. A new product starts in AI Assisted. You can change the
+        mode at any time without redoing setup: systems, workflows and monitoring links carry over.
       </p>
       <div className="grid-3" style={{ marginBottom: 16 }}>
-        {card('links_only', 'MVP', 'Links-Only', 'Flowark reads nothing. It builds links into your own tools with the identifier and time range already filled in.')}
-        {card('ai_assisted', 'New', 'AI Assisted', 'Flowark queries your log and APM tools itself, shows success or failure per system, and colors health. Ask in plain words in Investigate.')}
+        {card('ai_assisted', 'MVP', 'AI Assisted', 'Flowark queries your log and APM tools itself, shows success or failure per system, and colors health. Ask in plain words in Investigate.', 'Default')}
+        {card('links_only', 'No data read', 'Links-Only', 'Flowark reads nothing. It builds links into your own tools with the identifier and time range already filled in.')}
         {card('ai_assisted_rca', 'Post-MVP', 'AI Assisted RCA', 'Adds root-cause suggestions from any AI model you choose, with PII masking and ServiceNow history.')}
       </div>
       {mode === 'links_only' ? (
@@ -99,6 +100,9 @@ function StepSummary({ data, onEdit, onBack }: { data: SetupData; onEdit: (n: nu
       return missing.length ? [{ ok: false, text: `${t.name} has no address for ${missing.map((e) => e.name).join(', ')}`, step: 4 }] : [];
     }),
     { ok: fieldCount > 0, text: fieldCount > 0 ? `${fieldCount} log field(s) confirmed` : 'No log fields yet. Links will search free text instead of the identifier field.', to: '/attributes' },
+    ...(readsTools(product.investigationModeDefault)
+      ? [{ ok: false, text: 'Check that Flowark finds each system\'s logs in your tools (Attributes & Tools, Check all systems)', to: '/attributes' }]
+      : []),
     { ok: platforms.length > 0, text: `${platforms.length} platform(s) in use`, to: '/platforms' },
     { ok: (systems?.totalElements ?? 0) > 0, text: `${systems?.totalElements ?? 0} system(s) in the inventory`, to: '/systems' },
     { ok: true, text: workflows > 0 ? `${workflows} workflow(s) defined` : 'No workflows yet (optional). Investigations by identifier or system still work.', to: '/workflows' },

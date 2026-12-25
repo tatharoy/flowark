@@ -56,8 +56,10 @@ class SetupSettingsIT extends AbstractApiIT {
     void shouldValidateEachStepBeforeAllowingProgress() throws Exception {
         putJson(setup + "/state", new SetupStepRequest(2, data(" ", "links_only", List.of())))
                 .andExpect(status().isBadRequest());
+        putJson(setup + "/state", new SetupStepRequest(3, data("X", "something_else", List.of())))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details[0].field", is("defaultMode")));
         putJson(setup + "/state", new SetupStepRequest(3, data("X", "ai_assisted", List.of())))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk());
         putJson(setup + "/state", new SetupStepRequest(4, data("X", "links_only", List.of())))
                 .andExpect(status().isBadRequest());
         putJson(setup + "/state", new SetupStepRequest(4, data("X", "links_only",
@@ -105,6 +107,19 @@ class SetupSettingsIT extends AbstractApiIT {
                 .andExpect(jsonPath("$[0].defaultLogIndex").doesNotExist())
                 .andExpect(jsonPath("$[0].baseUrl", is("https://splunk.example.com")));
         mvc.perform(get("/api/v1/products/" + productId + "/environments")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void shouldStartTheWizardInTheProductsOwnModeAndKeepThatModeOnFinish() throws Exception {
+        // a new product is AI Assisted, and the wizard says so
+        mvc.perform(get(setup + "/state")).andExpect(jsonPath("$.data.defaultMode", is("ai_assisted")));
+        environment(productId, "production");
+        // the wizard's stored mode is only what it showed: finishing never writes it over the product's mode
+        putJson(setup + "/state", new SetupStepRequest(5, full())).andExpect(status().isOk());
+        mvc.perform(post(setup + "/complete")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/products/" + productId))
+                .andExpect(jsonPath("$.investigationModeDefault", is("ai_assisted")))
+                .andExpect(jsonPath("$.setupCompleted", is(true)));
     }
 
     @Test
