@@ -293,7 +293,7 @@ func secretCmd(d Deps) *cobra.Command {
 				return err
 			}
 			if _, known := st.Secrets[name]; !known {
-				return fmt.Errorf("%s is not a secret your setup needs: run flowcli doctor to see the list", name)
+				return fmt.Errorf("%s is not a secret your setup needs yet: run flowcli doctor to see the list. If it belongs to a tool you want AI Assist to read (Dynatrace, Datadog, Splunk), run flowcli setup --restart first and tick that tool", name)
 			}
 			var p prompt.Prompter = prompt.Terminal{Out: d.Out}
 			if d.Prompter != nil {

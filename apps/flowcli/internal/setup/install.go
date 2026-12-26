@@ -112,7 +112,7 @@ func StartDocker(c *steps.Context, cat *catalog.Catalog) error {
 	s.Set("install.done", true)
 	c.Prompter.Say("Flowark is running: " + compose.WebURL())
 	if len(env.Missing) > 0 {
-		c.Prompter.Say("Add what is still missing now, then run flowcli start so Flowark picks it up:")
+		c.Prompter.Say("Add what is still missing now (step by step: " + secretsDocs() + "), then run flowcli start so Flowark picks it up:")
 		for _, n := range env.Missing {
 			c.Prompter.Say("    flowcli secret set " + n)
 		}

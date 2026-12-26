@@ -73,7 +73,7 @@ func StartKube(c *steps.Context, cat *catalog.Catalog) error {
 	s.Set("install.done", true)
 	c.Prompter.Say("Flowark is running: " + k.WebURL() + " (flowcli keeps a port-forward open; flowcli stop closes it)")
 	if len(spec.Missing) > 0 {
-		c.Prompter.Say("Add what is still missing now, then run flowcli start so Flowark picks it up:")
+		c.Prompter.Say("Add what is still missing now (step by step: " + secretsDocs() + "), then run flowcli start so Flowark picks it up:")
 		for _, n := range spec.Missing {
 			c.Prompter.Say("    flowcli secret set " + n)
 		}

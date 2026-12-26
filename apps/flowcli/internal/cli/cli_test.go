@@ -304,10 +304,10 @@ func TestShouldStoreASecretTheUserAddsWithoutPrintingIt(t *testing.T) {
 	a["secrets.store"] = "keychain"
 	a["ai.enabled"] = true
 	a["ai.tools.logs"] = []string{"grafana"}
-	a["ai.tools.monitoring"] = []string{}
-	a["ai.tools.traces"] = []string{}
+	a["ai.tools.apm"] = []string{}
 	a["llm.provider"] = "anthropic"
 	a["ai.loglevel"] = "off"
+	a["ai.seed.keep"] = true
 	h := newHarness(t, a)
 	if err := h.root("setup"); err != nil {
 		t.Fatal(err)
@@ -357,10 +357,10 @@ func TestShouldListMissingSecretsInDoctor(t *testing.T) {
 	a := dockerAnswers()
 	a["ai.enabled"] = true
 	a["ai.tools.logs"] = []string{"grafana"}
-	a["ai.tools.monitoring"] = []string{}
-	a["ai.tools.traces"] = []string{}
+	a["ai.tools.apm"] = []string{}
 	a["llm.provider"] = "anthropic"
 	a["ai.loglevel"] = "off"
+	a["ai.seed.keep"] = true
 	h := newHarness(t, a)
 	if err := h.root("setup"); err != nil {
 		t.Fatal(err)
