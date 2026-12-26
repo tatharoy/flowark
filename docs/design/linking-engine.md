@@ -1,7 +1,8 @@
-# Linking engine: tools, dialects and links (design, not implemented)
+# Linking engine: tools, dialects and links
 
-Status: agreed design (2026-11-09). Development starts after the Java class diagrams are reviewed. MVP is
-**Links-Only**: Flowark builds URLs into the tools and never queries them. Companion documents:
+**Status (2026-12-04): implemented** in `apps/flowark-linking` and `apps/flowark-dialects`. The design was agreed on
+2026-11-09. In Links-Only mode Flowark builds URLs into the tools and never queries them. Since 1.0.0, AI Assist also
+reads some tools, read-only: see `docs/design/ai-agents.md`. Companion documents:
 [attributes-api.md](attributes-api.md), mocks in `docs/wireframes/`.
 
 ## 1. Five separate questions

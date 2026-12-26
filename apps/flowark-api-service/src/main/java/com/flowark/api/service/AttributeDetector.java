@@ -40,8 +40,9 @@ public class AttributeDetector {
         rule("^@?(x[_-]?)?(correlation|request|req|trace|transaction[_-]?correlation)[_-]?id$", AttributeRole.CORRELATION_ID);
         rule("^@?(payment|order|transaction|object|business|customer|shipment)[_-]?id$", AttributeRole.OBJECT_ID);
         rule("^(env|environment|deployment\\.environment|environment[_-]?name)$", AttributeRole.ENVIRONMENT_TAG);
-        rule("(^|\\.)(k8s\\.)?cluster([_-]?name)?$", AttributeRole.CLUSTER);
-        rule("(^|\\.)namespace([_-]?name)?$", AttributeRole.NAMESPACE);
+        // dotted (k8s.cluster.name) and underscored (Datadog kube_cluster_name, kube_namespace) names alike
+        rule("(^|[._])(k8s[._]|kube[._]|kubernetes[._])?cluster([_.-]?name)?$", AttributeRole.CLUSTER);
+        rule("(^|[._])namespace([_.-]?name)?$", AttributeRole.NAMESPACE);
         rule("^(aws[_-]?)?region$", AttributeRole.REGION);
         rule("account([_-]?id)?$", AttributeRole.ACCOUNT);
         rule("^(service|service\\.name|service[_-]?name)$", AttributeRole.SERVICE);

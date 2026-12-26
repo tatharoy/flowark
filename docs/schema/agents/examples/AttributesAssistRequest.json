@@ -1,0 +1,22 @@
+{
+  "version": "flowark/v1",
+  "runId": "attr-1",
+  "sample": "service=payment-svc env=dev kube_cluster_name=dev_aks kube_namespace=payments @correlationId=corr-1",
+  "sampleEnvironmentId": 1,
+  "sampleSystemId": 100,
+  "sampleToolId": 1,
+  "environments": [{"id": 1, "name": "dev"}, {"id": 2, "name": "staging"}, {"id": 3, "name": "prod"}],
+  "tools": [{"id": 1, "name": "Splunk", "kind": "logging", "vendor": "splunk"}],
+  "platforms": [{"id": 10, "name": "AKS payments", "kind": "kubernetes"}, {"id": 11, "name": "AWS Lambda", "kind": "serverless"}],
+  "systems": [
+    {"id": 100, "name": "payment-svc", "kind": "application", "platformId": 10},
+    {"id": 101, "name": "order-api", "kind": "application", "platformId": 10, "fields": ["service=order-api"]},
+    {"id": 102, "name": "fraud-check", "kind": "application", "platformId": 11},
+    {"id": 103, "name": "Payments DB", "kind": "database", "platformId": 10}
+  ],
+  "detected": [
+    {"name": "service", "value": "payment-svc", "role": "service", "level": "system", "ownerName": "payment-svc"},
+    {"name": "kube_cluster_name", "value": "dev_aks", "role": "cluster", "level": "platform", "ownerName": "AKS payments"}
+  ],
+  "history": [{"question": "What is the cluster name in staging and prod?", "answer": "stg_aks and prod_aks"}]
+}

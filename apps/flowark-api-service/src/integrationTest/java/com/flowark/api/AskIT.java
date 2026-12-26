@@ -134,6 +134,7 @@ class AskIT extends AbstractApiIT {
 
     @Test
     void shouldAnswerWithTheLinksWhenTheProductIsInLinksOnlyMode() throws Exception {
+        mode(InvestigationMode.LINKS_ONLY);
         List<JsonNode> events = ask(question("ord-1", workflowId));
         assertThat(events).hasSize(1);
         assertThat(events.get(0).get("data").get("reason").asText()).isEqualTo("mode_links_only");

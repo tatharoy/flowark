@@ -11,6 +11,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.flowark.model.agent.AgentCommon;
 import com.flowark.model.agent.AgentEnums;
 import com.flowark.model.agent.AgentMessages;
+import com.flowark.model.agent.AttributesAssistMessages;
 import com.flowark.model.agent.FlowarkTools;
 import com.flowark.model.agent.PulseMessages;
 import com.networknt.schema.JsonSchema;
@@ -80,7 +81,9 @@ class AgentContractTest {
             Map.entry("PulseResult", PulseMessages.PulseResult.class),
             Map.entry("ConnectorTestRequest", AgentMessages.ConnectorTestRequest.class),
             Map.entry("ConnectorTestResult", AgentMessages.ConnectorTestResult.class),
-            Map.entry("LogEntry", AgentMessages.LogEntry.class));
+            Map.entry("LogEntry", AgentMessages.LogEntry.class),
+            Map.entry("AttributesAssistRequest", AttributesAssistMessages.AttributesAssistRequest.class),
+            Map.entry("AttributesAssistTurn", AttributesAssistMessages.AttributesAssistTurn.class));
 
     private JsonNode read(String path) throws IOException {
         try (InputStream in = getClass().getResourceAsStream(path)) {

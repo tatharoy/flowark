@@ -11,10 +11,6 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 // Only data: one YAML dialect per vendor with golden examples. The engine is a test dependency (it runs the examples).
 dependencies {
     testImplementation project(':apps:flowark-linking')

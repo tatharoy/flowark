@@ -1,0 +1,77 @@
+<p>A Flowark that you start with <code>bootRun</code>, in a demo container or on a laptop keeps its data in memory, or in a file next to the app (H2, SQLite). Those databases are for trying Flowark. When the team decides to use it for real, <span class="ui">Data export</span> moves <b>everything</b> you set up into a database that is made to keep it: PostgreSQL, MySQL (and MariaDB) or Oracle.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>It is</th><th>It is not</th></tr></thead>
+  <tbody>
+    <tr><td>A one-time move of the whole database: organizations, products, environments, tools, platforms, systems, workflows, attributes, dashboards, settings, the AI Assist connectors and AI settings, with their ids.</td><td>A backup tool, an export per product, or a way to pick parts. (To copy one product, use its <a href="json-definitions.html">definition JSON</a>.)</td></tr>
+    <tr><td>A SQL script you run with your own client (<code>psql</code>, <code>mysql</code>, <code>sqlplus</code>) and your own credentials.</td><td>A connection. Flowark never connects to the new database and never asks for its password.</td></tr>
+    <tr><td>Free of secrets: the script never contains one. Secrets belong in your company's vault, not in the database.</td><td>A move to SQLite or H2: those are for trying Flowark, so they are not offered.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Step by step</h2>
+<ol class="steps">
+  <li><b>Open Data export</b>Choose <span class="ui">Data export</span> under <span class="ui">Organization</span> in the sidebar. The page says where your data is now and what it holds. While the database is H2 or SQLite, a warning at the top says so; for the in-memory database it says the data is lost when Flowark stops. The warning is on this page only.</li>
+  <li><b>Choose the database</b>Under <span class="ui">1. Where will you load it?</span>: <b>PostgreSQL</b> (14 or later, including RDS, Azure Database and Cloud SQL), <b>MySQL and variants</b> (MySQL 8, MariaDB 10.6 or later, Aurora MySQL, Percona Server) or <b>Oracle</b> (19c or later, including Autonomous Database). The statements follow that database's syntax.</li>
+  <li><b>Choose what the script contains</b>Under <span class="ui">2. What the script contains</span>, see <a href="#the-two-kinds-of-script">the two kinds of script</a>.</li>
+  <li><b>Preview</b>Choose <span class="ui">Preview script</span> to see its first and last lines, its size and checksum, and the rows per table. Keep that table: after loading, the new database must show the same counts.</li>
+  <li><b>Download</b>Choose <span class="ui">Download .sql</span> (or <span class="ui">Copy to clipboard</span>). The file is named <code>flowark-export-&lt;date&gt;-&lt;database&gt;.sql</code>.</li>
+  <li><b>Load it</b>Choose <span class="ui">How do I load it?</span> for the exact commands, or use the table below.</li>
+  <li><b>Start Flowark on the new database and check</b>Open <span class="ui">Data export</span> again: it names the new database and the row counts match the preview.</li>
+</ol>
+<figure data-shot="export-page">The Data export page on the demo database, which is in memory.</figure>
+<figure data-shot="export-preview">The preview of a MySQL script with schema and data: the start and end of the script, the checksum, and the rows per table.</figure>
+<figure data-shot="export-loading">The loading steps for the chosen database.</figure>
+
+<h2 id="the-two-kinds-of-script">The two kinds of script</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Kind</th><th>Contains</th><th>Use it when</th></tr></thead>
+  <tbody>
+    <tr><td><b>Data only</b> (default)</td><td>The rows, in order, so that no row refers to one that is not there yet.</td><td>You can start Flowark once on the new, empty database: it creates its own tables from its migrations, then you stop it and load the rows.</td></tr>
+    <tr><td><b>Schema and data</b></td><td>The tables, keys and indexes, the rows, and Flyway's own record that the schema is at the exported version.</td><td>The database is completely empty and you want to load first. Flowark then starts, finds nothing to migrate and runs. It is tied to the Flowark version that wrote it.</td></tr>
+  </tbody>
+</table></div>
+<p>Either way the script keeps every id, runs the rows in one transaction (all of them load, or none do), and moves the id counters past the loaded ids, so the next record you create gets a free id. In MySQL and Oracle, creating tables and moving counters are DDL, which those databases cannot roll back: the tables come first, the counters after <code>COMMIT</code>, and the rows in between are still all-or-nothing.</p>
+
+<h2>Load the script</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Database</th><th>Create an empty database, then load</th></tr></thead>
+  <tbody>
+    <tr><td><b>PostgreSQL</b></td><td><code>createdb flowark</code><br><code>psql "postgresql://flowark@localhost:5432/flowark" -v ON_ERROR_STOP=1 -f flowark-export-….sql</code><br>The script has its own <code>BEGIN</code> and <code>COMMIT</code>, so do not add <code>-1</code>.</td></tr>
+    <tr><td><b>MySQL, Aurora, Percona</b></td><td><code>CREATE DATABASE flowark CHARACTER SET utf8mb4;</code> and a user with all rights on it<br><code>mysql --host db.acme.internal -u flowark -p --database flowark &lt; flowark-export-….sql</code></td></tr>
+    <tr><td><b>MariaDB</b></td><td>The same, with the <code>mariadb</code> client.</td></tr>
+    <tr><td><b>Oracle</b></td><td>An empty schema user: <code>CREATE USER flowark IDENTIFIED BY "…" QUOTA UNLIMITED ON users;</code> and <code>GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE TO flowark;</code><br><code>sqlplus flowark@//db.acme.internal:1521/FREEPDB1 @flowark-export-….sql</code><br>The script stops at the first error and rolls back.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Run Flowark on the new database</h2>
+<p>Choose the profile with <code>SPRING_PROFILES_ACTIVE</code> (or <code>--spring.profiles.active</code>). These profiles start without demo data, and Flyway creates the tables on the first start of an empty database.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Profile</th><th>Settings</th></tr></thead>
+  <tbody>
+    <tr><td><code>postgres</code></td><td><code>FLOWARK_PG_HOST</code>, <code>FLOWARK_PG_PORT</code>, <code>FLOWARK_PG_DB</code>, <code>FLOWARK_PG_USER</code>, <code>FLOWARK_PG_PASSWORD</code></td></tr>
+    <tr><td><code>mysql</code></td><td><code>FLOWARK_MYSQL_HOST</code>, <code>FLOWARK_MYSQL_PORT</code>, <code>FLOWARK_MYSQL_DB</code>, <code>FLOWARK_MYSQL_USER</code>, <code>FLOWARK_MYSQL_PASSWORD</code>. For MariaDB, or TLS options, set <code>FLOWARK_DB_URL</code> to the whole URL, for example <code>jdbc:mariadb://db.acme.internal:3306/flowark</code>.</td></tr>
+    <tr><td><code>oracle</code></td><td><code>FLOWARK_ORACLE_HOST</code>, <code>FLOWARK_ORACLE_PORT</code>, <code>FLOWARK_ORACLE_SERVICE</code>, <code>FLOWARK_ORACLE_USER</code>, <code>FLOWARK_ORACLE_PASSWORD</code>, or <code>FLOWARK_DB_URL</code> for a wallet or a TNS alias.</td></tr>
+  </tbody>
+</table></div>
+<div class="callout warn"><div><p><b>Run the new Flowark in UTC.</b> Flowark stores UTC times. Containers run in UTC already; on a machine in another time zone start the JVM with <code>-Duser.timezone=UTC</code> (or <code>TZ=UTC</code>), or the times of the loaded records are shown shifted by the zone's offset.</p></div></div>
+
+<h2>From the API</h2>
+<pre data-lang="bash" data-verify="run"># where the data is now, and the rows per table
+curl -s http://localhost:8080/api/v1/export/status
+
+# the start and end of a script, its size and checksum
+curl -s "http://localhost:8080/api/v1/export/preview?target=postgresql&amp;content=data"
+
+# the whole script
+curl -s -o flowark-export.sql "http://localhost:8080/api/v1/export/script?target=mysql&amp;content=full"</pre>
+<p><code>target</code> is <code>postgresql</code>, <code>mysql</code> or <code>oracle</code>; <code>content</code> is <code>data</code> (default) or <code>full</code>. Anything else returns a <code>400</code> that says what is accepted. The last line of a script is its SHA-256 checksum.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li><b>Load it into an empty database.</b> The script inserts every row with its id; loading into a database that already has data stops at the first duplicate, and nothing is changed.</li>
+  <li><b>The old Flowark keeps its data.</b> The export only reads. Once the new one is checked, switch the address people use.</li>
+  <li><b>Oracle has no empty string.</b> Empty text becomes <code>NULL</code>; a required text column that holds an empty string cannot be loaded.</li>
+  <li><b>A secret is never exported.</b> The one leftover column that held an encrypted AI key is written empty. Connectors are exported with their secret references (<code>env:NAME</code>, <code>file:/path</code>), which are not secrets; the new installation's agent service needs the same variables or files.</li>
+  <li><b>Ordering.</b> Flowark does not sort most lists, so a different database may return rows in another order. The data is the same.</li>
+</ul>

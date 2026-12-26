@@ -9,13 +9,23 @@
 # FLOWARK_JAVA_BUILD_IMAGE / FLOWARK_JAVA_RUNTIME_IMAGE) to build from your organization's own vulnerability-patched
 # Java images instead of the public eclipse-temurin ones. Keep the same OS family (Debian/Ubuntu-based): the
 # runtime stage below creates its user with groupadd/useradd, which an Alpine-based image does not have.
+#
+# Behind a company firewall (every default below is the public site; leave a value empty to keep it):
+#   MAVEN_REPO_URL           one repository that serves Maven Central and the Gradle plugin portal (an Artifactory or Nexus virtual
+#                            repository). It replaces both. Read by settings.gradle as FLOWARK_MAVEN_REPO_URL.
+#   GRADLE_DISTRIBUTION_URL  where the Gradle wrapper downloads Gradle from (default services.gradle.org).
+#   The build stage needs python3 (it rebuilds the onboarding prompts): when JAVA_BUILD_IMAGE already has it, apt is not used.
 ARG JAVA_BUILD_IMAGE=eclipse-temurin:21-jdk
 ARG JAVA_RUNTIME_IMAGE=eclipse-temurin:21-jre
 
 FROM ${JAVA_BUILD_IMAGE} AS build
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 \
-    && rm -rf /var/lib/apt/lists/*
+ARG MAVEN_REPO_URL=""
+ARG GRADLE_DISTRIBUTION_URL=""
+ENV FLOWARK_MAVEN_REPO_URL=${MAVEN_REPO_URL}
+RUN command -v python3 >/dev/null 2>&1 \
+    || (apt-get update \
+        && apt-get install -y --no-install-recommends python3 \
+        && rm -rf /var/lib/apt/lists/*)
 WORKDIR /src
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
@@ -29,6 +39,9 @@ COPY apps/flowark-api-service apps/flowark-api-service
 # A Windows checkout may have CRLF line endings; the onboarding prompts are rebuilt so the image always ships
 # prompts that match the rules.
 RUN sed -i 's/\r$//' gradlew && chmod +x gradlew \
+    && if [ -n "$GRADLE_DISTRIBUTION_URL" ]; then \
+         sed -i "s|^distributionUrl=.*|distributionUrl=${GRADLE_DISTRIBUTION_URL}|" gradle/wrapper/gradle-wrapper.properties; \
+       fi \
     && python3 onboarding/build.py \
     && ./gradlew --no-daemon :apps:flowark-api-service:bootJar \
     && find apps/flowark-api-service/build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /src/flowark-api.jar \;

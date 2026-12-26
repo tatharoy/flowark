@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "flowark.api.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+spec:
+  type: {{ .Values.api.service.type }}
+  selector:
+    {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.api.service.port }}
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "flowark.web.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "web") | nindent 4 }}
+spec:
+  type: {{ .Values.web.service.type }}
+  selector:
+    {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.web.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- if .Values.agent.enabled }}
+---
+# The agent service is cluster-internal only: reached by the API, never by an ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "flowark.agent.fullname" . }}
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "agent") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "flowark.selectorLabels" (dict "ctx" $ "component" "agent") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.agent.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}

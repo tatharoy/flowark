@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useApplyConfiguration, useConfiguration, useValidateConfiguration } from '../api/hooks';
 import type { ConfigurationPlan } from '../api/types';
 import { ErrorAlert } from './common';
@@ -9,9 +9,11 @@ import { SchemaDrawer } from './SchemaDrawer';
  * Paste, upload or export the product definition JSON, then validate, dry-run or apply it. Used by Setup (step 1) and
  * Settings, Configuration.
  */
-export function ConfigurationApply({ productId, title = 'Product definition', onApplied }: {
+export function ConfigurationApply({ productId, title = 'Product definition', lead, onApplied }: {
   productId: number;
-  title?: string;
+  title?: ReactNode;
+  /** Replaces the sentence under the title; the link to the format stays. */
+  lead?: ReactNode;
   onApplied?: () => void;
 }) {
   const config = useConfiguration(productId);
@@ -38,8 +40,8 @@ export function ConfigurationApply({ productId, title = 'Product definition', on
       <div className="card stack">
         <h2>{title}</h2>
         <p className="muted small" style={{ margin: 0 }}>
-          The whole product (environments, tools, platforms, systems, workflows) as one JSON document. Paste it, upload a
-          file or export the current one, then validate, dry run or apply. Applying is one transaction.{' '}
+          {lead ?? <>The whole product (environments, tools, platforms, systems, workflows) as one JSON document. Paste it, upload a
+          file or export the current one, then validate, dry run or apply. Applying is one transaction.</>}{' '}
           <button className="link-btn" onClick={() => setShowSchema(true)}>How is the JSON formatted?</button>
         </p>
         <div className="row">

@@ -1,0 +1,13 @@
+{{- if and .Values.api.dialects.files (not .Values.api.dialects.existingConfigMap) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "flowark.api.fullname" . }}-dialects
+  labels:
+    {{- include "flowark.componentLabels" (dict "ctx" $ "component" "api") | nindent 4 }}
+data:
+  {{- range $file, $content := .Values.api.dialects.files }}
+  {{ $file }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}
+{{- end }}

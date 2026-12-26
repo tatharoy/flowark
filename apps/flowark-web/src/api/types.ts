@@ -862,6 +862,57 @@ export interface EffectiveRow {
   usedInQuery: boolean;
 }
 
+export type AttributeCheckStatus = 'found' | 'none' | 'failed' | 'not_checked';
+
+export interface AttributeCheckRequest {
+  environmentId: number;
+  region?: string;
+  windowMinutes?: number;
+}
+
+/** One system in one log tool: the search built from its attributes and whether the tool found records with it. */
+export interface AttributeCheckItem {
+  toolId: number;
+  toolName: string;
+  vendor?: string | null;
+  status: AttributeCheckStatus;
+  count?: number | null;
+  query?: string | null;
+  message: string;
+  durationMs?: number | null;
+}
+
+export interface AttributeCheckResult {
+  systemId: number;
+  systemName: string;
+  environmentId: number;
+  windowMinutes: number;
+  message?: string | null;
+  checks: AttributeCheckItem[];
+}
+
+/** One question of the attributes assistant and the user's answer. */
+export interface AssistExchange { question: string; answer: string }
+export interface AssistQuestion { text: string; options?: string[]; allowText?: boolean }
+export interface AttributeAssistRequest {
+  sample: string;
+  environmentId: number;
+  systemId?: number;
+  toolId?: number;
+  history?: AssistExchange[];
+}
+/** A change the assistant proposes, ready for POST /attributes/changes, with the names to show it by. */
+export interface AssistedChange { change: AttributeChange; ownerName: string; environmentName?: string | null }
+export interface AttributeAssistResult {
+  status: 'question' | 'proposal' | 'unavailable';
+  understood: string[];
+  question?: AssistQuestion | null;
+  changes: AssistedChange[];
+  skipped: string[];
+  message?: string | null;
+  cost?: number | null;
+}
+
 export interface ToolQuery {
   toolId: number;
   toolName: string;
@@ -932,7 +983,7 @@ export interface AttributeChangePlan {
   errors: Array<{ path: string; message: string }>;
 }
 
-/** An onboarding prompt (GET /onboarding/prompts): run them in order, systems first. */
+/** An onboarding prompt (GET /onboarding/prompts). There is one, product-discovery: it writes the whole product as one file. */
 export interface OnboardingPromptDto {
   name: string;
   title: string;
@@ -942,6 +993,8 @@ export interface OnboardingPromptDto {
   copilotFileName: string;
   skillFileName: string;
   copilotBytes: number;
+  cursorFileName?: string | null;
+  cursorBytes?: number | null;
 }
 
 

@@ -87,6 +87,7 @@ async def test_search_logs_runs_flowarks_dql_as_it_is_on_stdin() -> None:
     call = runner.calls[0]
     assert call["stdin"] == dql
     assert call["argv"][:4] == ["dtctl", "query", "-f", "-"]
+    assert "--spill=never" in call["argv"]  # a large result stays in the answer
     assert "-A" in call["argv"] and "json" in call["argv"]
     assert call["argv"][call["argv"].index("--default-timeframe-start") + 1] == "2026-11-05T09:00:00Z"
     assert result.error is None and result.rows == [{"content": "boom", "loglevel": "ERROR"}]

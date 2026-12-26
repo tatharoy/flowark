@@ -7,7 +7,6 @@ import {
   ENTRY_TYPES, HTTP_METHODS, PROTOCOL_GROUPS, entryLabel,
   type EntryType, type HttpMethod, type Protocol, type WorkflowDetailDto,
 } from '../api/types';
-import { DiscoverWithAi } from '../components/DiscoverWithAi';
 import { ConnectionDetails, HoverLink, TopologyGraph, detailOf, protocolLabel, type SystemInfos } from '../components/TopologyGraph';
 import { Empty, ErrorAlert, Field, PageHead, Tabs } from '../components/common';
 import { StepActions } from '../components/StepActions';
@@ -223,7 +222,7 @@ function TopologyTab({ initialId }: { initialId?: number }) {
 }
 
 export function WorkflowsPage() {
-  const { productId, product } = useProduct();
+  const { productId } = useProduct();
   const workflows = useWorkflows(productId);
   const remove = useDeleteWorkflow(productId);
   const confirm = useConfirm();
@@ -305,7 +304,6 @@ export function WorkflowsPage() {
               ))
             )}
           </div>
-          <DiscoverWithAi productId={productId} productName={product.name} only="workflows-discovery" />
         </>
       )}
     </div>

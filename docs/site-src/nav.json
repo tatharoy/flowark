@@ -1,0 +1,249 @@
+{
+  "parts": [
+    {
+      "title": "Understand Flowark",
+      "pages": [
+        {
+          "slug": "index",
+          "title": "Flowark documentation",
+          "summary": "Flowark maps your systems and workflows and gives you the exact deep links into your logs, APM and dashboards for any request, in any environment; with AI Assist it also reads Dynatrace, Datadog or Splunk, read-only, and answers in plain words."
+        },
+        {
+          "slug": "what-is-flowark",
+          "title": "What Flowark is",
+          "summary": "A read-only investigation map that turns an identifier, a workflow or a system into deep links into your own tools, and, with AI Assist, into an answer per system.",
+          "lede": "Flowark is a read-only investigation map. Give it an identifier, a workflow or a system, and an environment; it gives you the exact links into your logs, traces and dashboards for every system involved. Turn on AI Assist and you can ask in plain words instead."
+        },
+        {
+          "slug": "benefits",
+          "title": "Purpose and benefits",
+          "summary": "Why teams adopt Flowark: faster triage, answers in plain words, shared knowledge of the architecture, and no risk to the systems being investigated.",
+          "lede": "Flowark exists to shorten the first, slowest part of an investigation: working out where to look."
+        },
+        {
+          "slug": "personas",
+          "title": "Who uses Flowark",
+          "summary": "Six personas, how Flowark changes a day in their work, and what AI Assist adds for each.",
+          "lede": "Six people who use Flowark, what their day looked like before, and what changes with it."
+        },
+        {
+          "slug": "features",
+          "title": "Features",
+          "summary": "Everything Flowark does today, grouped by what you use it for: Manual search, AI Assist, describing your estate, setup, AI controls, integration and running it.",
+          "lede": "What Flowark does today. Everything here is built and covered by tests."
+        },
+        {
+          "slug": "what-flowark-is-not",
+          "title": "What Flowark is not",
+          "summary": "The limits of Flowark by design, what is not supported yet (sign-in, more AI tools, MCP, secret stores), and how it compares with APM, CMDB and developer portals.",
+          "lede": "Flowark does one job. Knowing what it deliberately does not do is the fastest way to decide where it fits."
+        },
+        {
+          "slug": "concepts",
+          "title": "Concepts and glossary",
+          "summary": "Organization, product, environment, tool, platform, system, workflow, attribute, and the AI Assist words (mode, connector, secret reference, run, finding, agent trail): what they mean and how they relate.",
+          "lede": "The handful of ideas everything else in Flowark is built from."
+        }
+      ]
+    },
+    {
+      "title": "Architecture",
+      "pages": [
+        {
+          "slug": "architecture",
+          "title": "Architecture overview",
+          "summary": "How Flowark is put together: a web app, an API, a database and, for AI Assist, an agent service; what talks to what, and what is stored.",
+          "lede": "Four parts: a web app, an API, a database and an optional agent service. Links go out to your tools; only the agent service reads them, read-only."
+        },
+        {
+          "slug": "modules",
+          "title": "Modules",
+          "summary": "The seven parts of the repository (model, API, linking, dialects, web, agent service, onboarding prompts): what each owns and what it must not do.",
+          "lede": "The repository holds six applications and libraries plus the onboarding prompts. Each has one job."
+        },
+        {
+          "slug": "component-design",
+          "title": "Component design",
+          "summary": "Inside the API, the agent service and the web app: request flow, an AI Assist run, the linking engine, the data model, the definition pipeline and cross-cutting rules.",
+          "lede": "How the parts work inside, for people who will change them or run them in production."
+        }
+      ]
+    },
+    {
+      "title": "Set up your organization",
+      "pages": [
+        {
+          "slug": "before-you-start",
+          "title": "Before you start",
+          "summary": "What to collect before you set Flowark up: environments, tools, a log sample, teams and repositories, and for AI Assist read-only credentials and a model.",
+          "lede": "An hour of collecting saves a day of guessing. Gather these first."
+        },
+        {
+          "slug": "organization",
+          "title": "Create the organization",
+          "summary": "Step by step: the organization, its environments, its tools and their addresses, shared platforms, and the first product.",
+          "lede": "The organization holds what all your products share: environments, tools and shared platforms. Set it up once."
+        },
+        {
+          "slug": "setup-wizard",
+          "title": "Set up a product",
+          "summary": "The Setup wizard step by step: load, product, mode (Links-Only or AI Assisted), tools and summary.",
+          "lede": "The Setup wizard turns an empty product into one you can investigate with."
+        },
+        {
+          "slug": "platforms",
+          "title": "Platforms",
+          "summary": "Where systems run: kinds of platform, shared and private platforms, and how to add them by hand or as JSON.",
+          "lede": "A platform is where systems run: a Kubernetes cluster, a serverless account, a database service, a SaaS product."
+        },
+        {
+          "slug": "systems",
+          "title": "Systems",
+          "summary": "Applications, databases, queues and external APIs: how to record them, one per physical endpoint.",
+          "lede": "A system is one thing you would look up in your logs: an application, a database server, a broker, an external API."
+        },
+        {
+          "slug": "workflows",
+          "title": "Workflows",
+          "summary": "Entry points, systems and connections: how to describe a business flow and read its topology.",
+          "lede": "A workflow is one path a request takes through your systems, from its entry point to the last system it touches."
+        },
+        {
+          "slug": "json-definitions",
+          "title": "Bulk setup with JSON",
+          "summary": "Export, edit, validate, dry-run and apply the whole product, or single items, as JSON.",
+          "lede": "Everything you can set up on screen you can also write as JSON, review in a pull request and apply in one step."
+        },
+        {
+          "slug": "first-investigation",
+          "title": "Run your first investigation",
+          "summary": "The three investigation modes in Manual search, step by step, on the demo data.",
+          "lede": "Three questions, three modes. Try each on the demo data in a few minutes."
+        }
+      ]
+    },
+    {
+      "title": "AI and extensions",
+      "pages": [
+        {
+          "slug": "ai-assist",
+          "title": "AI Assist",
+          "summary": "Ask in plain words: Flowark reads your tools read-only and answers per system, with the same links as Manual search.",
+          "lede": "Ask a question in your own words. Flowark reads Dynatrace, Datadog or Splunk read-only and answers with a status per system and the links to check it yourself."
+        },
+        {
+          "slug": "set-up-ai-assist",
+          "title": "Set up AI Assist",
+          "summary": "Turn AI Assist on: the product's mode, AI per environment, read-only connectors per tool, and the agent service.",
+          "lede": "Five steps for an admin: choose AI Assisted mode, allow AI per environment, connect each tool with a read-only credential, run the agent service, and ask a test question."
+        },
+        {
+          "slug": "discover-with-ai",
+          "title": "Discover with AI",
+          "summary": "Use the Copilot prompts and Claude skills to discover systems, platforms and workflows from your repositories.",
+          "lede": "Two ready-made prompts read your repositories and write the systems, platforms and workflows for you to review and upload."
+        },
+        {
+          "slug": "add-a-tool-vendor",
+          "title": "Add a tool vendor",
+          "summary": "How links are built, and how to support a new logging or APM tool with a dialect, with or without a rebuild.",
+          "lede": "Flowark builds links with dialects: small YAML files that describe each vendor's URLs. Adding a tool rarely needs code."
+        }
+      ]
+    },
+    {
+      "title": "Install and run",
+      "pages": [
+        {
+          "slug": "run-locally",
+          "title": "Run locally",
+          "summary": "Run the API, the web app and, for AI Assist, the agent service on your machine from the command line.",
+          "lede": "Two commands give you the API with demo data and the web app. A third starts the agent service for AI Assist."
+        },
+        {
+          "slug": "ide",
+          "title": "IntelliJ and VS Code",
+          "summary": "The shared run configurations for IntelliJ IDEA and VS Code, and how to run the agent service from the IDE terminal.",
+          "lede": "Shared run and debug configurations come with the repository."
+        },
+        {
+          "slug": "docker",
+          "title": "Run with Docker",
+          "summary": "Build and run Flowark with Docker Compose, the agent service included, and publish the images to your registry.",
+          "lede": "One command builds and starts Flowark with its data in a volume."
+        },
+        {
+          "slug": "kubernetes",
+          "title": "Kubernetes and Helm",
+          "summary": "Run Flowark on Kubernetes with the Helm chart in deploy/helm/flowark: build the images, then install on minikube, AKS or EKS, with the optional AI Assist agent.",
+          "lede": "The Helm chart deploys the web app, the API and, optionally, the AI Assist agent service. Example values cover minikube, Azure Kubernetes Service and Amazon EKS."
+        },
+        {
+          "slug": "data-export",
+          "title": "Move your data to a production database",
+          "summary": "Export everything from the in-memory or file database as a SQL script for PostgreSQL, MySQL or Oracle, and load it once.",
+          "lede": "Tried Flowark in memory and now want to keep what you set up? One page turns the whole database into a script for PostgreSQL, MySQL (and MariaDB) or Oracle."
+        },
+        {
+          "slug": "configuration",
+          "title": "Configuration reference",
+          "summary": "Every setting and environment variable of the API, the agent service, the web app and Docker Compose, with its default and meaning.",
+          "lede": "Every setting you can change, where it applies, and its default."
+        },
+        {
+          "slug": "operations",
+          "title": "Operations and troubleshooting",
+          "summary": "Backups, upgrades, logs, health checks, the agent service, and the problems people meet most.",
+          "lede": "Running Flowark day to day: backups, upgrades, and fixes for the common problems."
+        }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        {
+          "slug": "api",
+          "title": "REST API",
+          "summary": "How to use the Flowark API: Swagger, the main flows with curl, AI Assist streaming, errors and pagination.",
+          "lede": "Everything the web app does goes through a documented REST API you can call yourself."
+        },
+        {
+          "slug": "schema",
+          "title": "Product definition schema",
+          "summary": "The JSON document that describes a whole product, its sections and rules, and the agent contracts of AI Assist.",
+          "lede": "One JSON document describes a whole product. This is its shape."
+        },
+        {
+          "slug": "tools-and-dialects",
+          "title": "Supported tools",
+          "summary": "The logging, APM and metrics tools Flowark builds links for, the link kinds each supports, and which ones AI Assist reads.",
+          "lede": "The vendors Flowark knows today, and what links it builds for each."
+        },
+        {
+          "slug": "faq",
+          "title": "FAQ",
+          "summary": "Short answers to the questions people ask first.",
+          "lede": "Short answers to the questions people ask first."
+        },
+        {
+          "slug": "roadmap",
+          "title": "Roadmap",
+          "summary": "What comes after 1.0.0: MCP transport, more AI vendors, secret stores, Flow Pulse, sign-in and roles.",
+          "lede": "What is planned after 1.0.0. Nothing on this page is built yet."
+        },
+        {
+          "slug": "release-notes",
+          "title": "Release notes",
+          "summary": "What changed in each version of Flowark.",
+          "lede": "What changed, version by version."
+        },
+        {
+          "slug": "maintaining-the-docs",
+          "title": "Maintaining these docs",
+          "summary": "How this site is built, checked and updated on command as Flowark changes.",
+          "lede": "This site is generated, checked against the code, and refreshed with one request."
+        }
+      ]
+    }
+  ]
+}

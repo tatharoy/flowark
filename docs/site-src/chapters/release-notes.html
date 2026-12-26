@@ -1,0 +1,58 @@
+<h2>1.0.0</h2>
+<p>Unreleased; this is the version these docs describe. Everything added since the links-only MVP.</p>
+<h3>AI Assist</h3>
+<ul>
+  <li><b>AI Assist:</b> ask in plain words. Flowark reads your tools read-only and answers with a verdict, one row per system (OK, Failed, Affected, Unknown, Not read, Not reached, Not checked, each Confirmed or Inferred) and the same links as Manual search. Clarifying questions with buttons or typed answers, a followed correlation id, the trace path, tokens and cost per answer (<a href="ai-assist.html">AI Assist</a>).</li>
+  <li><b>Incident summary:</b> an editable draft from the answer, to copy or download as Markdown. Nothing is posted.</li>
+  <li><b>Agent trail:</b> every step of a run (model calls, Flowark calls, subagents, tool reads, retries) in a drawer. Not stored.</li>
+  <li><b>Links fallback:</b> when AI is off, not set up, over the spend cap, in Links-Only mode or failing, the answer is the links with the reason.</li>
+  <li><b>Agent service</b> (<code>apps/flowark-agent</code>): Python and LangGraph, no database. Reads Dynatrace through <code>dtctl</code>, Datadog through <code>pup</code> and Splunk through <code>splunkctl</code> (experimental), each behind a read-only allowlist with retries, a circuit breaker and read and time budgets. Rows are judged in code; the model only plans and summarises. Log text is masked. Docker image with the CLIs bundled.</li>
+  <li><b>Modes:</b> Setup step 3 sets Links-Only or AI Assisted per product (AI Assisted RCA is shown, not available).</li>
+  <li><b>Settings › AI Model:</b> AI on or off per environment, time and reads per investigation, monthly spend cap and the month's total.</li>
+  <li><b>Settings › Connectors:</b> per tool, the CLI, a secret reference (never the secret), the allowed reads, a rate cap and <span class="ui">Test read</span>, with how to create each vendor's read-only credential (<a href="set-up-ai-assist.html">Set up AI Assist</a>).</li>
+  <li><b>AI Assist</b> and <b>Manual search</b> as two entries in the left navigation. Manual search is the former Investigate form.</li>
+</ul>
+<h3>Model and setup</h3>
+<ul>
+  <li><b>Organizations</b> own environments, tools and shared platforms; products choose what they use and can override attributes.</li>
+  <li><b>Platform types by kind</b> (Kubernetes, serverless, container service, relational database, CRM...). Older values are mapped.</li>
+  <li><b>Workflow entry types</b> beyond HTTP (message, schedule, event, file, database trigger...) and <b>protocols</b> for every kind of system.</li>
+  <li><b>JSON definitions:</b> the product definition (export, validate, dry run, merge or sync) and item JSON on every page.</li>
+  <li><b>Discover with AI:</b> systems and workflows discovery prompts for GitHub Copilot and as Claude skills, served by the API, with a context file per product.</li>
+  <li>Dynatrace platform-app links, with SaaS or self-hosted detected from the tool's address; Datadog dialect v2.</li>
+  <li>A new look for the web app (the Cobalt theme) and tidier page layouts.</li>
+</ul>
+<h3>Run</h3>
+<ul>
+  <li><b>MySQL (and MariaDB) and Oracle</b> as Flowark's database, next to H2, SQLite and PostgreSQL.</li>
+  <li><b>Data export:</b> one SQL script of the whole database for PostgreSQL, MySQL (and MariaDB) or Oracle, to move a database that was only for trying Flowark. Never contains a secret. Checked against real databases by <code>scripts/export-verify/verify.sh</code>.</li>
+  <li><b>Structured API logging:</b> every endpoint logs its call, errors log once with the request id, and nothing sensitive is logged.</li>
+  <li><b>Helm chart</b> for Kubernetes (<a href="kubernetes.html">Kubernetes and Helm</a>).</li>
+  <li><b>This documentation site</b>, built from <code>docs/site-src</code>, with screenshots captured from the real app and commands checked by a script.</li>
+</ul>
+<h3>Fixed while writing these docs</h3>
+<ul>
+  <li>The Tools tab of an organization with no tools showed a blank page.</li>
+  <li>A product created by hand could not pass Setup step 4: the ticked tools were not sent with the step.</li>
+  <li>A fresh clone could not build: the Gradle wrapper jar and the onboarding prompts were ignored by Git.</li>
+</ul>
+
+<h2>0.1.0 (MVP, links-only)</h2>
+<h3>Investigate</h3>
+<ul>
+  <li>Modes A, B and C with links by kind per system (log search, service, trace, problems), workflow-wide links, health rows and dashboards.</li>
+  <li>Errors only, leave fields out, show systems not deployed, copy all links, explained missing links.</li>
+</ul>
+<h3>Model</h3>
+<ul>
+  <li>Products, environments, tools, systems and workflows; typed attributes on six layers, learned from log samples; embedded dashboards; team owners with a filter.</li>
+</ul>
+<h3>Setup</h3>
+<ul>
+  <li>Setup wizard and imports.</li>
+</ul>
+<h3>Run</h3>
+<ul>
+  <li>H2, SQLite and PostgreSQL; Docker images and Compose; IntelliJ and VS Code run configurations.</li>
+  <li>Vendor dialects for Splunk, Datadog, Dynatrace, Elastic, AWS CloudWatch and Grafana Loki; extra dialects from a folder, checked with <code>checkDialects</code>.</li>
+</ul>

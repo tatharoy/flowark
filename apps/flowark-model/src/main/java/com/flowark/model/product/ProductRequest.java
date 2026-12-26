@@ -27,7 +27,8 @@ public record ProductRequest(
                 + "name no tool; must be one the product uses. Only used on update.",
                 example = "1")
         Long defaultToolId,
-        @Schema(description = "Default investigation mode; links_only when left out.")
+        @Schema(description = "Default investigation mode. A new product starts in ai_assisted when this is left out; on "
+                + "update, leaving it out keeps the current mode.")
         InvestigationMode investigationModeDefault,
         @Schema(description = "Product-level attribute entries: values that apply to all of this product's "
                 + "systems.")

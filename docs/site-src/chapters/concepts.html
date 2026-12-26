@@ -1,0 +1,78 @@
+<figure data-diagram="entities">The organization owns what products share; each product chooses what it uses and owns its systems and workflows.</figure>
+
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><b>Organization</b></td><td>The top level: usually one per company. Owns environments, tools and shared platforms. Most deployments have only one.</td></tr>
+    <tr><td><b>Product</b></td><td>What a team supports, such as <q>Checkout</q> or <q>Payments</q>. Belongs to one organization, uses some of its environments, tools and platforms, and owns its systems and workflows.</td></tr>
+    <tr><td><b>Environment</b></td><td>Where things run: <code>dev</code>, <code>test</code>, <code>prod</code>. Has a name, a label shown to users, and can be multi-region.</td></tr>
+    <tr><td><b>Tool</b></td><td>A logging, APM, metrics or tracing tool your company runs, such as Splunk or Datadog. Has a vendor, addresses (the same everywhere, production and non-production, or per environment), and the kinds of links it can open.</td></tr>
+    <tr><td><b>Vendor and dialect</b></td><td>The vendor key (<code>splunk</code>, <code>datadog</code>...) picks a dialect: a YAML file describing that vendor's query syntax and URLs. See <a href="add-a-tool-vendor.html">Add a tool vendor</a>.</td></tr>
+    <tr><td><b>Link kind</b></td><td>What a link opens: <code>log_search</code>, <code>service</code> (health), <code>trace</code>, <code>problems</code>.</td></tr>
+    <tr><td><b>Platform</b></td><td>Where systems run: a Kubernetes cluster, a serverless account, a database service, a SaaS product. Has a deployment model, a provider, a type and locations (regions). Shared by the organization or private to one product.</td></tr>
+    <tr><td><b>System</b></td><td>One thing you would look up in your logs: an application, a database server, a broker, an external API. Runs on one platform, is deployed in some environments, has a team owner.</td></tr>
+    <tr><td><b>Boundary</b></td><td><code>internal</code> (yours) or <code>external</code> (another product's API, a vendor). External systems are not searched unless a tool is named for them.</td></tr>
+    <tr><td><b>Workflow</b></td><td>One path a request takes through systems, such as <q>Create Payment</q>. Has an entry point, the systems involved, and connections.</td></tr>
+    <tr><td><b>Entry point</b></td><td>What starts a workflow: a system, a type (HTTP, message, schedule...) and an endpoint (a path, a topic, a cron expression...). HTTP entries also have a method.</td></tr>
+    <tr><td><b>Connection</b></td><td>One hop: from a system to a system, over a protocol (HTTP, Kafka, database write...), sync or async, with what it reaches (a path, a table, a topic).</td></tr>
+    <tr><td><b>Attribute</b></td><td>A field a tool needs to find a system's logs, such as an index, a cluster or a service name. Set on the layer it belongs to: tool, environment, platform, product, system or workflow.</td></tr>
+    <tr><td><b>Attribute role</b></td><td>What a field means, whatever it is called: <code>correlation_id</code>, <code>object_id</code>, <code>index</code>, <code>namespace</code>, <code>service</code>... Lets Flowark put the identifier in the right field for each system.</td></tr>
+    <tr><td><b>Region</b></td><td>A location of a platform, such as <code>us-east-1</code>. Multi-region environments let you pick one when you investigate.</td></tr>
+    <tr><td><b>Dashboard</b></td><td>A link to a static dashboard or status page, attached to a platform, system, workflow or product and listed with the results.</td></tr>
+    <tr><td><b>Investigation mode</b></td><td>How a product works, set in Setup step 3: <b>Links-Only</b> (<code>links_only</code>, the default: Flowark reads nothing), <b>AI Assisted</b> (<code>ai_assisted</code>: AI Assist may read the product's tools) or <b>AI Assisted RCA</b> (<code>ai_assisted_rca</code>: shown, not available yet).</td></tr>
+    <tr><td><b>Manual search</b> and <b>AI Assist</b></td><td>The two views of Investigate. Manual search takes a form and gives links. AI Assist takes a question in plain words, reads the tools and answers per system, with the same links. See <a href="ai-assist.html">AI Assist</a>.</td></tr>
+    <tr><td><b>Agent service</b></td><td>The separate process (<code>apps/flowark-agent</code>) that answers AI Assist questions. It has no database, reads Flowark's data only through the API, and reads the tools read-only.</td></tr>
+    <tr><td><b>Connector</b></td><td>How the agent service may read one tool of the organization: the transport (the vendor's CLI, or an MCP server later), the read operations allowed (such as <code>search_logs</code> or <code>get_trace</code>), optional limits, and a secret reference. Set in <span class="ui">Settings</span> › <span class="ui">Connectors</span>. A tool with no connector is links only.</td></tr>
+    <tr><td><b>Secret reference</b></td><td>Where a credential is, never the credential: <code>env:NAME</code> (an environment variable of the agent service) or <code>file:/path</code> (a mounted file). A pasted token is refused.</td></tr>
+    <tr><td><b>Run</b></td><td>One AI Assist question, from the question to the answer. It has a run id (shown in every log line), a signed token that lets the agent service read only that product and environment for a few minutes, and limits on time and reads. Nothing about a run is stored.</td></tr>
+    <tr><td><b>Finding</b></td><td>The result of a run for one system: a status, a confidence, a one-line summary and the evidence it was judged on.</td></tr>
+    <tr><td><b>Verdict</b></td><td>The overall result of an answer, computed in code from the findings: <code>success</code>, <code>failed</code> or <code>unclear</code>.</td></tr>
+    <tr><td><b>Fallback</b></td><td>The links result AI Assist shows when it cannot answer: the product is Links-Only, the agent service is not configured or fails, AI is off for the environment, or the monthly spend cap is reached.</td></tr>
+    <tr><td><b>Agent trail</b></td><td>The record of one run, shown after it ends: each model call, each read and the exact command, retries and totals. It lives in the page only, until the next question.</td></tr>
+    <tr><td><b>Incident summary</b></td><td>The answer and its findings as plain text, to paste into a ticket or an incident channel.</td></tr>
+    <tr><td><b>Product definition</b></td><td>One JSON document (<code>flowark/v1</code>) describing a whole product. See <a href="schema.html">Product definition schema</a>.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Values you will see</h2>
+<h3>Platform types</h3>
+{{enum:PlatformType}}
+<h3>Workflow entry types</h3>
+{{enum:EntryType}}
+<h3>Connection protocols</h3>
+{{enum:Protocol}}
+<h3>Attribute roles</h3>
+{{enum:AttributeRole}}
+<h3>Tool categories, deployment models and boundaries</h3>
+{{enum:ToolCategory}}
+{{enum:DeploymentModel}}
+{{enum:Boundary}}
+<p>These lists are read from the Flowark source when the docs are built, so they always match the version you run.</p>
+
+<h2>AI Assist statuses and confidence</h2>
+<p>Every finding in an AI Assist answer has one status and one confidence. The wire values are in <code>apps/flowark-model/src/main/java/com/flowark/model/agent/AgentEnums.java</code> and <code>docs/schema/agents/common.schema.json</code>.</p>
+<h3>Status</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Shown as</th><th>Value</th><th>Means</th></tr></thead>
+  <tbody>
+    <tr><td>OK</td><td><code>ok</code></td><td>The system answered and no error was found in what Flowark read.</td></tr>
+    <tr><td>Failed</td><td><code>failed</code></td><td>An error was found: a failing log line, a failed span, a panel over its own threshold or an open problem.</td></tr>
+    <tr><td>Affected</td><td><code>affected</code></td><td>The system itself shows no error, but another system it depends on failed.</td></tr>
+    <tr><td>Unknown</td><td><code>unknown</code></td><td>The system should have evidence (an application with logs) but none was found for this id and window.</td></tr>
+    <tr><td>Not read</td><td><code>not_applicable</code></td><td>A database, broker or other system that does not log here and has no system dashboard attached. Not a problem.</td></tr>
+    <tr><td>Not reached</td><td><code>not_reached</code></td><td>An external system the caller never reached.</td></tr>
+    <tr><td>Not checked</td><td><code>not_checked</code></td><td>Not read: the time or reads limit ran out, or no connector can read its tool.</td></tr>
+  </tbody>
+</table></div>
+<h3>Confidence</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Shown as</th><th>Value</th><th>Means</th></tr></thead>
+  <tbody>
+    <tr><td>Confirmed</td><td><code>confirmed</code></td><td>Explicit evidence: an error line, a success message or a success status code the workflow defines, a panel threshold or an open problem.</td></tr>
+    <tr><td>Inferred</td><td><code>inferred</code></td><td>Concluded from related evidence, for example lines were found and none had an error, or a value is at least twice the same window yesterday.</td></tr>
+    <tr><td>Unknown</td><td><code>unknown</code></td><td>Not enough evidence to say.</td></tr>
+  </tbody>
+</table></div>
+<h3>Read operations a connector can allow</h3>
+<p><code>search_logs</code>, <code>get_trace</code>, <code>list_problems</code>, <code>service_health</code>, <code>get_dashboard</code>, <code>run_panel_query</code>. Each is a read; there is no write operation.</p>

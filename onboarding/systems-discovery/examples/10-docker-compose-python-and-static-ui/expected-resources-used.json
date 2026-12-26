@@ -1,0 +1,5 @@
+[
+  { "application": "bkg-api", "resource": "PostgreSQL bkg-db", "detail": "database", "name": "bookings", "access": "read_write", "evidence": "bkg-api:deploy/compose.prod.yaml#services.api.environment.DATABASE_URL" },
+  { "application": "bkg-api", "resource": "PostgreSQL bkg-db", "detail": "table", "name": "bookings", "access": "read_write", "evidence": "bkg-api:bkg/repository.py#Booking.__tablename__" },
+  { "application": "bkg-web", "resource": "bkg-api", "detail": "endpoint", "name": "GET /api/bookings", "access": "call", "evidence": "bkg-web:src/api/bookings.ts#fetch" }
+]

@@ -1,0 +1,139 @@
+<h2>How a link is built</h2>
+<figure data-diagram="link-pipeline">A link: the context of the system, then the vendor's dialect.</figure>
+<ol class="steps">
+  <li><b>The tool</b>An organization tool has a <b>vendor key</b> (<code>splunk</code>), a purpose (logs, APM...), and an address per environment.</li>
+  <li><b>The dialect</b>The vendor key selects a <b>dialect</b>: a YAML file describing, for each link kind, how this vendor writes a filter, quotes a value, joins clauses, passes time, and shapes the URL. Aliases (<code>kibana</code> for <code>elastic</code>) select the same one; an unknown key selects <code>generic</code>.</li>
+  <li><b>The context</b><code>ContextResolver</code> collects the fields for the system in the environment (index, namespace, service...) from the six layers, plus the identifier in the system's own field.</li>
+  <li><b>The link</b><code>LinkBuilder</code> writes the query with the dialect's rules and fills the URL pattern.</li>
+</ol>
+<p>So a new vendor is almost always data, not code.</p>
+
+<h2>Choose the way</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Way</th><th>Effort</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td><b>1. A link template on the tool</b></td><td>Minutes, in the app</td><td>An in-house log portal, or a tool only your company uses</td></tr>
+    <tr><td><b>2. A drop-in dialect</b></td><td>An hour; no rebuild</td><td>A real vendor Flowark does not know yet, for your installation</td></tr>
+    <tr><td><b>3. Contribute the dialect</b></td><td>The same YAML, plus a pull request</td><td>A vendor others use too</td></tr>
+    <tr><td><b>4. Code in flowark-linking</b></td><td>Java</td><td>A URL that YAML cannot express</td></tr>
+  </tbody>
+</table></div>
+
+<h2>1. A link template on the tool</h2>
+<p>On the organization's Tools tab, add the tool with vendor key <code>custom</code> (or any unknown key) and write a <span class="ui">Link template</span>. The preview shows the result for a sample identifier.</p>
+<pre data-lang="text">{{base_url}}/search?{{filters}}q={{correlation_id}}&amp;from={{time_from}}&amp;to={{time_to}}</pre>
+<p>Placeholders you can use: <code>{{base_url}}</code>, <code>{{correlation_id}}</code> (the identifier), <code>{{identifier_field}}</code>, <code>{{index}}</code>, <code>{{filters}}</code>, <code>{{time_from}}</code>, <code>{{time_to}}</code>, <code>{{environment}}</code>, <code>{{system_name}}</code>. The <code>generic</code> dialect writes <code>{{filters}}</code> as <code>field="value"</code> pairs.</p>
+
+<h2>2. A drop-in dialect</h2>
+<ol class="steps">
+  <li><b>Make a folder</b>Any folder the API can read. With Docker Compose it is <code>dialects</code> at the repository root, mounted at <code>/dialects</code>.</li>
+  <li><b>Write the dialect</b><code>&lt;vendor&gt;/v1.yaml</code>, following the <a href="#dialect-reference">reference below</a>. Start from the worked example.</li>
+  <li><b>Write golden examples</b><code>&lt;vendor&gt;/v1.examples.yaml</code>: inputs and the exact query and URL you expect. Build each expected URL by hand in the real tool first, and paste what works.</li>
+  <li><b>Check it</b>Run the examples against the real engine, without building Flowark:
+<pre data-lang="bash" data-verify="run">./gradlew :apps:flowark-dialects:checkDialects -PdialectsDir=docs/site-src/downloads/dialects</pre>
+  Use your folder in place of the example one. The task fails with the query and URL it built next to the ones you expected, so you can see the difference.</li>
+  <li><b>Point Flowark at it</b>Set <code>FLOWARK_DIALECTS_DIR</code> (or the property <code>flowark.linking.dialects-dir</code>) to the folder and restart the API. A file that does not parse is skipped with a warning in the log.</li>
+  <li><b>Confirm it is loaded</b>The vendor appears in the catalog and in the tool form's vendor list:
+<pre data-lang="bash">curl -s http://localhost:8080/api/v1/catalog/dialects</pre></li>
+  <li><b>Use it end to end</b>Add a tool with the new vendor key, give a system the fields it needs, investigate, and open the link.</li>
+</ol>
+
+<h3 id="worked-example-sumo-logic">Worked example: Sumo Logic</h3>
+<p>Download <a href="downloads/dialects/sumo-logic/v1.yaml">v1.yaml</a> and <a href="downloads/dialects/sumo-logic/v1.examples.yaml">v1.examples.yaml</a>. The docs build checks them with <code>checkDialects</code>, and a running API was confirmed to list <code>sumo-logic</code> when <code>FLOWARK_DIALECTS_DIR</code> points at them. Confirm the URL format against your own Sumo Logic deployment before relying on it.</p>
+<pre data-lang="yaml" data-title="sumo-logic/v1.yaml">formatVersion: 1
+vendor: sumo-logic
+version: 1.0.0
+label: Sumo Logic (log search)
+aliases: [sumo, sumologic]
+roleFields:
+  index: _sourceCategory      # the field Sumo uses where other tools have an index
+errorValues: [ERROR]
+links:
+  log_search:
+    identifierRoles: [correlation_id, object_id]
+    clause: { format: "{field}={value}", quote: '"', escape: { '"': '\"' } }
+    join: " AND "
+    anyOf: { format: "({clauses})", join: " OR " }
+    group: { format: "({clauses})" }
+    time: { style: epoch_millis }
+    url:
+      pattern: "{{base_url}}/ui/#/search/create?query={{query}}&amp;startTime={{from}}&amp;endTime={{to}}"
+      encoding: query</pre>
+<pre data-lang="yaml" data-title="sumo-logic/v1.examples.yaml (first example)">formatVersion: 1
+dialect: sumo-logic@1
+examples:
+  - name: logs of one system by correlation id
+    kind: log_search
+    tool: { address: "https://service.sumologic.com" }
+    fields:
+      - { name: _sourceCategory, value: prod/payments, role: index }
+      - { name: namespace, value: payments }
+    identifier: { role: correlation_id, field: correlationId, value: corr-abc-123 }
+    window: { from: "2026-11-09T10:00:00Z", to: "2026-11-09T11:00:00Z" }
+    expect:
+      query: '_sourceCategory="prod/payments" AND namespace="payments" AND correlationId="corr-abc-123"'
+      url: "https://service.sumologic.com/ui/#/search/create?query=_sourceCategory%3D%22prod%2Fpayments%22%20AND%20namespace%3D%22payments%22%20AND%20correlationId%3D%22corr-abc-123%22&amp;startTime=1794218400000&amp;endTime=1794222000000"</pre>
+
+<h2>3. Contribute it to Flowark</h2>
+<ol class="steps">
+  <li><b>Add the files</b>Put <code>&lt;vendor&gt;/v1.yaml</code> and <code>v1.examples.yaml</code> in <code>apps/flowark-dialects/src/main/resources/flowark/dialects</code>.</li>
+  <li><b>List it</b>Add the file to <code>index.yaml</code> in the same folder.</li>
+  <li><b>Test</b><code>./gradlew :apps:flowark-dialects:test</code>. <code>DialectExamplesTest</code> fails if a listed file is missing, has no examples, or builds a different URL than expected.</li>
+  <li><b>Open a pull request</b>with a link to the vendor's documentation of the URL format.</li>
+</ol>
+
+<h2>4. Code in flowark-linking</h2>
+<p>When a vendor's URL needs logic that patterns cannot express (signed URLs, nested encodings beyond <code>rison</code> and <code>aws_console</code>), the change goes into <code>apps/flowark-linking</code>: a new encoding or time style, or new behaviour in <code>LinkBuilder</code>, with tests in the style of <code>LinkBuilderTest</code>.</p>
+<div class="callout planned"><div><p><b>Planned, not built:</b> plug-in jars found at start-up (ServiceLoader), so such code could ship separately. Today it is a change to Flowark itself.</p></div></div>
+
+<h2>Versions</h2>
+<p>When a vendor changes its URLs, add <code>v2.yaml</code> next to <code>v1.yaml</code> (with its own examples) instead of editing v1. Flowark uses the newest version of a vendor; a tool can pin an older one with a vendor key such as <code>splunk@1</code>.</p>
+
+<h2 id="dialect-reference">Dialect reference</h2>
+<h3>Top level</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>formatVersion</code></td><td>Always <code>1</code>.</td></tr>
+    <tr><td><code>vendor</code></td><td>The vendor key tools use. Lowercase, with dashes.</td></tr>
+    <tr><td><code>version</code>, <code>label</code></td><td>Shown in the catalog.</td></tr>
+    <tr><td><code>aliases</code></td><td>Other keys that select this dialect.</td></tr>
+    <tr><td><code>roleFields</code></td><td>The vendor's own field name for a role, such as <code>level: status</code> for Datadog.</td></tr>
+    <tr><td><code>sourceRoles</code></td><td>Roles that are searched together in identifier-only searches (Splunk indexes).</td></tr>
+    <tr><td><code>errorValues</code></td><td>The values of the level field that mean an error, for <span class="ui">Errors only</span>.</td></tr>
+    <tr><td><code>variables</code></td><td>Defaults for tool variables, used as <code>{{var.name}}</code>.</td></tr>
+    <tr><td><code>links</code></td><td>One entry per link kind: <code>log_search</code>, <code>service</code>, <code>trace</code>, <code>problems</code>.</td></tr>
+  </tbody>
+</table></div>
+<h3>Per link kind</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>identifierRoles</code></td><td>Which identifier roles this kind can search for.</td></tr>
+    <tr><td><code>requiredRoles</code></td><td>Fields that must exist, or the link is reported as missing (a service page needs <code>service</code>).</td></tr>
+    <tr><td><code>fieldRoles</code>, <code>omitRoles</code></td><td>Which fields to include in, or leave out of, the query.</td></tr>
+    <tr><td><code>queryPrefix</code></td><td>Text before the query (<code>search </code> for Splunk).</td></tr>
+    <tr><td><code>clause</code></td><td><code>format</code> (<code>{field}={value}</code>), <code>quote</code>, and <code>escape</code> rules.</td></tr>
+    <tr><td><code>join</code>, <code>anyOf</code>, <code>group</code>, <code>list</code></td><td>How clauses are combined, OR-ed and grouped, and how lists (services) are written.</td></tr>
+    <tr><td><code>time.style</code></td><td><code>iso8601</code>, <code>epoch_millis</code> or <code>epoch_seconds</code>.</td></tr>
+    <tr><td><code>url.pattern</code></td><td>The URL, with placeholders.</td></tr>
+    <tr><td><code>url.encoding</code></td><td><code>query</code>, <code>none</code>, <code>rison</code> (Kibana) or <code>aws_console</code>.</td></tr>
+  </tbody>
+</table></div>
+<h3>URL placeholders</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Placeholder</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>{{base_url}}</code></td><td>The tool's address in the environment.</td></tr>
+    <tr><td><code>{{query}}</code>, <code>{{filters}}</code></td><td>The built query, and the filters alone.</td></tr>
+    <tr><td><code>{{from}}</code>, <code>{{to}}</code></td><td>The window in the kind's time style. Also <code>{{time_from}}</code>/<code>{{time_to}}</code> (ISO) and <code>{{time_from_epoch}}</code>/<code>{{time_to_epoch}}</code> (milliseconds).</td></tr>
+    <tr><td><code>{{identifier}}</code>, <code>{{identifier_field}}</code></td><td>The identifier and the system's field for it.</td></tr>
+    <tr><td><code>{{role.service}}</code>, <code>{{attr.name}}</code></td><td>A field by its role, or by its name.</td></tr>
+    <tr><td><code>{{var.name}}</code></td><td>A tool variable (a datasource, an app).</td></tr>
+    <tr><td><code>{{services}}</code></td><td>The services of the workflow, written with <code>list</code>.</td></tr>
+    <tr><td><code>{{index}}</code>, <code>{{environment}}</code>, <code>{{region}}</code>, <code>{{system_name}}</code></td><td>As named.</td></tr>
+  </tbody>
+</table></div>
+<h3>Golden examples</h3>
+<p>Each example has a <code>name</code>, a <code>kind</code>, a <code>tool</code> (<code>address</code>, optional <code>variables</code>), <code>fields</code> (name, value, optional role), an optional <code>identifier</code> (role, field, value), a <code>window</code>, and optionally <code>errorsOnly</code> and <code>environment</code>. <code>expect</code> holds the <code>query</code> and/or <code>url</code>, or <code>missing</code> with the reason a link cannot be built (such as <code>NEEDS_ATTRIBUTES</code>).</p>
+<p>See the shipped vendors in <a href="tools-and-dialects.html">Supported tools</a>.</p>

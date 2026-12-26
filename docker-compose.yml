@@ -17,7 +17,48 @@
 # If 8080, 5173 or 5432 is already used by something else on this machine, override the host side only
 # (FLOWARK_API_HOST_PORT, FLOWARK_WEB_HOST_PORT, FLOWARK_PG_HOST_PORT); containers still reach each other
 # on their normal ports.
+#
+# Both profiles also start the agent service for AI Ask (no host port; only the API talks to it). Its keys come from a
+# .env file next to this file (never committed), see docker-compose.agent.env.example. Without ANTHROPIC_API_KEY it
+# still starts and Ask answers with links; a tool without its read-only credential is reported as not readable.
 name: flowark
+
+# API-side wiring of the agent service, shared by the api (sqlite) and api-postgres services: how each tool is read
+# (only a reference to the secret, never the secret: the token itself is in the agent service's environment).
+x-agent-connectors: &agent-connectors
+  FLOWARK_AGENT_URL: http://agent:8090
+  FLOWARK_AGENT_CONNECTORS_0_TOOL: Dynatrace Logs
+  FLOWARK_AGENT_CONNECTORS_0_TRANSPORT: cli
+  FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_0: search_logs
+  FLOWARK_AGENT_CONNECTORS_0_CAPABILITIES_1: run_panel_query
+  FLOWARK_AGENT_CONNECTORS_0_SECRET_REF: env:FLOWARK_DT_READ_TOKEN
+  FLOWARK_AGENT_CONNECTORS_1_TOOL: Dynatrace APM
+  FLOWARK_AGENT_CONNECTORS_1_TRANSPORT: cli
+  FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_0: get_trace
+  FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_1: list_problems
+  FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_2: service_health
+  FLOWARK_AGENT_CONNECTORS_1_CAPABILITIES_3: get_dashboard
+  FLOWARK_AGENT_CONNECTORS_1_SECRET_REF: env:FLOWARK_DT_READ_TOKEN
+  # Datadog: the secret reference is the API key; the app key is read by the agent service (see below).
+  FLOWARK_AGENT_CONNECTORS_2_TOOL: Datadog Logs
+  FLOWARK_AGENT_CONNECTORS_2_TRANSPORT: cli
+  FLOWARK_AGENT_CONNECTORS_2_CAPABILITIES_0: search_logs
+  FLOWARK_AGENT_CONNECTORS_2_SECRET_REF: env:FLOWARK_DD_API_KEY
+  FLOWARK_AGENT_CONNECTORS_3_TOOL: Datadog APM
+  FLOWARK_AGENT_CONNECTORS_3_TRANSPORT: cli
+  FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_0: list_problems
+  FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_1: get_dashboard
+  FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_2: run_panel_query
+  FLOWARK_AGENT_CONNECTORS_3_CAPABILITIES_3: get_trace
+  FLOWARK_AGENT_CONNECTORS_3_SECRET_REF: env:FLOWARK_DD_API_KEY
+  # Splunk: the secret reference is the Splunk token; the address and the TLS setting are agent-service config (see below).
+  FLOWARK_AGENT_CONNECTORS_4_TOOL: Splunk
+  FLOWARK_AGENT_CONNECTORS_4_TRANSPORT: cli
+  FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_0: search_logs
+  FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_1: list_problems
+  FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_2: get_dashboard
+  FLOWARK_AGENT_CONNECTORS_4_CAPABILITIES_3: run_panel_query
+  FLOWARK_AGENT_CONNECTORS_4_SECRET_REF: env:FLOWARK_SPLUNK_TOKEN
 
 services:
   api:
@@ -27,7 +68,9 @@ services:
       args:
         JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
         JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
-    image: flowark-api:${FLOWARK_VERSION:-local}
+        MAVEN_REPO_URL: ${FLOWARK_MAVEN_REPO_URL:-}
+        GRADLE_DISTRIBUTION_URL: ${FLOWARK_GRADLE_DISTRIBUTION_URL:-}
+    image: ${FLOWARK_API_IMAGE:-flowark-api:${FLOWARK_VERSION:-local}}
     profiles: ["sqlite"]
     environment:
       FLOWARK_SEED_ENABLED: ${FLOWARK_SEED_ENABLED:-true}
@@ -37,6 +80,9 @@ services:
       FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
       # Extra vendor dialects (YAML files) mounted below; an empty folder adds none.
       FLOWARK_DIALECTS_DIR: /dialects
+      # Natural-language Ask: the agent service and its connectors (x-agent-connectors above), and how it calls this API back.
+      <<: *agent-connectors
+      FLOWARK_AGENT_CALLBACK_URL: http://api:8080
     volumes:
       - flowark-data:/data
       - ./dialects:/dialects:ro
@@ -58,7 +104,8 @@ services:
       args:
         NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
         NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
-    image: flowark-web:${FLOWARK_VERSION:-local}
+        NPM_REGISTRY: ${FLOWARK_NPM_REGISTRY:-}
+    image: ${FLOWARK_WEB_IMAGE:-flowark-web:${FLOWARK_VERSION:-local}}
     profiles: ["sqlite"]
     environment:
       FLOWARK_API_URL: http://api:8080
@@ -96,7 +143,9 @@ services:
       args:
         JAVA_BUILD_IMAGE: ${FLOWARK_JAVA_BUILD_IMAGE:-eclipse-temurin:21-jdk}
         JAVA_RUNTIME_IMAGE: ${FLOWARK_JAVA_RUNTIME_IMAGE:-eclipse-temurin:21-jre}
-    image: flowark-api:${FLOWARK_VERSION:-local}
+        MAVEN_REPO_URL: ${FLOWARK_MAVEN_REPO_URL:-}
+        GRADLE_DISTRIBUTION_URL: ${FLOWARK_GRADLE_DISTRIBUTION_URL:-}
+    image: ${FLOWARK_API_IMAGE:-flowark-api:${FLOWARK_VERSION:-local}}
     profiles: ["postgres"]
     environment:
       SPRING_PROFILES_ACTIVE: postgres
@@ -105,11 +154,13 @@ services:
       FLOWARK_PG_DB: flowark
       FLOWARK_PG_USER: flowark
       FLOWARK_PG_PASSWORD: ${FLOWARK_PG_PASSWORD:-flowark}
-      # A persisted database starts empty: no demo organization or products.
-      FLOWARK_SEED_ENABLED: "false"
+      # A persisted database starts empty (no demo organization or products) unless FLOWARK_SEED_ENABLED=true.
+      FLOWARK_SEED_ENABLED: ${FLOWARK_SEED_ENABLED:-false}
       FLOWARK_SECURITY_SECRET: ${FLOWARK_SECURITY_SECRET:-change-me-local-development-only}
       FLOWARK_CORS_ALLOWED_ORIGINS: ${FLOWARK_PUBLIC_URL:-http://localhost:5173}
       FLOWARK_DIALECTS_DIR: /dialects
+      <<: *agent-connectors
+      FLOWARK_AGENT_CALLBACK_URL: http://api-postgres:8080
     volumes:
       - ./dialects:/dialects:ro
     ports:
@@ -132,7 +183,8 @@ services:
       args:
         NODE_BUILD_IMAGE: ${FLOWARK_NODE_BUILD_IMAGE:-node:24-alpine}
         NGINX_RUNTIME_IMAGE: ${FLOWARK_NGINX_RUNTIME_IMAGE:-nginxinc/nginx-unprivileged:1.27-alpine}
-    image: flowark-web:${FLOWARK_VERSION:-local}
+        NPM_REGISTRY: ${FLOWARK_NPM_REGISTRY:-}
+    image: ${FLOWARK_WEB_IMAGE:-flowark-web:${FLOWARK_VERSION:-local}}
     profiles: ["postgres"]
     environment:
       FLOWARK_API_URL: http://api-postgres:8080
@@ -141,6 +193,52 @@ services:
     depends_on:
       api-postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  # The agent service for natural-language Ask (LangGraph, reads your tools read-only), in both profiles. No host port:
+  # the API reaches it at agent:8090. Its keys come from a .env file next to this file (never committed), see
+  # docker-compose.agent.env.example; every one is optional. linux/amd64 only (the bundled vendor CLIs).
+  agent:
+    build:
+      context: .
+      dockerfile: apps/flowark-agent/Dockerfile
+      args:
+        PYTHON_IMAGE: ${FLOWARK_PYTHON_IMAGE:-python:3.12-slim}
+        UV_IMAGE: ${FLOWARK_UV_IMAGE:-ghcr.io/astral-sh/uv:0.11}
+        PYPI_INDEX_URL: ${FLOWARK_PYPI_INDEX_URL:-}
+        DTCTL_VERSION: ${FLOWARK_DTCTL_VERSION:-0.40.0}
+        DTCTL_URL: ${FLOWARK_DTCTL_URL:-https://github.com/Dynatrace/dtctl/releases/download/v${FLOWARK_DTCTL_VERSION:-0.40.0}/dtctl_${FLOWARK_DTCTL_VERSION:-0.40.0}_linux_amd64.tar.gz}
+        PUP_VERSION: ${FLOWARK_PUP_VERSION:-2.7.5}
+        PUP_URL: ${FLOWARK_PUP_URL:-https://github.com/DataDog/pup/releases/download/v${FLOWARK_PUP_VERSION:-2.7.5}/pup_${FLOWARK_PUP_VERSION:-2.7.5}_Linux_x86_64.tar.gz}
+        PUP_SHA256: ${FLOWARK_PUP_SHA256:-c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b}
+        SPLUNKCTL_VERSION: ${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}
+        SPLUNKCTL_URL: ${FLOWARK_SPLUNKCTL_URL:-https://github.com/splunk/splunkctl/releases/download/v${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}/splunkctl_${FLOWARK_SPLUNKCTL_VERSION:-0.1.2}_linux_amd64.tar.gz}
+        SPLUNKCTL_SHA256: ${FLOWARK_SPLUNKCTL_SHA256:-8344a81c33a87c7809655fd02cb93eaed88c7528f6cbf6d03a26f6e9433a592b}
+    image: ${FLOWARK_AGENT_IMAGE:-flowark-agent:${FLOWARK_VERSION:-local}}
+    platform: linux/amd64
+    profiles: ["sqlite", "postgres"]
+    environment:
+      # Without a key the agent still starts and Ask falls back to links.
+      FLOWARK_AGENT__LLM__KEY_REF: ${FLOWARK_AGENT__LLM__KEY_REF:-env:ANTHROPIC_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # A company AI gateway instead of the provider: route=gateway, its base URL and the key it expects.
+      FLOWARK_AGENT__LLM__ROUTE: ${FLOWARK_AGENT__LLM__ROUTE:-direct}
+      FLOWARK_AGENT__LLM__GATEWAY__URL: ${FLOWARK_AGENT__LLM__GATEWAY__URL:-}
+      FLOWARK_AGENT_GATEWAY_KEY: ${FLOWARK_AGENT_GATEWAY_KEY:-}
+      FLOWARK_DT_READ_TOKEN: ${FLOWARK_DT_READ_TOKEN:-}
+      DT_ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
+      FLOWARK_AGENT__DYNATRACE__ENVIRONMENT_URL: ${FLOWARK_DT_URL:-}
+      # Datadog (pup): site, API key and app key (read scopes only). Never written to the database, logs or the image.
+      FLOWARK_DD_API_KEY: ${FLOWARK_DD_API_KEY:-}
+      FLOWARK_DD_APP_KEY: ${FLOWARK_DD_APP_KEY:-}
+      FLOWARK_AGENT__DATADOG__SITE: ${FLOWARK_DD_SITE:-datadoghq.com}
+      # Splunk (splunkctl): the management address https://<host>:8089 and a token of a search-only user. A self-signed
+      # certificate needs FLOWARK_SPLUNK_INSECURE=true; the default verifies.
+      FLOWARK_SPLUNK_TOKEN: ${FLOWARK_SPLUNK_TOKEN:-}
+      FLOWARK_AGENT__SPLUNK__URL: ${FLOWARK_SPLUNK_URL:-}
+      FLOWARK_AGENT__SPLUNK__INSECURE: ${FLOWARK_SPLUNK_INSECURE:-false}
+      # off, metadata or full: every AI step is a JSON log line on stdout (docker compose logs agent)
+      FLOWARK_AGENT__LOGGING__LEVEL: ${FLOWARK_AGENT_LOG_LEVEL:-full}
     restart: unless-stopped
 
 volumes:

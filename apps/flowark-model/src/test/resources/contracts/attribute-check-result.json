@@ -1,0 +1,26 @@
+{
+  "systemId": 2,
+  "systemName": "Payment API",
+  "environmentId": 3,
+  "windowMinutes": 1440,
+  "checks": [
+    {
+      "toolId": 1,
+      "toolName": "Dynatrace",
+      "vendor": "dynatrace",
+      "status": "found",
+      "count": 42,
+      "query": "fetch logs | filter k8s.deployment.name == \"payment-api\"",
+      "message": "Dynatrace: the search found 42 records",
+      "durationMs": 420
+    },
+    {
+      "toolId": 4,
+      "toolName": "Kibana",
+      "vendor": "elastic",
+      "status": "not_checked",
+      "query": "kubernetes.deployment.name:\"payment-api\"",
+      "message": "Flowark reads only Dynatrace, Datadog and Splunk; Kibana stays links-only"
+    }
+  ]
+}

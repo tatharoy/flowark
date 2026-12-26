@@ -27,6 +27,8 @@ export function NewProductPage() {
       <PageHead title="New product" />
       <p className="muted">
         A product belongs to one organization. It can use that organization&apos;s environments, tools and platforms, which you choose in Setup.
+        It starts in AI Assisted mode: asking in plain words works once an AI model and a tool connection are set (Settings); until then
+        Investigate gives links. You can change the mode in Setup.
       </p>
       <div className="card stack" aria-label="New product">
         <div className="grid">

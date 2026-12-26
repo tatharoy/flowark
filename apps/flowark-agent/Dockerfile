@@ -7,37 +7,66 @@
 # Vendor CLIs are pinned by version and bundled: dtctl (Dynatrace), pup (Datadog) and splunkctl (Splunk).
 # Set DTCTL_SHA256 (from the release's checksums file) for a verified build; the build fails when it is set and does not match.
 # PUP_SHA256 is set by default to the checksum of the pinned release; change it together with PUP_VERSION.
+# DTCTL_URL / PUP_URL / SPLUNKCTL_URL: where those archives are downloaded from. The defaults are the GitHub releases; point them at a copy in
+# your own Artifactory (or other file store) when GitHub is not reachable. The checksums above still apply to whatever is downloaded.
+#
+# Behind a company firewall (every default is the public site; leave a value empty to keep it):
+#   PYTHON_IMAGE   the Python base image of every stage (default python:3.12-slim). Keep it Debian-based, and 3.12.
+#   UV_IMAGE       the image the uv installer program is copied from (default ghcr.io/astral-sh/uv:0.11).
+#   PYPI_INDEX_URL a package index (an Artifactory or Nexus PyPI repository) to install the Python packages from instead of pypi.org.
+#                  The hashes in uv.lock are still checked (the packages are installed with --require-hashes).
 # splunkctl (Splunk) publishes no checksum file: SPLUNKCTL_SHA256 is the checksum of the v0.1.2 Linux amd64 archive as downloaded when
 # it was first used here; change it together with SPLUNKCTL_VERSION.
 
-FROM python:3.12-slim AS dtctl
+ARG PYTHON_IMAGE=python:3.12-slim
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11
+
+FROM ${PYTHON_IMAGE} AS dtctl
 ARG DTCTL_VERSION=0.40.0
 ARG DTCTL_SHA256=""
-ADD https://github.com/Dynatrace/dtctl/releases/download/v${DTCTL_VERSION}/dtctl_${DTCTL_VERSION}_linux_amd64.tar.gz /tmp/dtctl.tar.gz
+ARG DTCTL_URL=https://github.com/Dynatrace/dtctl/releases/download/v${DTCTL_VERSION}/dtctl_${DTCTL_VERSION}_linux_amd64.tar.gz
+ADD ${DTCTL_URL} /tmp/dtctl.tar.gz
 RUN if [ -n "$DTCTL_SHA256" ]; then echo "$DTCTL_SHA256  /tmp/dtctl.tar.gz" | sha256sum -c -; fi  && tar -xzf /tmp/dtctl.tar.gz -C /usr/local/bin dtctl && chmod 0755 /usr/local/bin/dtctl
 
-FROM python:3.12-slim AS pup
+FROM ${PYTHON_IMAGE} AS pup
 ARG PUP_VERSION=2.7.5
 ARG PUP_SHA256=c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b
-ADD https://github.com/DataDog/pup/releases/download/v${PUP_VERSION}/pup_${PUP_VERSION}_Linux_x86_64.tar.gz /tmp/pup.tar.gz
+ARG PUP_URL=https://github.com/DataDog/pup/releases/download/v${PUP_VERSION}/pup_${PUP_VERSION}_Linux_x86_64.tar.gz
+ADD ${PUP_URL} /tmp/pup.tar.gz
 RUN if [ -n "$PUP_SHA256" ]; then echo "$PUP_SHA256  /tmp/pup.tar.gz" | sha256sum -c -; fi  && tar -xzf /tmp/pup.tar.gz -C /usr/local/bin pup && chmod 0755 /usr/local/bin/pup
 
-FROM python:3.12-slim AS splunkctl
+FROM ${PYTHON_IMAGE} AS splunkctl
 ARG SPLUNKCTL_VERSION=0.1.2
 ARG SPLUNKCTL_SHA256=8344a81c33a87c7809655fd02cb93eaed88c7528f6cbf6d03a26f6e9433a592b
-ADD https://github.com/splunk/splunkctl/releases/download/v${SPLUNKCTL_VERSION}/splunkctl_${SPLUNKCTL_VERSION}_linux_amd64.tar.gz /tmp/splunkctl.tar.gz
+ARG SPLUNKCTL_URL=https://github.com/splunk/splunkctl/releases/download/v${SPLUNKCTL_VERSION}/splunkctl_${SPLUNKCTL_VERSION}_linux_amd64.tar.gz
+ADD ${SPLUNKCTL_URL} /tmp/splunkctl.tar.gz
 RUN if [ -n "$SPLUNKCTL_SHA256" ]; then echo "$SPLUNKCTL_SHA256  /tmp/splunkctl.tar.gz" | sha256sum -c -; fi  && mkdir /tmp/sc && tar -xzf /tmp/splunkctl.tar.gz -C /tmp/sc && install -m 0755 /tmp/sc/splunkctl /usr/local/bin/splunkctl
 
-FROM python:3.12-slim AS build
-COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+FROM ${UV_IMAGE} AS uv
+
+FROM ${PYTHON_IMAGE} AS build
+ARG PYPI_INDEX_URL=""
+COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY apps/flowark-agent/pyproject.toml apps/flowark-agent/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --extra anthropic
+# From the public index, uv installs the exact files the lock file names. A company index cannot serve those addresses, so then the same
+# locked versions and hashes are written out as requirements and installed from that index, with every hash checked.
+RUN if [ -n "$PYPI_INDEX_URL" ]; then \
+      uv export --frozen --no-dev --no-emit-project --extra anthropic --format requirements-txt -o requirements.txt \
+      && uv venv /app/.venv \
+      && uv pip install --python /app/.venv/bin/python --index-url "$PYPI_INDEX_URL" --require-hashes --no-deps -r requirements.txt; \
+    else \
+      uv sync --frozen --no-dev --no-install-project --extra anthropic; \
+    fi
 COPY apps/flowark-agent/src ./src
-RUN uv sync --frozen --no-dev --extra anthropic
+RUN if [ -n "$PYPI_INDEX_URL" ]; then \
+      uv pip install --python /app/.venv/bin/python --index-url "$PYPI_INDEX_URL" --no-deps .; \
+    else \
+      uv sync --frozen --no-dev --extra anthropic; \
+    fi
 
-FROM python:3.12-slim
+FROM ${PYTHON_IMAGE}
 RUN useradd --system --uid 10001 --no-create-home flowark
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv

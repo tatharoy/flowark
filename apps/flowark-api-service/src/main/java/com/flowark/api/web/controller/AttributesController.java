@@ -1,9 +1,15 @@
 package com.flowark.api.web.controller;
 
 import com.flowark.api.config.doc.Errors;
+import com.flowark.api.service.AttributeAssistService;
+import com.flowark.api.service.AttributeCheckService;
 import com.flowark.api.service.AttributesService;
 import com.flowark.api.support.LogText;
+import com.flowark.model.attributes.AttributeAssistRequest;
+import com.flowark.model.attributes.AttributeAssistResult;
 import com.flowark.model.attributes.AttributeChangePlan;
+import com.flowark.model.attributes.AttributeCheckRequest;
+import com.flowark.model.attributes.AttributeCheckResult;
 import com.flowark.model.attributes.AttributeChangeSet;
 import com.flowark.model.attributes.LogSampleRequest;
 import com.flowark.model.attributes.LogSampleResult;
@@ -28,9 +34,65 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttributesController {
 
     private final AttributesService service;
+    private final AttributeCheckService checks;
+    private final AttributeAssistService assistant;
 
-    public AttributesController(AttributesService service) {
+    public AttributesController(AttributesService service, AttributeCheckService checks,
+                                AttributeAssistService assistant) {
         this.service = service;
+        this.checks = checks;
+        this.assistant = assistant;
+    }
+
+    @PostMapping("/attributes/assist")
+    @Operation(operationId = "assistAttributes", summary = "Ask the attributes assistant about a pasted log sample",
+            description = "One turn of a short conversation. Send one log line (or a few) as the tool shows it, the "
+                    + "environment it comes from (and the system and tool when known) and the questions answered so far "
+                    + "in `history`. A small AI model reads it with the product's environments, platforms and systems and "
+                    + "answers with what it understood and either `status: question` (one question, with options: what "
+                    + "one line cannot tell, such as the cluster name in the other environments) or `status: proposal` "
+                    + "(attribute changes for every platform and system the sample applies to, each with the name of the "
+                    + "object). Nothing is saved: review the changes, then send them to `POST /attributes/changes`. No "
+                    + "tool is read. `status: unavailable` with a `message` when the product is Links-Only, the agent "
+                    + "service or its model is not set up, AI is off for the environment, or the monthly spend cap is "
+                    + "reached; use `POST /attributes/detect` (no AI) then. The turn's `cost` counts against the cap. "
+                    + "Ask again with the answer added to `history` (at most 10 exchanges; after 3 questions the "
+                    + "assistant proposes).\n\nExample: `POST /api/v1/products/1/attributes/assist` with "
+                    + "`{\"sample\": \"service=payment-svc env=dev kube_cluster_name=dev_aks\", \"environmentId\": 1}`")
+    @Errors({400, 404})
+    public AttributeAssistResult assist(@PathVariable Long productId, @Valid @RequestBody AttributeAssistRequest request) {
+        log.info("attributes assistant for product {} in environment {} ({} earlier exchange(s))", productId,
+                request.environmentId(), request.history() == null ? 0 : request.history().size());
+        AttributeAssistResult result = assistant.assist(productId, request);
+        log.debug("attributes assistant for product {} answered {} with {} change(s)", productId, result.status(),
+                result.changes().size());
+        return result;
+    }
+
+    @PostMapping("/systems/{systemId}/attributes/check")
+    @Operation(operationId = "checkSystemAttributes", summary = "Check that a system's attributes find its logs",
+            description = "Runs the log search Flowark builds from the system's attributes (the one shown as the final "
+                    + "query, without an identifier) in each log tool that covers the system, through the tool's "
+                    + "read-only connector, and says per tool whether records were found: `found`, `none`, `failed` "
+                    + "(the tool refused the search; the message says why) or `not_checked` with the reason (the "
+                    + "product is Links-Only, the agent service is not set up, reading is off for the environment, no "
+                    + "connection is saved for the tool, or the tool is not Dynatrace, Datadog or Splunk). A system "
+                    + "that is not deployed in the environment, or that no log tool covers, answers with an empty "
+                    + "list and a message. One read of at most one row per tool, no AI model call, no cost; only "
+                    + "counts come back, never a log record, and nothing is stored. Use it after loading a product "
+                    + "to see which systems need their attributes corrected, instead of pasting a sample log per "
+                    + "system. `windowMinutes` (5 to 10080, default 1440) is how far back to look.\n\n"
+                    + "Example: `POST /api/v1/products/1/systems/2/attributes/check` with "
+                    + "`{\"environmentId\": 3}`")
+    @Errors({400, 404})
+    public AttributeCheckResult check(@PathVariable Long productId, @PathVariable Long systemId,
+                                      @Valid @RequestBody AttributeCheckRequest request) {
+        log.info("check the attributes of system {} in environment {} for product {} (window {} min)", systemId,
+                request.environmentId(), productId, request.windowMinutes());
+        AttributeCheckResult result = checks.check(productId, systemId, request);
+        log.debug("attributes of system {} checked in {} tool(s) for product {}", systemId, result.checks().size(),
+                productId);
+        return result;
     }
 
     @GetMapping("/systems/{systemId}/attributes")

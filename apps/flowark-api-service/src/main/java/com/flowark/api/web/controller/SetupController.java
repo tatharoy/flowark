@@ -52,7 +52,8 @@ public class SetupController {
             description = "Saves progress after a step. Send the complete data collected so far; steps 1 up to the "
                     + "step you are saving are validated, and an incomplete step is rejected with `details` "
                     + "naming the fields.\n\n"
-                    + "1. product name  2. default mode (`links_only`)  3. tools with base URLs  "
+                    + "1. product name  2. mode (`ai_assisted` or `links_only`; saved on the "
+                    + "product, not by the wizard)  3. tools with base URLs  "
                     + "4. nothing to collect (identifier fields are set per system)  5. review. "
                     + "Going back is saving a lower step number.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(

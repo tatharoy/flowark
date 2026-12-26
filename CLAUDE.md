@@ -18,10 +18,12 @@ Each app folder has its own `CLAUDE.md` with module-specific rules and test scen
 - `apps/flowark-web` is a React 18 + Vite app (run with `npm run dev` on port 5173, see its `CLAUDE.md`).
 - Docker: `apps/flowark-api-service/Dockerfile` (context: repo root) and `apps/flowark-web/Dockerfile` (nginx, proxies `/api`); `docker compose --profile sqlite up --build` serves the app on 5173 with SQLite in a volume, `docker compose --profile postgres up --build` instead with a persisted PostgreSQL (no demo data) — never both profiles at once, they bind the same ports. `docker-compose.persistent.yml` is a separate, self-contained stack with a persisted PostgreSQL seeded with the demo data, for ongoing local or shared development where restarts must not lose work. Shared IDE configurations: `.run/` (IntelliJ) and `.vscode/launch.json`.
 - Data export (PR-18): the **Data export** page and `GET /api/v1/export/{status,preview,script}` write everything in the database as a SQL script for PostgreSQL, MySQL (and MariaDB) or Oracle, to move a database that was only for trying Flowark (in-memory H2, SQLite) to a production one. Never a secret; the new Flowark must run in UTC. Checked against real databases by `scripts/export-verify/verify.sh` (Docker).
-- Product documentation: a static site built from `docs/site-src` into `docs/site` (`python docs/site-src/build.py --check`); screenshots by `npm run docs:capture`, commands verified by `docs/site-src/verify.py`. To refresh it after changes, use the `update-docs` skill (`.claude/skills/update-docs`).
+- Product documentation: a static site built from `docs/site-src` (tracked in git) into `docs/site` (ignored) with `python docs/site-src/build.py --check`; screenshots by `npm run docs:capture`, commands verified by `docs/site-src/verify.py`. It is the single source of truth for users; the root `README.md` is a short front door that links into it. To refresh it after changes, use the `update-docs` skill (`.claude/skills/update-docs`). `docs/technical-architecture.md` is historical.
+- `apps/flowcli` (Go) is `flowcli`, the guided setup tool: `flowcli setup` asks questions, checks and installs Java, uv, Node and Docker, and keeps secrets in the OS keychain, a private `.env` or Vault (only references are saved). Built: the questions, the Docker Compose install and the minikube install (embedded Helm chart, Secrets, port-forward) with `flowcli start|stop|status|logs` (tested with fakes, `docker compose config` and `helm template`; not yet run against real containers or a cluster). The first-run setup through the API, the process target and the cloud Kubernetes bundles come next. See its own `CLAUDE.md`; its question catalog is checked by `docs/site-src/build.py --check`.
+- Kubernetes: the Helm chart in `deploy/helm/flowark` (API, web, optional agent, ingress, example values for minikube, AKS and EKS; see its README). Check it with `helm lint deploy/helm/flowark -f deploy/helm/flowark/values-<minikube|aks|eks>.yaml` and `helm template` (Helm 4, installed with winget). The agent also runs in both profiles of `docker-compose.yml`, and falls back to links when it has no model key.
 - The API models an **organization** that owns environments, tools and (shared) platforms, shared by the organization's **products**; each product chooses the ones it uses (optionally overriding their attributes for itself) and owns its platforms, systems and workflows with typed `attributes`, embedded `dashboards` and `metadata`. A product can be exported/validated/applied as one JSON document (`/configuration`); the document still carries full environment and tool definitions, which now live in the organization (see "Organization scope" in `docs/decisions.md`).
 - `apps/flowark-linking` (plain Java engine) and `apps/flowark-dialects` (YAML vendor dialects) build deep links; see their own `CLAUDE.md`-level notes in `apps/flowark-api-service/CLAUDE.md`.
-- Not implemented on purpose (out of MVP): AI calls, auth, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
+- Not implemented yet: auth (sign-in and roles), MCP transport for the agent adapters, secret stores beyond `env:`/`file:` references, the Flow Pulse scheduler and page, per-organization roles, PII masking execution, investigation sessions, Caffeine caching, Azure SQL (PostgreSQL, MySQL/MariaDB and Oracle are supported — see `apps/flowark-api-service/CLAUDE.md`).
 
 - `apps/flowark-agent` (Python 3.12, uv, FastAPI, LangGraph) is the phase-two agent service for natural-language Investigate (graph, contracts, fake/replay adapters, offline evals, and real adapters for Dynatrace (`dtctl`), Datadog (`pup`) and Splunk (`splunkctl`, experimental)). Design in `docs/design/ai-agents.md`, contracts in `docs/schema/agents`, its own `CLAUDE.md`. The API side is `/ask`, `/internal/agent-tools/*` and `/organizations/{id}/ai-model`.
 
@@ -87,7 +89,7 @@ Demo data: `flowark.seed.enabled` (default `true`) loads two populated products 
 
 Swagger UI: `http://localhost:8080/swagger-ui.html`. Profiles: default (H2 in memory), `h2-file`, `sqlite` (file `./flowark.db`, override with `FLOWARK_SQLITE_PATH`), `postgres` (see `apps/flowark-api-service/CLAUDE.md`, `flowark.seed.enabled` defaults to `false` on this profile). Set `FLOWARK_SECURITY_SECRET` to encrypt stored secrets with your own key.
 
-## Base images (vulnerability patching)
+## Base images and download sites (company mirrors)
 
 `apps/flowark-api-service/Dockerfile` and `apps/flowark-web/Dockerfile` take their base images as build `ARG`s with
 public defaults, so an organization can swap in its own vulnerability-scanned mirror without editing either
@@ -101,6 +103,16 @@ root, which Docker Compose loads automatically) before running `docker compose b
 | `FLOWARK_NODE_BUILD_IMAGE` | `node:24-alpine` | Web build stage |
 | `FLOWARK_NGINX_RUNTIME_IMAGE` | `nginxinc/nginx-unprivileged:1.27-alpine` | Web runtime stage |
 | `FLOWARK_POSTGRES_IMAGE` | `postgres:17-alpine` | `db` service (`postgres` profile and `docker-compose.persistent.yml`) |
+| `FLOWARK_PYTHON_IMAGE` | `python:3.12-slim` | Agent image (every stage) |
+| `FLOWARK_UV_IMAGE` | `ghcr.io/astral-sh/uv:0.11` | Agent build stage |
+| `FLOWARK_MAVEN_REPO_URL` | Maven Central + Gradle Plugin Portal | One repository serving both; read by `settings.gradle` (env, or `-Dflowark.mavenRepo`), so it also works for a local Gradle build. `FLOWARK_MAVEN_USER`/`FLOWARK_MAVEN_PASSWORD` are read there too (never pass them as Docker build args) |
+| `FLOWARK_GRADLE_DISTRIBUTION_URL` | `services.gradle.org` | API build stage: rewrites `distributionUrl` of the Gradle wrapper |
+| `FLOWARK_NPM_REGISTRY` | `registry.npmjs.org` | Web build stage |
+| `FLOWARK_PYPI_INDEX_URL` | `pypi.org` | Agent build stage: `uv.lock` is exported with its hashes and installed from this index with `--require-hashes` (`uv sync --frozen` ignores an index: it uses the lock's own addresses) |
+| `FLOWARK_DTCTL_URL`, `FLOWARK_PUP_URL`, `FLOWARK_SPLUNKCTL_URL` | GitHub releases | Agent build stage: where the vendor CLI archives come from; the checksums still apply |
+| `FLOWARK_API_IMAGE`, `FLOWARK_WEB_IMAGE`, `FLOWARK_AGENT_IMAGE` | the images Compose builds | Full names to pull instead (flowcli sets them to the released images, or the company registry's copy) |
+
+An empty value always means the public site. The docs site has the user-facing table (`docker.html#approved-download-sites`) and `flowcli setup` asks about all of it (`mirrors` in its catalog).
 
 `docker-compose.yml` and `docker-compose.persistent.yml` both pass these through as `build.args`, so overriding them
 once covers every compose file in the repo. Keep an override of `FLOWARK_JAVA_RUNTIME_IMAGE` on the same OS family

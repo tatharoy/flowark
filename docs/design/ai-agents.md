@@ -1,7 +1,14 @@
-# Phase two: agent-driven Investigate (design, not built)
+# Phase two: agent-driven Investigate (AI Assist)
 
-Approved design for the backend of the post-MVP Investigate. Screens are in `docs/design/post-mvp-ui.md`, decisions in
-`docs/post-mvp-decisions.md`. No code exists for any of this.
+**Status (2026-12-04): built in 1.0.0** as AI Assist (`apps/flowark-agent` and the API's `/ask`), with Dynatrace,
+Datadog and Splunk (experimental) adapters. Not built yet:
+- the Flow Pulse scheduler and page (the agent's pulse graph exists);
+- the MCP transport (the adapters are CLI only);
+- secret stores beyond `env:` and `file:` references.
+
+How to use and set it up: the documentation site chapters `ai-assist.html` and `set-up-ai-assist.html`. Screens are in
+`docs/design/post-mvp-ui.md`, decisions in `docs/post-mvp-decisions.md` and `docs/decisions.md`. Where the code differs
+from this design, `docs/decisions.md` wins.
 
 ## Context
 

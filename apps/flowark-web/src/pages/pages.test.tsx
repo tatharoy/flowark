@@ -545,7 +545,7 @@ describe('SetupPage', () => {
   it('shouldWalkThroughTheStepsAndApplyOnFinish', async () => {
     const { calls } = setupBase();
     renderPage(<SetupPage />);
-    await screen.findByText('Load your product');
+    await screen.findByText('Let AI set up your product');
     await userEvent.click(screen.getByRole('button', { name: 'Continue without loading' }));
     await screen.findByText('Name your product');
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
@@ -589,7 +589,7 @@ describe('SetupPage', () => {
       ['GET', /\/schemas\/product-definition$/, { properties: { product: { type: 'string', description: 'Product name' } }, required: ['product'] }],
     ]);
     renderPage(<SetupPage />);
-    await screen.findByText('Load your product');
+    await screen.findByText('Let AI set up your product');
     await userEvent.click(screen.getByRole('button', { name: 'How is the JSON formatted?' }));
     const drawer = screen.getByLabelText('Product definition format');
     expect(await within(drawer).findByTestId('schema-readable')).toBeInTheDocument();
@@ -666,6 +666,19 @@ describe('SetupPage', () => {
     expect(screen.getAllByText('Post-MVP')).toHaveLength(1);
   });
 
+  it('shouldShowAiAssistedFirstAsTheMvpDefaultAndLinksOnlyAsTheNoDataMode', async () => {
+    setupBase([], { ...state, currentStep: 3 });
+    renderPage(<SetupPage />);
+    await screen.findByText('Choose how Flowark works');
+    const cards = screen.getAllByRole('button', { name: / mode$/ });
+    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['AI Assisted mode', 'Links-Only mode', 'AI Assisted RCA mode']);
+    expect(cards[0]).toHaveTextContent('MVP');
+    expect(cards[0]).toHaveTextContent('Default');
+    expect(cards[1]).toHaveTextContent('No data read');
+    expect(cards[1]).not.toHaveTextContent('MVP');
+    expect(screen.queryByText('New')).not.toBeInTheDocument();
+  });
+
   it('shouldSaveAiAssistedAsTheProductModeAndExplainWhatItNeeds', async () => {
     const { calls } = setupBase([], { ...state, currentStep: 3 });
     renderPage(<SetupPage />);
@@ -690,7 +703,7 @@ describe('SetupPage', () => {
     setupBase([], { ...state, currentStep: 5 });
     renderPage(<SetupPage />);
     await screen.findByText('Review your setup');
-    expect(screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)).toEqual(['1. Load', '2. Product', '3. Mode', '4. Tools', '5. Summary']);
+    expect(screen.getAllByRole('button', { name: /^\d\. / }).map((b) => b.textContent)).toEqual(['1. Set up with AI', '2. Product', '3. Mode', '4. Tools', '5. Summary']);
     expect(screen.getByRole('heading', { name: 'Next: platforms and systems' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open' }).map((a) => a.getAttribute('href'))).toEqual(expect.arrayContaining(['/platforms', '/workflows']));
   });

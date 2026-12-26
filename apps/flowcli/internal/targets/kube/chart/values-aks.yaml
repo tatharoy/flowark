@@ -1,0 +1,194 @@
+# Flowark on Azure Kubernetes Service:
+#   - Azure Database for PostgreSQL (flexible server)
+#   - the application routing add-on (managed ingress-nginx, class webapprouting.kubernetes.azure.com)
+#   - secrets in Azure Key Vault, read by the Secrets Store CSI driver with workload identity
+#   - images in Azure Container Registry (attach it: az aks update -n <cluster> -g <rg> --attach-acr <acr>)
+#
+# Before installing (replace every <...>):
+#   az aks enable-addons -a azure-keyvault-secrets-provider -n <cluster> -g <rg>     # the CSI driver + Azure provider
+#   az aks update -n <cluster> -g <rg> --enable-oidc-issuer --enable-workload-identity --enable-app-routing
+#   # A user-assigned managed identity with "Key Vault Secrets User" on the vault, federated with both service
+#   # accounts of this release (system:serviceaccount:flowark:flowark and system:serviceaccount:flowark:flowark-agent).
+#   # Key Vault secrets (names are yours; objectAlias below gives the file / key name Flowark uses):
+#   #   flowark-db-password, flowark-security-secret, anthropic-api-key, dt-read-token, dd-api-key, dd-app-key, splunk-token
+#   # The PostgreSQL database "flowark" and user "flowark" must exist; Flyway creates the tables.
+#
+#   helm upgrade --install flowark deploy/helm/flowark -n flowark --create-namespace -f deploy/helm/flowark/values-aks.yaml
+#
+# The Key Vault objects are synced into the Kubernetes Secrets named below (secretObjects) only while a pod mounts the
+# volume; both the api and the agent pod mount theirs.
+
+image:
+  registry: <myregistry>.azurecr.io
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  annotations:
+    azure.workload.identity/client-id: <managed-identity-client-id>
+
+api:
+  seed: false
+  # Synced from Key Vault by secretsStore.api below.
+  securitySecret:
+    existingSecret: flowark-security
+    key: FLOWARK_SECURITY_SECRET
+  podLabels:
+    azure.workload.identity/use: "true"
+
+database:
+  type: postgres
+  host: <server-name>.postgres.database.azure.com
+  port: "5432"
+  name: flowark
+  user: flowark
+  # The driver negotiates TLS by default; to verify the server certificate use a full URL instead:
+  # jdbcUrl: jdbc:postgresql://<server-name>.postgres.database.azure.com:5432/flowark?sslmode=verify-full
+  existingSecret: flowark-db
+  passwordKey: password
+
+ingress:
+  enabled: true
+  className: webapprouting.kubernetes.azure.com
+  annotations:
+    # Ask streams server-sent events and may stay silent for up to 120 s.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-body-size: "6m"
+    # TLS certificate from Key Vault, managed by the add-on (az aks approuting update --attach-kv ...):
+    kubernetes.azure.com/tls-cert-keyvault-uri: https://<vault-name>.vault.azure.net/certificates/<cert-name>
+    # Flowark has no sign-in yet: put SSO in front, for example oauth2-proxy with Microsoft Entra ID:
+    # nginx.ingress.kubernetes.io/auth-url: "https://$host/oauth2/auth"
+    # nginx.ingress.kubernetes.io/auth-signin: "https://$host/oauth2/start?rd=$escaped_request_uri"
+  hosts:
+    - host: flowark.<your-domain>
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts: [flowark.<your-domain>]
+      # Created by the add-on from the Key Vault certificate above.
+      secretName: keyvault-flowark
+
+agent:
+  enabled: true
+  serviceAccount:
+    create: true
+    annotations:
+      azure.workload.identity/client-id: <managed-identity-client-id>
+  podLabels:
+    azure.workload.identity/use: "true"
+  secrets:
+    # Vendor credentials are files from Key Vault; Flowark stores only file:/var/run/flowark-secrets/<name> references.
+    mode: file
+    # The model key must be an env var: it is synced from Key Vault into this Secret (secretsStore.agent.secretObjects).
+    existingSecret: flowark-agent-model
+  dynatrace:
+    environmentUrl: https://<environment-id>.apps.dynatrace.com
+  datadog:
+    site: datadoghq.eu
+  splunk:
+    url: https://<splunk-search-head>:8089
+  logLevel: metadata
+  connectors:
+    - tool: Dynatrace Logs
+      transport: cli
+      capabilities: [search_logs, run_panel_query]
+      credential: dynatraceToken
+    - tool: Dynatrace APM
+      transport: cli
+      capabilities: [get_trace, list_problems, service_health, get_dashboard]
+      credential: dynatraceToken
+    - tool: Datadog Logs
+      transport: cli
+      capabilities: [search_logs]
+      credential: datadogApiKey
+    - tool: Splunk
+      transport: cli
+      capabilities: [search_logs, list_problems, get_dashboard, run_panel_query]
+      credential: splunkToken
+
+secretsStore:
+  provider: azure
+  agent:
+    enabled: true
+    parameters:
+      usePodIdentity: "false"
+      clientID: <managed-identity-client-id>
+      keyvaultName: <vault-name>
+      tenantId: <tenant-id>
+      # objectAlias = the file name = the key in agent.secrets.keys
+      objects: |
+        array:
+          - |
+            objectName: anthropic-api-key
+            objectType: secret
+            objectAlias: ANTHROPIC_API_KEY
+          - |
+            objectName: dt-read-token
+            objectType: secret
+            objectAlias: FLOWARK_DT_READ_TOKEN
+          - |
+            objectName: dd-api-key
+            objectType: secret
+            objectAlias: FLOWARK_DD_API_KEY
+          - |
+            objectName: dd-app-key
+            objectType: secret
+            objectAlias: FLOWARK_DD_APP_KEY
+          - |
+            objectName: splunk-token
+            objectType: secret
+            objectAlias: FLOWARK_SPLUNK_TOKEN
+    secretObjects:
+      - secretName: flowark-agent-model
+        type: Opaque
+        data:
+          - objectName: ANTHROPIC_API_KEY
+            key: ANTHROPIC_API_KEY
+  api:
+    enabled: true
+    parameters:
+      usePodIdentity: "false"
+      clientID: <managed-identity-client-id>
+      keyvaultName: <vault-name>
+      tenantId: <tenant-id>
+      objects: |
+        array:
+          - |
+            objectName: flowark-db-password
+            objectType: secret
+            objectAlias: db-password
+          - |
+            objectName: flowark-security-secret
+            objectType: secret
+            objectAlias: security-secret
+    secretObjects:
+      - secretName: flowark-db
+        type: Opaque
+        data:
+          - objectName: db-password
+            key: password
+      - secretName: flowark-security
+        type: Opaque
+        data:
+          - objectName: security-secret
+            key: FLOWARK_SECURITY_SECRET
+
+networkPolicy:
+  # Needs Azure Network Policy Manager, Calico or Cilium on the cluster.
+  enabled: true
+  webIngressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: app-routing-system
+  databaseTo:
+    # The subnet delegated to the PostgreSQL flexible server (private access).
+    - ipBlock:
+        cidr: <postgres-subnet-cidr>
+  agentExtraEgressPorts:
+    # Splunk's management port.
+    - port: 8089
+      protocol: TCP

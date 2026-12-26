@@ -1,0 +1,12 @@
+{
+  "sample": "service=payment-svc env=dev kube_cluster_name=dev_aks kube_namespace=payments",
+  "environmentId": 1,
+  "systemId": 100,
+  "toolId": 1,
+  "history": [
+    {
+      "question": "What is the cluster name in staging and prod?",
+      "answer": "stg_aks and prod_aks"
+    }
+  ]
+}

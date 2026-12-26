@@ -1,4 +1,16 @@
-# Post-MVP UI (designed, not built)
+# Post-MVP UI (designed; partly built)
+
+**Status (2026-12-04):** built in 1.0.0:
+- AI Assist (the Investigate question);
+- Settings → Connectors;
+- Settings → AI Model.
+
+Still mocks only:
+- Flow Pulse;
+- Sign-in & roles;
+- the audit log;
+- PII masking;
+- Deployment settings.
 
 Mocks: `docs/wireframes/flowark-post-index.html` links every page and state. Sources are in
 `docs/wireframes/src/post-*.template.html` with the shared `post-mvp.css` / `post-mvp.js`; rebuild with

@@ -1,10 +1,11 @@
 {
-  "name": "workflows-discovery",
-  "title": "Flowark workflows discovery",
-  "description": "Discover a product's workflows from its repositories.",
-  "order": 2,
-  "runAfter": "systems-discovery",
-  "copilotFileName": "workflows-discovery.prompt.md",
-  "skillFileName": "flowark-workflows-discovery.zip",
-  "copilotBytes": 56901
+  "name": "product-discovery",
+  "title": "Flowark product discovery",
+  "description": "Discover a whole product from its repositories and produce one JSON file.",
+  "order": 1,
+  "copilotFileName": "product-discovery.prompt.md",
+  "skillFileName": "flowark-product-discovery.zip",
+  "copilotBytes": 149679,
+  "cursorFileName": "flowark-product-discovery.mdc",
+  "cursorBytes": 149686
 }

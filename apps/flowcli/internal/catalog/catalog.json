@@ -1,0 +1,730 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "id": "processes",
+      "group": "local",
+      "name": "As programs on this machine (Java, Python, Node)",
+      "available": true,
+      "help": "Runs the API, the web app and (optionally) the AI Assist agent as programs. Needs Java 21.",
+      "needs": [
+        "java"
+      ],
+      "needsAi": [
+        "uv"
+      ],
+      "needsSource": [
+        "node"
+      ]
+    },
+    {
+      "id": "docker",
+      "group": "local",
+      "name": "With Docker Compose",
+      "available": true,
+      "help": "Runs everything in containers with a PostgreSQL database. Only needs Docker.",
+      "needs": [
+        "docker",
+        "compose"
+      ]
+    },
+    {
+      "id": "minikube",
+      "group": "local",
+      "name": "In minikube (a small Kubernetes on this machine)",
+      "available": true,
+      "help": "Runs Flowark in your local minikube cluster, installed with Helm. Needs Docker, minikube, kubectl and Helm.",
+      "needs": [
+        "docker",
+        "minikube",
+        "kubectl",
+        "helm"
+      ]
+    },
+    {
+      "id": "server",
+      "group": "cloud",
+      "name": "On your own server or VM",
+      "available": false,
+      "help": "Coming in a later version: flowcli writes the configuration, service units and web server files."
+    },
+    {
+      "id": "aks",
+      "group": "cloud",
+      "name": "On Azure Kubernetes Service (AKS)",
+      "available": false,
+      "help": "Coming in a later version: flowcli writes the Helm values and explains what to put in Key Vault and the ingress."
+    },
+    {
+      "id": "eks",
+      "group": "cloud",
+      "name": "On Amazon EKS",
+      "available": false,
+      "help": "Coming in a later version: flowcli writes the Helm values and explains what to put in Secrets Manager and the load balancer."
+    },
+    {
+      "id": "gke",
+      "group": "cloud",
+      "name": "On Google Kubernetes Engine (GKE)",
+      "available": false,
+      "help": "Coming in a later version."
+    },
+    {
+      "id": "kubernetes",
+      "group": "cloud",
+      "name": "On another Kubernetes cluster",
+      "available": false,
+      "help": "Coming in a later version: Helm values or plain manifests."
+    },
+    {
+      "id": "ecs",
+      "group": "cloud",
+      "name": "On AWS ECS",
+      "available": false,
+      "help": "Planned."
+    }
+  ],
+  "databases": [
+    {
+      "id": "h2",
+      "name": "H2 file (nothing to install, good for a trial)",
+      "targets": [
+        "processes"
+      ],
+      "profile": "h2-file",
+      "sets": [
+        {
+          "kind": "env",
+          "key": "SPRING_PROFILES_ACTIVE"
+        }
+      ]
+    },
+    {
+      "id": "postgres",
+      "name": "PostgreSQL",
+      "targets": [
+        "processes"
+      ],
+      "profile": "postgres",
+      "defaultPort": "5432",
+      "fields": [
+        {
+          "id": "host",
+          "env": "FLOWARK_PG_HOST",
+          "prompt": "Database host",
+          "default": "localhost"
+        },
+        {
+          "id": "port",
+          "env": "FLOWARK_PG_PORT",
+          "prompt": "Port",
+          "default": "5432"
+        },
+        {
+          "id": "name",
+          "env": "FLOWARK_PG_DB",
+          "prompt": "Database name",
+          "default": "flowark"
+        },
+        {
+          "id": "user",
+          "env": "FLOWARK_PG_USER",
+          "prompt": "User",
+          "default": "flowark"
+        },
+        {
+          "id": "password",
+          "env": "FLOWARK_PG_PASSWORD",
+          "prompt": "Password",
+          "secret": true
+        }
+      ]
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL 8 or MariaDB 10.6+",
+      "targets": [
+        "processes"
+      ],
+      "profile": "mysql",
+      "defaultPort": "3306",
+      "fields": [
+        {
+          "id": "host",
+          "env": "FLOWARK_MYSQL_HOST",
+          "prompt": "Database host",
+          "default": "localhost"
+        },
+        {
+          "id": "port",
+          "env": "FLOWARK_MYSQL_PORT",
+          "prompt": "Port",
+          "default": "3306"
+        },
+        {
+          "id": "name",
+          "env": "FLOWARK_MYSQL_DB",
+          "prompt": "Database name",
+          "default": "flowark"
+        },
+        {
+          "id": "user",
+          "env": "FLOWARK_MYSQL_USER",
+          "prompt": "User",
+          "default": "flowark"
+        },
+        {
+          "id": "password",
+          "env": "FLOWARK_MYSQL_PASSWORD",
+          "prompt": "Password",
+          "secret": true
+        }
+      ]
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle 19c or later",
+      "targets": [
+        "processes"
+      ],
+      "profile": "oracle",
+      "defaultPort": "1521",
+      "fields": [
+        {
+          "id": "host",
+          "env": "FLOWARK_ORACLE_HOST",
+          "prompt": "Database host",
+          "default": "localhost"
+        },
+        {
+          "id": "port",
+          "env": "FLOWARK_ORACLE_PORT",
+          "prompt": "Port",
+          "default": "1521"
+        },
+        {
+          "id": "name",
+          "env": "FLOWARK_ORACLE_SERVICE",
+          "prompt": "Service name",
+          "default": "FREEPDB1"
+        },
+        {
+          "id": "user",
+          "env": "FLOWARK_ORACLE_USER",
+          "prompt": "User",
+          "default": "flowark"
+        },
+        {
+          "id": "password",
+          "env": "FLOWARK_ORACLE_PASSWORD",
+          "prompt": "Password",
+          "secret": true
+        }
+      ]
+    }
+  ],
+  "common": {
+    "securitySecret": {
+      "env": "FLOWARK_SECURITY_SECRET"
+    },
+    "corsOrigins": {
+      "env": "FLOWARK_CORS_ALLOWED_ORIGINS"
+    },
+    "seed": {
+      "env": "FLOWARK_SEED_ENABLED"
+    },
+    "agentUrl": {
+      "env": "FLOWARK_AGENT_URL"
+    },
+    "agentCallbackUrl": {
+      "env": "FLOWARK_AGENT_CALLBACK_URL"
+    },
+    "agentLogLevel": {
+      "env": "FLOWARK_AGENT__LOGGING__LEVEL"
+    }
+  },
+  "tools": [
+    {
+      "id": "dynatrace",
+      "name": "Dynatrace",
+      "ai": "full",
+      "summary": "AI Assist reads logs, traces, problems, service health and dashboards.",
+      "guide": {
+        "scopes": [
+          "storage:logs:read",
+          "storage:spans:read",
+          "storage:events:read",
+          "storage:entities:read",
+          "storage:metrics:read",
+          "document:documents:read"
+        ],
+        "steps": [
+          "In Dynatrace open Account Management, then Identity & access management, then Platform tokens.",
+          "Choose Generate new token, name it (for example flowark-read) and set an expiry.",
+          "Tick only read scopes (the list below). Never tick a scope that ends in :write or :delete.",
+          "Copy the token (it starts with dt0s16.) when Dynatrace shows it: it is shown once."
+        ]
+      },
+      "settings": [
+        {
+          "env": "FLOWARK_DT_URL",
+          "prompt": "Your environment address (https://<id>.apps.dynatrace.com, the .apps. address, not .live.)",
+          "secret": false
+        },
+        {
+          "env": "FLOWARK_DT_READ_TOKEN",
+          "prompt": "The platform token",
+          "secret": true
+        }
+      ],
+      "windowsNote": "The Dynatrace command line tool (dtctl) has no Windows build, so AI Assist for Dynatrace needs Docker on Windows.",
+      "offers": [
+        "logs",
+        "monitoring",
+        "traces"
+      ],
+      "aiSignals": [
+        "logs",
+        "monitoring",
+        "traces"
+      ]
+    },
+    {
+      "id": "datadog",
+      "name": "Datadog",
+      "ai": "full",
+      "summary": "AI Assist reads logs, traces, monitors and dashboards (not service health).",
+      "guide": {
+        "scopes": [
+          "logs_read_data",
+          "logs_read_index_data",
+          "apm_read",
+          "monitors_read",
+          "dashboards_read",
+          "timeseries_query"
+        ],
+        "steps": [
+          "In Datadog open Organization Settings, then API Keys, and create a key (for example flowark-read).",
+          "Open Organization Settings, then Service Accounts, and create a service account for Flowark.",
+          "Under that service account create an application key and tick only the read scopes in the list below.",
+          "Copy both keys when Datadog shows them: each is shown once."
+        ]
+      },
+      "settings": [
+        {
+          "env": "FLOWARK_DD_SITE",
+          "prompt": "Your site (for example datadoghq.com or datadoghq.eu)",
+          "secret": false,
+          "default": "datadoghq.com"
+        },
+        {
+          "env": "FLOWARK_DD_API_KEY",
+          "prompt": "The API key",
+          "secret": true
+        },
+        {
+          "env": "FLOWARK_DD_APP_KEY",
+          "prompt": "The application key of the service account",
+          "secret": true
+        }
+      ],
+      "offers": [
+        "logs",
+        "monitoring",
+        "traces"
+      ],
+      "aiSignals": [
+        "logs",
+        "monitoring",
+        "traces"
+      ]
+    },
+    {
+      "id": "splunk",
+      "name": "Splunk",
+      "ai": "experimental",
+      "summary": "AI Assist reads logs, fired alerts and dashboards (no traces or service health).",
+      "guide": {
+        "scopes": [
+          "the search capability on the indexes to read",
+          "read access to fired alerts",
+          "read access to the dashboard's app"
+        ],
+        "steps": [
+          "In Splunk Web open Settings, then Tokens. If it says token authentication is disabled, enable it there first.",
+          "Create a user for Flowark (Settings, Users) whose role can only search the indexes Flowark should read; do not use an admin.",
+          "Choose New Token, enter that user, set an expiry and create it.",
+          "Copy the token when Splunk shows it: it is shown once."
+        ]
+      },
+      "settings": [
+        {
+          "env": "FLOWARK_SPLUNK_URL",
+          "prompt": "The management address (https://<host>:8089, not the Splunk Web address on port 8000)",
+          "secret": false
+        },
+        {
+          "env": "FLOWARK_SPLUNK_TOKEN",
+          "prompt": "The Splunk token",
+          "secret": true
+        }
+      ],
+      "offers": [
+        "logs",
+        "monitoring"
+      ],
+      "aiSignals": [
+        "logs",
+        "monitoring"
+      ]
+    },
+    {
+      "id": "elastic",
+      "name": "Elastic (Kibana, APM)",
+      "ai": "none",
+      "summary": "Deep links only.",
+      "offers": [
+        "logs",
+        "monitoring",
+        "traces"
+      ],
+      "aiSignals": [],
+      "names": {
+        "logs": "Elastic (Kibana)",
+        "monitoring": "Elastic APM",
+        "traces": "Elastic APM"
+      }
+    },
+    {
+      "id": "grafana",
+      "name": "Grafana (Loki, Tempo, Prometheus)",
+      "ai": "none",
+      "summary": "Deep links only.",
+      "offers": [
+        "logs",
+        "monitoring",
+        "traces"
+      ],
+      "aiSignals": [],
+      "names": {
+        "logs": "Grafana Loki",
+        "monitoring": "Grafana dashboards (Prometheus)",
+        "traces": "Grafana Tempo"
+      }
+    },
+    {
+      "id": "cloudwatch",
+      "name": "AWS CloudWatch",
+      "ai": "none",
+      "summary": "Deep links only.",
+      "offers": [
+        "logs",
+        "monitoring"
+      ],
+      "aiSignals": [],
+      "names": {
+        "logs": "AWS CloudWatch Logs",
+        "monitoring": "AWS CloudWatch metrics and alarms"
+      }
+    },
+    {
+      "id": "jaeger",
+      "name": "Jaeger",
+      "ai": "none",
+      "summary": "Deep links only.",
+      "guide": {
+        "scopes": [],
+        "steps": []
+      },
+      "settings": [],
+      "windowsNote": "",
+      "offers": [
+        "traces"
+      ],
+      "aiSignals": []
+    },
+    {
+      "id": "other",
+      "name": "Another tool",
+      "ai": "none",
+      "summary": "Deep links only, with your own link template.",
+      "offers": [
+        "logs",
+        "monitoring",
+        "traces"
+      ],
+      "aiSignals": []
+    }
+  ],
+  "llm": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic (Claude)",
+      "available": true,
+      "fields": [
+        {
+          "id": "key",
+          "env": "ANTHROPIC_API_KEY",
+          "prompt": "Your Anthropic API key",
+          "secret": true
+        }
+      ],
+      "sets": [
+        {
+          "env": "FLOWARK_AGENT__LLM__KEY_REF",
+          "value": "env:ANTHROPIC_API_KEY"
+        }
+      ],
+      "keyHelp": {
+        "page": "https://platform.claude.com/settings/keys",
+        "docs": "https://platform.claude.com/docs/en/api/getting-started",
+        "text": "Sign in, choose Create key, and copy it when it is shown: it is shown once."
+      }
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "available": false,
+      "help": "Coming soon.",
+      "keyHelp": {
+        "page": "https://platform.openai.com/api-keys",
+        "docs": "https://developers.openai.com/api/docs/quickstart",
+        "text": "Sign in and create a new secret key."
+      }
+    },
+    {
+      "id": "google",
+      "name": "Google (Gemini or Vertex AI)",
+      "available": false,
+      "help": "Coming soon.",
+      "keyHelp": {
+        "page": "https://aistudio.google.com/apikey",
+        "docs": "https://aistudio.google.com/docs/api-key",
+        "text": "Sign in and create a Gemini API key."
+      }
+    },
+    {
+      "id": "gateway",
+      "name": "Your own proxy or gateway (Anthropic-compatible)",
+      "available": true,
+      "fields": [
+        {
+          "id": "url",
+          "env": "FLOWARK_AGENT__LLM__GATEWAY__URL",
+          "prompt": "The gateway's base URL",
+          "secret": false
+        },
+        {
+          "id": "key",
+          "env": "FLOWARK_AGENT_GATEWAY_KEY",
+          "free": true,
+          "prompt": "The key the gateway expects",
+          "secret": true
+        }
+      ],
+      "sets": [
+        {
+          "env": "FLOWARK_AGENT__LLM__ROUTE",
+          "value": "gateway"
+        },
+        {
+          "env": "FLOWARK_AGENT__LLM__KEY_REF",
+          "value": "env:FLOWARK_AGENT_GATEWAY_KEY"
+        }
+      ],
+      "keyHelp": {
+        "text": "Ask the team that runs your AI gateway for its base URL and an access key."
+      }
+    }
+  ],
+  "logLevels": [
+    {
+      "id": "off",
+      "name": "Off",
+      "help": "nothing is logged"
+    },
+    {
+      "id": "metadata",
+      "name": "Metadata",
+      "help": "what ran, statuses, tokens, timings"
+    },
+    {
+      "id": "full",
+      "name": "Full",
+      "help": "also prompts and replies, personal data masked"
+    }
+  ],
+  "places": [
+    {
+      "id": "local",
+      "name": "On this machine"
+    },
+    {
+      "id": "cloud",
+      "name": "On a hosted server or cloud"
+    }
+  ],
+  "home": "https://github.com/tatharoy/flowark",
+  "release": {
+    "assetsUrl": "https://github.com/tatharoy/flowark/releases/latest",
+    "assetsWhat": "the API program, the web app and a list of checksums",
+    "imagesRegistry": "ghcr.io/tatharoy",
+    "images": [
+      "flowark-api",
+      "flowark-web",
+      "flowark-agent"
+    ]
+  },
+  "signals": [
+    {
+      "id": "logs",
+      "name": "logs",
+      "title": "Which tools do you use for logs?",
+      "help": "Where your applications' log lines end up. Pick all that apply, or none."
+    },
+    {
+      "id": "monitoring",
+      "name": "monitoring and APM",
+      "title": "Which tools do you use for monitoring and APM?",
+      "help": "Health, problems, alerts and dashboards. Pick all that apply, or none."
+    },
+    {
+      "id": "traces",
+      "name": "traces",
+      "title": "Which tools do you use for traces?",
+      "help": "Following one request through your services. Pick all that apply, or none."
+    }
+  ],
+  "mirrors": {
+    "groups": [
+      {
+        "id": "images",
+        "name": "Where the Flowark and PostgreSQL images are pulled from",
+        "appliesTo": [
+          "release",
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "registry",
+            "kind": "registry",
+            "appliesTo": [
+              "release"
+            ],
+            "prompt": "Registry path of the Flowark images (public: ghcr.io/tatharoy)",
+            "help": "flowcli pulls <path>/flowark-api, flowark-web and flowark-agent. If the registry needs a login, run docker login first."
+          },
+          {
+            "id": "postgres-image",
+            "env": "FLOWARK_POSTGRES_IMAGE",
+            "kind": "image",
+            "appliesTo": [
+              "release",
+              "source"
+            ],
+            "prompt": "PostgreSQL image (public: postgres:17-alpine)",
+            "targets": [
+              "docker"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "base",
+        "name": "Base images for a build from source",
+        "appliesTo": [
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "java-build",
+            "env": "FLOWARK_JAVA_BUILD_IMAGE",
+            "kind": "image",
+            "prompt": "Java 21 build image (public: eclipse-temurin:21-jdk)"
+          },
+          {
+            "id": "java-runtime",
+            "env": "FLOWARK_JAVA_RUNTIME_IMAGE",
+            "kind": "image",
+            "prompt": "Java 21 runtime image (public: eclipse-temurin:21-jre)"
+          },
+          {
+            "id": "node-build",
+            "env": "FLOWARK_NODE_BUILD_IMAGE",
+            "kind": "image",
+            "prompt": "Node build image (public: node:24-alpine)"
+          },
+          {
+            "id": "nginx",
+            "env": "FLOWARK_NGINX_RUNTIME_IMAGE",
+            "kind": "image",
+            "prompt": "nginx image (public: nginxinc/nginx-unprivileged:1.27-alpine)"
+          },
+          {
+            "id": "python",
+            "env": "FLOWARK_PYTHON_IMAGE",
+            "kind": "image",
+            "prompt": "Python 3.12 image (public: python:3.12-slim)"
+          },
+          {
+            "id": "uv",
+            "env": "FLOWARK_UV_IMAGE",
+            "kind": "image",
+            "prompt": "uv image (public: ghcr.io/astral-sh/uv:0.11)"
+          }
+        ]
+      },
+      {
+        "id": "packages",
+        "name": "Download sites for a build from source",
+        "appliesTo": [
+          "source"
+        ],
+        "fields": [
+          {
+            "id": "maven",
+            "env": "FLOWARK_MAVEN_REPO_URL",
+            "kind": "url",
+            "prompt": "Maven repository (one that serves Maven Central and the Gradle plugins; public: Maven Central)"
+          },
+          {
+            "id": "gradle",
+            "env": "FLOWARK_GRADLE_DISTRIBUTION_URL",
+            "kind": "url",
+            "prompt": "Gradle download address (public: services.gradle.org)"
+          },
+          {
+            "id": "npm",
+            "env": "FLOWARK_NPM_REGISTRY",
+            "kind": "url",
+            "prompt": "npm registry (public: registry.npmjs.org)"
+          },
+          {
+            "id": "pypi",
+            "env": "FLOWARK_PYPI_INDEX_URL",
+            "kind": "url",
+            "prompt": "Python package index (public: pypi.org)"
+          },
+          {
+            "id": "dtctl",
+            "env": "FLOWARK_DTCTL_URL",
+            "kind": "url",
+            "prompt": "dtctl (Dynatrace) download (public: GitHub releases)"
+          },
+          {
+            "id": "pup",
+            "env": "FLOWARK_PUP_URL",
+            "kind": "url",
+            "prompt": "pup (Datadog) download (public: GitHub releases)"
+          },
+          {
+            "id": "splunkctl",
+            "env": "FLOWARK_SPLUNKCTL_URL",
+            "kind": "url",
+            "prompt": "splunkctl (Splunk) download (public: GitHub releases)"
+          }
+        ]
+      }
+    ]
+  }
+}

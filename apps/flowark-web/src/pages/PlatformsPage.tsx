@@ -7,7 +7,6 @@ import type { AttributeEntry, PlatformDto } from '../api/types';
 import { platformTypeLabel } from '../api/types';
 import { AttributesEditor, cleanAttributes } from '../components/AttributesEditor';
 import { useConfirm } from '../components/ConfirmDialog';
-import { DiscoverWithAi } from '../components/DiscoverWithAi';
 import { ErrorAlert, PageHead } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
 import { PlatformForm } from '../components/PlatformForm';
@@ -56,7 +55,7 @@ function OwnValues({ platform, scopeId, onDone }: { platform: PlatformDto; scope
 }
 
 export function PlatformsPage() {
-  const { productId, product } = useProduct();
+  const { productId } = useProduct();
   const platforms = usePlatforms(productId);
   const environments = useEnvironments(productId);
   const tools = useTools(productId);
@@ -131,7 +130,6 @@ export function PlatformsPage() {
         <button onClick={() => setPicking((v) => !v)}>Use an organization platform</button>
         <AddChoice onManual={() => { setJsonOf(null); setEditing('new'); }} onJson={() => { setEditing(null); setJsonOf('upload'); }} />
       </PageHead>
-      <DiscoverWithAi productId={productId} productName={product.name} only="systems-discovery" collapsed />
       <p className="muted">
         Where systems run. A system is available in the environments of its platform. Add creates a platform for this product
         only; organization platforms are added and changed in Organizations.

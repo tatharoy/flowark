@@ -11,10 +11,6 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 // Plain Java: no Spring, no JPA. The engine turns resolved attribute fields into links using the vendor dialects.
 dependencies {
     api project(':apps:flowark-model')

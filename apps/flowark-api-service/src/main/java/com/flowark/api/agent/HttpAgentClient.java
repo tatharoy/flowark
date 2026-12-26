@@ -7,6 +7,8 @@ import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
 import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
 import com.flowark.model.agent.AgentMessages.ConnectorTestResult;
 import com.flowark.model.agent.AgentMessages.RunRequest;
+import com.flowark.model.agent.AttributesAssistMessages.AttributesAssistRequest;
+import com.flowark.model.agent.AttributesAssistMessages.AttributesAssistTurn;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -26,6 +28,8 @@ public class HttpAgentClient implements AgentClient {
 
     private static final String JSON = "application/json";
     private static final Duration TEST_TIMEOUT = Duration.ofSeconds(45);
+    /** One model call, retried once by the agent service when its answer is not valid JSON. */
+    private static final Duration ASSIST_TIMEOUT = Duration.ofSeconds(90);
 
     private final AgentProperties properties;
     private final ObjectMapper mapper;
@@ -106,6 +110,27 @@ public class HttpAgentClient implements AgentClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AgentUnavailableException("The test was interrupted", e);
+        }
+    }
+
+    @Override
+    public AttributesAssistTurn assistAttributes(AttributesAssistRequest request) throws AgentUnavailableException {
+        HttpRequest call = HttpRequest.newBuilder(uri("/v1/attributes/assist")).header("Content-Type", JSON)
+                .header("Accept", JSON).timeout(ASSIST_TIMEOUT).POST(HttpRequest.BodyPublishers.ofString(write(request)))
+                .build();
+        try {
+            HttpResponse<String> response = http.send(call, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                throw new AgentUnavailableException("The agent service answered " + response.statusCode());
+            }
+            return mapper.readValue(response.body(), AttributesAssistTurn.class);
+        } catch (JsonProcessingException e) {
+            throw new AgentUnavailableException("The agent service sent an answer that is not valid", e);
+        } catch (IOException e) {
+            throw new AgentUnavailableException("The agent service could not be reached", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AgentUnavailableException("The assistant was interrupted", e);
         }
     }
 

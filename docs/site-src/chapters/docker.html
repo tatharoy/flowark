@@ -1,0 +1,113 @@
+<figure data-diagram="deployment">What <code>docker compose --profile sqlite up</code> starts.</figure>
+
+<h2>Start it</h2>
+<p>You need Docker with Compose v2 (Docker Desktop, or Docker Engine with the compose plugin). From the repository root:</p>
+<pre data-lang="bash" data-verify="docker" data-ready="http://localhost:5173" data-timeout="1200">docker compose --profile sqlite up --build -d</pre>
+<p>The first build compiles the API and the web app inside Docker and takes a few minutes. Then:</p>
+<ul>
+  <li>Flowark: <a href="http://localhost:5173">http://localhost:5173</a></li>
+  <li>Swagger UI: <a href="http://localhost:8080/swagger-ui.html">http://localhost:8080/swagger-ui.html</a></li>
+</ul>
+<pre data-lang="bash" data-verify="docker"># the containers are up, the API is healthy, and the web app reaches it through nginx
+docker compose --profile sqlite ps
+curl -s http://localhost:5173/api/v1/products</pre>
+<p>Stop with <code>docker compose --profile sqlite down</code>. Your data stays in the <code>flowark-data</code> volume; adding <code>-v</code> deletes it.</p>
+<p>Compose has two profiles. Name one every time, and never both together (they use the same ports): <code>sqlite</code> (the API with SQLite in a volume, with the demo data) and <code>postgres</code> (a persisted PostgreSQL and the API on it, no demo data). Both also start the agent service for AI Assist. <code>docker-compose.persistent.yml</code> is a separate stack with a persisted PostgreSQL seeded once with the demo data and the agent service, for ongoing development where restarts must not lose work.</p>
+
+<h2>The agent service in Compose</h2>
+<p>Both profiles start a third container, <code>agent</code>, the agent service for AI Assist. It has no host port: only the API reaches it, at <code>http://agent:8090</code>, and it calls the API back at its service name. It needs no setup to start: without a model key every AI Assist question falls back to the links, and a tool without its credential cannot be read.</p>
+<p>To use it, copy the lines of <code>docker-compose.agent.env.example</code> into a file named <code>.env</code> next to <code>docker-compose.yml</code> (git ignores it) and fill in what you have:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>For</th></tr></thead>
+  <tbody>
+    <tr><td><code>ANTHROPIC_API_KEY</code></td><td>The AI model. The agent reads it through the secret reference <code>env:ANTHROPIC_API_KEY</code>.</td></tr>
+    <tr><td><code>FLOWARK_DT_URL</code>, <code>FLOWARK_DT_READ_TOKEN</code></td><td>Dynatrace: the <code>https://&lt;id&gt;.apps.dynatrace.com</code> address and a platform token with read scopes only.</td></tr>
+    <tr><td><code>FLOWARK_DD_SITE</code>, <code>FLOWARK_DD_API_KEY</code>, <code>FLOWARK_DD_APP_KEY</code></td><td>Datadog: the site, an API key, and an application key with read scopes only.</td></tr>
+    <tr><td><code>FLOWARK_SPLUNK_URL</code>, <code>FLOWARK_SPLUNK_TOKEN</code>, <code>FLOWARK_SPLUNK_INSECURE</code></td><td>Splunk (experimental): the management address (<code>https://&lt;host&gt;:8089</code>), a token of a search-only user, and <code>true</code> only for a self-signed certificate.</td></tr>
+    <tr><td><code>FLOWARK_AGENT_LOG_LEVEL</code></td><td><code>off</code>, <code>metadata</code> or <code>full</code> (default): how much of each AI step the agent logs.</td></tr>
+  </tbody>
+</table></div>
+<p>The keys stay in <code>.env</code> and in the agent container; they are never written to Flowark's database, logs or images. The Compose file also gives the API example connectors, by tool name (<code>Dynatrace Logs</code>, <code>Dynatrace APM</code>, <code>Datadog Logs</code>, <code>Datadog APM</code>, <code>Splunk</code>), each with a secret reference to one of the variables above. They apply only to a tool with that name that a product uses and that has no connector saved in <span class="ui">Settings</span> › <span class="ui">Connectors</span>. Then put the product in the <b>AI Assisted</b> mode and switch AI on for the environment; see <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
+<div class="callout"><div><p>The agent image is built for <code>linux/amd64</code> only, because of the bundled vendor CLIs (<code>dtctl</code>, <code>pup</code>, <code>splunkctl</code>, pinned by version and checksum). On an ARM machine Docker runs it under emulation. Follow its log with <code>docker compose --profile sqlite logs -f agent</code>.</p></div></div>
+
+<h2>For real use</h2>
+<p>The demo data is on by default, for trying Flowark. For your company's data, start without it and set your own secret key:</p>
+<pre data-lang="bash">FLOWARK_SEED_ENABLED=false \
+FLOWARK_SECURITY_SECRET="$(openssl rand -base64 32)" \
+FLOWARK_PUBLIC_URL=https://flowark.acme.example \
+docker compose --profile sqlite up --build -d</pre>
+<div class="table-wrap"><table>
+  <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>FLOWARK_SEED_ENABLED</code></td><td><code>true</code></td><td>Load the two demo products.</td></tr>
+    <tr><td><code>FLOWARK_SECURITY_SECRET</code></td><td>a development value</td><td>Encrypts stored secrets. Keep it in your secret store; changing it later makes stored secrets unreadable.</td></tr>
+    <tr><td><code>FLOWARK_PUBLIC_URL</code></td><td><code>http://localhost:5173</code></td><td>The address people open. Added to the API's allowed origins.</td></tr>
+    <tr><td><code>FLOWARK_VERSION</code></td><td><code>local</code></td><td>The tag of the images Compose builds.</td></tr>
+  </tbody>
+</table></div>
+<p>Put a <code>.env</code> file next to <code>docker-compose.yml</code> instead of typing them each time.</p>
+
+<h2>The images</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Image</th><th>Built from</th><th>Inside</th></tr></thead>
+  <tbody>
+    <tr><td><code>flowark-api</code></td><td><code>apps/flowark-api-service/Dockerfile</code>, context: the repository root</td><td>Eclipse Temurin 21 JRE, a non-root user, the <code>sqlite</code> profile with the database in <code>/data</code>, extra dialects from <code>/dialects</code>, port 8080.</td></tr>
+    <tr><td><code>flowark-agent</code></td><td><code>apps/flowark-agent/Dockerfile</code>, context: the repository root</td><td>Python 3.12 with the agent service and the vendor CLIs <code>dtctl</code>, <code>pup</code> and <code>splunkctl</code>, port 8090, a health check on <code>/healthz</code>. No volume: it stores nothing.</td></tr>
+    <tr><td><code>flowark-web</code></td><td><code>apps/flowark-web/Dockerfile</code>, context: <code>apps/flowark-web</code></td><td>The production build served by unprivileged nginx on port 8080, which also proxies <code>/api</code> and Swagger UI to <code>FLOWARK_API_URL</code> (default <code>http://api:8080</code>).</td></tr>
+  </tbody>
+</table></div>
+<p>Because nginx serves the app and the API on one address, the browser sees one origin. nginx forwards the original host and scheme, and the API trusts them (<code>SERVER_FORWARD_HEADERS_STRATEGY=framework</code>), so this also works behind your own load balancer or ingress at any address.</p>
+
+<h2 id="approved-download-sites">Approved download sites</h2>
+<p>Many companies allow downloads only from their own registry, Artifactory or Nexus. Every site Flowark downloads from can be replaced; the defaults are the public ones (Docker Hub, ghcr.io, Maven Central and the Gradle Plugin Portal, npm, PyPI and GitHub releases), and an empty value keeps the default. Put the variables in the <code>.env</code> file next to <code>docker-compose.yml</code>.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>What is downloaded</th><th>Public default</th><th>Variable</th></tr></thead>
+  <tbody>
+    <tr><td>The released Flowark images (pulled, not built)</td><td><code>ghcr.io/&lt;owner&gt;/flowark-api</code>, <code>-web</code>, <code>-agent</code></td><td><code>FLOWARK_API_IMAGE</code>, <code>FLOWARK_WEB_IMAGE</code>, <code>FLOWARK_AGENT_IMAGE</code> (full image names with a tag)</td></tr>
+    <tr><td>The PostgreSQL image</td><td><code>postgres:17-alpine</code></td><td><code>FLOWARK_POSTGRES_IMAGE</code></td></tr>
+    <tr><td>Java 21 base images (build and runtime)</td><td><code>eclipse-temurin:21-jdk</code>, <code>eclipse-temurin:21-jre</code></td><td><code>FLOWARK_JAVA_BUILD_IMAGE</code>, <code>FLOWARK_JAVA_RUNTIME_IMAGE</code></td></tr>
+    <tr><td>Node and nginx base images</td><td><code>node:24-alpine</code>, <code>nginxinc/nginx-unprivileged:1.27-alpine</code></td><td><code>FLOWARK_NODE_BUILD_IMAGE</code>, <code>FLOWARK_NGINX_RUNTIME_IMAGE</code></td></tr>
+    <tr><td>Python 3.12 base image and the uv installer image</td><td><code>python:3.12-slim</code>, <code>ghcr.io/astral-sh/uv:0.11</code></td><td><code>FLOWARK_PYTHON_IMAGE</code>, <code>FLOWARK_UV_IMAGE</code></td></tr>
+    <tr><td>Java libraries and Gradle plugins</td><td>Maven Central and the Gradle Plugin Portal</td><td><code>FLOWARK_MAVEN_REPO_URL</code>: one repository that serves both (an Artifactory or Nexus virtual repository)</td></tr>
+    <tr><td>Gradle itself</td><td><code>services.gradle.org</code></td><td><code>FLOWARK_GRADLE_DISTRIBUTION_URL</code></td></tr>
+    <tr><td>npm packages</td><td><code>registry.npmjs.org</code></td><td><code>FLOWARK_NPM_REGISTRY</code></td></tr>
+    <tr><td>Python packages</td><td><code>pypi.org</code></td><td><code>FLOWARK_PYPI_INDEX_URL</code></td></tr>
+    <tr><td>The vendor command line tools in the agent image</td><td>GitHub releases</td><td><code>FLOWARK_DTCTL_URL</code>, <code>FLOWARK_PUP_URL</code>, <code>FLOWARK_SPLUNKCTL_URL</code> (the checksums are still checked)</td></tr>
+  </tbody>
+</table></div>
+<pre data-lang="bash" data-verify="manual" data-reason="needs your company's sites">FLOWARK_JAVA_BUILD_IMAGE=artifactory.acme.example/docker/eclipse-temurin:21-jdk
+FLOWARK_JAVA_RUNTIME_IMAGE=artifactory.acme.example/docker/eclipse-temurin:21-jre
+FLOWARK_MAVEN_REPO_URL=https://artifactory.acme.example/artifactory/maven-all
+FLOWARK_NPM_REGISTRY=https://artifactory.acme.example/artifactory/api/npm/npm-all
+FLOWARK_PYPI_INDEX_URL=https://artifactory.acme.example/artifactory/api/pypi/pypi-all/simple</pre>
+<p>Which of these you need depends on how you run Flowark:</p>
+<ul>
+  <li><b>Released images:</b> only the first two rows. The images are pulled from your registry, so mirror <code>flowark-api</code>, <code>flowark-web</code> and <code>flowark-agent</code> there first.</li>
+  <li><b>Building from source:</b> all of them. The Python packages are installed from your index with the versions and hashes of <code>uv.lock</code>, and every hash is checked. The npm hashes in <code>package-lock.json</code> are checked too.</li>
+  <li><b>Building on your own machine (not in Docker):</b> <code>FLOWARK_MAVEN_REPO_URL</code> (or <code>-Dflowark.mavenRepo=...</code>) works for Gradle there as well. If the repository needs a login, set <code>FLOWARK_MAVEN_USER</code> and <code>FLOWARK_MAVEN_PASSWORD</code> in the environment.</li>
+</ul>
+<div class="callout warn"><b>Logins in a Docker build.</b> Build arguments are not secret, so do not put a password into them. Inside a Docker build use a repository your network allows anonymous reads on, or build the three images in your own CI and publish them to your registry (then use the released images). For a registry that needs a login, run <code>docker login</code> first.</div>
+<p>If <code>apt</code> is blocked, use a Java build image that already contains <code>python3</code>: the API build stage only installs it when it is missing. <span class="ui">flowcli setup</span> asks whether your company requires its own download sites and writes these variables for you.</p>
+
+<h2>Publish to your registry</h2>
+<pre data-lang="bash">docker build -f apps/flowark-api-service/Dockerfile -t registry.acme.example/flowark/api:0.1.0 .
+docker build -t registry.acme.example/flowark/web:0.1.0 apps/flowark-web
+docker build -f apps/flowark-agent/Dockerfile -t registry.acme.example/flowark/agent:0.1.0 .
+docker push registry.acme.example/flowark/api:0.1.0
+docker push registry.acme.example/flowark/web:0.1.0
+docker push registry.acme.example/flowark/agent:0.1.0</pre>
+<p>Teams can then run them without the source code: the API and web containers, a volume on <code>/data</code>, and the variables above; the agent container too if they use AI Assist (then set <code>FLOWARK_AGENT_URL</code> and <code>FLOWARK_AGENT_CALLBACK_URL</code> on the API).</p>
+<pre data-lang="bash">docker volume create flowark-data
+docker network create flowark
+docker run -d --name api --network flowark -v flowark-data:/data \
+  -e FLOWARK_SEED_ENABLED=false -e FLOWARK_SECURITY_SECRET=change-me \
+  -e FLOWARK_CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  registry.acme.example/flowark/api:0.1.0
+docker run -d --name web --network flowark -p 5173:8080 \
+  -e FLOWARK_API_URL=http://api:8080 registry.acme.example/flowark/web:0.1.0</pre>
+
+<h2>Your own dialects</h2>
+<p>Compose mounts the <code>dialects</code> folder of the repository at <code>/dialects</code>, read-only. Put extra vendor dialects there and restart the API; see <a href="add-a-tool-vendor.html#worked-example-sumo-logic">Add a tool vendor</a>.</p>
+
+<h2>Backups</h2>
+<p>All of Flowark's state is one SQLite file in the volume; the agent service has none. See <a href="operations.html#backup-and-restore">Operations: backup and restore</a>.</p>

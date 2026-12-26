@@ -124,11 +124,44 @@ class ContractSerializationTest {
     }
 
     @Test
+    void shouldRoundTripAnAttributeAssistTurnAndItsRequest() throws IOException {
+        assertRoundTrip("attribute-assist-request.json", com.flowark.model.attributes.AttributeAssistRequest.class);
+        assertRoundTrip("attribute-assist-result.json", com.flowark.model.attributes.AttributeAssistResult.class);
+        com.flowark.model.attributes.AttributeAssistResult result = mapper.treeToValue(
+                fixture("attribute-assist-result.json"), com.flowark.model.attributes.AttributeAssistResult.class);
+        assertThat(result.changes().get(0).change().environmentId()).isEqualTo(3L);
+        assertThat(result.changes().get(0).ownerName()).isEqualTo("AKS payments");
+        assertThat(result.question()).isNull();
+    }
+
+    @Test
+    void shouldRoundTripAnAttributeCheckAndItsRequest() throws IOException {
+        assertRoundTrip("attribute-check-request.json", com.flowark.model.attributes.AttributeCheckRequest.class);
+        assertRoundTrip("attribute-check-result.json", com.flowark.model.attributes.AttributeCheckResult.class);
+        com.flowark.model.attributes.AttributeCheckResult result = mapper.treeToValue(
+                fixture("attribute-check-result.json"), com.flowark.model.attributes.AttributeCheckResult.class);
+        assertThat(result.checks()).hasSize(2);
+        assertThat(result.checks().get(0).status()).isEqualTo(com.flowark.model.enums.AttributeCheckStatus.FOUND);
+        assertThat(result.checks().get(0).count()).isEqualTo(42);
+        assertThat(result.checks().get(1).status()).isEqualTo(com.flowark.model.enums.AttributeCheckStatus.NOT_CHECKED);
+        assertThat(result.checks().get(1).durationMs()).isNull();
+        assertThat(mapper.writeValueAsString(com.flowark.model.enums.AttributeCheckStatus.NOT_CHECKED))
+                .isEqualTo("\"not_checked\"");
+    }
+
+    @Test
     void shouldRoundTripAnOnboardingPrompt() throws IOException {
         assertRoundTrip("onboarding-prompt-dto.json", OnboardingPromptDto.class);
         OnboardingPromptDto prompt = mapper.treeToValue(fixture("onboarding-prompt-dto.json"), OnboardingPromptDto.class);
-        assertThat(prompt.runAfter()).isEqualTo("systems-discovery");
-        assertThat(prompt.order()).isEqualTo(2);
+        assertThat(prompt.runAfter()).isNull();
+        assertThat(prompt.order()).isEqualTo(1);
+        assertThat(prompt.cursorFileName()).isEqualTo("flowark-product-discovery.mdc");
+        assertThat(prompt.cursorBytes()).isEqualTo(149686L);
+        // a prompt listed without a Cursor form (an older index) still reads
+        OnboardingPromptDto older = mapper.readValue("{\"name\":\"x\",\"order\":1,\"copilotBytes\":1}",
+                OnboardingPromptDto.class);
+        assertThat(older.cursorFileName()).isNull();
+        assertThat(older.cursorBytes()).isNull();
     }
 
     @Test
