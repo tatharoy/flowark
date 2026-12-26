@@ -487,6 +487,32 @@ A team that has Splunk as its logging tool and turns AI Assist on gets the Splun
 server (Splunkbase app 7931, described as beta) is the later, supported route once Flowark has an MCP transport; until `splunkctl` or that
 server is GA the Splunk label stays.
 
+## AI services beyond Anthropic (decided 2026-12-04)
+
+The setup CLI `flowcli` asks which AI service to use, so the agent service (`apps/flowark-agent`) can talk to more than Anthropic. Only the
+**model provider** is open. The observability vendors with AI agents stay Dynatrace, Datadog and Splunk (experimental); every other tool is links only
+in 1.0.0 ("AI agents in Flowark 1.0.0"). Read-only toward tools is unchanged, and Flowark still stores no key or token, only references.
+
+- **Selection.** `agent.llm.provider` is `anthropic` (default), `openai`, `google` or `gateway`. With `gateway`, `agent.llm.gateway.api-style` picks the client:
+  `openai` or `anthropic`; `bedrock` is accepted by the schema but fails with "not supported yet". The old form still works: `route: gateway` with a
+  `gateway.url` sends the provider's own client (or the one named by `api-style`) through that address; a route without a url goes direct, as before.
+- **Clients** (`llm/`, LangChain, imported lazily, one pip extra each): OpenAI (`openai` extra; key, optional `agent.llm.openai.organization` and `.project`, sent as the
+  `OpenAI-Organization` / `OpenAI-Project` headers), Google (`google` extra; the Gemini API with the key, or Vertex AI with `agent.llm.google.vertex: true`, `.project`, `.region`
+  and `.credentials-file`, a service-account JSON path, else the platform's default credentials), and a company gateway in OpenAI or Anthropic style (`gateway.url`,
+  `gateway.auth-header` and `gateway.auth-prefix` for the header that carries the key, `gateway.headers` for the rest). A key is optional for a gateway when its headers carry the credential.
+  With a custom auth header the SDK still sends its own header with the key too; a gateway that rejects that needs its own proxy rule.
+- **Header secrets.** Values of `gateway.headers` that start with `env:` or `file:` are resolved with `secrets.py` at call time, never cached, logged or written to the
+  trace; provider error text has every resolved value replaced by `[redacted]`. A header that cannot be resolved fails the call with "gateway header X: secret reference
+  env:NAME is not set", so the run ends in the usual fallback ("AI query failed, check directly") and the trail names the cause.
+- **No guessed models or prices.** The Anthropic defaults (`claude-sonnet-5-5`, `claude-haiku-5-5` and their prices) apply only to the Anthropic clients (including an Anthropic-style
+  gateway). For OpenAI, Google and an OpenAI-style gateway, `agent.models.orchestrator|log|trace|health` and `agent.pricing.<model>` must be set explicitly (a default
+  is not enough); otherwise every call fails with the list of what is missing. A reported gateway cost still wins over the price list.
+- **Config loading fix.** `application.yml` keys under `pricing` and `headers` are names, not settings, so they are no longer turned from kebab-case to snake_case (model ids such as `gpt-x-mini` kept their hyphens only in the environment before).
+- **Image.** The Docker image stays on `--extra anthropic`: 1.0.0 is tested against Anthropic, and the other extras add heavy provider libraries. An installation that wants OpenAI or Google builds with
+  `uv sync --extra openai` or `--extra google` (a build argument can be added when the first such installation exists). Without the extra the run fails with "install the openai extra".
+- **Not verified live.** There are no keys here: the clients are tested with fakes, and the constructor arguments were checked against the installed `langchain-openai`,
+  `langchain-google-genai` and `langchain-anthropic` only (no request was sent).
+
 ## Post-MVP UI (designed in mocks, not built)
 
 The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Settings sections, sign-in and roles, audit log) are in

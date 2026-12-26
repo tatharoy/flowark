@@ -19,6 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 anthropic = ["langchain-anthropic>=0.3"]
+openai = ["langchain-openai>=0.3"]
+google = ["langchain-google-genai>=2.1"]
 
 [dependency-groups]
 dev = [
@@ -47,7 +49,7 @@ pythonpath = [".", "src"]
 addopts = "--cov=flowark_agent --cov-fail-under=80 -q"
 
 [tool.coverage.run]
-omit = ["src/flowark_agent/contracts/*", "src/flowark_agent/llm/anthropic_model.py"]
+omit = ["src/flowark_agent/contracts/*"]
 
 [tool.ruff]
 line-length = 110
@@ -69,7 +71,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["src/flowark_agent/contracts/"]
 
 [[tool.mypy.overrides]]
-module = ["flowark_agent.contracts.*", "langgraph.*", "sse_starlette.*", "langchain_anthropic.*"]
+module = ["flowark_agent.contracts.*", "langgraph.*", "sse_starlette.*", "langchain_anthropic.*", "langchain_openai.*", "langchain_google_genai.*", "google.*"]
 ignore_errors = true
 ignore_missing_imports = true
 follow_imports = "skip"

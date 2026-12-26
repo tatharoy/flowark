@@ -19,7 +19,7 @@ reads Flowark data only through the API's callback endpoints, and is **read-only
 - `adapters/` — `VendorAdapter` ABC, `AdapterHub` (read-only allowlist, reads/time budget, concurrency, retries, circuit breaker), `FakeAdapter`,
   `ReplayAdapter`, `cli.py` (`SubprocessCliRunner`: no shell, query on stdin, timeout, clean env), `dynatrace.py` (M2: `dtctl query`/`get dashboard`, DQL templates, error mapping, read-only allowlist), `build_registry(settings)` (real adapters; `default_registry()` stays empty). The hub binds the run's connector to a `ConnectorAware` adapter, so its secret reference is used at call time.
 - `secrets.py` — secret references (`env:NAME`, `file:/path`); Vault and the cloud stores are further schemes later.
-- `llm/` — `ChatModel` seam, `FakeModel` (tests/evals), price list cost; `anthropic_model.py` is imported lazily and never in tests.
+- `llm/` — `ChatModel` seam, `FakeModel` (tests/evals), `NoModel`, price list cost. Real clients, all lazy and never imported in tests (a fake `chat_factory` stands in): `anthropic_model.py`, `openai_model.py`, `google_model.py` on the shared `chat.py` (`ChatClient`), `headers.py` (secret references in gateway headers, `redact`) and `factory.py` (`select_client`, `config_problems`, `build_model`). See "AI services beyond Anthropic" below.
 - `flowark_tools.py` — httpx client for `POST {callbackBaseUrl}/api/v1/internal/agent-tools/{tool}` (bearer run token).
 - `pulse.py` — Flow Pulse fixed graph. `runs.py`/`app.py` — sessions and HTTP. `runlog.py` — JSON log lines. `masking.py` — PII masking.
 - `harness.py` — offline run harness used by tests and evals. `evals/` — golden cases with recorded tool outputs (`evals/cases/*.json`).
@@ -211,3 +211,14 @@ Found by the live 35-question run (`docs/design/ai-assist-test-questions.md`).
   once at the end of every run (runs.py `finally`, also after a failure or a cancel; harness too); text only at logging level `full`, masked
   and capped (4,000 characters, 600 spans). Tests `test_trace.py`. An id in the question (`_ID_IN_TEXT`, ids with several dash parts) is used
   even when the model's focus named nothing, and Splunk's `null` (no results) is an empty answer.
+
+### AI services beyond Anthropic
+
+Decision: `docs/decisions.md` ("AI services beyond Anthropic"). Only the model provider is open; the AI vendors stay Dynatrace, Datadog and Splunk. Tests `test_llm_providers.py` (fakes only).
+
+- **Keys** (all `agent.llm.*`, env `FLOWARK_AGENT__LLM__...`): `provider` `anthropic` (default) | `openai` | `google` | `gateway`; `route` `direct` (default) | `gateway`; `key-ref` (default none); `openai.organization`, `openai.project` (none);
+  `google.vertex` (false), `google.project`, `google.region`, `google.credentials-file` (none); `gateway.url`, `gateway.api-style` (`openai` | `anthropic`; `bedrock` fails "not supported yet"), `gateway.auth-header`, `gateway.auth-prefix`, `gateway.headers` (none).
+- **Selection** (`llm/factory.select_client`): `provider: gateway` needs `api-style`; `route: gateway` plus a `gateway.url` sends the provider's client through the gateway (`api-style` wins when set); a route without a url goes direct. `build_model` returns `NoModel(reason)` when something is missing, so the run falls back with the reason in the trail.
+- **Header secrets**: `gateway.headers` values starting `env:` or `file:` are resolved by `secrets.resolve_secret` on every call, never cached or logged; provider errors are passed through `redact`. An unreadable reference raises `ModelError("gateway header X: secret reference env:NAME is not set")`.
+- **Models and prices are required** (`factory.config_problems`) for OpenAI, Google and an OpenAI-style gateway: `models.orchestrator|log|trace|health` and `pricing.<model>` must be set explicitly (`model_fields_set`, so `load_settings` merges raw values, not full dumps). Anthropic and an Anthropic-style gateway keep the defaults. A kebab-case `application.yml` leaves the keys under `pricing` and `headers` alone.
+- **Extras**: `anthropic`, `openai`, `google` in `pyproject.toml`; the Docker image installs `--extra anthropic` only.
