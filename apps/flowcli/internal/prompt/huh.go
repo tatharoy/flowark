@@ -65,25 +65,62 @@ func (t Terminal) Select(q Question) (string, error) {
 	return value, nil
 }
 
+// MultiSelect asks for several choices one at a time: Enter chooses the highlighted one and the list comes back without it, so
+// another can be added; Enter on the last line ("None of these" or "Done") moves on. No key other than the arrows and Enter is needed.
 func (t Terminal) MultiSelect(q Question) ([]string, error) {
-	var value []string
-	var opts []huh.Option[string]
-	for _, o := range q.Options {
-		opts = append(opts, huh.NewOption(label(o), o.Value))
-	}
-	if q.AllowBack {
-		opts = append(opts, huh.NewOption(backLabel+" (tick this instead of choosing)", BackValue))
-	}
-	ms := huh.NewMultiSelect[string]().Title(q.Title).Description(q.Help).Options(opts...).Value(&value)
-	if err := wrap(huh.NewForm(huh.NewGroup(ms)).Run()); err != nil {
-		return nil, err
-	}
-	for _, v := range value {
-		if v == BackValue {
+	var picked []string
+	names := map[string]string{}
+	for {
+		var opts []huh.Option[string]
+		i := 0
+		for _, o := range q.Options {
+			if contains(picked, o.Value) {
+				continue
+			}
+			names[o.Value] = o.Label
+			opts = append(opts, huh.NewOption(fmt.Sprintf("%c) %s", 'a'+i, label(o)), o.Value))
+			i++
+		}
+		finish := "None of these"
+		if len(picked) > 0 {
+			var chosen []string
+			for _, v := range picked {
+				chosen = append(chosen, names[v])
+			}
+			finish = "Done. Chosen: " + strings.Join(chosen, ", ")
+		}
+		opts = append(opts, huh.NewOption(finish, doneValue))
+		if q.AllowBack {
+			opts = append(opts, huh.NewOption(backLabel, BackValue))
+		}
+		help := "Press Enter to choose the highlighted tool. The list comes back so you can add another; choose the last line when you are done."
+		if q.Help != "" {
+			help = q.Help + " " + help
+		}
+		value := ""
+		sel := huh.NewSelect[string]().Title(q.Title).Description(help).Options(opts...).Value(&value)
+		if err := wrap(huh.NewForm(huh.NewGroup(sel)).Run()); err != nil {
+			return nil, err
+		}
+		switch value {
+		case BackValue:
 			return nil, ErrBack
+		case doneValue, "":
+			return picked, nil
+		}
+		picked = append(picked, value)
+	}
+}
+
+const doneValue = "__done__"
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
 		}
 	}
-	return value, nil
+	return false
 }
 
 func hint(q Question) string {

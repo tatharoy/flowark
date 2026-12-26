@@ -44,8 +44,8 @@ func TestShouldPickUpAKeyAddedAfterTheInstallation(t *testing.T) {
 	a := dockerAnswers()
 	a["ai.enabled"] = true
 	a["ai.tools.logs"] = []string{}
-	a["ai.tools.monitoring"] = []string{}
-	a["ai.tools.traces"] = []string{}
+	a["ai.tools.apm"] = []string{}
+	a["ai.notools"] = true
 	a["llm.provider"] = "anthropic"
 	a["ai.loglevel"] = "off"
 	h := newHarness(t, a)

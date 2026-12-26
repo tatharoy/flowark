@@ -24,7 +24,12 @@ function StepMode({ onBack, onSave, onNext, saved, saving }: { onBack: () => voi
   const { product, productId } = useProduct();
   const update = useUpdateProduct(productId);
   const [mode, setMode] = useState<InvestigationMode>(product.investigationModeDefault ?? 'links_only');
-  const pick = (m: InvestigationMode) => (MODES.find((x) => x.id === m)?.available ? setMode(m) : undefined);
+  // Choosing a mode saves it at once, so Investigate and Settings follow without a separate Save.
+  const pick = (m: InvestigationMode) => {
+    if (!MODES.find((x) => x.id === m)?.available) return;
+    setMode(m);
+    if (m !== (product.investigationModeDefault ?? 'links_only')) update.mutate(withMode(product, m));
+  };
   const persist = (then: () => void) => {
     if (mode === (product.investigationModeDefault ?? 'links_only')) { then(); return; }
     update.mutate(withMode(product, mode), { onSuccess: then });

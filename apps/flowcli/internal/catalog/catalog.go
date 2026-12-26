@@ -93,6 +93,7 @@ type Place struct {
 
 // Release says where the ready-made files and images come from, so the person is told before anything is downloaded.
 type Release struct {
+	DocsURL        string   `json:"docsUrl"` // where the documentation site is published
 	AssetsURL      string   `json:"assetsUrl"`
 	AssetsWhat     string   `json:"assetsWhat"`
 	ImagesRegistry string   `json:"imagesRegistry"`

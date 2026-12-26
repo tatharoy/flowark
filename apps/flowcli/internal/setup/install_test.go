@@ -123,7 +123,7 @@ func TestShouldAskForMissingKeysAfterFlowarkIsRunning(t *testing.T) {
 	}
 	joined := strings.Join(r.script.Said, "\n")
 	running := strings.LastIndex(joined, "Flowark is running")
-	add := strings.LastIndex(joined, "Add what is still missing now, then run flowcli start")
+	add := strings.LastIndex(joined, "Add what is still missing now (step by step: ")
 	if running < 0 || add < running {
 		t.Errorf("the keys are asked for after Flowark runs: running=%d add=%d", running, add)
 	}

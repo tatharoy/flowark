@@ -8,6 +8,7 @@ import (
 
 	"github.com/tatharoy/flowark/apps/flowcli/internal/catalog"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/prereq"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/prompt"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/kube"
@@ -254,7 +255,7 @@ func TestShouldAskForMissingKeysAfterFlowarkRunsInMinikube(t *testing.T) {
 	}
 	joined := strings.Join(r.script.Said, "\n")
 	run := strings.LastIndex(joined, "Flowark is running")
-	add := strings.LastIndex(joined, "Add what is still missing now, then run flowcli start")
+	add := strings.LastIndex(joined, "Add what is still missing now (step by step: ")
 	if run < 0 || add < run || !strings.Contains(joined[add:], "flowcli secret set ANTHROPIC_API_KEY") {
 		t.Errorf("said:\n%s", joined)
 	}
@@ -295,5 +296,43 @@ func TestShouldFindAnEarlierMinikubeSetupAndRemoveItToo(t *testing.T) {
 		if !r.said(want) {
 			t.Errorf("missing %q: %v", want, r.script.Said)
 		}
+	}
+}
+
+func TestShouldTellWhichReferenceToTypeInFlowarkForAToolCredential(t *testing.T) {
+	r := newRig(t, aiAnswers(map[string]any{"ai.FLOWARK_DT_READ_TOKEN": ""}))
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.said("env:FLOWARK_DT_READ_TOKEN") || !r.said("Settings > Connectors") {
+		t.Errorf("said: %v", r.script.Said)
+	}
+}
+
+func TestShouldAskAgainWhenNoToolIsTicked(t *testing.T) {
+	a := aiAnswers(nil)
+	a["ai.notools"] = false
+	a["ai.tools.logs"] = prompt.Seq{[]string{}, []string{"dynatrace"}}
+	a["ai.tools.apm"] = []string{}
+	r := newRig(t, a)
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.ctx.State.List("ai.tools"); len(got) != 1 || got[0] != "dynatrace" {
+		t.Errorf("the second round picks Dynatrace: %v", got)
+	}
+}
+
+func TestShouldPointToTheSecretsPageAndSayNoAdminRightsAreNeeded(t *testing.T) {
+	r := newRig(t, aiAnswers(map[string]any{"ai.FLOWARK_DT_READ_TOKEN": ""}))
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.said("/add-secrets.html") || !r.said("no administrator rights needed") {
+		t.Errorf("said: %v", r.script.Said)
+	}
+	help := r.script.Questions["secrets.store"].Help
+	if !strings.Contains(help, "administrator rights") || !strings.Contains(help, ".env") {
+		t.Errorf("the choice explains admin rights: %q", help)
 	}
 }

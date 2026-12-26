@@ -280,13 +280,11 @@
       "windowsNote": "The Dynatrace command line tool (dtctl) has no Windows build, so AI Assist for Dynatrace needs Docker on Windows.",
       "offers": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ],
       "aiSignals": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ]
     },
     {
@@ -330,13 +328,11 @@
       ],
       "offers": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ],
       "aiSignals": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ]
     },
     {
@@ -371,11 +367,11 @@
       ],
       "offers": [
         "logs",
-        "monitoring"
+        "apm"
       ],
       "aiSignals": [
         "logs",
-        "monitoring"
+        "apm"
       ]
     },
     {
@@ -385,14 +381,12 @@
       "summary": "Deep links only.",
       "offers": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ],
       "aiSignals": [],
       "names": {
         "logs": "Elastic (Kibana)",
-        "monitoring": "Elastic APM",
-        "traces": "Elastic APM"
+        "apm": "Elastic APM"
       }
     },
     {
@@ -402,14 +396,12 @@
       "summary": "Deep links only.",
       "offers": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ],
       "aiSignals": [],
       "names": {
         "logs": "Grafana Loki",
-        "monitoring": "Grafana dashboards (Prometheus)",
-        "traces": "Grafana Tempo"
+        "apm": "Grafana dashboards, Prometheus and Tempo"
       }
     },
     {
@@ -419,12 +411,12 @@
       "summary": "Deep links only.",
       "offers": [
         "logs",
-        "monitoring"
+        "apm"
       ],
       "aiSignals": [],
       "names": {
         "logs": "AWS CloudWatch Logs",
-        "monitoring": "AWS CloudWatch metrics and alarms"
+        "apm": "AWS CloudWatch metrics and alarms"
       }
     },
     {
@@ -439,7 +431,7 @@
       "settings": [],
       "windowsNote": "",
       "offers": [
-        "traces"
+        "apm"
       ],
       "aiSignals": []
     },
@@ -450,8 +442,7 @@
       "summary": "Deep links only, with your own link template.",
       "offers": [
         "logs",
-        "monitoring",
-        "traces"
+        "apm"
       ],
       "aiSignals": []
     }
@@ -566,6 +557,7 @@
   ],
   "home": "https://github.com/tatharoy/flowark",
   "release": {
+    "docsUrl": "https://tatharoy.github.io/flowark/",
     "assetsUrl": "https://github.com/tatharoy/flowark/releases/latest",
     "assetsWhat": "the API program, the web app and a list of checksums",
     "imagesRegistry": "ghcr.io/tatharoy",
@@ -580,19 +572,13 @@
       "id": "logs",
       "name": "logs",
       "title": "Which tools do you use for logs?",
-      "help": "Where your applications' log lines end up. Pick all that apply, or none."
+      "help": "Where your applications' log lines end up. You can choose several, or none."
     },
     {
-      "id": "monitoring",
-      "name": "monitoring and APM",
-      "title": "Which tools do you use for monitoring and APM?",
-      "help": "Health, problems, alerts and dashboards. Pick all that apply, or none."
-    },
-    {
-      "id": "traces",
-      "name": "traces",
-      "title": "Which tools do you use for traces?",
-      "help": "Following one request through your services. Pick all that apply, or none."
+      "id": "apm",
+      "name": "monitoring, APM and traces",
+      "title": "Which tools do you use for monitoring, APM and traces?",
+      "help": "Health, problems, alerts, dashboards and following one request through your services. Choose none if you only use logs."
     }
   ],
   "mirrors": {

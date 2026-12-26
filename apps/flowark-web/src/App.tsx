@@ -1,5 +1,6 @@
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { installSuggestionKeys } from './utils/suggestions';
 import { InvestigateNav } from './components/InvestigateNav';
 import { useOrganizations, useProducts } from './api/hooks';
 import { NewProductPage } from './pages/NewProductPage';
@@ -116,6 +117,7 @@ function BootstrapShell() {
 }
 
 export function App() {
+  useEffect(() => installSuggestionKeys(), []);
   return <ConfirmProvider><AppBody /></ConfirmProvider>;
 }
 

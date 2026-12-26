@@ -110,17 +110,17 @@ func dockerAnswers() map[string]any {
 	}
 }
 
-// pick answers the three "which tools" questions.
-func pick(a map[string]any, logs, monitoring, traces []string) {
+// pick answers the two "which tools" questions: logs, and monitoring, APM and traces together.
+func pick(a map[string]any, logs, apm []string) {
 	a["ai.tools.logs"] = logs
-	a["ai.tools.monitoring"] = monitoring
-	a["ai.tools.traces"] = traces
+	a["ai.tools.apm"] = apm
 }
 
 func aiAnswers(extra map[string]any) map[string]any {
 	a := dockerAnswers()
 	a["ai.enabled"] = true
-	pick(a, []string{"dynatrace"}, nil, nil)
+	a["ai.seed.keep"] = true
+	pick(a, []string{"dynatrace"}, nil)
 	a["ai.FLOWARK_DT_URL"] = "https://abc12345.apps.dynatrace.com"
 	a["llm.provider"] = "anthropic"
 	a["ai.loglevel"] = "metadata"
@@ -488,9 +488,10 @@ func TestShouldAskForUvOnlyWhenAiAssistIsChosenOnTheProcessTarget(t *testing.T) 
 		withAI[k] = v
 	}
 	withAI["ai.enabled"] = true
-	pick(withAI, []string{"grafana"}, nil, nil)
+	pick(withAI, []string{"grafana"}, nil)
 	withAI["llm.provider"] = "anthropic"
 	withAI["ai.loglevel"] = "off"
+	withAI["ai.seed.keep"] = true
 	withAI["prereq.again.uv"] = "quit"
 	r := newRig(t, withAI)
 	r.tools.status["uv"] = prereq.Status{Detail: "UV was not found."}
@@ -507,7 +508,7 @@ func TestShouldExplainWhatAiAssistCanDoForEachChosenTool(t *testing.T) {
 		"ai.FLOWARK_DD_SITE":    "datadoghq.eu",
 		"ai.FLOWARK_SPLUNK_URL": "https://splunk.example.com:8089",
 	})
-	pick(a, []string{"datadog", "splunk"}, []string{"splunk"}, []string{"grafana"})
+	pick(a, []string{"datadog", "splunk"}, []string{"splunk", "grafana"})
 	delete(a, "ai.FLOWARK_DT_URL")
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
@@ -545,7 +546,7 @@ func TestShouldWarnAboutDtctlOnWindows(t *testing.T) {
 
 func TestShouldOfferOnlyTheAiServicesTheAgentSupports(t *testing.T) {
 	a := aiAnswers(map[string]any{"llm.provider": "openai"})
-	pick(a, []string{"grafana"}, nil, nil)
+	pick(a, []string{"grafana"}, nil)
 	r := newRig(t, a)
 	if err := r.run(); err == nil || !strings.Contains(err.Error(), "not available") {
 		t.Fatalf("err = %v", err)
@@ -557,7 +558,7 @@ func TestShouldCollectGatewayDetailsAndListTheKeyAsASecret(t *testing.T) {
 		"llm.provider":                         "gateway",
 		"llm.FLOWARK_AGENT__LLM__GATEWAY__URL": "https://llm.example.com/v1",
 	})
-	pick(a, []string{"grafana"}, nil, nil)
+	pick(a, []string{"grafana"}, nil)
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)
@@ -638,12 +639,11 @@ func TestShouldAskSeparatelyForLogsMonitoringAndTraces(t *testing.T) {
 			order = append(order, id)
 		}
 	}
-	if strings.Join(order, ",") != "ai.tools.logs,ai.tools.monitoring,ai.tools.traces" {
+	if strings.Join(order, ",") != "ai.tools.logs,ai.tools.apm" {
 		t.Fatalf("questions = %v", order)
 	}
 	if !strings.Contains(r.script.Questions["ai.tools.logs"].Title, "logs") ||
-		!strings.Contains(r.script.Questions["ai.tools.monitoring"].Title, "monitoring") ||
-		!strings.Contains(r.script.Questions["ai.tools.traces"].Title, "traces") {
+		!strings.Contains(r.script.Questions["ai.tools.apm"].Title, "monitoring, APM and traces") {
 		t.Errorf("each question names what it asks about")
 	}
 }
@@ -654,14 +654,14 @@ func TestShouldOfferEachKindOnlyTheToolsThatFitIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := values(r.script.Questions["ai.tools.logs"].Options)
-	traces := values(r.script.Questions["ai.tools.traces"].Options)
-	if !has(logs, "splunk") || has(traces, "splunk") {
-		t.Errorf("Splunk is for logs, not traces: logs=%v traces=%v", logs, traces)
+	apm := values(r.script.Questions["ai.tools.apm"].Options)
+	if !has(logs, "splunk") || !has(apm, "splunk") {
+		t.Errorf("Splunk is offered for both: logs=%v apm=%v", logs, apm)
 	}
-	if !has(traces, "jaeger") || has(logs, "jaeger") {
-		t.Errorf("Jaeger is for traces only: logs=%v traces=%v", logs, traces)
+	if !has(apm, "jaeger") || has(logs, "jaeger") {
+		t.Errorf("Jaeger is for traces only: logs=%v apm=%v", logs, apm)
 	}
-	if has(logs, "newrelic") || has(traces, "newrelic") {
+	if has(logs, "newrelic") || has(apm, "newrelic") {
 		t.Error("a tool Flowark builds no links for is not offered")
 	}
 	var lokiLabel string
@@ -677,7 +677,7 @@ func TestShouldOfferEachKindOnlyTheToolsThatFitIt(t *testing.T) {
 
 func TestShouldGuideEachToolOnceEvenWhenItIsUsedForSeveralKinds(t *testing.T) {
 	a := aiAnswers(nil)
-	pick(a, []string{"dynatrace"}, []string{"dynatrace"}, []string{"dynatrace"})
+	pick(a, []string{"dynatrace"}, []string{"dynatrace"})
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)
@@ -691,7 +691,7 @@ func TestShouldGuideEachToolOnceEvenWhenItIsUsedForSeveralKinds(t *testing.T) {
 	if count != 1 {
 		t.Errorf("the credential guide was shown %d times", count)
 	}
-	if !r.said("Dynatrace, for logs, monitoring and APM, traces:") {
+	if !r.said("Dynatrace, for logs, monitoring, APM and traces:") {
 		t.Errorf("the tool is introduced with the kinds it is used for: %v", r.script.Said)
 	}
 	if got := r.ctx.State.List("ai.tools"); len(got) != 1 {
@@ -701,13 +701,13 @@ func TestShouldGuideEachToolOnceEvenWhenItIsUsedForSeveralKinds(t *testing.T) {
 
 func TestShouldSayWhichKindsAiAssistReadsAndWhichStayDeepLinks(t *testing.T) {
 	a := aiAnswers(map[string]any{"ai.FLOWARK_SPLUNK_URL": "https://splunk.example.com:8089"})
-	pick(a, []string{"splunk"}, []string{"splunk"}, []string{"jaeger"})
+	pick(a, []string{"splunk"}, []string{"splunk", "jaeger"})
 	delete(a, "ai.FLOWARK_DT_URL")
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)
 	}
-	if !r.said("Jaeger, for traces:") || !r.said("deep links only") {
+	if !r.said("Jaeger, for monitoring, APM and traces:") || !r.said("deep links only") {
 		t.Errorf("Jaeger is links only: %v", r.script.Said)
 	}
 	if r.said("stay deep links only") {
@@ -715,7 +715,7 @@ func TestShouldSayWhichKindsAiAssistReadsAndWhichStayDeepLinks(t *testing.T) {
 	}
 
 	b := aiAnswers(map[string]any{"ai.FLOWARK_DD_SITE": "datadoghq.com"})
-	pick(b, []string{"datadog"}, nil, nil)
+	pick(b, []string{"datadog"}, nil)
 	delete(b, "ai.FLOWARK_DT_URL")
 	r2 := newRig(t, b)
 	if err := r2.run(); err != nil {
@@ -728,18 +728,34 @@ func TestShouldSayWhichKindsAiAssistReadsAndWhichStayDeepLinks(t *testing.T) {
 
 func TestShouldAllowNoToolsForAKind(t *testing.T) {
 	a := aiAnswers(nil)
-	pick(a, []string{"dynatrace"}, nil, nil)
+	pick(a, []string{"dynatrace"}, nil)
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.ctx.State.List("ai.tools.traces"); len(got) != 0 {
-		t.Errorf("traces = %v", got)
+	if got := r.ctx.State.List("ai.tools.apm"); len(got) != 0 {
+		t.Errorf("apm = %v", got)
 	}
-	if r.said("    traces:") {
+	if r.said("    monitoring, APM and traces:") {
 		t.Error("the review lists only the kinds that have a tool")
 	}
 	if !r.said("    logs:") {
 		t.Error("the review lists the kinds that have a tool")
+	}
+}
+
+func TestShouldOfferToSkipTheDemoDataWhenTheUserPicksTheirOwnTools(t *testing.T) {
+	r := newRig(t, aiAnswers(map[string]any{"ai.seed.keep": false}))
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	if r.ctx.State.Bool("security.seed") || !r.asked("ai.seed.keep") {
+		t.Errorf("seed = %v asked = %v", r.ctx.State.Bool("security.seed"), r.script.Asked)
+	}
+	b := dockerAnswers()
+	b["ai.enabled"] = false
+	r2 := newRig(t, b)
+	if err := r2.run(); err != nil || r2.asked("ai.seed.keep") || !r2.ctx.State.Bool("security.seed") {
+		t.Errorf("without tools the demo choice stays: %v", err)
 	}
 }

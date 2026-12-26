@@ -182,7 +182,7 @@ func TestShouldAskAboutLogsMonitoringAndTracesSeparately(t *testing.T) {
 			t.Errorf("signal %q needs a title, a name and at least one tool: %+v", s.ID, s)
 		}
 	}
-	if strings.Join(ids, ",") != "logs,monitoring,traces" {
+	if strings.Join(ids, ",") != "logs,apm" {
 		t.Fatalf("signals = %v", ids)
 	}
 }
@@ -220,15 +220,15 @@ func TestShouldReadOnlySignalsAToolIsOfferedFor(t *testing.T) {
 	}
 	splunk, _ := c.Tool("splunk")
 	if splunk.ReadsSignal("traces") || !splunk.ReadsSignal("logs") {
-		t.Error("Splunk is read for logs, not traces")
+		t.Error("Splunk is read for logs, and has no traces signal of its own")
 	}
 }
 
 func TestShouldNameAToolForWhatItDoesInEachKind(t *testing.T) {
 	c, _ := Load()
 	g, _ := c.Tool("grafana")
-	if g.LabelFor("logs") != "Grafana Loki" || g.LabelFor("traces") != "Grafana Tempo" {
-		t.Errorf("labels: %q %q", g.LabelFor("logs"), g.LabelFor("traces"))
+	if g.LabelFor("logs") != "Grafana Loki" || g.LabelFor("apm") != "Grafana dashboards, Prometheus and Tempo" {
+		t.Errorf("labels: %q %q", g.LabelFor("logs"), g.LabelFor("apm"))
 	}
 	d, _ := c.Tool("dynatrace")
 	if d.LabelFor("logs") != "Dynatrace" {

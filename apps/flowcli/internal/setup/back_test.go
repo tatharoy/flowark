@@ -67,7 +67,7 @@ func TestShouldNotOfferBackOnTheFirstQuestionButOnTheRest(t *testing.T) {
 
 func TestShouldGoBackInsideTheAiQuestionsWithoutLosingTheEarlierSteps(t *testing.T) {
 	a := aiAnswers(nil)
-	a["ai.tools.monitoring"] = prompt.Seq{"<back>", []string{}}
+	a["ai.tools.apm"] = prompt.Seq{"<back>", []string{}}
 	r := newRig(t, a)
 	if err := r.run(); err != nil {
 		t.Fatal(err)

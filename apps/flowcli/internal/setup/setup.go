@@ -271,7 +271,9 @@ func (secretsStep) Run(c *steps.Context) error {
 	}
 	v, err := c.Prompter.Select(prompt.Question{
 		ID: "secrets.store", Title: "Where should passwords and keys be kept?",
-		Help:    "flowcli never writes a secret into its own files or into application.yaml: it keeps only a label that says where the secret is.",
+		Help: "flowcli never writes a secret into its own files or into application.yaml: it keeps only a label that says where the secret is. " +
+			"The keychain (Windows Credential Manager, macOS Keychain, the Linux keyring) belongs to your own user and needs no administrator rights. " +
+			"Choose the .env file if your company locks the keychain or you prefer one private file.",
 		Options: opts, Default: remembered(opts, c.State.Str("secrets.store"), "keychain"),
 	})
 	if err != nil {
@@ -315,17 +317,39 @@ func needSecret(c *steps.Context, f catalog.Field) error {
 		if err := c.State.SetSecretRef(f.Env, "env:"+f.Env); err != nil {
 			return err
 		}
-		c.Prompter.Say(fmt.Sprintf("Add %q to %s as this line:", f.Prompt, envPath(c)))
-		c.Prompter.Say("    " + f.Env + "=<paste it here>")
-		c.Prompter.Say("  or run this and paste it when asked (it is not shown):  flowcli secret set " + f.Env)
+		c.Prompter.Say(fmt.Sprintf("Add %q to your private .env file (no administrator rights needed):", f.Prompt))
+		c.Prompter.Say("    " + envPath(c))
+		c.Prompter.Say("  with this line, no quotes and no spaces:   " + f.Env + "=<paste it here>")
+		c.Prompter.Say("  Step by step: " + secretsDocs())
+		c.Prompter.Say("  (Or, with a hidden prompt: flowcli secret set " + f.Env + ")")
 		return nil
 	}
 	if err := c.State.SetSecretRef(f.Env, "keychain:"+secrets.ServiceName+"/"+f.Env); err != nil {
 		return err
 	}
-	c.Prompter.Say(fmt.Sprintf("Store %q in the keychain with this command (you paste it there; it is not shown):", f.Prompt))
-	c.Prompter.Say("    flowcli secret set " + f.Env)
+	c.Prompter.Say(fmt.Sprintf("Add %q to %s under the name %s (it is your own store: no administrator rights needed).", f.Prompt, keychainName(c.Env.GOOS), f.Env))
+	c.Prompter.Say("  Step by step: " + secretsDocs())
+	c.Prompter.Say("  (Or, with a hidden prompt: flowcli secret set " + f.Env + ")")
 	return nil
+}
+
+// secretsDocs is the documentation page that explains how to add a secret to the .env file or the system's secret store.
+func secretsDocs() string {
+	cat, err := catalog.Load()
+	if err != nil || cat.Release.DocsURL == "" {
+		return "the documentation page \"Add your keys and tokens\""
+	}
+	return strings.TrimRight(cat.Release.DocsURL, "/") + "/add-secrets.html"
+}
+
+func keychainName(goos string) string {
+	switch goos {
+	case "windows":
+		return "Windows Credential Manager"
+	case "darwin":
+		return "the macOS Keychain"
+	}
+	return "the system keyring (Secret Service)"
 }
 
 // StoreValue puts a value the person gave (for `flowcli secret set`) or one flowcli generated into the chosen store and
@@ -521,31 +545,61 @@ func (a aiStep) Run(c *steps.Context) error {
 		return nil
 	}
 
-	// One question for each kind of information: most teams use more than one tool, and not the same one for each.
-	picked := map[string][]string{}
-	used := map[string]bool{}
-	for _, sig := range a.cat.Signals {
-		var opts []prompt.Option
-		for _, t := range a.cat.ToolsFor(sig.ID) {
-			opts = append(opts, prompt.Option{Value: t.ID, Label: t.LabelFor(sig.ID)})
+	var picked map[string][]string
+	var used map[string]bool
+	var chosen []string
+	for {
+		// One question for each kind of information: most teams use more than one tool, and not the same one for each.
+		picked = map[string][]string{}
+		used = map[string]bool{}
+		for _, sig := range a.cat.Signals {
+			var opts []prompt.Option
+			for _, t := range a.cat.ToolsFor(sig.ID) {
+				opts = append(opts, prompt.Option{Value: t.ID, Label: t.LabelFor(sig.ID)})
+			}
+			got, err := c.Prompter.MultiSelect(prompt.Question{ID: "ai.tools." + sig.ID, Title: sig.Title, Help: sig.Help, Options: opts})
+			if err != nil {
+				return err
+			}
+			picked[sig.ID] = got
+			c.State.Set("ai.tools."+sig.ID, got)
+			for _, id := range got {
+				used[id] = true
+			}
 		}
-		got, err := c.Prompter.MultiSelect(prompt.Question{ID: "ai.tools." + sig.ID, Title: sig.Title, Help: sig.Help, Options: opts})
+		chosen = nil
+		for _, t := range a.cat.Tools {
+			if used[t.ID] {
+				chosen = append(chosen, t.ID)
+			}
+		}
+		if len(chosen) > 0 {
+			break
+		}
+		none, err := c.Prompter.Confirm(prompt.Question{
+			ID:    "ai.notools",
+			Title: "You ticked no tool, so AI Assist has nothing to read. Continue without one?",
+			Help:  "Choose No to pick again. In a list, move with the arrow keys, press Space to tick a tool, then Enter.",
+		})
 		if err != nil {
 			return err
 		}
-		picked[sig.ID] = got
-		c.State.Set("ai.tools."+sig.ID, got)
-		for _, id := range got {
-			used[id] = true
-		}
-	}
-	var chosen []string
-	for _, t := range a.cat.Tools {
-		if used[t.ID] {
-			chosen = append(chosen, t.ID)
+		if none {
+			break
 		}
 	}
 	c.State.Set("ai.tools", chosen)
+	if len(chosen) > 0 && c.State.Bool("security.seed") {
+		keep, err := c.Prompter.Confirm(prompt.Question{
+			ID:    "ai.seed.keep",
+			Title: "The demo data lists example tools (Splunk, Kibana, Grafana...) that are not yours. Load it anyway?",
+			Help:  "Without it Flowark starts empty: add your own tools in Organizations > Tools, or in the setup wizard.",
+		})
+		if err != nil {
+			return err
+		}
+		c.State.Set("security.seed", keep)
+	}
 
 	for _, id := range chosen {
 		tool, _ := a.cat.Tool(id)
@@ -633,7 +687,14 @@ func (a aiStep) Run(c *steps.Context) error {
 // instructions for adding it.
 func askField(c *steps.Context, prefix string, f catalog.Field) error {
 	if f.Secret {
-		return needSecret(c, f)
+		if err := needSecret(c, f); err != nil {
+			return err
+		}
+		if prefix == "ai." {
+			c.Prompter.Say("  Flowark's agent gets it as the environment variable " + f.Env + ". Later, in Flowark under Settings > Connectors,")
+			c.Prompter.Say("  type  env:" + f.Env + "  as the Secret reference (never the token itself).")
+		}
+		return nil
 	}
 	qid := prefix + f.Env
 	v, err := c.Prompter.Input(prompt.Question{ID: qid, Title: f.Prompt, Default: f.Default})

@@ -138,6 +138,12 @@
           "lede": "Five steps for an admin: choose AI Assisted mode, allow AI per environment, connect each tool with a read-only credential, run the agent service, and ask a test question."
         },
         {
+          "slug": "add-secrets",
+          "title": "Add your keys and tokens",
+          "summary": "Where to keep the AI model key and each tool's read-only token: the private .env file or your system's secret store (Windows Credential Manager, macOS Keychain), with no administrator rights.",
+          "lede": "AI Assist needs a few secrets. Keep them in a private .env file or in your own secret store, and read them from there."
+        },
+        {
           "slug": "discover-with-ai",
           "title": "Discover with AI",
           "summary": "Use the Copilot prompts and Claude skills to discover systems, platforms and workflows from your repositories.",
