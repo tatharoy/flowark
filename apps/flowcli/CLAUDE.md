@@ -77,6 +77,23 @@ FLOWARK_HOME=/tmp/fx ./bin/flowcli.exe setup        # state goes to $FLOWARK_HOM
 - New steps: write the test first with `prompt.Scripted`, using `setup_test.go` as the model (a `rig` with fake tools and a temp state).
 - Use the editor tools for Go files; run `gofmt -w .` before committing. The `bin/` folder is git-ignored.
 
+## Installing flowcli without Go (`scripts/`)
+
+- **Release files.** The `flowcli` job of `.github/workflows/release.yml` cross-builds with `CGO_ENABLED=0` for windows, darwin and linux on
+  amd64 and arm64 and names each `flowcli_<version>_<os>_<arch>` (`.zip` on Windows, `.tar.gz` elsewhere; one file inside: `flowcli` or
+  `flowcli.exe`). The version has no `v` and goes in with `-ldflags "-X main.version=<version>"`. The `release` job adds them, `install.sh` and
+  `install.ps1` to the release and then writes one `SHA256SUMS` over every file.
+- **Scripts.** `scripts/install.sh` (POSIX sh; Linux and macOS) and `scripts/install.ps1` (Windows PowerShell 5.1 and 7) find the system, download
+  the file and `SHA256SUMS`, refuse a mismatch or a missing entry, install into `~/.local/bin` or `%LOCALAPPDATA%\flowcli\bin` (override
+  `FLOWCLI_INSTALL_DIR`), add it to the user's PATH (shell profile; user registry PATH; `FLOWCLI_NO_MODIFY_PATH=1` skips) and print
+  `flowcli setup`. Other settings: `FLOWCLI_VERSION`, `FLOWCLI_REPO`, `FLOWCLI_BASE_URL` (a mirror folder; needs the version), and in the shell
+  script `FLOWCLI_OS`/`FLOWCLI_ARCH`.
+- **Private repository.** A 404 prints what is needed: a public release, or a token the user sets in their own environment
+  (`GITHUB_TOKEN`/`GH_TOKEN`). With a token the scripts use the API and fetch the file by asset id (the token never goes to the redirect target).
+  The scripts never ask for, print or store a token.
+- **Tests.** `go test ./scripts` runs both scripts against a local fake release server (the PowerShell tests only on Windows) and checks that
+  the workflow and the scripts agree on the file names. Change the naming in all three places together.
+
 ## Status
 
 Phase 1: step engine, state and resume, `--help`, prerequisites and installers, secret stores, the catalog and its docs check, and the
