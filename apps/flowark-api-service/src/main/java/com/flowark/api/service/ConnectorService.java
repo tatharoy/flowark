@@ -125,6 +125,49 @@ public class ConnectorService {
         }
     }
 
+    /** The answer of one log search run through a tool's connector, or why it was not run ({@code ran} false). */
+    public record SearchOutcome(boolean ran, boolean ok, Integer rows, Integer matches, String message, long durationMs) {
+
+        static SearchOutcome notRun(String why) {
+            return new SearchOutcome(false, false, null, null, why, 0);
+        }
+    }
+
+    /** True when the organization has saved a connector for the tool. */
+    @Transactional(readOnly = true)
+    public boolean hasConnector(Long organizationId, Long toolId) {
+        return connectors.findByOrganizationIdAndToolId(organizationId, toolId).isPresent();
+    }
+
+    /**
+     * Runs one log search, as it is, through the saved connector of a tool and says whether it found anything. One read,
+     * at most one row, no model call; nothing is stored and no record is returned, only counts. Like the test read, a
+     * failure is an answer, not an error.
+     */
+    @Transactional(readOnly = true)
+    public SearchOutcome search(Long organizationId, Long toolId, String query, java.time.Instant from,
+                                java.time.Instant to) {
+        Tool tool = requireTool(organizationId, toolId);
+        AiConnector row = connectors.findByOrganizationIdAndToolId(organizationId, toolId).orElse(null);
+        if (row == null) {
+            return SearchOutcome.notRun("No connection is set up for " + tool.getName() + " (Settings, Connectors)");
+        }
+        if (!properties.configured()) {
+            return SearchOutcome.notRun("The agent service is not set up (FLOWARK_AGENT_URL is empty)");
+        }
+        long started = System.nanoTime();
+        try {
+            ConnectorTestRequest request = new ConnectorTestRequest(AgentEnums.VERSION, "check-" + UUID.randomUUID(),
+                    toAgent(tool, row), new com.flowark.model.agent.AgentCommon.Window(from, to), query);
+            com.flowark.model.agent.AgentMessages.ConnectorTestResult result = agent.testConnector(request);
+            return new SearchOutcome(true, result.ok(), result.rows(), result.matches(), result.message(),
+                    result.durationMs());
+        } catch (AgentUnavailableException e) {
+            return new SearchOutcome(true, false, null, null, "The agent service could not run the search: "
+                    + e.getMessage(), (System.nanoTime() - started) / 1_000_000);
+        }
+    }
+
     /** The connector as the agent service gets it: the tool's name and vendor, no secret, only the reference. */
     Connector toAgent(Tool tool, AiConnector row) {
         List<String> names = json.read(row.getCapabilities(), STRINGS);

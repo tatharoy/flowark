@@ -1,0 +1,24 @@
+{
+  "version": "flowark/v1",
+  "runId": "attr-1",
+  "understood": [
+    "service is the application name and equals the system name.",
+    "kube_cluster_name is the cluster of AKS payments: dev_aks in dev, stg_aks in staging, prod_aks in prod."
+  ],
+  "proposal": {
+    "changes": [
+      {"ownerType": "platform", "ownerId": 10, "name": "kube_cluster_name", "value": "dev_aks", "role": "cluster", "environmentId": 1},
+      {"ownerType": "platform", "ownerId": 10, "name": "kube_cluster_name", "value": "stg_aks", "role": "cluster", "environmentId": 2},
+      {"ownerType": "system", "ownerId": 100, "name": "service", "value": "payment-svc", "role": "service"}
+    ],
+    "skipped": ["fraud-check: runs on AWS Lambda, its field is not known yet"]
+  },
+  "usage": {
+    "version": "flowark/v1",
+    "runId": "attr-1",
+    "total": {"input": 1800, "output": 400},
+    "agents": [{"agent": "orchestrator", "model": "claude-haiku-5-5", "tokens": {"input": 1800, "output": 400}}],
+    "reads": 0,
+    "cost": {"amount": 0.0038, "currency": "USD", "source": "price_list"}
+  }
+}

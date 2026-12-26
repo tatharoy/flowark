@@ -200,3 +200,55 @@ async def test_an_unexpected_adapter_failure_is_still_a_200_with_ok_false() -> N
     response = await post(app_with(adapter), request(connector(tool="Splunk", vendor="splunk")))
     assert response.status_code == 200 and response.json()["ok"] is False
     assert "kaboom" not in response.text
+
+
+# ---- with a query: Attributes & Tools -> Check all systems ------------------------------------------------------
+
+QUERY = 'fetch logs | filter k8s.deployment.name == "payment-api"'
+
+
+async def test_a_given_query_is_run_as_it_is_in_place_of_the_probe() -> None:
+    runner = OneShotRunner(ok([{"content": "paid"}]))
+    response = await post(app_with(dynatrace(runner)), {**request(connector()), "query": QUERY})
+    body = response.json()
+    assert body["ok"] is True and body["rows"] == 1 and body["matches"] >= 1
+    assert "found" in body["message"] and "nothing" not in body["message"]
+    assert QUERY in runner.calls[0]["stdin"] and "fetch logs | limit 1" != runner.calls[0]["stdin"]
+    assert "paid" not in response.text  # counts only: no record ever leaves
+
+
+async def test_a_query_that_matches_nothing_is_a_read_that_worked_and_found_nothing() -> None:
+    runner = OneShotRunner(ok([]))
+    body = (await post(app_with(dynatrace(runner)), {**request(connector()), "query": QUERY})).json()
+    assert body["ok"] is True and body["rows"] == 0 and body["matches"] == 0
+    assert "found nothing" in body["message"]
+
+
+async def test_a_query_needs_a_connection_that_may_search_logs() -> None:
+    runner = OneShotRunner(ok([{"content": "x"}]))
+    conn = connector(capabilities=["list_problems"])
+    body = (await post(app_with(dynatrace(runner)), {**request(conn), "query": QUERY})).json()
+    assert body["ok"] is False and "not allowed" in body["message"]
+    assert runner.calls == []
+
+
+async def test_a_query_the_tool_rejects_says_why() -> None:
+    failed = CliResult(
+        1,
+        json.dumps({"ok": False, "error": {"code": "invalid_query", "message": "unknown field k8s.deploy"}}),
+        "",
+    )
+    body = (
+        await post(app_with(dynatrace(OneShotRunner(failed))), {**request(connector()), "query": QUERY})
+    ).json()
+    assert body["ok"] is False and body.get("matches") is None and "unknown field" in body["message"]
+
+
+async def test_the_match_count_of_the_tool_is_passed_on_when_it_gives_one() -> None:
+    adapter = FakeAdapter("Splunk", {"search_logs": [{"rows": [{"a": 1}], "count": 42}]})
+    adapter.vendor = "splunk"
+    conn = connector(tool="Splunk", vendor="splunk")
+    body = (await post(app_with(adapter), {**request(conn), "query": "index=pay"})).json()
+    assert body["ok"] is True and body["rows"] == 1 and body["matches"] == 42
+    assert "found 42 records" in body["message"]
+    assert adapter.requests[0].query == "index=pay" and adapter.requests[0].maxRows == 1

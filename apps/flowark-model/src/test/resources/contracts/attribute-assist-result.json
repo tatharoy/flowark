@@ -1,0 +1,22 @@
+{
+  "status": "proposal",
+  "understood": ["kube_cluster_name is the cluster of AKS payments."],
+  "changes": [
+    {
+      "change": {
+        "action": "set",
+        "ownerType": "platform",
+        "ownerId": 10,
+        "binding": "any",
+        "name": "kube_cluster_name",
+        "value": "prod_aks",
+        "role": "cluster",
+        "environmentId": 3
+      },
+      "ownerName": "AKS payments",
+      "environmentName": "prod"
+    }
+  ],
+  "skipped": ["fraud-check: runs on Lambda, its field is not known"],
+  "cost": 0.0038
+}

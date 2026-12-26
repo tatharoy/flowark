@@ -1,0 +1,6 @@
+{
+  "version": "flowark/v1",
+  "runId": "attr-1",
+  "understood": ["kube_cluster_name is the cluster of AKS payments: dev_aks in dev."],
+  "question": {"text": "What is the cluster name in staging and prod?", "options": ["stg_aks and prod_aks", "Same cluster everywhere"], "allowText": true}
+}

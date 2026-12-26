@@ -355,6 +355,63 @@ The two discovery prompts (`onboarding/`) are served by the API and offered on t
 | Old card | The "Extract a workflow with AI" card and `useWorkflowPrompt` are removed from the UI. The endpoint `GET /products/{id}/workflows/ai-prompt-template` stays (published API). |
 | Mock | `record-mock-data.mjs` records the list, both Copilot files and both zips (base64); `mock/install.ts` serves them, so copy and download work offline. |
 
+
+## One product discovery prompt, AI first in Setup (v1.0, built)
+
+Supersedes the placement and the two-prompt rules of "Onboarding prompts in the UI (v0.10)" above. Setting up a product
+was too hard: two prompts, run in order, uploaded on three pages, behind a folded section.
+
+| Decision | Resolution |
+|---|---|
+| One prompt | `product-discovery` replaces `systems-discovery` and `workflows-discovery`. One run, two parts (A platforms and systems, B workflows), one output: `flowark-product.json`, a product definition document with `version`, `product`, `attributes` (product-wide log fields, only with evidence), `platforms`, `systems`, `workflows`. Never `environments` or `tools`: they stay the organization's and are referred to by name. |
+| Sources | `onboarding/product-discovery/rules` holds the role and phases (00) and the one output contract (90). The rule and example folders of the two old prompts stay as the parts; their own 00 and output contract files are not published. `build.py` publishes the parts as `systems-*` and `workflows-*` and rewrites every rule reference. |
+| Size | The single Copilot or Cursor file is about 160 KB (around 40k tokens); the build limit is 165 KB (was 110 KB per prompt). The user agreed to about 160 KB; the last 5 KB came with the log-field rules below. |
+| Assistants | GitHub Copilot (prompt file), Claude Code (skill zip) and Cursor (a `.mdc` project rule, `alwaysApply: false`). claude.ai is no longer offered in the UI. |
+| API | `GET /api/v1/onboarding/prompts` lists the one prompt; `/{name}/cursor` is new (404 when a prompt has no Cursor form). `OnboardingPromptDto` gained nullable `cursorFileName` and `cursorBytes` (additive). The old names answer 404. |
+| UI | Setup step 1 is **Set up with AI** (`SetupWithAi` in `components/DiscoverWithAi.tsx`): the sparkle of AI Assist, three assistant tiles with their marks, then 1 pick the assistant (copy or download, Download context), 2 run it (full instructions per assistant, Bitbucket, what it reads and writes), 3 bring the result back (`ConfigurationApply`: Validate, Dry run, Apply). The Platforms, Systems and Workflows pages have no AI card; their Manual and Upload JSON stay. Attributes & Tools is unchanged. |
+| Platforms | A platform in the document becomes the product's own (or starts using the organization platform of that name); shared ones are created under Organizations. |
+| Later | The static wireframes, the app mocks and the docs s
+
+## AI Assisted is the default mode (v1.0, built)
+
+| Decision | Resolution |
+|---|---|
+| Default | A **new** product starts in `ai_assisted` (`Product.investigationModeDefault`); it is the MVP mode. Existing products keep their mode: no migration. Until a model and a connection are set, Ask falls back to links with its usual explanation (`not_configured`, `ai_disabled`). |
+| Setup step 3 | AI Assisted is the first card, tagged MVP and Default; Links-Only is "No data read"; AI Assisted RCA stays Post-MVP. |
+| Finish setup keeps the mode | The wizard used to write its stored `defaultMode` (always `links_only`) over the product's mode on Finish, which silently put an AI Assisted product back to Links-Only. `SetupService` no longer writes the mode: step 3 saves it on the product (`PUT /products/{id}`). `SetupData.defaultMode` is informational and may be `ai_assisted` or `links_only`. |
+
+## Attributes without a sample log per system (v1.0, built)
+
+A field **name** is the same for every system on a platform in a given tool; only the **value** differs per system.
+
+| Decision | Resolution |
+|---|---|
+| The prompt finds the fields | `onboarding/systems-discovery/rules/60-attributes-and-metadata.md` has "Where a field comes from", in order: the log shipper or agent configuration in a repository, the deployment descriptor's logging settings, the application's own logging configuration, **one sample line per tool and platform kind** asked once in Setup, then vendor defaults (listed in the report as "to check"). Never a line per system. |
+| Every platform and stack | Besides Kubernetes, serverless, ECS and application servers: Docker and Compose on a server, a local environment (only when it is one in Flowark), cloud container services and app platforms, static front ends (no server logs: access logs or browser monitoring, else no attributes). Example `10-docker-compose-python-and-static-ui`. |
+| Flowark checks them | `POST /api/v1/products/{id}/systems/{systemId}/attributes/check` (`AttributeCheckService`): for each log tool that covers the system, the scope-only log search the linking engine builds is run through the tool's read-only connector; the answer per tool is `found`, `none`, `failed` or `not_checked` with the reason. One row at most per search, **counts only, never a record**, no model call, no spend, nothing stored. |
+| Gates | Not run when the product is Links-Only, the agent service is not set up, reading is off for the environment (the per-environment AI switch), no connection is saved, or the vendor is not Dynatrace, Datadog or Splunk (1.0.0 adapters). The spend cap does not apply: no model is called. |
+| Agent contract | `ConnectorTestRequest` gained optional `query`, `ConnectorTestResult` optional `matches` (`docs/schema/agents/adapter.schema.json`, additive). With a query the test read runs `search_logs` with it, `maxRows` 1, in place of the vendor's probe. |
+| UI | Attributes & Tools is **one page, no tabs** (the three tabs were confusing): the systems with the result of **Check all systems** per log tool; the open system below it with its attributes (the values that win and where each is set), the search Flowark runs and **Check again**; a paste box for ONE sample log that opens by itself when nothing was found (Flowark proposes the level of each field and **Save and check again**) and is otherwise folded; and **More** (every layer, effective fields, other link kinds, search with an identifier). The prompt has normally filled the attributes already, so the page confirms them and fixes the few that are wrong. |
+| Read-only principle | This is a read in AI Assisted mode, like Ask. Links-Only still reads nothing, and `validate-tool` still checks the URL format only. |
+ite are updated after the user has reviewed the running UI. |
+
+
+## Values per environment and the attributes assistant (v1.0, built)
+
+One log line shows one system in one environment. Rules can carry the field names to the other systems of a platform (the
+name is the same, the value is each system's own name), but no rule can know the cluster or server of another environment,
+nor a deployed name that breaks the pattern: that comes from the repositories or from the user.
+
+| Decision | Resolution |
+|---|---|
+| Setup prompt asks | `systems-60-attributes-and-metadata` "Values per environment": before emitting, the assistant builds a table of every environment-scoped value (cluster, namespace, servers, index, log group) per Flowark environment, found (with evidence) or missing, and asks for the missing ones in ONE message with its guesses in brackets; also for systems whose deployed name breaks the pattern. Answers go to the checkpoint (`answers.environmentValues`). Never copies one environment's value into another. Asked at the end of Phase 4 and again in Phase 7. |
+| Same fields for other systems (no AI) | In the rule-based paste box, a field whose value is the open system's name (as written or as a slug) is offered to every other system on the same platform with that system's own name (not to databases, caches, brokers, storage); the user unticks or corrects, and "Save for N systems and check again" saves them together and checks every system. |
+| Attributes assistant (AI) | `POST /api/v1/products/{id}/attributes/assist` (`AttributeAssistService`) -> agent `POST /v1/attributes/assist` (`attributes_assist.py`, contract `attributes.schema.json`). One request per turn, no stream and no state: the API sends the sample, the product's environments, tools, platforms and systems (with their stored fields), what the rule detector read, and the questions answered so far; the agent asks the small model (`models.log`, Haiku) once and returns what it understood plus ONE question (options, own text) or a proposal of changes. At most 3 questions, then it proposes. Changes naming anything outside the request are dropped by the agent and again by the API. Nothing is saved: the user unticks and saves through `POST /attributes/changes`, then every system is checked. |
+| Tested with the real model | Claude Haiku 5.5 on the demo product: the right level for every field, a conflict with a stored value noticed by itself, about $0.01-0.02 a turn and two turns a conversation. Three fixes came from it, in code rather than prompt alone: a value known in one environment only becomes a question (the model sometimes just skipped it); a repeated question is sent back with "propose now"; a field that the stored data shows per system (a namespace per application) stays on the system. |
+| Gates and cost | Like Ask: an AI Assisted product, agent service set up, AI on for the sample's environment, spend cap not reached; otherwise `status: unavailable` with the reason, and the page offers the rule-based box. No model configured is an answer, not an error. Each turn's cost is added to the month's spend. No tool is read. |
+| Rule detector | Cluster and namespace names written with underscores (`kube_cluster_name`, `kube_namespace`, Datadog) are now read as cluster and namespace, not as system fields. |
+| UI | In an AI Assisted product the open system shows the assistant (chat bubbles, answer chips, a review table by place with ticks, "Save N change(s) and check all systems", AI cost so far); "Find the fields without AI instead" switches to the rule-based box and back. A Links-Only product sees only the rule-based box. |
+
 ## Product documentation site, Docker and IDE configurations (v0.11, built)
 
 | Decision | Resolution |

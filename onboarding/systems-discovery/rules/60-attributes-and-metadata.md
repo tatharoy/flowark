@@ -58,6 +58,80 @@ finishes it in Flowark under **Attributes & Tools**, where a sample log is compa
 
   Flowark merges the layers, and the system overrides the platform by field name.
 
+## Where a field comes from
+
+Kubernetes is only one case. On every platform (a Docker host, a cloud container service, a function, an application
+server, a VM, a static site) and for every stack, work through these sources **in this order** for each system and
+tool, and stop at the first one that answers. Each field has evidence from one of them.
+
+1. **The log shipper or agent configuration, when it is in a confirmed repository** (the product's, or an ops or
+   gitops repo). Only it says for certain what the tool calls a field:
+
+   | File | Read |
+   |---|---|
+   | Fluent Bit / Fluentd (`fluent-bit.conf`, `fluent.conf`, a ConfigMap) | `[FILTER]` record modifiers and `kubernetes` filter keys, `[OUTPUT]` (`index`, `Logstash_Prefix`, `splunk_send_raw`, `tag`) |
+   | OpenTelemetry Collector (`otel-collector*.yaml`) | `processors` (`resource`, `attributes`, `k8sattributes`), `exporters` (index, dataset, endpoint) |
+   | Filebeat / Elastic Agent (`filebeat.yml`, policies) | `fields`, `processors.add_fields`, `index`, the data stream name |
+   | Vector (`vector.toml` / `.yaml`), Promtail (`promtail.yaml`), Grafana Alloy | transforms and `labels` (these are the Loki label names) |
+   | Splunk Universal Forwarder (`inputs.conf`, `props.conf`) | `index`, `sourcetype`, `source`, `host` per `[monitor://...]` stanza |
+   | Datadog Agent (`datadog.yaml`, `conf.d/*.d/conf.yaml`), autodiscovery (`ad.datadoghq.com/<container>.logs` annotations, `com.datadoghq.ad.logs` Docker labels) | `service`, `source`, `tags` (`env:`, `team:`) |
+   | Dynatrace (OneAgent or operator values, `DT_TAGS`, `DT_CUSTOM_PROP`, `dynakube.yaml`) | host group, tags, the log ingest rules if present |
+
+2. **The logging settings of the deployment descriptor.** They say where the output goes and under which name:
+
+   | Descriptor | Read |
+   |---|---|
+   | `docker-compose.yml` / `compose.yaml`, `docker run` in a deploy script, Swarm stack files | `logging.driver` and `options`: `splunk` (`splunk-index`, `splunk-source`, `splunk-sourcetype`, `tag`), `awslogs` (`awslogs-group`, `awslogs-stream`), `fluentd` (`tag`), `gelf` (`tag`), `loki` (`loki-external-labels`), `json-file` (a host agent tails it: go to source 1). Also `container_name`, the service key and `labels` |
+   | ECS task definition | `logConfiguration` (`awslogs-group`, `awslogs-stream-prefix`, FireLens `Name`, `index`), `dockerLabels` |
+   | Kubernetes manifests and Helm values | pod annotations and labels (`splunk.com/index`, `ad.datadoghq.com/*`, `tags.datadoghq.com/*`, `app.kubernetes.io/name`) |
+   | Lambda, Azure Functions, Cloud Functions | the function name (it fixes the log group or the role name), log group overrides, the Datadog or Dynatrace layer and its `DD_*` / `DT_*` variables |
+   | Cloud Run, Azure Container Apps, App Service, Elastic Beanstalk, Cloud Foundry, Heroku | the service or app name, the diagnostic setting or log drain that sends logs to the tool |
+   | systemd units, application-server configuration, deploy scripts on VMs | the log file path (`StandardOutput=`, `-Dlog.dir`, the server log configuration), the service name, the host names per environment |
+
+3. **The application's own logging configuration.** It names the fields written inside each line (level, message,
+   the correlation id, a service name) and shows whether lines are JSON. A JSON key is a field in any tool that
+   parses JSON; a key in a plain-text pattern is one only if the tool extracts it, so report it as "to check".
+
+   | Stack | Read |
+   |---|---|
+   | Spring Boot, Quarkus, Micronaut (JVM) | `logback-spring.xml` / `logback.xml` (`LogstashEncoder`, `JsonLayout`, `includeMdcKeyName`, `customFields`, `%X{...}` in a pattern), `log4j2*.xml` (`JsonTemplateLayout`, `%X{...}`), `logging.pattern.*`, `logging.structured.format.*`, `spring.application.name`, `management.tracing.*` |
+   | Python (FastAPI, Django, Flask, Celery, Lambda) | `logging.config.dictConfig` / `LOGGING`, `python-json-logger` (`JsonFormatter` format string, `rename_fields`), `structlog` processors, `loguru` sinks, AWS Lambda Powertools `Logger` (`service`, `correlation_id_path`) |
+   | Node and TypeScript (Express, NestJS, Next.js server side) | `pino` (`base`, `messageKey`, `mixin`), `winston` (`defaultMeta`, `format.json`), `bunyan` (`name`), NestJS logger setup |
+   | .NET | `Serilog` (`Enrich.WithProperty`, `WriteTo` sinks, `appsettings*.json` `Serilog`), `NLog.config` layouts, `Logging` in `appsettings*.json`, Application Insights `cloud_RoleName` |
+   | Go, Ruby, PHP | `zap` / `zerolog` / `slog` fields, `lograge` (Rails), Monolog processors |
+   | Browser front ends (React, Angular, Vue) | no server logs; see "Static front ends" |
+
+4. **One sample log line per tool and platform kind, from the user**, asked once in Setup. Read the field names from
+   it, match them to the values you found (the field whose value equals the deployment, service or function name is
+   the `application` or `service` field), and apply the same **names** to every system on that kind of platform with
+   each system's own **values**. Never ask for a line per system. A sample wins over sources 1 to 3; say so in the
+   report.
+
+5. **The vendor defaults below**, only when sources 1 to 4 give nothing. List every such field in the report under
+   "Log fields to check", with the system and tool.
+
+Field **names** belong to the platform kind and the tool: decide them once per pair and keep them in the checkpoint
+(`fieldConventions`). Field **values** belong to the system and its environment.
+
+## Values per environment: ask for what you could not find
+
+A sample line or a values file shows **one** environment. Before you emit, build a table of every environment-scoped
+value (cluster, namespace, servers or hosts, index, log group, an application name that carries the environment) for
+every Flowark environment. Each cell is either found (with evidence) or missing. Never copy one environment's value
+into another, and never invent the pattern silently.
+
+Ask for the missing cells in **one** message, with your guess in brackets when the found values suggest a pattern:
+
+| What | dev | test | prod |
+|---|---|---|---|
+| AKS cluster | `dev_aks` (values-dev.yaml) | [`test_aks`]? | [`prod_aks`]? |
+| WebLogic servers (settlement-ear) | ? | ? | `wls-pay-01, wls-pay-02` (deploy.py) |
+
+In the same message, list the systems whose deployed name does not follow the product's naming pattern and ask for
+their application field (for example "fraud-check is deployed as `fraud-check-fn-${env}`: is its Splunk field
+`function_name`?"). The user replies "all defaults" or corrects some. Keep the answers in the checkpoint
+(`answers.environmentValues`). A cell still unknown after the answer is left out of the JSON and listed in the report.
+
 ## Defaults per platform kind and tool
 
 These are **common defaults, not facts**. In Setup, show the user the rows for their tools and ask them to confirm
@@ -83,7 +157,53 @@ Where the values come from:
   `namespace:`.
 - **Cluster:** the platform evidence (`30-platform-detection`).
 
-### Serverless and containers without Kubernetes
+### Docker and Compose on a server, and containers without an orchestrator
+
+A Compose file or a `docker run` that the **deploy** uses (not one that only starts local test dependencies).
+
+| Tool, by how logs leave the host | Application field (`application`) | Other fields | Value source |
+|---|---|---|---|
+| Splunk logging driver | `source` (role `stream`) = `splunk-source`, or the `tag` | `index` = `splunk-index`, `sourcetype`, `host` per environment | the `logging.options` of the service |
+| Datadog Agent container | `container_name` or `service` | `image_name`, `env` (role `environment_tag`), `host` | `container_name`, `DD_SERVICE`, `com.datadoghq.tags.service` label |
+| Dynatrace OneAgent on the host | `container.name` or `dt.process.name` | `host.name`, `dt.host_group.id` | `container_name`; host and host group from the user |
+| Elastic (Filebeat `container` input, Docker autodiscover) | `container.name` | `host.name`, `docker.container.labels.com_docker_compose_service` | `container_name`, the Compose service key |
+| Grafana Loki (Docker driver or Promtail) | `container_name` (label) or `compose_service` | `compose_project`, `host` | the Compose project and service keys |
+| CloudWatch (`awslogs` driver) | log group = `awslogs-group` (role `log_group`) | stream = `awslogs-stream` (role `stream`) | the `logging.options` |
+
+`container_name` wins over the Compose service key. Without it the container is `<project>-<service>-1`: ask how
+the company searches for it.
+
+### A local or developer environment
+
+A laptop or a developer host is an environment only when the user listed it in Flowark (for example `local`). Then
+treat it by what runs there (usually Compose, above) and scope every field to it. Never invent a local environment,
+and never copy `localhost` addresses into another environment's fields.
+
+### Cloud container services and app platforms
+
+| Platform | Tool | Field | Role | Value source |
+|---|---|---|---|---|
+| ECS / Fargate | Splunk or Elastic through FireLens | `ecs_task_definition` or `container_name`, plus the index | `application`, `index` | task definition family, container name, FireLens options |
+| ECS / Fargate | Dynatrace | `aws.ecs.task.family` or `container.name` | `application` | task definition |
+| Cloud Run | Cloud Logging, or a tool fed from it | `resource.labels.service_name`, `resource.labels.revision_name` | `service`, `other` | the service name in `gcloud run deploy` or Terraform |
+| Azure Container Apps | Log Analytics | `ContainerAppName_s`, `RevisionName_s` | `application`, `other` | the app name |
+| Azure App Service | Application Insights / Log Analytics | `cloud_RoleName` / `_ResourceId` | `service`, `other` | the app name, `WEBSITE_SITE_NAME` |
+| Elastic Beanstalk | CloudWatch | log group `/aws/elasticbeanstalk/<env-name>/...` | `log_group` | the environment name per Flowark environment |
+| Cloud Foundry, Heroku | any tool behind a log drain | `cf_app_name` / `app` (ask), `cf_space_name` | `application`, `namespace` | `manifest.yml` `name`, the space per environment |
+
+### Static front ends (React, Angular, Vue on static hosting)
+
+A browser application writes no server logs. Give a `ui` system attributes only for what really exists:
+- **Access logs of what serves it**: a CDN (CloudFront logs), an nginx or Apache container (treat it by its platform).
+- **Browser monitoring (RUM)**: Datadog RUM `service` (`datadogRum.init`), Dynatrace RUM application (ask for the
+  entity), Splunk RUM `applicationName`, Elastic APM RUM `serviceName`, Application Insights `cloud_RoleName`. Use
+  `type` `apm` and role `service`.
+- With neither, emit **no attributes** for the UI and say in the report that it is seen through the gateway or API
+  behind it. Never copy the API's fields onto the UI.
+
+A `bff` or a server-rendered UI (Next.js, Nuxt) has a server process: treat it as a service on its platform.
+
+### Serverless and ECS
 
 | Platform | Field | Role | Value source |
 |---|---|---|---|

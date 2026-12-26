@@ -251,7 +251,7 @@ public final class ApiExamples {
               "step": 3,
               "data": {
                 "productName": "Payments Platform",
-                "defaultMode": "links_only",
+                "defaultMode": "ai_assisted",
                 "tools": [ { "name": "Splunk", "vendor": "splunk", "baseUrl": "https://splunk.example.com" } ]
               }
             }""";

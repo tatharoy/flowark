@@ -556,11 +556,11 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
   if (path === '/catalog/dialects') return reply(data.gets['/catalog/dialects']);
   // the onboarding prompts: the list, the Copilot file (text) and the Claude skill (a zip kept as base64)
   if (path === '/onboarding/prompts') return reply(data.gets['/onboarding/prompts']);
-  const prompt = /^\/onboarding\/prompts\/([^/]+)\/(copilot|claude)$/.exec(path);
+  const prompt = /^\/onboarding\/prompts\/([^/]+)\/(copilot|cursor|claude)$/.exec(path);
   if (prompt) {
     const stored = data.gets[path] as string | undefined;
     if (stored === undefined) return error(404, `Onboarding prompt ${prompt[1]} was not found`);
-    if (prompt[2] === 'copilot') return new Response(stored, { status: 200, headers: { 'Content-Type': 'text/markdown;charset=UTF-8' } });
+    if (prompt[2] !== 'claude') return new Response(stored, { status: 200, headers: { 'Content-Type': 'text/markdown;charset=UTF-8' } });
     const bytes = Uint8Array.from(atob(stored), (c) => c.charCodeAt(0));
     return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/zip' } });
   }
@@ -806,6 +806,30 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
     const key = c ? `${p}/systems/${c[1]}/attributes?environmentId=${env}` : `${p}/attributes?environmentId=${env}`;
     const hit = data.attributes[key];
     return hit ? reply(hit.body, hit.status) : error(400, 'No view recorded for this environment');
+  }
+  // the attributes assistant needs a real AI model: the mock says so, and the rule-based box stays one click away
+  if (rest === '/attributes/assist' && method === 'POST') {
+    return reply({ status: 'unavailable', understood: [], changes: [], skipped: [], message: 'This is a mock with no AI model. Use Find the fields instead' });
+  }
+  // Check all systems: canned answers (the mock has no tool to read), one per log tool the product uses
+  const checked = /^\/systems\/(\d+)\/attributes\/check$/.exec(rest);
+  if (checked && method === 'POST') {
+    const system = list<Json>(`${p}/systems`).find((x) => String(x.id) === checked[1]);
+    if (!system) return error(404, `System ${checked[1]} was not found`);
+    const readable = ['dynatrace', 'datadog', 'splunk'];
+    const logTools = list<Json>(`${p}/tools`).filter((t) => t.category === 'logging');
+    const id = Number(checked[1]);
+    const checks = ['database', 'cache', 'messaging', 'storage'].includes(String(system.type)) ? [] : logTools.map((t) => {
+      const vendor = String(t.vendor ?? '');
+      const query = `${vendor === 'splunk' ? 'index=demo app=' : 'service:'}"${String(system.name).toLowerCase().replace(/\s+/g, '-')}"`;
+      const base = { toolId: t.id, toolName: t.name, vendor, query };
+      if (!readable.includes(vendor)) return { ...base, status: 'not_checked', message: `Flowark reads only Dynatrace, Datadog and Splunk; ${t.name} stays links-only` };
+      return id % 4 === 0
+        ? { ...base, status: 'none', count: 0, message: `${t.name}: the search found nothing`, durationMs: 380 }
+        : { ...base, status: 'found', count: 40 + id * 7, message: `${t.name}: the search found ${40 + id * 7} records`, durationMs: 420 };
+    });
+    return reply({ systemId: id, systemName: system.name, environmentId: body.environmentId, windowMinutes: body.windowMinutes ?? 1440,
+      ...(checks.length ? {} : { message: 'No log tool covers this system, so there is no search to check' }), checks });
   }
   if (rest === '/attributes/detect' && method === 'POST') {
     const known = Object.keys(data.detects);

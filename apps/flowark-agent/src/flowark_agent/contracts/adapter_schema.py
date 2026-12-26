@@ -37,7 +37,7 @@ class AdapterError(BaseModel):
 
 class ConnectorTestRequest(BaseModel):
     """
-    API to agent service: try one read through a connector (Settings -> Connectors, Test read). The result is shown once and never stored.
+    API to agent service: try one read through a connector (Settings -> Connectors, Test read), or, with a query, run that log search once to see whether it finds anything (Attributes & Tools, Check all systems). The result is shown once and never stored.
     """
 
     version: common_schema.Version
@@ -45,6 +45,14 @@ class ConnectorTestRequest(BaseModel):
     connector: common_schema.Connector
     window: Annotated[
         common_schema.Window | None, Field(description="The window to read; the last 15 minutes when absent.")
+    ] = None
+    query: Annotated[
+        str | None,
+        Field(
+            description="A log search in the tool's own language, run as it is with search_logs in place of the fixed probe. The connector must allow search_logs.",
+            max_length=8000,
+            min_length=1,
+        ),
     ] = None
 
 
@@ -64,7 +72,19 @@ class ConnectorTestResult(BaseModel):
         ),
     ]
     durationMs: Annotated[int, Field(ge=0)]
-    rows: Annotated[int | None, Field(description="Rows the probe read, when it worked.", ge=0)] = None
+    rows: Annotated[
+        int | None,
+        Field(
+            description="Rows the read returned, when it worked: at most 1. With a query, 0 means the search found nothing.",
+            ge=0,
+        ),
+    ] = None
+    matches: Annotated[
+        int | None,
+        Field(
+            description="How many records the query matched, when the tool says; can be more than rows.", ge=0
+        ),
+    ] = None
 
 
 class AdapterResult(BaseModel):

@@ -33,14 +33,15 @@
       }
     },
     "ConnectorTestRequest": {
-      "description": "API to agent service: try one read through a connector (Settings -> Connectors, Test read). The result is shown once and never stored.",
+      "description": "API to agent service: try one read through a connector (Settings -> Connectors, Test read), or, with a query, run that log search once to see whether it finds anything (Attributes & Tools, Check all systems). The result is shown once and never stored.",
       "type": "object",
       "required": ["version", "runId", "connector"],
       "properties": {
         "version": {"$ref": "common.schema.json#/$defs/Version"},
         "runId": {"$ref": "common.schema.json#/$defs/RunId"},
         "connector": {"$ref": "common.schema.json#/$defs/Connector"},
-        "window": {"$ref": "common.schema.json#/$defs/Window", "description": "The window to read; the last 15 minutes when absent."}
+        "window": {"$ref": "common.schema.json#/$defs/Window", "description": "The window to read; the last 15 minutes when absent."},
+        "query": {"type": "string", "minLength": 1, "maxLength": 8000, "description": "A log search in the tool's own language, run as it is with search_logs in place of the fixed probe. The connector must allow search_logs."}
       }
     },
     "ConnectorTestResult": {
@@ -53,7 +54,8 @@
         "ok": {"type": "boolean"},
         "message": {"type": "string", "maxLength": 300, "description": "What happened in a sentence, for example: Dynatrace: read worked (1 row) or Dynatrace: insufficient_scope."},
         "durationMs": {"type": "integer", "minimum": 0},
-        "rows": {"type": "integer", "minimum": 0, "description": "Rows the probe read, when it worked."}
+        "rows": {"type": "integer", "minimum": 0, "description": "Rows the read returned, when it worked: at most 1. With a query, 0 means the search found nothing."},
+        "matches": {"type": "integer", "minimum": 0, "description": "How many records the query matched, when the tool says; can be more than rows."}
       }
     },
     "AdapterResult": {

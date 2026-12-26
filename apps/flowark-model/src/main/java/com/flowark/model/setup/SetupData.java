@@ -12,8 +12,10 @@ public record SetupData(
         @Schema(description = "Step 1: product name.",
                 example = "Payments Platform")
         @Size(max = 255) String productName,
-        @Schema(description = "Step 2: default investigation mode. Only links_only is available.",
-                example = "links_only")
+        @Schema(description = "Step 3: the mode shown in the wizard, ai_assisted or links_only. Informational: the "
+                + "product's mode is saved on the product (`PUT /products/{id}`), and finishing the wizard does not "
+                + "change it.",
+                example = "ai_assisted")
         @Size(max = 50) String defaultMode,
         @Schema(description = "Step 3: tools the team uses.")
         @Valid List<ToolSelection> tools) {

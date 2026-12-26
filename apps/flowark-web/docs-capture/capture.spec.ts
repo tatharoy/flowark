@@ -198,7 +198,7 @@ test('product: create Checkout and walk the Setup wizard', async ({ page }) => {
   await shot(page, 'product-new');
   await page.getByRole('button', { name: /Create and open Setup/ }).click();
 
-  await expect(page.getByText('Load your product')).toBeVisible();
+  await expect(page.getByText('Let AI set up your product')).toBeVisible();
   await shot(page, 'setup-load');
   await page.getByRole('button', { name: 'Continue without loading' }).click();
 
@@ -311,7 +311,6 @@ test('the demo product: systems, workflows, topology, JSON, attributes and Disco
   await page.goto('/workflows');
   await expect(page.locator('.wf-card').filter({ hasText: 'Create Payment' })).toBeVisible();
   await shot(page, 'workflows-list');
-  await shot(page, 'discover-ai-workflows', page.getByTestId('discover-workflows-discovery'));
   await page.getByRole('tab', { name: 'Topology' }).click();
   await expect(page.getByTestId('topology-scroll')).toBeVisible();
   await page.getByRole('combobox', { name: 'Topology environment' }).selectOption({ label: 'Production' });
@@ -322,24 +321,25 @@ test('the demo product: systems, workflows, topology, JSON, attributes and Disco
   await page.goto('/setup');
   await expect(page.getByRole('heading', { name: 'Review your setup' })).toBeVisible();
   await shot(page, 'setup-summary-demo');
-  await page.getByRole('button', { name: '1. Load' }).click();
-  await expect(page.getByText('Load your product')).toBeVisible();
+  await page.getByRole('button', { name: '1. Set up with AI' }).click();
+  await expect(page.getByText('Let AI set up your product')).toBeVisible();
+  await shot(page, 'discover-ai-workflows', page.getByTestId('setup-with-ai').locator('.card').first());
   await page.getByRole('button', { name: 'Load current definition' }).click();
   await page.getByRole('button', { name: 'Validate', exact: true }).click();
   await expect(page.getByText('unchanged').first()).toBeVisible();
   await shot(page, 'configuration-apply', page.locator('.card').filter({ has: page.getByLabel('Definition JSON') }).first());
 
   await page.goto('/attributes');
-  await expect(page.getByRole('button', { name: 'Find the fields' })).toBeVisible();
+  await expect(page.getByTestId('system-list')).toBeVisible();
   await shot(page, 'attributes');
-  await page.getByRole('combobox', { name: 'System', exact: true }).selectOption({ label: 'Payment API' });
-  await page.getByRole('combobox', { name: 'Tool', exact: true }).selectOption({ label: 'Splunk' });
-  await page.getByRole('combobox', { name: 'Environment', exact: true }).selectOption({ label: 'Production' });
+  await page.getByTestId('system-list').getByTestId('row-Payment API').click();
+  await expect(page.getByRole('heading', { name: /^Payment API in / })).toBeVisible();
+  await page.getByRole('button', { name: 'Learn from a sample log instead' }).click({ timeout: 2000 }).catch(() => undefined);
   await page.getByRole('textbox', { name: 'Sample', exact: true }).fill('index=payments kubernetes.cluster="eks-prod-use1" kubernetes.namespace="payments" env="prod" level=ERROR orderId=ord-2026-7f3a msg="charge declined"');
   await page.getByRole('button', { name: 'Find the fields' }).click();
-  await expect(page.getByRole('heading', { name: /^Fields/ })).toBeVisible();
-  await tallShot(page, 'attributes-detected', page.getByRole('button', { name: 'Save and view query' }));
-  await page.getByRole('tab', { name: 'System attributes & query' }).click();
+  await expect(page.getByRole('heading', { name: /^Fields found/ })).toBeVisible();
+  await tallShot(page, 'attributes-detected', page.getByTestId('sample-box'));
+  await page.getByTestId('more').locator('summary').click();
   await expect(page.getByRole('heading', { name: 'Final query per tool' })).toBeVisible();
   await page.waitForTimeout(500);
   await shot(page, 'attributes-query');

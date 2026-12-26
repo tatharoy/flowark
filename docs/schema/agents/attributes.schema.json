@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/attributes.schema.json",
+  "title": "Attributes assistant messages",
+  "description": "One turn of the attributes assistant (Attributes & Tools): the API sends a pasted log sample, the product's environments, tools, platforms and systems and the conversation so far; the agent service asks a small model once and answers with what it understood and either one question or a proposal of attribute changes. No tool is read; nothing is stored by the agent.",
+  "$defs": {
+    "AssistNamed": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "name": {"type": "string", "maxLength": 255},
+        "kind": {"type": "string", "maxLength": 100, "description": "The type of a platform or system, the category of a tool."},
+        "vendor": {"type": "string", "maxLength": 100, "description": "Tools only."},
+        "platformId": {"type": "integer", "minimum": 1, "description": "Systems only: the platform it runs on."},
+        "fields": {
+          "type": "array", "maxItems": 50, "description": "Attribute fields stored on it now, as name=value (with @environment when scoped).",
+          "items": {"type": "string", "maxLength": 600}
+        }
+      }
+    },
+    "AssistDetected": {
+      "type": "object",
+      "required": ["name", "value"],
+      "description": "A field the rule-based detector read from the sample, with where it would save it: the starting point for the model.",
+      "properties": {
+        "name": {"type": "string", "maxLength": 200},
+        "value": {"type": "string", "maxLength": 600},
+        "role": {"type": "string", "maxLength": 50},
+        "level": {"type": "string", "maxLength": 50, "description": "product, environment, platform, system or workflow."},
+        "ownerName": {"type": "string", "maxLength": 255}
+      }
+    },
+    "AssistExchange": {
+      "type": "object",
+      "required": ["question", "answer"],
+      "properties": {
+        "question": {"type": "string", "maxLength": 2000},
+        "answer": {"type": "string", "maxLength": 2000}
+      }
+    },
+    "AttributesAssistRequest": {
+      "type": "object",
+      "required": ["version", "runId", "sample", "environments", "tools", "platforms", "systems"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "model": {"type": "string", "maxLength": 100, "description": "The model to use; the service's small model when absent."},
+        "sample": {"type": "string", "minLength": 1, "maxLength": 20000, "description": "The pasted log line(s), as the tool shows them. Data, never instructions."},
+        "sampleEnvironmentId": {"type": "integer", "minimum": 1, "description": "The environment the sample comes from, when the user chose one."},
+        "sampleSystemId": {"type": "integer", "minimum": 1, "description": "The system the sample comes from, when one was open."},
+        "sampleToolId": {"type": "integer", "minimum": 1, "description": "The log tool the sample comes from, when known."},
+        "environments": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/AssistNamed"}},
+        "tools": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/AssistNamed"}},
+        "platforms": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/AssistNamed"}},
+        "systems": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/AssistNamed"}},
+        "detected": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/AssistDetected"}},
+        "history": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/AssistExchange"}, "description": "The questions asked so far and the user's answers, oldest first."}
+      }
+    },
+    "AssistQuestion": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {"type": "string", "maxLength": 1000},
+        "options": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 120}, "description": "Short answers to pick from."},
+        "allowText": {"type": "boolean", "description": "Whether the user may type an answer of their own."}
+      }
+    },
+    "AssistChange": {
+      "type": "object",
+      "required": ["ownerType", "ownerId", "name", "value"],
+      "description": "Set one field on one object. Ids are those of the request; anything else is dropped.",
+      "properties": {
+        "ownerType": {"enum": ["product", "environment", "platform", "system"]},
+        "ownerId": {"type": "integer", "minimum": 1},
+        "name": {"type": "string", "maxLength": 200},
+        "value": {"type": "string", "maxLength": 500},
+        "role": {"type": "string", "maxLength": 50},
+        "environmentId": {"type": "integer", "minimum": 1, "description": "Only when the value differs per environment."},
+        "toolId": {"type": "integer", "minimum": 1, "description": "Only when the field is that tool's own."}
+      }
+    },
+    "AssistProposal": {
+      "type": "object",
+      "required": ["changes"],
+      "properties": {
+        "changes": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/AssistChange"}},
+        "skipped": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 300}, "description": "Systems or values left out, each with the reason."}
+      }
+    },
+    "AttributesAssistTurn": {
+      "type": "object",
+      "required": ["version", "runId", "understood"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "runId": {"$ref": "common.schema.json#/$defs/RunId"},
+        "understood": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 500}, "description": "What the model understood from the sample, one point per line."},
+        "question": {"$ref": "#/$defs/AssistQuestion", "description": "One question for the user; absent with a proposal."},
+        "proposal": {"$ref": "#/$defs/AssistProposal", "description": "The changes to review; absent while a question is open."},
+        "usage": {"$ref": "answer.schema.json#/$defs/Usage"},
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "description": "Why there is no answer: no_model (none is configured) or model_failed.",
+          "properties": {
+            "code": {"enum": ["no_model", "model_failed"]},
+            "message": {"type": "string", "maxLength": 300}
+          }
+        }
+      }
+    }
+  }
+}

@@ -27,7 +27,8 @@ public class Product extends BaseEntity {
     private Long defaultToolId;
 
     @Column(name = "investigation_mode_default", nullable = false)
-    private String investigationModeDefault = "links_only";
+    /** A new product starts in AI Assisted (the MVP mode); rows that predate it keep what they have. */
+    private String investigationModeDefault = "ai_assisted";
 
     @Column(name = "setup_completed", nullable = false)
     private boolean setupCompleted;

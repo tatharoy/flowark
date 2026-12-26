@@ -162,7 +162,8 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
     def _query(self, _dql: str, window: list[str]) -> list[str]:
         ALLOWED_COMMANDS.check("query")
         # the query goes in on stdin (-f -): no shell, no quoting, not visible in the process list
-        return [self._settings.binary, "query", "-f", "-", "-A", "-o", "json", "-M", *window]
+        # --spill=never: above 50 KB dtctl would otherwise write the rows to a file and answer with its path only
+        return [self._settings.binary, "query", "-f", "-", "-A", "-o", "json", "-M", "--spill=never", *window]
 
     def _environment(self, request: AdapterRequest) -> dict[str, str] | AdapterResult:
         env: dict[str, str] = {}

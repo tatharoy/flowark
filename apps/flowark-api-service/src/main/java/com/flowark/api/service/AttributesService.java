@@ -113,6 +113,14 @@ public class AttributesService {
 
     // ------------------------------------------------------------------------------------------------ views
 
+    /** The name of a system of the product; 404 when it is not one. */
+    @Transactional(readOnly = true)
+    public String systemName(Long productId, Long systemId) {
+        products.require(productId);
+        return systems.findByIdAndProductId(systemId, productId)
+                .orElseThrow(() -> ResourceNotFoundException.of("System", systemId)).getName();
+    }
+
     /** Everything that reaches one system in an environment. */
     @Transactional(readOnly = true)
     public SystemAttributeView systemView(Long productId, Long systemId, Long environmentId, String region, Long toolId,
