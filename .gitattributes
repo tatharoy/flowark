@@ -3,3 +3,7 @@ gradlew text eol=lf
 *.sh text eol=lf
 gradlew.bat text eol=crlf
 scripts/**/*.sh text eol=lf
+
+# Tests compare these files byte for byte with what the API serves or generates: keep LF in a Windows checkout too.
+apps/flowark-api-service/src/main/resources/db/migration/**/*.sql text eol=lf
+onboarding/dist/** text eol=lf
