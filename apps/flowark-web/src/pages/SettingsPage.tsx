@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useEnvironments, useEssentialSettings, useOrganizations, useSaveEssentialSettings, useTools, useUpdateProduct } from '../api/hooks';
 import type { InvestigationMode } from '../api/types';
 import { Suspense, lazy } from 'react';
-import { MOCK, POST_MVP } from '../design/mode';
+import { useSearchParams } from 'react-router-dom';
+import { DESIGN, POST_MVP } from '../design/mode';
 import { AiModelSection } from '../components/settings/AiModelSection';
 import { ConnectorsSection } from '../components/settings/ConnectorsSection';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
@@ -23,8 +24,8 @@ const POST_NAV: Array<{ group: string; items: Array<{ id: string; label: string;
 
 const NAV: Array<{ group: string; items: Array<{ id: string; label: string; mvp: boolean }> }> = [
   { group: 'Essential', items: [{ id: 'product', label: 'Product', mvp: true }, { id: 'teams', label: 'Teams', mvp: true }] },
-  { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: !MOCK }, { id: 'pii', label: 'PII Masking', mvp: false }] },
-  { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: !MOCK }, { id: 'keys', label: 'API Keys', mvp: false }, { id: 'deployment', label: 'Deployment', mvp: false }] },
+  { group: 'Analysis', items: [{ id: 'connectors', label: 'Connectors', mvp: true }, { id: 'pii', label: 'PII Masking', mvp: false }] },
+  { group: 'Advanced', items: [{ id: 'ai', label: 'AI Model', mvp: true }, { id: 'keys', label: 'API Keys', mvp: false }, { id: 'deployment', label: 'Deployment', mvp: false }] },
 ];
 
 function ProductSection() {
@@ -141,7 +142,8 @@ function TeamsSection() {
 /** Settings as in the original wireframe: essentials work, post-MVP groups are listed but greyed out. */
 export function SettingsPage() {
   const { productId } = useProduct();
-  const [section, setSection] = useState<Section>('product');
+  const [params] = useSearchParams();
+  const [section, setSection] = useState<Section>(DESIGN && params.get('section') === 'connectors' ? 'connectors' : 'product');
   return (
     <div>
       <PageHead title="Settings" />
@@ -168,8 +170,8 @@ export function SettingsPage() {
         <div>
           {section === 'product' && <ProductSection key={productId} />}
           {section === 'teams' && <TeamsSection key={productId} />}
-          {!MOCK && section === 'connectors' && <ConnectorsSection key={productId} />}
-          {!MOCK && section === 'ai' && <AiModelSection key={productId} />}
+          {!POST_MVP && section === 'connectors' && <ConnectorsSection key={productId} />}
+          {!POST_MVP && section === 'ai' && <AiModelSection key={productId} />}
           {POST_MVP && section !== 'product' && section !== 'teams' && <Suspense fallback={null}><PostSettingsSection section={section} /></Suspense>}
         </div>
       </div>

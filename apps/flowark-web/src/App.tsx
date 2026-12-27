@@ -77,7 +77,7 @@ function Sidebar() {
         </select>
         <NavLink to="/products/new" className="small" style={{ display: 'block', marginTop: 6 }}>+ New product</NavLink>
       </div>
-      {MOCK ? (
+      {POST_MVP ? (
         <NavLink to="/investigate" className={link}><NavIcon name="investigate" />Investigate</NavLink>
       ) : (
         <InvestigateNav aiAssist={readsTools(product.investigationModeDefault)} icon={(n) => <NavIcon name={n} />} />

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowark: saved prompts and Dynatrace MCP (screens for review)</title>
+<style>
+/*APP_STYLES*/
+/*ASK_STYLES*/
+html, body { height: auto; }
+[hidden] { display: none !important; }
+.review { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; }
+.review > header h1 { font-size: 24px; margin: 0 0 4px; }
+.review > header p { margin: 0 0 12px; color: var(--fg-secondary); max-width: 75ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.toc a { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 5px 12px; font-size: 13px; text-decoration: none; background: var(--surface); }
+.screen { margin-top: 40px; scroll-margin-top: 16px; }
+.screen > h2 { font-size: 18px; margin: 0 0 2px; }
+.screen > p { margin: 0 0 12px; color: var(--fg-secondary); max-width: 80ch; }
+.frame { position: relative; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.frame .shell { height: auto; min-height: 100%; }
+.frame .sidebar { overflow: visible; }
+.frame .main { overflow: visible; }
+.frame .drawer, .frame .drawer-backdrop, .frame .dialog, .frame .dialog-backdrop { position: absolute; }
+.frame .dialog { top: 120px; }
+.nav-link svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 8px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.fav-head { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
+.fav-head b { flex: 1; font-size: 13px; }
+.favs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.fav { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 10px 12px; font-weight: 400; }
+.fav b { display: block; font-size: 13px; font-weight: 600; }
+.fav > span { font-size: 12px; line-height: 1.7; color: var(--fg-secondary); }
+.fav[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-light); }
+.compose { flex: 1; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); padding: 6px 12px; font-size: 15px; line-height: 2.2; }
+.compose select, .compose input { display: inline-block; width: auto; max-width: 200px; min-height: 28px; padding: 2px 8px; margin: 0 2px; font-size: 14px; font-weight: 600; background: var(--accent-light); color: var(--accent-text); border-color: transparent; }
+.compose .ghost { color: var(--fg-tertiary); }
+.star { width: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--fg-tertiary); font-size: 17px; line-height: 1; flex: none; }
+.star[aria-pressed="true"] { color: var(--accent); }
+.prow { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.prow > div { flex: 1; min-width: 0; }
+.prow p { margin: 0; font-size: 13px; color: var(--fg-secondary); }
+.prow b { font-size: 13.5px; }
+.blank { background: var(--accent-light); color: var(--accent-text); border-radius: 4px; padding: 0 5px; font-weight: 600; white-space: nowrap; }
+textarea.words { font-family: var(--font-body); font-size: 14px; min-height: 84px; }
+.hc td { min-width: 118px; }
+.hc td small { display: block; color: var(--fg-secondary); font-size: 12px; }
+.hc a { font-weight: 600; }
+.bad { color: var(--error); font-weight: 600; } .good { color: var(--success); } .none { color: var(--fg-tertiary); }
+.say { font-size: 13px; min-height: 20px; margin-top: 6px; color: var(--fg-secondary); }
+.say.err { color: var(--error); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .review { padding: 16px; } .frame .sidebar { display: none; } .frame .main { padding: 16px; } .two { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="review">
+  <header>
+    <h1>Saved prompts and Dynatrace MCP</h1>
+    <p>Screens for review, on example data. Nothing here is built. Please confirm or correct each screen by its number.</p>
+    <nav class="toc" aria-label="Screens">
+      <a href="#s1">1. AI Assist</a><a href="#s2">2. Prompt picked</a><a href="#s3">3. Answer</a><a href="#s4">4. Prompt library</a>
+      <a href="#s5">5. Add or edit</a><a href="#s6">6. Delete and conflict</a><a href="#s7">7. Dynatrace connection</a><a href="#s8">8. Not ready</a>
+    </nav>
+  </header>
+
+  <section class="screen" id="s1">
+    <h2>1. AI Assist, when you open it</h2>
+    <p>Favorites replace today's example questions. The rest of the screen stays as it is.</p>
+    <div class="frame"><div class="shell"><nav class="sidebar" data-nav="assist"></nav><main class="main">
+      <div class="page-head"><h1>AI Assist</h1></div>
+      <div class="rules" style="margin:0 0 16px"><b>Read-only</b><span>Flowark only queries your tools with the read-only access set per tool in Settings → Connectors. It never writes, restarts or acknowledges anything.</span></div>
+      <div class="assist">
+        <div class="assist-head"><span data-spark></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span></div>
+        <form class="askbox"><input aria-label="Ask Flowark" placeholder="AI Assist, e.g. What happened to order ORD-F58611?"><button class="primary" type="button"><span data-spark></span>Ask</button></form>
+        <div class="defaults" style="margin-top:8px">Unless you say otherwise: <select aria-label="Environment"><option>docker</option><option>minikube</option></select> <select aria-label="Time"><option>Last 1 hour</option><option>Last 24 hours</option></select></div>
+        <div class="fav-head"><b>Favorites</b><button class="link small" type="button" data-go="s4">Prompt library</button></div>
+        <div class="favs" id="favs1"></div>
+      </div>
+    </main></div></div>
+  </section>
+
+  <section class="screen" id="s2">
+    <h2>2. A favorite is picked</h2>
+    <p>The prompt moves into the question box and its blank becomes a list. Change the workflow, then ask. Try the other favorites here too.</p>
+    <div class="frame"><div class="shell"><nav class="sidebar" data-nav="assist"></nav><main class="main">
+      <div class="page-head"><h1>AI Assist</h1></div>
+      <div class="assist">
+        <div class="assist-head"><span data-spark></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span></div>
+        <div class="askbox"><div class="compose" id="compose"></div><button class="primary" type="button" id="ask"><span data-spark></span>Ask</button></div>
+        <div class="row" style="margin-top:6px"><button class="link small" type="button" id="astext">Edit the words</button><span class="muted small" aria-hidden="true">·</span><button class="link small" type="button" id="clear">Clear</button></div>
+        <div class="say" id="say" aria-live="polite"></div>
+        <div class="defaults">Unless you say otherwise: <select aria-label="Environment"><option>docker</option><option>minikube</option></select> <select aria-label="Time"><option>Last 1 hour</option><option>Last 24 hours</option></select></div>
+        <div class="fav-head"><b>Favorites</b><button class="link small" type="button" data-go="s4">Prompt library</button></div>
+        <div class="favs" id="favs"></div>
+      </div>
+    </main></div></div>
+  </section>
+
+  <section class="screen" id="s3">
+    <h2>3. The answer to a full health check</h2>
+    <p>One row per system and one column per check. Every value opens the same view in Dynatrace. An attached dashboard, SLA or any other, is one more column.</p>
+    <div class="frame"><div class="shell"><nav class="sidebar" data-nav="assist"></nav><main class="main">
+      <div class="page-head"><h1>AI Assist</h1></div>
+      <div class="assist">
+        <div class="assist-head"><span data-spark></span><h2>AI Assist</h2><span class="assist-badge">AI Assisted mode</span><span style="flex:1"></span><button class="link small" type="button">Agent trail</button></div>
+        <div class="askbox"><input aria-label="Ask Flowark" value="Is Create Order healthy? Check response times, error logs and open problems."><button class="primary" type="button"><span data-spark></span>Ask</button></div>
+        <div class="row" style="margin-top:8px"><button class="link small" type="button" data-go="s5">Save as a prompt</button></div>
+      </div>
+      <div class="answer">
+        <div class="meta"><span>5 systems</span><span style="flex:1"></span><span>AI: tokens and cost, as today</span></div>
+        <h2 style="margin-top:8px">Create Order: Product API is slow and logging errors</h2>
+        <dl class="cause"><dt>Likely cause</dt><dd>Product API times out calling Products DB. <span class="conf i">Inferred</span></dd><dt>Impact</dt><dd>Orders are placed, but more slowly than yesterday.</dd></dl>
+        <div class="followups"><button type="button">Incident summary</button></div>
+      </div>
+      <div class="card" style="padding:0;overflow-x:auto"><table class="hc">
+        <thead><tr><th>System</th><th>Status</th><th>Response time (p95)</th><th>Error logs</th><th>Problems</th><th>Dashboards</th></tr></thead>
+        <tbody>
+          <tr><td><b>Order Gateway</b></td><td><span class="st ok"><i></i>OK</span></td><td><a href="#s3">210 ms</a><small>Same as yesterday</small></td><td><a href="#s3">None</a></td><td><a href="#s3">None open</a></td><td><a href="#s3">Order SLA</a><small class="good">Within target</small></td></tr>
+          <tr><td><b>Product API</b></td><td><span class="st err"><i></i>Failed</span></td><td><a class="bad" href="#s3">840 ms</a><small>3 times yesterday</small></td><td><a class="bad" href="#s3">14 lines</a><small>Timeout calling the database</small></td><td><a class="bad" href="#s3">1 open</a><small>Response time degradation</small></td><td><span class="none">None attached</span><small><a href="#s3">Attach one</a></small></td></tr>
+          <tr><td><b>Fulfillment Worker</b></td><td><span class="st ok"><i></i>OK</span></td><td><a href="#s3">95 ms</a><small>Same as yesterday</small></td><td><a href="#s3">None</a></td><td><a href="#s3">None open</a></td><td><span class="none">None attached</span><small><a href="#s3">Attach one</a></small></td></tr>
+          <tr><td><b>Kafka Order Events</b></td><td><span class="st ok"><i></i>OK</span></td><td class="none">Not measured</td><td class="none">No own logs</td><td><a href="#s3">None open</a></td><td><a href="#s3">Consumer lag</a><small class="good">Normal</small></td></tr>
+          <tr><td><b>Products DB</b></td><td><span class="st na"><i></i>Not read</span></td><td class="none">Not measured</td><td class="none">No own logs</td><td class="none">Not read</td><td><span class="none">None attached</span><small><a href="#s3">Attach one</a></small></td></tr>
+        </tbody></table></div>
+    </main></div></div>
+  </section>
+
+  <section class="screen" id="s4">
+    <h2>4. Prompt library</h2>
+    <p>"Prompt library" on the AI Assist screen opens it from the right. Everyone who uses this product sees and edits the same list. The star puts a prompt on the AI Assist screen.</p>
+    <div class="frame" style="min-height:640px"><div class="shell" style="min-height:640px"><nav class="sidebar" data-nav="assist"></nav><main class="main"><div class="page-head"><h1>AI Assist</h1></div></main></div>
+      <div class="drawer-backdrop"></div>
+      <aside class="drawer" aria-label="Prompt library">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Prompt library</h2><button class="icon-btn" type="button" title="Close">✕</button></div>
+        <div class="row" style="margin:12px 0 4px;flex-wrap:nowrap"><input id="find" aria-label="Search prompts" placeholder="Search prompts…"><button class="primary" type="button" data-go="s5" style="white-space:nowrap">+ New prompt</button></div>
+        <div id="lib"></div>
+        <div class="say" id="libsay" aria-live="polite"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="screen" id="s5">
+    <h2>5. Add or edit a prompt</h2>
+    <p>The same drawer. A blank is added with a button, so nobody has to remember how it is written. <b>Save as a prompt</b> opens it filled in from a question, before or after asking, and goes back to the question.</p>
+    <div class="frame" style="min-height:560px"><div class="shell" style="min-height:560px"><nav class="sidebar" data-nav="assist"></nav><main class="main"><div class="page-head"><h1>AI Assist</h1></div></main></div>
+      <div class="drawer-backdrop"></div>
+      <aside class="drawer stack" aria-label="New prompt">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">New prompt</h2><button class="icon-btn" type="button" title="Close">✕</button></div>
+        <label class="field">Name<input id="name" value="Morning check"></label>
+        <label class="field">Prompt<textarea id="words" class="words">Check every system in {workflow}: response times, error logs and open problems. Is anything outside the SLA dashboard's target?</textarea></label>
+        <div class="row"><span class="muted small">Add a blank to choose when asking:</span><button class="small" type="button" data-blank="{workflow}">Workflow</button><button class="small" type="button" data-blank="{system}">System</button><button class="small" type="button" data-blank="{id}">Id</button><button class="small" type="button" data-blank="{correlationId}">Correlation id</button></div>
+        <div class="note"><b>How it will look:</b> <span id="preview"></span></div>
+        <label class="inline-check"><input type="checkbox" checked> Show in favorites</label>
+        <div class="say" id="formsay" aria-live="polite"></div>
+        <div class="row"><button type="button" id="try">Try it</button><span style="flex:1"></span><button type="button" data-go="s4">Cancel</button><button class="primary" type="button" id="save">Save</button></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="screen" id="s6">
+    <h2>6. Deleting, and two people editing</h2>
+    <p>Because the library is shared, deleting asks first. Saving over someone else's change is stopped, and your own words are kept.</p>
+    <div class="two">
+      <div class="frame" style="min-height:320px"><div class="dialog-backdrop"></div>
+        <div class="dialog" role="dialog" aria-label="Delete Morning check?" style="top:70px"><h3>Delete "Morning check"?</h3><div class="dialog-body">Everyone who uses this product loses it. It can't be brought back.</div><div class="actions"><button type="button">Cancel</button><button class="danger-btn" type="button">Delete prompt</button></div></div></div>
+      <div class="frame" style="min-height:320px"><div class="stack" style="padding:20px;background:var(--surface);min-height:320px">
+        <h2 style="margin:0;font-size:16px">Edit prompt</h2>
+        <div class="alert warn"><b>Someone changed this prompt while you were editing.</b> Theirs: "Check every system in <span class="blank">workflow</span> and compare it with yesterday."</div>
+        <label class="field">Prompt<textarea class="words">Check every system in {workflow}: response times and error logs.</textarea></label>
+        <div class="row"><span style="flex:1"></span><button type="button">Use theirs</button><button class="primary" type="button">Save mine</button></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="screen" id="s7">
+    <h2>7. Dynatrace connection: dtctl or MCP</h2>
+    <p>Settings → Connectors, in the drawer you already have. The MCP address is filled in from the tool's address. Switch between the two to see what changes.</p>
+    <div class="frame" style="min-height:760px"><div class="shell" style="min-height:760px"><nav class="sidebar" data-nav="settings"></nav><main class="main"><div class="page-head"><h1>Settings</h1></div></main></div>
+      <div class="drawer-backdrop"></div>
+      <aside class="drawer stack" aria-label="Dynatrace Logs: connection">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:16px">Dynatrace Logs: connection</h2><button class="icon-btn" type="button" title="Close">✕</button></div>
+        <div class="radio-cards" style="margin:0">
+          <label class="radio-card selected"><input type="radio" name="tr" value="mcp" checked><span><b>MCP server</b><small>Dynatrace's own server. Nothing to install.</small></span></label>
+          <label class="radio-card"><input type="radio" name="tr" value="cli"><span><b>Official CLI</b><small>dtctl, included in the agent image.</small></span></label>
+        </div>
+        <label class="field" data-for="mcp">MCP server address<input id="mcp" value="https://abc12345.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp"></label>
+        <p class="small muted" data-for="mcp" style="margin:4px 0 0">Filled in from this tool's address. Change it only if your company runs its own server.</p>
+        <label class="field" data-for="cli" hidden>Pinned CLI version (optional)<input placeholder="0.40.0"></label>
+        <label class="field">Secret reference<input value="env:FLOWARK_DT_READ_TOKEN"></label>
+        <details class="guide"><summary><b>How to create the Dynatrace credential</b></summary><p class="small" style="margin:8px 0 0">The steps you have today.<span data-for="mcp"> For MCP the token also needs <code>mcp-gateway:servers:read</code> and <code>mcp-gateway:servers:invoke</code>.</span></p></details>
+        <div><b class="small">What Flowark may do</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+          <label class="inline-check"><input type="checkbox" checked> Search logs</label><label class="inline-check"><input type="checkbox" checked> Read a trace</label>
+          <label class="inline-check"><input type="checkbox" checked> List problems and alerts</label><label class="inline-check"><input type="checkbox" checked> Service health</label>
+          <label class="inline-check"><input type="checkbox" checked> Read a dashboard</label><label class="inline-check"><input type="checkbox" checked> Run a dashboard panel query</label></div></div>
+        <label class="inline-check"><input type="checkbox" checked> Use the same connection for Dynatrace APM</label>
+        <div class="say" id="consay" aria-live="polite"></div>
+        <div class="row"><button type="button" id="test">Test read</button><button type="button">Remove</button><span style="flex:1"></span><button type="button">Cancel</button><button class="primary" type="button">Save</button></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="screen" id="s8">
+    <h2>8. When it is not ready</h2>
+    <p>Two cases. Without a Dynatrace connection, AI Assist can't read anything. With another tool, AI Assist works as today, without favorites for now.</p>
+    <div class="two">
+      <div class="frame" style="padding:16px"><b class="small">No connection yet</b>
+        <div class="assist" style="margin:10px 0 0"><div class="assist-head"><span data-spark></span><h2>AI Assist</h2></div>
+          <div class="empty" style="padding:20px"><strong>Connect Dynatrace to use AI Assist</strong><p>Choose its command line (dtctl) or its MCP server. Until then, use Manual search.</p><div class="row empty-action"><button class="primary" type="button" data-go="s7">Connect Dynatrace</button><button type="button">Manual search</button></div></div></div></div>
+      <div class="frame" style="padding:16px"><b class="small">A product on Datadog or Splunk</b>
+        <div class="assist" style="margin:10px 0 0"><div class="assist-head"><span data-spark></span><h2>AI Assist</h2></div>
+          <div class="askbox"><input aria-label="Ask" placeholder="AI Assist, e.g. What happened to order ORD-F58611?"><button class="primary" type="button"><span data-spark></span>Ask</button></div>
+          <div class="alert" style="margin:12px 0 0;background:var(--accent-light);color:var(--fg)"><b>Saved prompts need Dynatrace for logs and APM.</b> This product uses other tools. You can still ask in your own words. <a href="#s8">Attributes &amp; Tools</a></div>
+          <div class="chips"><button type="button">What happened to order ORD-F58611?</button><button type="button">Did anything fail in Create Payment in the last hour?</button></div></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var id = function (x) { return document.getElementById(x); };
+  $('[data-spark]').forEach(function (e) { e.className = 'spark'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>'; });
+  var link = function (t, on) { return '<span class="nav-link' + (on ? ' active' : '') + '">' + t + '</span>'; };
+  $('[data-nav]').forEach(function (n) {
+    var a = n.dataset.nav;
+    n.setAttribute('aria-label', 'Main');
+    n.innerHTML = '<div class="brand"><span class="brand-mark" aria-hidden="true">F</span>Flowark <small>MVP</small></div>' +
+      '<div class="product-picker"><select aria-label="Product"><option>ShopFlark Dynatrace</option></select></div>' +
+      '<div class="nav-section">Investigate</div>' + link('AI Assist', a === 'assist') + link('Manual search') +
+      '<div class="nav-section">Configure</div>' + ['Setup', 'Platforms', 'Systems', 'Workflows', 'Attributes &amp; Tools'].map(function (t) { return link(t); }).join('') + link('Settings', a === 'settings') +
+      '<div class="nav-section">Organization</div>' + link('Organizations') + link('Data export');
+  });
+  $('[data-go]').forEach(function (b) { b.addEventListener('click', function () { id(b.dataset.go).scrollIntoView({ behavior: 'smooth' }); }); });
+
+  var esc = function (t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var LIST = {
+    '{workflow}': '<select aria-label="Workflow"><option>Create Order</option><option>Refund Order</option><option>Get Product</option></select>',
+    '{system}': '<select aria-label="System"><option>Product API</option><option>Order Gateway</option><option>Fulfillment Worker</option></select>',
+    '{id}': '<input aria-label="Id" placeholder="type an id">',
+    '{correlationId}': '<input aria-label="Correlation id" placeholder="type a correlation id">'
+  };
+  var P = [
+    ['Full health check', 'Check every system in {workflow}: response times, error logs and open problems.', 'Built in', true],
+    ['What failed', 'What failed in {workflow}, and in which system did it start?', 'Built in', true],
+    ['Is this system healthy', 'Is {system} healthy? Check response time, error logs and open problems.', 'Built in', true],
+    ['Follow one id', 'What happened to {id}? Show where it stopped.', 'Built in', true],
+    ['Follow a correlation id', 'Follow correlation id {correlationId} through every system. Show where it stopped.', 'Built in', true],
+    ['Slower than yesterday', 'Is {system} slower than usual right now?', '', false],
+    ['Refund errors', 'Did any refund fail in Refund Order?', '', false]
+  ];
+  var fill = function (t) { return esc(t).replace(/\{(workflow|system|id|correlationId)\}/g, function (m) { return LIST[m]; }); };
+  var show = function (t) { return esc(t).replace(/\{(workflow|system|id|correlationId)\}/g, function (m, b) { return '<span class="blank">' + (b === 'correlationId' ? 'correlation id' : b) + '</span>'; }); };
+
+  var box = id('compose'), say = id('say'), picked = 0;
+  function pick(i) {
+    picked = i; box.innerHTML = fill(P[i][1]); say.textContent = ''; say.className = 'say';
+    $('.fav', id('favs')).forEach(function (b, j) { b.setAttribute('aria-pressed', String(i === j)); });
+  }
+  P.slice(0, 5).forEach(function (p, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'fav';
+    b.innerHTML = '<b>' + esc(p[0]) + '</b><span>' + show(p[1]) + '</span>'; b.onclick = function () { pick(i); }; id('favs').appendChild(b);
+    var c = b.cloneNode(true); c.onclick = function () { pick(i); id('s2').scrollIntoView({ behavior: 'smooth' }); }; id('favs1').appendChild(c);
+  });
+  pick(0);
+  function words() {
+    return Array.prototype.map.call(box.childNodes, function (n) { return n.nodeType === 3 ? n.textContent : n.value || ''; }).join('');
+  }
+  id('ask').onclick = function () {
+    var e = box.querySelector('input');
+    if (e && !e.value.trim()) { say.className = 'say err'; say.textContent = 'Enter an id first.'; e.focus(); return; }
+    say.className = 'say'; say.textContent = 'Asks: ' + words();
+  };
+  id('astext').onclick = function () { var t = words(); box.innerHTML = ''; var i = document.createElement('input'); i.value = t; i.setAttribute('aria-label', 'Question'); i.style.cssText = 'width:100%;max-width:none;background:transparent;color:inherit;font-weight:400'; box.appendChild(i); i.focus(); };
+  id('clear').onclick = function () { box.innerHTML = '<span class="ghost">Pick a favorite, or type a question</span>'; $('.fav', id('favs')).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); };
+
+  function library() {
+    var t = id('find').value.toLowerCase(), l = id('lib'); l.innerHTML = '';
+    var hits = P.filter(function (p) { return (p[0] + p[1]).toLowerCase().indexOf(t) >= 0; });
+    if (!hits.length) { l.innerHTML = '<div class="empty">No prompt matches.</div>'; }
+    hits.forEach(function (p) {
+      var r = document.createElement('div'); r.className = 'prow';
+      r.innerHTML = '<button type="button" class="star" aria-pressed="' + p[3] + '" title="' + (p[3] ? 'Remove from favorites' : 'Add to favorites') + '">' + (p[3] ? '★' : '☆') + '</button><div><b>' + esc(p[0]) + '</b>' + (p[2] ? ' <span class="badge">' + p[2] + '</span>' : '') + '<p>' + show(p[1]) + '</p></div><button type="button" class="small use">Use</button><button type="button" class="small ed">Edit</button>' + (p[2] ? '' : '<button type="button" class="small del">Delete</button>');
+      r.querySelector('.star').onclick = function () { p[3] = !p[3]; id('libsay').textContent = p[0] + (p[3] ? ' is now a favorite.' : ' is no longer a favorite.'); library(); };
+      r.querySelector('.use').onclick = function () { id('s2').scrollIntoView({ behavior: 'smooth' }); box.innerHTML = fill(p[1]); };
+      r.querySelector('.ed').onclick = function () { id('name').value = p[0]; id('words').value = p[1]; preview(); id('s5').scrollIntoView({ behavior: 'smooth' }); };
+      var d = r.querySelector('.del'); if (d) d.onclick = function () { id('s6').scrollIntoView({ behavior: 'smooth' }); };
+      l.appendChild(r);
+    });
+  }
+  id('find').oninput = library; library();
+
+  var w = id('words'), fs = id('formsay');
+  function preview() { id('preview').innerHTML = show(w.value); fs.textContent = ''; }
+  w.oninput = preview; preview(); id('name').oninput = function () { fs.textContent = ''; };
+  $('[data-blank]').forEach(function (b) { b.onclick = function () { w.setRangeText(b.dataset.blank, w.selectionStart, w.selectionEnd, 'end'); w.focus(); preview(); }; });
+  function valid() {
+    var m = !id('name').value.trim() ? 'Enter a name.' : !w.value.trim() ? 'Enter the prompt.' : '';
+    fs.className = m ? 'say err' : 'say'; fs.textContent = m; return !m;
+  }
+  id('save').onclick = function () { if (valid()) fs.textContent = 'Saves it and goes back to the library.'; };
+  id('try').onclick = function () { if (valid()) { box.innerHTML = fill(w.value); id('s2').scrollIntoView({ behavior: 'smooth' }); } };
+
+  $('input[name=tr]').forEach(function (r) { r.onchange = function () {
+    var v = document.querySelector('input[name=tr]:checked').value;
+    $('.radio-card').forEach(function (c) { c.classList.toggle('selected', c.querySelector('input').checked); });
+    $('[data-for]').forEach(function (e) { e.hidden = e.dataset.for !== v; }); id('consay').textContent = '';
+  }; });
+  id('test').onclick = function () { id('consay').innerHTML = '<span class="alert ok" style="display:block;margin:0"><b>Read worked</b>: example result, nothing was read.</span>'; };
+})();
+</script>
+</body>
+</html>

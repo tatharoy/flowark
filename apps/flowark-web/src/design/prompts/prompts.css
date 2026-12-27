@@ -1,0 +1,37 @@
+/* Design (app mock only): favorites, the question with blanks, the prompt library and the combined answer. */
+.fav-head { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
+.fav-head b { flex: 1; font-size: 13px; }
+.favs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.fav { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 10px 12px; font-weight: 400; }
+.fav b { font-size: 13px; font-weight: 600; }
+.fav > span { font-size: 12px; line-height: 1.7; color: var(--fg-secondary); }
+.fav[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-light); }
+.blank { background: var(--accent-light); color: var(--accent-text); border-radius: 4px; padding: 0 5px; font-weight: 600; white-space: nowrap; }
+.askbox .compose { flex: 1; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); padding: 6px 12px; font-size: 15px; line-height: 2.2; }
+.askbox .compose select, .askbox .compose input { display: inline-block; width: auto; max-width: 220px; min-height: 28px; padding: 2px 8px; margin: 0 2px; font-size: 14px; font-weight: 600; background: var(--accent-light); color: var(--accent-text); border-color: transparent; }
+.prompts-need { margin: 14px 0 0; background: var(--accent-light); color: var(--fg); }
+.prompt-saved { color: var(--success); font-weight: 600; }
+.prompt-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+.star { width: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--fg-tertiary); font-size: 17px; line-height: 1; flex: none; }
+.star[aria-pressed='true'] { color: var(--accent); }
+.prow { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.prow > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.prow p { margin: 0; font-size: 13px; color: var(--fg-secondary); line-height: 1.7; }
+.prow b { font-size: 13.5px; }
+.query-empty { color: var(--warning); font-weight: 600; }
+.native { margin: 0; padding: 12px 14px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.query-steps { margin: 10px 0 0; padding-left: 22px; font-size: 13px; line-height: 1.7; }
+.query-values { width: 100%; margin-top: 12px; font-size: 13px; }
+.query-values th, .query-values td { padding: 6px 8px; }
+.query-values code { overflow-wrap: anywhere; }
+.words-fit { border: 0; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.words-fit legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+textarea.query { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; min-height: 150px; }
+.query-notes { margin: 10px 0 0; padding-left: 18px; }
+textarea.words { font-family: var(--font-body); font-size: 14px; min-height: 92px; }
+.checks td { min-width: 118px; }
+.checks td small { display: block; color: var(--fg-secondary); font-size: 12px; }
+.checks td a, .checks td b.v { font-weight: 600; }
+.checks .bad { color: var(--error); }
+.checks .none { color: var(--fg-tertiary); }
+@media (max-width: 760px) { .prow { flex-wrap: wrap; } .prow > div { flex-basis: calc(100% - 50px); } }

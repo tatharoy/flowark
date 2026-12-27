@@ -28,6 +28,15 @@ describe('mock API (mock build only)', () => {
     expect((await send(`${p}/systems`, 'POST', { name: 'MOCK-SVC', type: 'application', platformId: platforms[0].id })).status).toBe(409);
   });
 
+  it('shouldAnswerCheckAllSystemsForEverySystem', async () => {
+    install();
+    const systems = (await json('/api/v1/products/1/systems?size=200')).content as Array<{ id: number; name: string }>;
+    for (const s of systems) {
+      const result = await (await send(`/api/v1/products/1/systems/${s.id}/attributes/check`, 'POST', { environmentId: 3 })).json();
+      expect(result.systemName).toBe(s.name);
+    }
+  });
+
   it('shouldReplayInvestigationsWithTheTypedIdentifier', async () => {
     install();
     const data = recorded as unknown as { gets: Record<string, { content?: Array<{ id: number }> } & Array<{ id: number }>> };

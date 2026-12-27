@@ -1,6 +1,6 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MOCK, POST_MVP } from '../design/mode';
+import { DESIGN, POST_MVP } from '../design/mode';
 import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
 import { readsTools } from '../utils/investigationMode';
 import { DEFAULT_TIMEFRAME, TIME_RANGES, resolveTimeframe, type Timeframe } from './investigate/timeRanges';
@@ -13,6 +13,9 @@ import { InvestigationResults, type RequestView } from './investigate/Investigat
 
 // Post-MVP mock only (mock-post build): ask in plain words above the fields.
 const AskPanel = lazy(() => import('../post/AskPanel').then((m) => ({ default: m.AskPanel })));
+
+// App mock only: AI Assist with the prompt library, which is designed but not built.
+const DesignAskPanel = lazy(() => import('../design/prompts/DesignAskPanel').then((m) => ({ default: m.DesignAskPanel })));
 
 export { TIME_RANGES };
 
@@ -32,10 +35,10 @@ export function InvestigatePage() {
   const systems = useSystems(productId);
   const platforms = usePlatforms(productId);
   const investigate = useInvestigate(productId);
-  // Ask in plain words is the default screen against a real API; `?mode=fields` (or the mocks) shows the fields form.
+  // Ask in plain words is the default screen against a real API; `?mode=fields` (or the post-MVP mock) shows the fields form.
   const [params, setParams] = useSearchParams();
   const mayAsk = readsTools(product.investigationModeDefault);
-  const askMode = !MOCK && mayAsk && params.get('mode') !== 'fields';
+  const askMode = !POST_MVP && mayAsk && params.get('mode') !== 'fields';
 
   const [identifierKind, setIdentifierKind] = useState<IdentifierKind>('correlation_id');
   const [identifier, setIdentifier] = useState('');
@@ -110,15 +113,17 @@ export function InvestigatePage() {
     return (
       <div>
         <PageHead title="AI Assist" description="Ask in your own words. Flowark reads your tools read-only and shows the answer with the same results as Manual search." />
-        <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />
+        {DESIGN
+          ? <Suspense fallback={null}><DesignAskPanel key={productId} onUseFields={() => setParams({ mode: 'fields' })} /></Suspense>
+          : <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />}
       </div>
     );
   }
 
   return (
     <div>
-      <PageHead title={MOCK ? 'Investigate' : 'Manual search'} description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
-      {!MOCK && !mayAsk && <p className="small muted">This product is in Links-Only mode. To also ask in plain words (AI Assist), switch it to AI Assisted in Setup, step 3.</p>}
+      <PageHead title={POST_MVP ? 'Investigate' : 'Manual search'} description={POST_MVP ? 'Ask in your own words, or choose an environment and any of identifier, workflow and system. Flowark builds links into your tools and, with read-only access, checks the systems for you.' : 'Choose an environment and any of identifier, workflow and system. Flowark builds links into your tools; it never reads your logs.'} />
+      {!POST_MVP && !mayAsk && <p className="small muted">This product is in Links-Only mode. To also ask in plain words (AI Assist), switch it to AI Assisted in Setup, step 3.</p>}
       {POST_MVP && <Suspense fallback={null}><AskPanel /><h2 style={{ fontSize: 15, margin: '22px 0 8px' }}>Or use the fields</h2></Suspense>}
       <div className="card stack">
         <div className="grid query-grid">

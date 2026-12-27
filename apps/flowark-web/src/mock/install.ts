@@ -29,6 +29,27 @@ function markPrivatePlatforms() {
   list<Json>('/products/1/platforms').forEach((pl) => { if (pl.name === 'Stripe') pl.ownerProductId = 1; });
 }
 
+/** One more recorded product with its own organization (app mock only, see src/design/prompts/api.ts). It is listed first. */
+export function addRecordedProduct(extra: { organization: unknown } & Partial<Store>) {
+  const own = JSON.parse(JSON.stringify(extra)) as { organization: Json } & Store;
+  const [product] = own.gets['/products'] as Json[];
+  const products = [product, ...list<Json>('/products')];
+  Object.assign(data.gets, own.gets, { '/products': products });
+  (['investigations', 'contexts', 'attributes'] as const).forEach((k) => Object.assign(data[k], own[k]));
+  const orgId = own.organization.id as number;
+  orgs.push(own.organization);
+  nextOrgId = Math.max(nextOrgId, orgId + 1);
+  (['environments', 'tools', 'platforms'] as const).forEach((kind) => {
+    data.gets[`/organizations/${orgId}/${kind}`] = (own.gets[`/products/${product.id}/${kind}`] as Json[]).map((x) => ({ ...x, organizationId: orgId, productIds: [product.id] }));
+  });
+  return product;
+}
+
+/** Calls the designed screens make and the real API does not have yet; asked before the recorded data. */
+type Extra = (method: string, path: string, body: Json) => Response | undefined;
+let extraRoutes: Extra | undefined;
+export const setExtraRoutes = (extra?: Extra) => { extraRoutes = extra; };
+
 function productKeys(): string[] {
   return (list<Json>('/products')).map((pr) => `/products/${pr.id}`);
 }
@@ -814,14 +835,14 @@ function route(method: string, path: string, query: URLSearchParams, body: Json)
   // Check all systems: canned answers (the mock has no tool to read), one per log tool the product uses
   const checked = /^\/systems\/(\d+)\/attributes\/check$/.exec(rest);
   if (checked && method === 'POST') {
-    const system = list<Json>(`${p}/systems`).find((x) => String(x.id) === checked[1]);
+    const system = page(`${p}/systems`).find((x) => String(x.id) === checked[1]);
     if (!system) return error(404, `System ${checked[1]} was not found`);
     const readable = ['dynatrace', 'datadog', 'splunk'];
     const logTools = list<Json>(`${p}/tools`).filter((t) => t.category === 'logging');
     const id = Number(checked[1]);
     const checks = ['database', 'cache', 'messaging', 'storage'].includes(String(system.type)) ? [] : logTools.map((t) => {
       const vendor = String(t.vendor ?? '');
-      const query = `${vendor === 'splunk' ? 'index=demo app=' : 'service:'}"${String(system.name).toLowerCase().replace(/\s+/g, '-')}"`;
+      const query = `${vendor === 'splunk' ? 'index=demo app=' : vendor === 'dynatrace' ? 'fetch logs | filter service.name == ' : 'service:'}"${String(system.name).toLowerCase().replace(/\s+/g, '-')}"`;
       const base = { toolId: t.id, toolName: t.name, vendor, query };
       if (!readable.includes(vendor)) return { ...base, status: 'not_checked', message: `Flowark reads only Dynatrace, Datadog and Splunk; ${t.name} stays links-only` };
       return id % 4 === 0
@@ -898,6 +919,7 @@ export function install() {
     let body: Json = {};
     try { body = init?.body ? JSON.parse(String(init.body)) : {}; } catch { body = { raw: String(init?.body) } as Json; }
     await new Promise((r) => setTimeout(r, 60));
-    return route(method, url.pathname.slice(at + '/api/v1'.length), url.searchParams, body);
+    const path = url.pathname.slice(at + '/api/v1'.length);
+    return extraRoutes?.(method, path, body) ?? route(method, path, url.searchParams, body);
   };
 }

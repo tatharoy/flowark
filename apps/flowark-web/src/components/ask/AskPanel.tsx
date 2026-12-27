@@ -164,8 +164,31 @@ function Summary({ answer, rows, usage, runId, onSummary, onAsk }: {
   );
 }
 
+/** What an extension of the panel can read and do. */
+export interface AskApi {
+  text: string;
+  setText: (text: string) => void;
+  ask: (question: string) => void;
+  phase: ReturnType<typeof askReducer>['phase'];
+  answer?: AgentAnswer;
+}
+/** Optional parts that replace or join the panel's own. Only the app mock passes them (`src/design/prompts`); without them nothing changes. */
+export interface AskExtension {
+  /** In place of the question's text box. */
+  composer?: ReactNode;
+  /** Above the example questions. */
+  intro?: ReactNode;
+  /** In place of the example questions. */
+  starters?: ReactNode;
+  /** Under the question box, in every phase. */
+  under?: ReactNode;
+  /** In place of the per-system results of a finished run; undefined keeps the panel's own. */
+  results?: (answer: AgentAnswer, links?: InvestigationResult) => ReactNode;
+  onAsk?: () => void;
+}
+
 /** The question box of Investigate: ask in plain words and read the answer as it streams in. */
-export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
+export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; extend?: (api: AskApi) => AskExtension }) {
   const { product, productId } = useProduct();
   const environments = useEnvironments(productId);
   const investigate = useInvestigate(productId);
@@ -203,9 +226,11 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     mutate(investigationBody(state.answer.scope));
   }, [state.phase, state.answer, mutate]);
 
+  const onAsk = useRef<(() => void) | undefined>(undefined);
   const ask = (question: string) => {
     const q = question.trim();
     if (!q || !envId) return;
+    onAsk.current?.();
     const range = resolveTimeframe(timeframe);
     if ('error' in range) { setRangeError(range.error); return; }
     setRangeError(null);
@@ -249,6 +274,9 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
     if (t) choose('other', t, t);
   };
 
+  const ext = extend?.({ text, setText, ask, phase: state.phase, answer: state.answer });
+  onAsk.current = ext?.onAsk;
+
   const planned = new Set((state.plan?.steps ?? []).map((s) => s.systemId));
   const answerRows = state.answer?.systems ?? state.findings;
   const links: InvestigationResult | undefined = state.fallback?.result;
@@ -267,6 +295,8 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
   } : null;
   const findings: Record<string, Finding> = Object.fromEntries(answerRows.filter((r) => r.systemName).map((r) => [r.systemName as string, toFinding(r)]));
   const agentOnly = scopedResult ? answerRows.filter((r) => !listedNames(scopedResult).has(r.systemName ?? '')) : [];
+
+  const ownResults = state.phase === 'done' && state.answer ? ext?.results?.(state.answer, scopedResult) : undefined;
 
   return (
     <div data-testid="ask-panel">
@@ -308,13 +338,14 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
         <form className="askbox" onSubmit={(e) => { e.preventDefault(); if (clarifying) sendText(); else ask(text); }}>
           {clarifying ? (
             <input aria-label="Your answer" value={typed} maxLength={CLARIFY_TEXT_MAX} disabled={!state.clarification?.allowText} onChange={(e) => setTyped(e.target.value)} placeholder={state.clarification?.allowText ? 'Or type your answer here' : 'Choose one of the buttons above'} autoFocus />
-          ) : (
+          ) : ext?.composer ?? (
             <input aria-label="Ask Flowark" value={text} onChange={(e) => setText(e.target.value)} placeholder="AI Assist, e.g. What happened to order ORD-F58611?" />
           )}
           <button className="primary" type="submit" disabled={working || !(clarifying ? typed : text).trim()}>
             {working ? 'Asking…' : clarifying ? 'Send' : <><Spark />Ask</>}
           </button>
         </form>
+        {ext?.under}
         <div className="defaults" style={{ marginTop: 8 }}>
           Unless you say otherwise:
           <select aria-label="Environment" value={envId || ''} onChange={(e) => setEnvironmentId(e.target.value)}>
@@ -323,14 +354,15 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
           <TimeframePicker value={timeframe} onChange={(t) => { setTimeframe(t); setRangeError(null); }} />
         </div>
         {rangeError && <div className="alert err" role="alert" style={{ marginTop: 8 }}>{rangeError}</div>}
-        {(state.phase === 'idle' || state.phase === 'error') && (
+        {(state.phase === 'idle' || state.phase === 'error') && ext?.intro}
+        {(state.phase === 'idle' || state.phase === 'error') && (ext?.starters ?? (
           <>
             <div className="chips">{EXAMPLES.map((q) => <button key={q} onClick={() => ask(q)}>{q}</button>)}</div>
             <p className="small muted" style={{ margin: '10px 0 0' }}>
               Ask about one id (what happened to it, was it created, where did it stop), a workflow or a system (is it healthy, what failed), or a region or cloud (is there an outage).
             </p>
           </>
-        )}
+        ))}
       </div>
 
       {state.phase !== 'error' && <ErrorAlert error={failure} />}
@@ -381,7 +413,8 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
 
       {summary && state.answer && <IncidentSummary answer={state.answer} onClose={() => setSummary(false)} />}
 
-      {state.phase === 'done' && scoped && (
+      {ownResults}
+      {!ownResults && state.phase === 'done' && scoped && (
         <>
           {investigate.isPending && <div className="empty">Loading the systems and links…</div>}
           <ErrorAlert error={investigate.error} />
@@ -398,7 +431,7 @@ export function AskPanel({ onUseFields }: { onUseFields: () => void }) {
         </>
       )}
 
-      {((state.phase === 'done' && !scoped) || (state.phase === 'error' && answerRows.length > 0)) && answerRows.length > 0 && (
+      {!ownResults && ((state.phase === 'done' && !scoped) || (state.phase === 'error' && answerRows.length > 0)) && answerRows.length > 0 && (
         <>
           <FindingsTable rows={answerRows} />
           {state.phase === 'done' && (

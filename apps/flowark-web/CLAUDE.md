@@ -90,6 +90,13 @@ so the mock always matches the app. Share or open it with no backend.
   `npm run record:mock -- http://localhost:8080` (writes `src/mock/recorded.json`), then `npm run build:mock`.
 - `npm run build:mock` also regenerates the static design pages via `docs/wireframes/src/build-mocks.py`.
 
+- **Designed screens in the MVP mock** (`DESIGN` in `src/design/mode.ts`, `--mode mock` only): AI Assist, Connectors and AI Model are the real
+  screens there (only the post-MVP mock keeps its own), plus the prompt library, favorites, the combined answer and the Dynatrace MCP
+  address from `docs/design/saved-prompts-and-dynatrace-mcp.md`, under `src/design/prompts` (`api.ts` answers their calls and streams example
+  answers). `AskPanel` takes them through the optional `extend` prop; without it nothing changes. No API exists for them yet.
+- The mock opens on ShopFlark Dynatrace (`src/mock/shopflark.json`), added only in the mock build, so tests keep `recorded.json`. The header of
+  `scripts/record-mock-data.mjs` says how to record it again; always use a made-up Dynatrace address.
+
 ## Post-MVP mock (`npm run build:mock-post`)
 
 `docs/wireframes/flowark-app-mock-post-mvp-ui.html`: the same app plus the designed next-level screens, on demo data. **No backend exists for

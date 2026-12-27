@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ConnectorDto, ConnectorOp, ConnectorRequest, ConnectorTransport } from '../../api/agentSettingsTypes';
 import { useConnectors, useDeleteConnector, useSaveConnector, useTestConnector } from '../../api/hooks';
+import { DESIGN } from '../../design/mode';
 import { useProduct } from '../../product';
 import { readsTools } from '../../utils/investigationMode';
 import { ErrorAlert } from '../common';
@@ -44,7 +45,7 @@ interface Draft {
 const toDraft = (c: ConnectorDto): Draft => ({
   transport: c.transport ?? 'cli',
   cliVersion: c.cliVersion ?? '',
-  mcpUrl: c.mcpUrl ?? '',
+  mcpUrl: c.mcpUrl ?? c.mcpUrlDefault ?? '',
   secretRef: c.secretRef ?? '',
   capabilities: c.configured ? c.capabilities : defaultCapabilities(c.vendor),
   rate: c.rateLimitPerMinute != null ? String(c.rateLimitPerMinute) : '',
@@ -53,7 +54,12 @@ const toDraft = (c: ConnectorDto): Draft => ({
 
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 
-function ConnectionDrawer({ organizationId, connector, onClose }: { organizationId: number; connector: ConnectorDto; onClose: () => void }) {
+function ConnectionDrawer({ organizationId, connector, twin, onClose }: {
+  organizationId: number; connector: ConnectorDto;
+  /** App mock only: the vendor's other entry (Logs and APM), which can take the same connection. */
+  twin?: ConnectorDto;
+  onClose: () => void;
+}) {
   const confirm = useConfirm();
   const save = useSaveConnector(organizationId);
   const remove = useDeleteConnector(organizationId);
@@ -61,6 +67,7 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
   const [draft, setDraft] = useState<Draft>(() => toDraft(connector));
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const toggle = (op: ConnectorOp) => set({ capabilities: draft.capabilities.includes(op) ? draft.capabilities.filter((x) => x !== op) : [...draft.capabilities, op] });
+  const [shared, setShared] = useState(true);
   const cli = CLI_OF[(connector.vendor ?? '').toLowerCase()];
   const experimental = EXPERIMENTAL[(connector.vendor ?? '').toLowerCase()];
   const guide = guideOf(connector.vendor);
@@ -84,7 +91,9 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
       ...(rate !== null ? { rateLimitPerMinute: rate } : {}),
       ...(concurrent !== null ? { maxConcurrent: concurrent } : {}),
     };
-    save.mutate({ toolId: connector.toolId, body }, { onSuccess: onClose });
+    save.mutate({ toolId: connector.toolId, body }, {
+      onSuccess: () => { if (twin && shared) save.mutate({ toolId: twin.toolId, body }, { onSuccess: onClose }); else onClose(); },
+    });
   };
 
   return (
@@ -109,6 +118,7 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
         {draft.transport === 'mcp' ? (
           <label className="field">MCP server address
             <input aria-label="MCP server address" value={draft.mcpUrl} onChange={(e) => set({ mcpUrl: e.target.value })} placeholder="https://dynatrace-mcp.example.internal" />
+            {connector.mcpUrlDefault && <span className="small muted" style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Filled in from this tool&apos;s address. Change it only if your company runs its own server.</span>}
           </label>
         ) : (
           <label className="field">Pinned CLI version (optional)
@@ -126,7 +136,8 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
         {guide && (
           <details className="guide" data-testid="credential-guide" open={!connector.configured}>
             <summary><b>How to create the {guide.name} credential</b></summary>
-            <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 20 }}>{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+            <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 20 }}>{guide.steps.map((step) => <li key={step}>{step}</li>)}
+              {connector.mcpUrlDefault && draft.transport === 'mcp' && <li>For the MCP server also tick <code>mcp-gateway:servers:read</code> and <code>mcp-gateway:servers:invoke</code>.</li>}</ol>
             <div className="small" style={{ marginTop: 8 }}>
               <b>Settings of the agent service that go with it</b>
               <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{guide.agentSettings.map((line) => <li key={line}><code>{line.split(':')[0]}</code>{line.slice(line.indexOf(':'))}</li>)}</ul>
@@ -150,6 +161,7 @@ function ConnectionDrawer({ organizationId, connector, onClose }: { organization
             Reading a dashboard and running its panel queries is how Flowark explains things like consumer lag; without them a dashboard stays a link.
           </p>
         </div>
+        {twin && <label className="inline-check"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} /> Use the same connection for {twin.toolName}</label>}
         <div className="grid">
           <label className="field">Rate cap (calls a minute, optional)
             <input aria-label="Rate cap" inputMode="numeric" value={draft.rate} onChange={(e) => set({ rate: e.target.value })} placeholder="tool default" />
@@ -247,7 +259,8 @@ export function ConnectorsSection() {
         </p>
       </div>
       <div className="rules"><b>Read-only</b> Flowark only makes read and query calls with a read-only credential per tool. Write operations of an MCP server or CLI (apply, delete, create…) are never callable, whatever the credential allows.</div>
-      {current && <ConnectionDrawer key={current.toolId} organizationId={organizationId} connector={current} onClose={() => setEditing(null)} />}
+      {current && <ConnectionDrawer key={current.toolId} organizationId={organizationId} connector={current}
+        twin={DESIGN && current.mcpUrlDefault ? list.find((c) => c.toolId !== current.toolId && c.vendor === current.vendor) : undefined} onClose={() => setEditing(null)} />}
     </>
   );
 }

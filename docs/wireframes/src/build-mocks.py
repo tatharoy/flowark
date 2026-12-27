@@ -31,6 +31,8 @@ def build(template, target):
     styles = open(os.path.join(WEB, 'src', 'styles.css'), encoding='utf-8').read()
     html = open(os.path.join(SRC, template), encoding='utf-8').read()
     html = html.replace('/*APP_STYLES*/', styles)
+    if '/*ASK_STYLES*/' in html:  # pages that show AI Assist use its stylesheet too
+        html = html.replace('/*ASK_STYLES*/', open(os.path.join(WEB, 'src', 'components', 'ask', 'ask.css'), encoding='utf-8').read())
     if '/*ICONS*/' in html:  # only pages that draw brand marks need node_modules
         html = html.replace('/*ICONS*/', brand_icons())
     if '/*POST_STYLES*/' in html:  # post-MVP design pages share one stylesheet and one script
@@ -54,3 +56,4 @@ if __name__ == '__main__':
         if os.path.exists(os.path.join(SRC, 'post-%s.template.html' % name)):
             build('post-%s.template.html' % name, 'flowark-post-%s.html' % name)
     build('export-database.template.html', 'flowark-export-database.html')
+    build('saved-prompts.template.html', 'flowark-saved-prompts.html')

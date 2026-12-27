@@ -33,6 +33,8 @@ export interface ConnectorDto {
   rateLimitPerMinute?: number | null;
   cliVersion?: string | null;
   mcpUrl?: string | null;
+  /** App mock only so far: the address of the vendor's own MCP server, derived from the tool's address. */
+  mcpUrlDefault?: string | null;
   /** A reference into the secret store, never the secret. */
   secretRef?: string | null;
   configured: boolean;

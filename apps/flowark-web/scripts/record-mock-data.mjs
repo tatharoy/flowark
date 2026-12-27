@@ -4,12 +4,17 @@
 //
 // Usage: start a fresh API (default profile, seed enabled), then
 //   node scripts/record-mock-data.mjs [http://localhost:8080]
+// One more product for the app mock only (ShopFlark on Dynatrace), after loading it into the same fresh API with
+// shopflark/scripts/load-flowark-minikube.py and a made-up address (DT_ENV_URL=https://abc12345.live.dynatrace.com):
+//   node scripts/record-mock-data.mjs http://localhost:8080 "ShopFlark Minikube Dynatrace" shopflark.json
 import { writeFileSync } from 'node:fs';
 // the sample logs of the Template library (TypeScript source; Node strips the types)
 const { LOG_TEMPLATES } = await import('../src/utils/templates.ts');
 
 const API = (process.argv[2] ?? process.env.FLOWARK_API_URL ?? 'http://localhost:8080') + '/api/v1';
 const IDENTIFIER = 'corr-abc-123';
+const ONLY = process.argv[3];  // record this product alone, without what every product shares
+const FILE = process.argv[4] ?? 'recorded.json';
 
 async function get(path, accept = 'application/json') {
   const r = await fetch(API + path, { headers: { Accept: accept } });
@@ -23,7 +28,10 @@ async function call(method, path, body) {
 }
 
 const out = { recordedAt: new Date().toISOString(), identifier: IDENTIFIER, gets: {}, investigations: {}, contexts: {}, attributes: {}, detects: {} };
-out.gets['/products'] = await get('/products');
+out.gets['/products'] = (await get('/products')).filter((p) => !ONLY || p.name === ONLY);
+if (!out.gets['/products'].length) throw new Error(`no product named ${ONLY}`);
+if (ONLY) out.organization = await get(`/organizations/${out.gets['/products'][0].organizationId}`);
+if (!ONLY) {
 out.gets['/catalog/dialects'] = await get('/catalog/dialects');
 out.gets['/schemas/product-definition'] = await get('/schemas/product-definition', 'application/schema+json');
 
@@ -54,6 +62,7 @@ for (const target of ['postgresql', 'mysql', 'oracle']) {
     if (!script.ok) throw new Error(`GET export script ${query} -> ${script.status}`);
     out.exports[`${target}|${content}`] = { preview: await get(`/export/preview${query}`), script: await script.text() };
   }
+}
 }
 
 for (const product of out.gets['/products']) {
@@ -102,9 +111,9 @@ for (const product of out.gets['/products']) {
 }
 // what the sample detector proposes for each starter sample (the mock answers pasted samples from these)
 const first = out.gets['/products'][0].id;
-for (const t of LOG_TEMPLATES) {
+for (const t of ONLY ? [] : LOG_TEMPLATES) {
   const r = await call('POST', `/products/${first}/attributes/detect`, { sample: t.sample });
   out.detects[t.sample] = r.body;
 }
-writeFileSync(new URL('../src/mock/recorded.json', import.meta.url), JSON.stringify(out));
+writeFileSync(new URL(`../src/mock/${FILE}`, import.meta.url), JSON.stringify(out));
 console.log(`recorded ${Object.keys(out.gets).length} reads, ${Object.keys(out.investigations).length} investigations, ${Object.keys(out.contexts).length} context previews, ${Object.keys(out.attributes).length} attribute views, ${Object.keys(out.detects).length} detections`);

@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, HashRouter } from 'react-router-dom';
 import { App } from './App';
-import { MOCK } from './design/mode';
+import { DESIGN, MOCK } from './design/mode';
 // Self-hosted fonts (Latin subset): no call to a font CDN, and the mock build inlines them.
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
@@ -34,7 +34,11 @@ function render() {
 }
 
 if (MOCK) {
-  import('./mock/install').then((m) => { m.install(); render(); });
+  import('./mock/install').then(async (m) => {
+    m.install();
+    if (DESIGN) (await import('./design/prompts/api')).installDesign();
+    render();
+  });
 } else {
   render();
 }
