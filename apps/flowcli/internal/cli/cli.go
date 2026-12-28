@@ -15,6 +15,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/setup"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/webfront"
 	"gopkg.in/yaml.v3"
 )
 
@@ -43,7 +44,7 @@ func NewRoot(d Deps) *cobra.Command {
 	}
 	root.SetOut(d.Out)
 	root.SetErr(d.Out)
-	root.AddCommand(setupCmd(d), startCmd(d), stopCmd(d), statusCmd(d), logsCmd(d), secretCmd(d), doctorCmd(d), configCmd(d), versionCmd(d))
+	root.AddCommand(webFrontCmd(), setupCmd(d), startCmd(d), stopCmd(d), statusCmd(d), logsCmd(d), secretCmd(d), doctorCmd(d), configCmd(d), versionCmd(d))
 	return root
 }
 
@@ -195,15 +196,22 @@ func runContext(d Deps) (*steps.Context, running, error) {
 		}
 		env.Kube.Use(fromSource)
 		return ctx, env.Kube, nil
+	case "processes":
+		if env.Local == nil {
+			return nil, nil, fmt.Errorf("running as programs is not available in this build")
+		}
+		env.Local.SetSource(st.Str("version.sourcepath"))
+		return ctx, env.Local, nil
 	}
-	return nil, nil, fmt.Errorf("nothing to run yet: flowcli can start Flowark with Docker Compose or in minikube, so run flowcli setup and choose one first")
+	return nil, nil, fmt.Errorf("nothing to run yet: flowcli can start Flowark as programs, with Docker Compose or in minikube, so run flowcli setup and choose one first")
 }
 
 func startCmd(d Deps) *cobra.Command {
-	return &cobra.Command{
+	var build bool
+	cmd := &cobra.Command{
 		Use:   "start",
 		Short: "Start Flowark (and apply changes, like a key you added)",
-		Long: "Writes the settings from your setup, pulls or builds the images if needed, starts Flowark with Docker Compose or in minikube, and waits until it answers.\n" +
+		Long: "Writes the settings from your setup, pulls or builds the images if needed, starts Flowark (as programs, with Docker Compose or in minikube), and waits until it answers.\n" +
 			"Run it again after adding a key with flowcli secret set, so Flowark picks it up.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -215,12 +223,21 @@ func startCmd(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := setup.Start(ctx, cat); err != nil {
+			start := setup.Start
+			if build {
+				if ctx.State.Str("target") != "processes" {
+					return fmt.Errorf("--build is for Flowark run as programs: the other ways build or pull on every start")
+				}
+				start = func(c *steps.Context, cat *catalog.Catalog) error { return setup.StartProcesses(c, cat, true) }
+			}
+			if err := start(ctx, cat); err != nil {
 				return err
 			}
 			return ctx.State.Save()
 		},
 	}
+	cmd.Flags().BoolVar(&build, "build", false, "build again from the source code first (Flowark run as programs)")
+	return cmd
 }
 
 func stopCmd(d Deps) *cobra.Command {
@@ -397,6 +414,30 @@ func configCmd(d Deps) *cobra.Command {
 		},
 	})
 	return cfg
+}
+
+// webFrontCmd is what flowcli runs in the background to serve the web app when Flowark runs as programs.
+func webFrontCmd() *cobra.Command {
+	var port int
+	var dir, api string
+	var hosts []string
+	cmd := &cobra.Command{
+		Use:    "web-front",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			h, err := webfront.Handler(dir, api, hosts)
+			if err != nil {
+				return err
+			}
+			return webfront.Serve(port, h)
+		},
+	}
+	cmd.Flags().IntVar(&port, "port", 5173, "the port to listen on, on this machine only")
+	cmd.Flags().StringVar(&dir, "dir", "", "the folder of the built web app")
+	cmd.Flags().StringVar(&api, "api", "http://127.0.0.1:8080", "where the API answers")
+	cmd.Flags().StringArrayVar(&hosts, "host", nil, "another name the web app answers to")
+	return cmd
 }
 
 func versionCmd(d Deps) *cobra.Command {

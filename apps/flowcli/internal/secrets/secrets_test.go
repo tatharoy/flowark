@@ -124,6 +124,14 @@ func TestShouldResolveAnEnvReferenceFromTheProcessEnvironment(t *testing.T) {
 	}
 }
 
+func TestShouldTrimALineEndingLeftOnAnEnvironmentValue(t *testing.T) {
+	t.Setenv("FLOWARK_TEST_SECRET", "from-env\r\n")
+	v, err := (&Resolver{}).Resolve("env:FLOWARK_TEST_SECRET")
+	if err != nil || v != "from-env" {
+		t.Fatalf("got %q, %v", v, err)
+	}
+}
+
 func TestShouldResolveAFileReferenceAndTrimTheNewline(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "key")
 	_ = os.WriteFile(path, []byte("file-secret\n"), 0o600)

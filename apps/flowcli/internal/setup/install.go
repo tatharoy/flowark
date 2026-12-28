@@ -18,9 +18,11 @@ type installStep struct{ cat *catalog.Catalog }
 
 func (installStep) ID() string                  { return "install" }
 func (installStep) Title() string               { return "Install and start Flowark" }
-func (installStep) Applies(s *state.State) bool { return runsInContainers(s) }
+func (installStep) Applies(s *state.State) bool { return installable(s) }
 func (i installStep) Run(c *steps.Context) error {
-	if c.State.Str("target") == "minikube" {
+	if c.State.Str("target") == "processes" {
+		c.Prompter.Say("flowcli builds Flowark from your source code and runs it as programs in the background. The first build takes several minutes." + dirNote(c.Env.Local != nil, func() string { return c.Env.Local.Directory() }))
+	} else if c.State.Str("target") == "minikube" {
 		c.Prompter.Say("Flowark runs in your local minikube cluster, installed with Helm." + dirNote(c.Env.Kube != nil, func() string { return c.Env.Kube.Directory() }))
 	} else {
 		c.Prompter.Say("Flowark runs in containers, started with Docker Compose." + dirNote(c.Env.Compose != nil, func() string { return c.Env.Compose.Directory() }))
@@ -34,7 +36,11 @@ func (i installStep) Run(c *steps.Context) error {
 		closing(c)
 		return nil
 	}
-	if err := Start(c, i.cat); err != nil {
+	start := Start
+	if c.State.Str("target") == "processes" {
+		start = func(c *steps.Context, cat *catalog.Catalog) error { return StartProcesses(c, cat, true) }
+	}
+	if err := start(c, i.cat); err != nil {
 		return err
 	}
 	closing(c)
@@ -48,16 +54,19 @@ func dirNote(have bool, dir func() string) string {
 	return " The files go in " + dir() + "."
 }
 
-// runsInContainers reports whether the target runs the containers for flowcli: Docker Compose, or minikube.
-func runsInContainers(s *state.State) bool {
+// installable reports whether flowcli installs and starts Flowark for the chosen target.
+func installable(s *state.State) bool {
 	t := s.Str("target")
-	return t == "docker" || t == "minikube"
+	return t == "docker" || t == "minikube" || t == "processes"
 }
 
 // Start installs and starts Flowark for the chosen target, or applies changes to a running one (a key added later).
 func Start(c *steps.Context, cat *catalog.Catalog) error {
-	if c.State.Str("target") == "minikube" {
+	switch c.State.Str("target") {
+	case "minikube":
 		return StartKube(c, cat)
+	case "processes":
+		return StartProcesses(c, cat, false)
 	}
 	return StartDocker(c, cat)
 }

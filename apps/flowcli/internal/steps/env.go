@@ -5,6 +5,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/kube"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/processes"
 )
 
 // Env is the machine setup runs on. Steps use it instead of the real operating system, so tests can fake every part.
@@ -23,6 +24,10 @@ type Env struct {
 	Compose Compose
 	// Kube installs and runs Flowark in minikube with Helm (nil where it is not used).
 	Kube Kube
+	// Local builds Flowark from source and runs it as programs (nil where it is not used).
+	Local Local
+	// CLIs finds and installs the vendor command line tools the agent reads with, for the programs target (nil: not used).
+	CLIs VendorCLIs
 	// PortFree reports whether a TCP port on this machine can be used (nil: not checked).
 	PortFree func(port int) bool
 	// SourceGuess is the Flowark source folder found from where flowcli was started ("" when there is none).
@@ -74,6 +79,34 @@ type Kube interface {
 	Existing() (docker.Existing, error)
 	// Remove deletes the release; the data (volume claim and security key) only when keepData is false.
 	Remove(keepData bool) error
+}
+
+// Local is the installation that runs as programs (implemented by processes.Project).
+type Local interface {
+	SetSource(dir string)
+	SavedPorts() processes.Ports
+	// FreePorts gives the preferred ports, moved where another program has them.
+	FreePorts(want processes.Ports) (processes.Ports, error)
+	Built(ai bool) bool
+	Build(spec processes.Spec) error
+	// Up starts the programs and waits until they answer.
+	Up(spec processes.Spec) error
+	Stop() error
+	Status() (string, error)
+	Logs(service string) error
+	WebURL() string
+	Directory() string
+	Existing() (docker.Existing, error)
+	Remove(keepData bool) error
+}
+
+// VendorCLIs are dtctl and pup (implemented by vendorcli.Manager).
+type VendorCLIs interface {
+	Find(id string) (path, version string, ok bool)
+	// Pinned is the version Install would fetch; false when there is none for this machine.
+	Pinned(id string) (version string, ok bool)
+	Install(id string) (path string, err error)
+	Directory() string
 }
 
 // Get reads an environment variable, or "" when none can be read.

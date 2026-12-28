@@ -150,10 +150,7 @@ func TestShouldGoBackFromTheDownloadSitesToTheVersion(t *testing.T) {
 }
 
 func TestShouldNotAskAboutDownloadSitesForOtherTargets(t *testing.T) {
-	a := dockerAnswers()
-	a["target"] = "processes"
-	a["database.kind"] = "h2"
-	r := newRig(t, a)
+	r := newRig(t, asPrograms(dockerAnswers()))
 	if err := r.run(); err != nil {
 		t.Fatal(err)
 	}

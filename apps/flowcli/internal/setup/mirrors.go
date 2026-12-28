@@ -15,9 +15,12 @@ import (
 
 type mirrorsStep struct{ cat *catalog.Catalog }
 
-func (mirrorsStep) ID() string                  { return "mirrors" }
-func (mirrorsStep) Title() string               { return "Approved download sites" }
-func (mirrorsStep) Applies(s *state.State) bool { return runsInContainers(s) }
+func (mirrorsStep) ID() string    { return "mirrors" }
+func (mirrorsStep) Title() string { return "Approved download sites" }
+func (mirrorsStep) Applies(s *state.State) bool {
+	t := s.Str("target")
+	return t == "docker" || t == "minikube"
+}
 func (m mirrorsStep) Run(c *steps.Context) error {
 	version := c.State.Str("version.source")
 	if version == "" {

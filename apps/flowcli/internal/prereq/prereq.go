@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -22,10 +23,12 @@ const (
 	Kubectl  = "kubectl"
 	Helm     = "helm"
 	Minikube = "minikube"
+	// JDK is a Java 21 development kit, which building Flowark from source needs (the Gradle build asks for exactly 21).
+	JDK = "jdk"
 )
 
 // All lists every tool flowcli knows about.
-var All = []string{Java, UV, Node, Docker, Compose, Kubectl, Helm, Minikube}
+var All = []string{Java, JDK, UV, Node, Docker, Compose, Kubectl, Helm, Minikube}
 
 // Status is the result of looking for one tool.
 type Status struct {
@@ -33,6 +36,7 @@ type Status struct {
 	Version string
 	OK      bool   // found and new enough (and running, for Docker)
 	Detail  string // why it is not OK, for the person
+	Path    string // where the usable program is (java, jdk, node and uv), so it can be run even when PATH does not show it
 }
 
 // Runner is the operating system, so tests can replace it.
@@ -54,6 +58,10 @@ func New(r Runner) *Tools { return &Tools{r: r} }
 // OS is the real operating system.
 type OS struct{}
 
+// finder is a Runner that also looks where installers put programs: PATH of a running process does not change, so a tool installed
+// a moment ago is not on it.
+type finder interface{ Candidates(name string) []string }
+
 func (OS) GOOS() string                         { return runtime.GOOS }
 func (OS) LookPath(name string) (string, error) { return exec.LookPath(name) }
 func (OS) Output(name string, args ...string) (string, error) {
@@ -67,7 +75,7 @@ func (OS) Run(argv []string) error {
 }
 
 var names = map[string]string{
-	Java: "Java 21 (JDK)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
+	Java: "Java 21 (JDK)", JDK: "JDK 21 (to build Flowark)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
 	Compose: "Docker Compose v2", Kubectl: "kubectl", Helm: "Helm", Minikube: "minikube",
 }
 
@@ -90,32 +98,22 @@ func majorOf(v string) int {
 func (t *Tools) Check(id string) Status {
 	missing := Status{Detail: t.Name(id) + " was not found."}
 	switch id {
-	case Java:
-		if _, err := t.r.LookPath("java"); err != nil {
-			return missing
-		}
-		out, _ := t.r.Output("java", "-version")
-		m := regexp.MustCompile(`version "([^"]+)"`).FindStringSubmatch(out)
-		if m == nil {
-			return Status{Found: true, Detail: "Java is installed but its version could not be read."}
-		}
-		v := m[1]
-		if majorOf(v) < 21 { // also covers the old 1.8.0_391 style, whose major is 1
-			return Status{Found: true, Version: v, Detail: "Java " + v + " is too old: Flowark needs Java 21."}
-		}
-		return Status{Found: true, Version: v, OK: true}
+	case Java, JDK:
+		return t.best("java", func(run, path string) Status { return t.java(id, run, path) })
 	case UV:
-		return t.simple("uv", []string{"--version"}, 0, "uv")
+		return t.best("uv", func(run, path string) Status {
+			out, _ := t.r.Output(run, "--version")
+			return Status{Found: true, Version: versionRe.FindString(out), OK: true, Path: path}
+		})
 	case Node:
-		if _, err := t.r.LookPath("node"); err != nil {
-			return missing
-		}
-		out, _ := t.r.Output("node", "--version")
-		v := strings.TrimPrefix(strings.TrimSpace(out), "v")
-		if majorOf(v) < 20 {
-			return Status{Found: true, Version: v, Detail: "Node " + v + " is too old: Flowark needs Node 20 or newer."}
-		}
-		return Status{Found: true, Version: v, OK: true}
+		return t.best("node", func(run, path string) Status {
+			out, _ := t.r.Output(run, "--version")
+			v := strings.TrimPrefix(strings.TrimSpace(out), "v")
+			if majorOf(v) < 20 {
+				return Status{Found: true, Version: v, Detail: "Node " + v + " is too old: Flowark needs Node 20 or newer."}
+			}
+			return Status{Found: true, Version: v, OK: true, Path: path}
+		})
 	case Docker:
 		if _, err := t.r.LookPath("docker"); err != nil {
 			return missing
@@ -156,6 +154,71 @@ func (t *Tools) Check(id string) Status {
 	return Status{Detail: "unknown tool " + id}
 }
 
+// best checks the program on the PATH and then the other places it may be installed, and gives the first usable one; when none is,
+// what was wrong with the first one found.
+func (t *Tools) best(name string, check func(run, path string) Status) Status {
+	id := name
+	var first *Status
+	try := func(run, path string) (Status, bool) {
+		st := check(run, path)
+		if st.OK {
+			return st, true
+		}
+		if first == nil {
+			first = &st
+		}
+		return st, false
+	}
+	seen := map[string]bool{}
+	if p, err := t.r.LookPath(name); err == nil {
+		seen[filepath.Clean(p)] = true
+		if st, ok := try(name, p); ok {
+			return st
+		}
+	}
+	if f, ok := t.r.(finder); ok {
+		for _, p := range f.Candidates(name) {
+			if seen[filepath.Clean(p)] {
+				continue
+			}
+			seen[filepath.Clean(p)] = true
+			if st, ok := try(p, p); ok {
+				return st
+			}
+		}
+	}
+	if first != nil {
+		return *first
+	}
+	return Status{Detail: t.Name(id) + " was not found."}
+}
+
+func (t *Tools) java(id, run, path string) Status {
+	out, _ := t.r.Output(run, "-version")
+	m := regexp.MustCompile(`version "([^"]+)"`).FindStringSubmatch(out)
+	if m == nil {
+		return Status{Found: true, Detail: "Java is installed but its version could not be read."}
+	}
+	v := m[1]
+	if majorOf(v) < 21 { // also covers the old 1.8.0_391 style, whose major is 1
+		return Status{Found: true, Version: v, Detail: "Java " + v + " is too old: Flowark needs Java 21."}
+	}
+	if id == JDK {
+		if majorOf(v) != 21 {
+			return Status{Found: true, Version: v, Detail: "Java " + v + " was found, but building Flowark needs a JDK 21."}
+		}
+		javac := strings.TrimSuffix(path, ".exe")
+		javac += "c"
+		if strings.HasSuffix(path, ".exe") {
+			javac += ".exe"
+		}
+		if _, err := t.r.Output(javac, "-version"); err != nil {
+			return Status{Found: true, Version: v, Detail: "Only a Java runtime was found: building Flowark needs the JDK 21 (with javac)."}
+		}
+	}
+	return Status{Found: true, Version: v, OK: true, Path: path}
+}
+
 // simple handles tools where being found and answering is enough.
 func (t *Tools) simple(bin string, args []string, minMajor int, label string) Status {
 	if _, err := t.r.LookPath(bin); err != nil {
@@ -176,6 +239,9 @@ func (t *Tools) simple(bin string, args []string, minMajor int, label string) St
 // will not or cannot do it; the note then says what the person should do.
 func (t *Tools) InstallCommand(id string) (cmd []string, note string, ok bool) {
 	os := t.r.GOOS()
+	if id == JDK {
+		id = Java
+	}
 	has := func(bin string) bool { _, err := t.r.LookPath(bin); return err == nil }
 
 	switch os {

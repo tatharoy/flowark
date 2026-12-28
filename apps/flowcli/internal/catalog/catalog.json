@@ -6,9 +6,10 @@
       "group": "local",
       "name": "As programs on this machine (Java, Python, Node)",
       "available": true,
-      "help": "Runs the API, the web app and (optionally) the AI Assist agent as programs. Needs Java 21.",
+      "help": "Builds Flowark from its source code and runs the API, the web app and (optionally) the AI Assist agent as programs. Needs a JDK 21 and Node.",
+      "sourceOnly": true,
       "needs": [
-        "java"
+        "jdk"
       ],
       "needsAi": [
         "uv"
@@ -85,6 +86,14 @@
     }
   ],
   "databases": [
+    {
+      "id": "sqlite",
+      "name": "SQLite file (nothing to install, good for a trial)",
+      "targets": [
+        "processes"
+      ],
+      "profile": "sqlite"
+    },
     {
       "id": "h2",
       "name": "H2 file (nothing to install, good for a trial)",
@@ -277,7 +286,6 @@
           "secret": true
         }
       ],
-      "windowsNote": "The Dynatrace command line tool (dtctl) has no Windows build, so AI Assist for Dynatrace needs Docker on Windows.",
       "offers": [
         "logs",
         "apm"
@@ -429,7 +437,6 @@
         "steps": []
       },
       "settings": [],
-      "windowsNote": "",
       "offers": [
         "apm"
       ],
@@ -445,6 +452,39 @@
         "apm"
       ],
       "aiSignals": []
+    }
+  ],
+  "cliTools": [
+    {
+      "id": "dtctl",
+      "tool": "dynatrace",
+      "version": "0.40.0",
+      "url": "https://github.com/Dynatrace/dtctl/releases/download/v{version}/{file}",
+      "urlEnv": "FLOWARK_DTCTL_URL",
+      "versionArgs": ["version"],
+      "assets": {
+        "windows/amd64": {"file": "dtctl_0.40.0_windows_amd64.zip", "sha256": "f4f1a635c43f55a59fe68dd3f261bad418f764da7b7311bdd71c92617d0ac90d"},
+        "windows/arm64": {"file": "dtctl_0.40.0_windows_arm64.zip", "sha256": "1762d9166db3836419db10af9a512f96bcdcd7f034900cda4248ae7edc88314e"},
+        "linux/amd64": {"file": "dtctl_0.40.0_linux_amd64.tar.gz", "sha256": "b47b9e299e4f8f8f0dbd42d7bb04100c606434727ad27f3682a02e3a2b7eea68"},
+        "linux/arm64": {"file": "dtctl_0.40.0_linux_arm64.tar.gz", "sha256": "9f6984a122a1e48caacb010e01dc91684bb7d33ec5190618d182ab5f4db438b3"},
+        "darwin/amd64": {"file": "dtctl_0.40.0_darwin_amd64.tar.gz", "sha256": "b7f312932d32c659f0165f28ecd33d08617ee71dbd8712fc59785fea664d427c"},
+        "darwin/arm64": {"file": "dtctl_0.40.0_darwin_arm64.tar.gz", "sha256": "1de963787b5aac95abb1ab125016b7cfdbcb91479dfea05bd2d54f3a89d3620b"}
+      }
+    },
+    {
+      "id": "pup",
+      "tool": "datadog",
+      "version": "2.7.5",
+      "url": "https://github.com/DataDog/pup/releases/download/v{version}/{file}",
+      "urlEnv": "FLOWARK_PUP_URL",
+      "versionArgs": ["--version"],
+      "assets": {
+        "windows/amd64": {"file": "pup_2.7.5_Windows_x86_64.zip", "sha256": "7d2e7f97e35798cc6b28d714eead1f6b1153e3007d3d361bc40de07ee25340aa"},
+        "linux/amd64": {"file": "pup_2.7.5_Linux_x86_64.tar.gz", "sha256": "c4674420ca221683dd6a05648d871ecb2675e3eb8bb5f74ca9a46141699de78b"},
+        "linux/arm64": {"file": "pup_2.7.5_Linux_arm64.tar.gz", "sha256": "3c01b5e577723d99f82bfa112ec671470dfb6aed710257f7da3faf949df4de4e"},
+        "darwin/amd64": {"file": "pup_2.7.5_Darwin_x86_64.tar.gz", "sha256": "dd9d7a9491bf2f554928898339eb77aa61a2f8c1ab2e311aa8ed6712750c00f9"},
+        "darwin/arm64": {"file": "pup_2.7.5_Darwin_arm64.tar.gz", "sha256": "db1222fae60ee2b6af25dacfa8c152b4e6370511ae4d2b64cea53a14080d33d2"}
+      }
     }
   ],
   "llm": [

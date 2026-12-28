@@ -17,6 +17,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 )
 
 // Steps returns the steps of setup.
@@ -31,6 +32,7 @@ func Steps(cat *catalog.Catalog) []steps.Step {
 		securityStep{cat},
 		aiStep{cat},
 		prereqStep{cat: cat, id: "prerequisites-ai", title: "Check what AI Assist needs", ai: true},
+		vendorStep{cat},
 		finishStep{cat},
 		installStep{cat},
 	}
@@ -98,7 +100,7 @@ func (p prereqStep) required(s *state.State) []string {
 		return nil // in containers the agent brings its own Python
 	}
 	need := append([]string{}, tg.Needs...)
-	if s.Str("version.source") == "source" {
+	if s.Str("version.source") == "source" || tg.SourceOnly {
 		need = append(need, tg.NeedsSource...)
 	}
 	return need
@@ -179,19 +181,28 @@ func (versionStep) Title() string             { return "Which version?" }
 func (versionStep) Applies(*state.State) bool { return true }
 func (v versionStep) Run(c *steps.Context) error {
 	r := v.cat.Release
-	if c.State.Str("target") == "docker" {
+	tg, _ := v.cat.Target(c.State.Str("target"))
+	if tg.SourceOnly {
+		c.Prompter.Say("There is no ready-made download for this way of running Flowark yet, so flowcli builds it from its source code: you need a checkout of the repository.")
+	} else if c.State.Str("target") == "docker" {
 		c.Prompter.Say("The latest release is a set of ready-made container images, pulled from " + strings.Join(r.ImageNames(), ", ") + ".")
 	} else {
 		c.Prompter.Say("The latest release is downloaded from " + r.AssetsURL + " (" + r.AssetsWhat + "). flowcli checks every file against the checksums before it uses it.")
 	}
-	c.Prompter.Say("Or build it yourself from the Flowark source code: you will be asked where it is.")
 	versions := []prompt.Option{
 		{Value: "release", Label: "The latest release"},
 		{Value: "source", Label: "Build it from source"},
 	}
+	fallback := "release"
+	if tg.SourceOnly {
+		versions[0] = prompt.Option{Value: "release", Label: "The latest release (not available yet)", Disabled: true}
+		fallback = "source"
+	} else {
+		c.Prompter.Say("Or build it yourself from the Flowark source code: you will be asked where it is.")
+	}
 	choice, err := c.Prompter.Select(prompt.Question{
 		ID: "version", Title: "Which version of Flowark?", Options: versions,
-		Default: remembered(versions, c.State.Str("version.source"), "release"),
+		Default: remembered(versions, c.State.Str("version.source"), fallback),
 	})
 	if err != nil {
 		return err
@@ -317,6 +328,10 @@ func needSecret(c *steps.Context, f catalog.Field) error {
 		if err := c.State.SetSecretRef(f.Env, "env:"+f.Env); err != nil {
 			return err
 		}
+		if c.Env.Get(f.Env) != "" {
+			c.Prompter.Say(fmt.Sprintf("%q: the environment variable %s is set, and flowcli uses it. Keep it set when you run flowcli start.", f.Prompt, f.Env))
+			return nil
+		}
 		c.Prompter.Say(fmt.Sprintf("Add %q to your private .env file (no administrator rights needed):", f.Prompt))
 		c.Prompter.Say("    " + envPath(c))
 		c.Prompter.Say("  with this line, no quotes and no spaces:   " + f.Env + "=<paste it here>")
@@ -420,23 +435,29 @@ func (d databaseStep) Run(c *steps.Context) error {
 		return nil
 	}
 
+	kinds := []prompt.Option{
+		{Value: "h2", Label: "Use H2 (a file on this machine, good for a trial)"},
+		{Value: "sqlite", Label: "Use SQLite (a file on this machine, good for a trial)"},
+		{Value: "own", Label: "I have a database (PostgreSQL, MySQL, MariaDB or Oracle)"},
+	}
 	kind, err := c.Prompter.Select(prompt.Question{
-		ID: "database.kind", Title: "Do you have a database for Flowark, or should I use H2?",
-		Options: []prompt.Option{
-			{Value: "h2", Label: "Use H2 (a file on this machine, good for a trial)"},
-			{Value: "own", Label: "I have a database (PostgreSQL, MySQL, MariaDB or Oracle)"},
-		},
+		ID: "database.kind", Title: "Do you have a database for Flowark, or should I use a file?", Options: kinds,
+		Default: remembered(kinds, c.State.Str("database.kind"), "h2"),
 	})
 	if err != nil {
 		return err
 	}
-	if kind == "h2" {
-		c.State.Set("database.type", "h2")
+	c.State.Set("database.kind", kind)
+	if kind != "own" {
+		c.State.Set("database.type", kind)
+		if c.Env.Local != nil {
+			c.Prompter.Say("The data is kept in " + filepath.Join(c.Env.Local.Directory(), "data") + ", so it survives restarts.")
+		}
 		return nil
 	}
 	var opts []prompt.Option
 	for _, db := range d.cat.Databases {
-		if db.ID != "h2" {
+		if db.ID != "h2" && db.ID != "sqlite" {
 			opts = append(opts, prompt.Option{Value: db.ID, Label: db.Name})
 		}
 	}
@@ -507,6 +528,9 @@ func (securityStep) Run(c *steps.Context) error {
 			u, err := url.Parse(s)
 			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 				return fmt.Errorf("give a full address such as http://localhost:5173")
+			}
+			if c.State.Str("target") == "processes" && (u.Scheme != "http" || docker.LocalPort(s) == "") {
+				return fmt.Errorf("run as programs, Flowark answers on this machine only: give an address like http://localhost:5173")
 			}
 			return nil
 		},
@@ -632,9 +656,6 @@ func (a aiStep) Run(c *steps.Context) error {
 			c.Prompter.Say(fmt.Sprintf("  %d. %s", i+1, step))
 		}
 		c.Prompter.Say("  Allowed reads (scopes or capabilities): " + strings.Join(tool.Guide.Scopes, ", "))
-		if tool.WindowsNote != "" && c.Env.GOOS == "windows" && c.State.Str("target") == "processes" {
-			c.Prompter.Say("  Note: " + tool.WindowsNote)
-		}
 		for _, f := range tool.Settings {
 			if err := askField(c, "ai.", f); err != nil {
 				return err
@@ -795,7 +816,7 @@ func (f finishStep) Run(c *steps.Context) error {
 	}
 	c.Prompter.Say("Your answers are saved in " + s.Path() + ".")
 	s.Set("setup.complete", true)
-	if runsInContainers(s) {
+	if installable(s) {
 		return nil // the install step follows, and ends with the closing note
 	}
 	c.Prompter.Say("Installing and starting Flowark for this target is added in a later version of flowcli.")

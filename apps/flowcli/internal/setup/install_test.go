@@ -215,25 +215,4 @@ func TestShouldBuildFromSourceWhenThatWasChosen(t *testing.T) {
 	}
 }
 
-func TestShouldOnlyInstallForTheDockerTarget(t *testing.T) {
-	a := dockerAnswers()
-	a["target"] = "processes"
-	a["database.kind"] = "h2"
-	delete(a, "install.now")
-	r := newRig(t, a)
-	if err := r.run(); err != nil {
-		t.Fatal(err)
-	}
-	if r.asked("install.now") {
-		t.Error("only the Docker target installs for now")
-	}
-	if !r.said("added in a later version") {
-		t.Errorf("the other targets say what is missing: %v", r.script.Said)
-	}
-	last := r.script.Said[len(r.script.Said)-1]
-	if !strings.Contains(last, "About FLOWARK_SECURITY_SECRET") {
-		t.Errorf("the note still ends the run: %q", last)
-	}
-}
-
 var _ steps.Compose = (*fakeCompose)(nil)

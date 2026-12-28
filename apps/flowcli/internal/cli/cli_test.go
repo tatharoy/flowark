@@ -161,7 +161,7 @@ func TestShouldRunSetupToTheEndAndRememberIt(t *testing.T) {
 	if err := h.root("setup"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.heard(), "Step 1 of 11") {
+	if !strings.Contains(h.heard(), "Step 1 of 12") {
 		t.Errorf("each step is announced:\n%s", h.heard())
 	}
 	st, _ := state.Load(h.state)
@@ -285,7 +285,7 @@ func TestShouldWelcomeThePersonWithABannerAndTwoLinesAboutFlowark(t *testing.T) 
 			t.Errorf("missing %q", want)
 		}
 	}
-	if strings.Index(heard, "Welcome to flowcli") > strings.Index(heard, "Step 1 of 11") {
+	if strings.Index(heard, "Welcome to flowcli") > strings.Index(heard, "Step 1 of 12") {
 		t.Error("the welcome comes before the first question")
 	}
 }

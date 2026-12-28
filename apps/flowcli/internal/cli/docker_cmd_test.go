@@ -103,19 +103,6 @@ func TestShouldShowStatusAndLogs(t *testing.T) {
 	}
 }
 
-func TestShouldOnlyRunTheDockerSetupForNow(t *testing.T) {
-	a := dockerAnswers()
-	a["target"] = "processes"
-	a["database.kind"] = "h2"
-	h := newHarness(t, a)
-	if err := h.root("setup"); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.root("start"); err == nil || !strings.Contains(err.Error(), "nothing to run yet") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestShouldListTheNewCommandsInHelp(t *testing.T) {
 	h := newHarness(t, nil)
 	if err := h.root("--help"); err != nil {

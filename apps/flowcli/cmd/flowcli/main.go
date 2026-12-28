@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/tatharoy/flowark/apps/flowcli/internal/catalog"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/cli"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/prereq"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
@@ -17,6 +18,8 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/kube"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/processes"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/vendorcli"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.0.0".
@@ -26,6 +29,16 @@ func main() {
 	envFile := filepath.Join(state.Home(), "flowark.env")
 	compose := docker.NewProject(filepath.Join(state.Home(), "docker"))
 	minikube := kube.NewProject(filepath.Join(state.Home(), "minikube"))
+	// absolute: the programs run in their own folder, so a relative FLOWARK_HOME would point elsewhere for them
+	home, err := filepath.Abs(state.Home())
+	if err != nil {
+		home = state.Home()
+	}
+	local := processes.NewProject(filepath.Join(home, "processes"))
+	var clis steps.VendorCLIs
+	if cat, err := catalog.Load(); err == nil {
+		clis = vendorcli.New(filepath.Join(home, "tools"), runtime.GOOS, runtime.GOARCH, cat.CLITools)
+	}
 	deps := cli.Deps{
 		StatePath: state.DefaultPath(),
 		Version:   version,
@@ -50,6 +63,8 @@ func main() {
 				},
 				Compose:  compose,
 				Kube:     minikube,
+				Local:    local,
+				CLIs:     clis,
 				PortFree: docker.PortFree,
 				Dial: func(addr string) error {
 					conn, err := net.DialTimeout("tcp", addr, 5*time.Second)

@@ -28,6 +28,24 @@ type Catalog struct {
 	Tools     []Tool             `json:"tools"`
 	LLM       []LLM              `json:"llm"`
 	LogLevels []LogLevel         `json:"logLevels"`
+	CLITools  []CLITool          `json:"cliTools"`
+}
+
+// CLITool is a vendor command line tool flowcli can install for the agent when it runs without its container image.
+type CLITool struct {
+	ID          string           `json:"id"`   // the program's name
+	Tool        string           `json:"tool"` // the tool (Tools) it reads
+	Version     string           `json:"version"`
+	URL         string           `json:"url"`    // with {version} and {file}
+	URLEnv      string           `json:"urlEnv"` // an environment variable that replaces the whole address (a company mirror)
+	VersionArgs []string         `json:"versionArgs"`
+	Assets      map[string]Asset `json:"assets"` // by "os/arch"
+}
+
+// Asset is one published archive of a CLITool.
+type Asset struct {
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
 }
 
 // MirrorField is one place a company may replace: an image, a registry or a download address. Empty always means the public one.
@@ -119,6 +137,8 @@ type Target struct {
 	Needs       []string `json:"needs"`
 	NeedsAI     []string `json:"needsAi"`
 	NeedsSource []string `json:"needsSource"`
+	// SourceOnly marks a target with no ready-made download yet: it is built from the source code.
+	SourceOnly bool `json:"sourceOnly"`
 }
 
 // Field is one value asked for, set through an environment variable.
@@ -174,16 +194,15 @@ type Signal struct {
 
 // Tool is a log or monitoring tool and what AI Assist does with it ("full", "experimental" or "none" for links only).
 type Tool struct {
-	Offers      []string          `json:"offers"`    // the signals this tool can be picked for
-	AISignals   []string          `json:"aiSignals"` // the signals AI Assist reads in it (the rest stay deep links)
-	Names       map[string]string `json:"names"`     // how it is called for a signal, when that differs ("Grafana Loki")
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	AI          string            `json:"ai"`
-	Summary     string            `json:"summary"`
-	Guide       Guide             `json:"guide"`
-	Settings    []Field           `json:"settings"`
-	WindowsNote string            `json:"windowsNote"`
+	Offers    []string          `json:"offers"`    // the signals this tool can be picked for
+	AISignals []string          `json:"aiSignals"` // the signals AI Assist reads in it (the rest stay deep links)
+	Names     map[string]string `json:"names"`     // how it is called for a signal, when that differs ("Grafana Loki")
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	AI        string            `json:"ai"`
+	Summary   string            `json:"summary"`
+	Guide     Guide             `json:"guide"`
+	Settings  []Field           `json:"settings"`
 }
 
 // KeyHelp says how to get an access key for an AI service.

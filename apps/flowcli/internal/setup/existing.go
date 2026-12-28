@@ -26,10 +26,10 @@ var databaseSecrets = []string{"FLOWARK_PG_PASSWORD", "FLOWARK_SECURITY_SECRET"}
 // its data stays: then the database password and the security key stay too, because the data needs them.
 func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 	s := c.State
-	dockerFound, kubeFound := existingDocker(c), existingKube(c)
+	dockerFound, kubeFound, localFound := existingDocker(c), existingKube(c), existingLocal(c)
 	found := docker.Existing{
-		Containers: append(append([]string{}, dockerFound.Containers...), kubeFound.Containers...),
-		Volume:     joinVolumes(dockerFound.Volume, kubeFound.Volume),
+		Containers: append(append(append([]string{}, dockerFound.Containers...), kubeFound.Containers...), localFound.Containers...),
+		Volume:     joinVolumes(joinVolumes(dockerFound.Volume, kubeFound.Volume), localFound.Volume),
 	}
 	complete := s.Bool("setup.complete")
 	anything := complete || found.Any() || (restart && len(s.Done) > 0)
@@ -58,7 +58,7 @@ func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 		ID: "existing.action", Title: "What do you want to do with it?",
 		Options: []prompt.Option{
 			{Value: "keep", Label: "Keep it"},
-			{Value: "delete", Label: "Delete it and set up again (containers, saved answers and secrets)"},
+			{Value: "delete", Label: "Delete it and set up again (what was installed, saved answers and secrets)"},
 		},
 		Default: "keep",
 	})
@@ -108,6 +108,13 @@ func HandleExisting(c *steps.Context, restart bool) (ExistingResult, error) {
 			return ExistingResult{}, err
 		}
 		c.Prompter.Say("Removed Flowark from minikube" + map[bool]string{true: "; the data is kept.", false: " and its data."}[keepData])
+	}
+
+	if c.Env.Local != nil && localFound.Any() {
+		if err := c.Env.Local.Remove(keepData); err != nil {
+			return ExistingResult{}, err
+		}
+		c.Prompter.Say("Stopped and removed the programs" + map[bool]string{true: "; the database files are kept.", false: " and their data."}[keepData])
 	}
 
 	keep := map[string]bool{}
@@ -171,6 +178,15 @@ func existingDocker(c *steps.Context) docker.Existing {
 		return docker.Existing{}
 	}
 	e, _ := c.Env.Compose.Existing()
+	return e
+}
+
+// existingLocal asks what an earlier installation of programs left in flowcli's folder.
+func existingLocal(c *steps.Context) docker.Existing {
+	if c.Env.Local == nil {
+		return docker.Existing{}
+	}
+	e, _ := c.Env.Local.Existing()
 	return e
 }
 

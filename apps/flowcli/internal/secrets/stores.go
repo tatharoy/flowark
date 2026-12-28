@@ -137,7 +137,7 @@ func (r *Resolver) Resolve(ref Ref) (string, error) {
 			}
 		}
 		if v, ok := os.LookupEnv(rest); ok {
-			return v, nil
+			return strings.TrimRight(v, "\r\n"), nil
 		}
 		return "", fmt.Errorf("environment variable %s is not set", rest)
 	case File:

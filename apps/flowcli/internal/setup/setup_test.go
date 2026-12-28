@@ -51,6 +51,22 @@ type rig struct {
 	env    map[string]string
 }
 
+func mustCatalog(t *testing.T) *catalog.Catalog {
+	t.Helper()
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cat
+}
+
+// asPrograms turns answers for Docker into answers for running as programs, which builds from source and installs nothing yet.
+func asPrograms(a map[string]any) map[string]any {
+	a["target"], a["database.kind"] = "processes", "h2"
+	a["version"], a["version.sourcepath"], a["install.now"] = "source", "/work/flowark", false
+	return a
+}
+
 func newRig(t *testing.T, answers map[string]any) *rig {
 	t.Helper()
 	keyring.MockInit()
@@ -215,17 +231,6 @@ func TestShouldNotOfferTargetsThatAreNotBuiltYet(t *testing.T) {
 }
 
 func TestShouldSayWhereTheLatestReleaseIsDownloadedFrom(t *testing.T) {
-	a := dockerAnswers()
-	a["target"] = "processes"
-	a["database.kind"] = "h2"
-	r := newRig(t, a)
-	if err := r.run(); err != nil {
-		t.Fatal(err)
-	}
-	if !r.said("https://github.com/tatharoy/flowark/releases/latest") || !r.said("checksums") {
-		t.Errorf("a download source must be named before anything is downloaded: %v", r.script.Said)
-	}
-
 	r2 := newRig(t, dockerAnswers())
 	if err := r2.run(); err != nil {
 		t.Fatal(err)
@@ -326,7 +331,7 @@ func TestShouldDescribeAiAssistAsAskingInNaturalLanguage(t *testing.T) {
 
 func TestShouldAskForDatabaseDetailsButNotThePassword(t *testing.T) {
 	r := newRig(t, map[string]any{
-		"target.where": "local", "target": "processes", "version": "release", "secrets.store": "keychain",
+		"target.where": "local", "target": "processes", "version": "source", "version.sourcepath": "/work/flowark", "install.now": false, "secrets.store": "keychain",
 		"database.kind": "own", "database.type": "postgres",
 		"database.host": "db.example.com", "database.port": "5432", "database.name": "flowark", "database.user": "flowark",
 		"security.cors": "http://localhost:5173", "security.seed": false, "ai.enabled": false,
@@ -356,7 +361,7 @@ func TestShouldAskForDatabaseDetailsButNotThePassword(t *testing.T) {
 
 func TestShouldOfferH2WhenThereIsNoDatabase(t *testing.T) {
 	r := newRig(t, map[string]any{
-		"target.where": "local", "target": "processes", "version": "release", "secrets.store": "keychain",
+		"target.where": "local", "target": "processes", "version": "source", "version.sourcepath": "/work/flowark", "install.now": false, "secrets.store": "keychain",
 		"database.kind": "h2", "security.cors": "http://localhost:5173", "security.seed": true, "ai.enabled": false,
 	})
 	if err := r.run(); err != nil {
@@ -474,7 +479,7 @@ func TestShouldNotOfferToInstallWhatIsAlreadyInstalledButNotRunning(t *testing.T
 
 func TestShouldAskForUvOnlyWhenAiAssistIsChosenOnTheProcessTarget(t *testing.T) {
 	base := map[string]any{
-		"target.where": "local", "target": "processes", "version": "release", "secrets.store": "keychain", "database.kind": "h2",
+		"target.where": "local", "target": "processes", "version": "source", "version.sourcepath": "/work/flowark", "install.now": false, "secrets.store": "keychain", "database.kind": "h2",
 		"security.cors": "http://localhost:5173", "security.seed": true, "ai.enabled": false,
 	}
 	plain := newRig(t, base)
@@ -529,18 +534,6 @@ func TestShouldExplainWhatAiAssistCanDoForEachChosenTool(t *testing.T) {
 		if _, ok := r.ctx.State.Secrets[name]; !ok {
 			t.Errorf("%s must be listed as a secret to add", name)
 		}
-	}
-}
-
-func TestShouldWarnAboutDtctlOnWindows(t *testing.T) {
-	a := aiAnswers(map[string]any{"target": "processes", "database.kind": "h2", "secrets.store": "keychain"})
-	r := newRig(t, a)
-	r.ctx.Env.GOOS = "windows"
-	if err := r.run(); err != nil {
-		t.Fatal(err)
-	}
-	if !r.said("no Windows build") {
-		t.Errorf("said: %v", r.script.Said)
 	}
 }
 
