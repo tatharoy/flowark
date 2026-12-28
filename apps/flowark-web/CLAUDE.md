@@ -90,10 +90,9 @@ so the mock always matches the app. Share or open it with no backend.
   `npm run record:mock -- http://localhost:8080` (writes `src/mock/recorded.json`), then `npm run build:mock`.
 - `npm run build:mock` also regenerates the static design pages via `docs/wireframes/src/build-mocks.py`.
 
-- **Designed screens in the MVP mock** (`DESIGN` in `src/design/mode.ts`, `--mode mock` only): AI Assist, Connectors and AI Model are the real
-  screens there (only the post-MVP mock keeps its own), plus the prompt library, favorites, the combined answer and the Dynatrace MCP
-  address from `docs/design/saved-prompts-and-dynatrace-mcp.md`, under `src/design/prompts` (`api.ts` answers their calls and streams example
-  answers). `AskPanel` takes them through the optional `extend` prop; without it nothing changes. No API exists for them yet.
+- **Fakes of the MVP mock** (`DESIGN` in `src/design/mode.ts`, `--mode mock` only): `src/design/prompts/api.ts` (with `convert.ts`) answers the prompt
+  library, query convert and test, connections, AI model and Ask calls behind the real API paths, so the real screens run unchanged. The query
+  examples in the "From a query" form show in mock builds only. Nothing under `src/design` or `src/mock` is in the production bundle.
 - The mock opens on ShopFlark Dynatrace (`src/mock/shopflark.json`), added only in the mock build, so tests keep `recorded.json`. The header of
   `scripts/record-mock-data.mjs` says how to record it again; always use a made-up Dynatrace address.
 
@@ -163,6 +162,19 @@ these screens yet**: it is a design mock, not an implementation, and its API wil
   ("Question 2 of up to 4", buttons, and a "Something else" text row when `allowText`: sent as `optionId` `other` with `text`, max 300 characters, Enter or Send,
   blank disabled); `AskState.history` keeps the answered questions as "You answered: ..." chips while the run continues; the working card says
   "Waiting for your answer" and Cancel stays available. Tests: `components/ask/askClarify.test.tsx`.
+
+## Prompt library (saved prompts)
+
+Contracts: `docs/design/saved-prompts-contracts.md`; behaviour: `docs/design/saved-prompts-and-dynatrace-mcp.md`.
+
+- `components/ask/AssistPanel.tsx` is AI Assist: it wraps `AskPanel` (through `extend`) with favorites, the blanks in the question box, **Save as a prompt**,
+  `PromptLibrary`, `QueryForm` / `QueryDrawer`, `QueryAnswer` (a saved query's result, status `info`) and `ChecksTable` (combined questions).
+  `prompts.ts` holds the blanks and turning a question into a prompt (same id rules as the agent's `identifier.py`).
+- Saved prompts need a Dynatrace logging and a Dynatrace APM tool (otherwise a message and the plain panel) and one Dynatrace connection (otherwise connect first).
+- A question made from a prompt is sent with `promptKey`, `promptValues`, `workflowId`, `systemId`, `identifier`; **Edit the words** drops them.
+- A prompt is addressed by its string `key`. The words for a query come from `POST /prompts/convert`; the web app never writes them.
+- Connectors: the Dynatrace MCP address is filled in from the organization tool's address (`dynatraceMcpUrl`), and a tick copies the connection to the other Dynatrace entry.
+- Tests: `components/ask/savedPrompts.test.tsx` (against the contract), `design/prompts/prompts.test.tsx` (the mock's fakes).
 
 ## Integration and end-to-end tests
 

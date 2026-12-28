@@ -1,0 +1,12 @@
+[
+  {"key": "full-health-check", "name": "Full health check",
+   "text": "Check every system in {workflow}: response times, error logs and open problems."},
+  {"key": "what-failed", "name": "What failed",
+   "text": "What failed in {workflow}, and in which system did it start?"},
+  {"key": "system-healthy", "name": "Is this system healthy",
+   "text": "Is {system} healthy? Check response time, error logs and open problems."},
+  {"key": "follow-id", "name": "Follow one id",
+   "text": "What happened to {id}? Show where it stopped."},
+  {"key": "follow-correlation-id", "name": "Follow a correlation id",
+   "text": "Follow correlation id {correlationId} through every system. Show where it stopped."}
+]

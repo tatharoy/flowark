@@ -74,7 +74,7 @@ function onEvent(state: AskState, event: StreamEvent): AskState {
 }
 
 // failed beats an effect beats a confirmed ok; a system that was deliberately not read comes before one that could not be told
-const PRIORITY: Record<AgentStatus, number> = { failed: 0, affected: 1, ok: 2, not_applicable: 3, unknown: 4, not_reached: 5, not_checked: 6 };
+const PRIORITY: Record<AgentStatus, number> = { failed: 0, affected: 1, ok: 2, info: 2, not_applicable: 3, unknown: 4, not_reached: 5, not_checked: 6 };
 
 const STATUS: Record<AgentStatus, { st: Finding['st']; label: string }> = {
   ok: { st: 'ok', label: 'OK' },
@@ -84,6 +84,7 @@ const STATUS: Record<AgentStatus, { st: Finding['st']; label: string }> = {
   not_applicable: { st: 'na', label: 'Not read' },
   not_reached: { st: 'unk', label: 'Not reached' },
   not_checked: { st: 'unk', label: 'Not checked' },
+  info: { st: 'na', label: 'Info' },
 };
 const CONF: Record<AgentConfidence, 'c' | 'i' | 'u'> = { confirmed: 'c', inferred: 'i', unknown: 'u' };
 

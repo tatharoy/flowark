@@ -2,6 +2,11 @@ package com.flowark.api;
 
 import com.flowark.api.agent.AgentClient;
 import com.flowark.api.agent.AgentUnavailableException;
+import com.flowark.api.agent.QueryRefusedException;
+import com.flowark.model.agent.QueryMessages.QueryConvertRequest;
+import com.flowark.model.agent.QueryMessages.QueryTestRequest;
+import com.flowark.model.prompt.PromptConversion;
+import com.flowark.model.prompt.PromptTestResult;
 import com.flowark.api.config.AskExecutor;
 import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
 import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
@@ -31,7 +36,18 @@ public class FakeAgentConfig {
         public com.flowark.model.agent.AttributesAssistMessages.AttributesAssistTurn assistTurn;
         public final List<com.flowark.model.agent.AttributesAssistMessages.AttributesAssistRequest> assists = new ArrayList<>();
 
+        public PromptConversion conversion;
+        public PromptTestResult queryResult;
+        public QueryRefusedException refusal;
+        public QueryConvertRequest lastConvert;
+        public QueryTestRequest lastQueryTest;
+
         public void reset() {
+            conversion = null;
+            queryResult = null;
+            refusal = null;
+            lastConvert = null;
+            lastQueryTest = null;
             events.clear();
             failure = null;
             lastRun = null;
@@ -82,6 +98,31 @@ public class FakeAgentConfig {
                 throw failure;
             }
             return assistTurn;
+        }
+
+        @Override
+        public PromptConversion convertQuery(QueryConvertRequest request)
+                throws AgentUnavailableException, QueryRefusedException {
+            lastConvert = request;
+            failIfScripted();
+            return conversion;
+        }
+
+        @Override
+        public PromptTestResult testQuery(QueryTestRequest request)
+                throws AgentUnavailableException, QueryRefusedException {
+            lastQueryTest = request;
+            failIfScripted();
+            return queryResult;
+        }
+
+        private void failIfScripted() throws AgentUnavailableException, QueryRefusedException {
+            if (failure != null) {
+                throw failure;
+            }
+            if (refusal != null) {
+                throw refusal;
+            }
         }
     }
 

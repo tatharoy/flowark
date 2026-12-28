@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowark.dev/schema/agents/v1/queries.schema.json",
+  "title": "Saved query messages",
+  "description": "API to agent service: turn a pasted query into a prompt (POST /v1/queries/convert) and try a query (POST /v1/queries/test). The model sees the query, never its rows.",
+  "$defs": {
+    "BlankChoice": {
+      "description": "What a value of the query becomes when someone asks.",
+      "type": "string",
+      "enum": ["system", "id", "correlationId", "fixed"]
+    },
+    "QuerySystem": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "serviceName": {"type": ["string", "null"], "description": "The service name the tool knows the system by."}
+      }
+    },
+    "QueryConvertRequest": {
+      "type": "object",
+      "required": ["version", "tool", "query", "connector", "window"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "tool": {"type": "string", "minLength": 1},
+        "query": {"type": "string", "minLength": 1, "maxLength": 8000},
+        "connector": {"$ref": "common.schema.json#/$defs/Connector"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"},
+        "systems": {"type": "array", "items": {"$ref": "#/$defs/QuerySystem"}},
+        "choices": {"type": ["object", "null"], "additionalProperties": {"type": "string"}, "description": "What the person decided per value of the query."},
+        "again": {"type": ["boolean", "null"], "description": "Other words for the same query."}
+      }
+    },
+    "QueryValue": {
+      "type": "object",
+      "required": ["value", "field", "choice", "options"],
+      "properties": {
+        "value": {"type": "string"},
+        "field": {"type": "string"},
+        "choice": {"$ref": "#/$defs/BlankChoice"},
+        "options": {"type": "array", "items": {"$ref": "#/$defs/BlankChoice"}}
+      }
+    },
+    "PromptConversion": {
+      "type": "object",
+      "required": ["name", "text", "source", "query", "steps", "notes", "values"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 80},
+        "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "source": {"type": "string", "description": "The query as pasted."},
+        "query": {"type": "string", "description": "The query with blanks: what gets saved."},
+        "steps": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "array", "items": {"type": "string"}},
+        "values": {"type": "array", "items": {"$ref": "#/$defs/QueryValue"}}
+      }
+    },
+    "QueryTestRequest": {
+      "type": "object",
+      "required": ["version", "tool", "query", "connector", "window"],
+      "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/Version"},
+        "tool": {"type": "string", "minLength": 1},
+        "query": {"type": "string", "minLength": 1, "maxLength": 20000, "description": "The final query, blanks filled."},
+        "connector": {"$ref": "common.schema.json#/$defs/Connector"},
+        "window": {"$ref": "common.schema.json#/$defs/Window"}
+      }
+    },
+    "PromptTestResult": {
+      "type": "object",
+      "required": ["rows", "durationMs"],
+      "properties": {
+        "rows": {"type": "integer", "minimum": 0},
+        "durationMs": {"type": "integer", "minimum": 0}
+      }
+    },
+    "QueryError": {
+      "description": "Why a query could not be converted or tried, in a sentence.",
+      "type": "object",
+      "required": ["error"],
+      "properties": {"error": {"type": "string", "minLength": 1, "maxLength": 1000}}
+    }
+  }
+}

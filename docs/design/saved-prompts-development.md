@@ -1,6 +1,9 @@
 # Saved prompts and the Dynatrace MCP connection: development handover
 
-**Status (2026-12-26): section 1 is confirmed and the mock shows it. Do not start building before the user has approved the mock.**
+**Status (2026-12-26): built** (steps 0 to 7). Kept as the record of the plan; "What exists today" and the step texts describe the state before
+building. Verified on a real Dynatrace tenant through `dtctl`: log queries including a `lookup` join, the time window and the query error
+message. Dynatrace MCP is tested only against a fake server. A value inside `in(...)` cannot become a blank, and a count over logs
+includes whatever the query does not exclude (for example health-check probes).
 
 The design is in [`saved-prompts-and-dynatrace-mcp.md`](saved-prompts-and-dynatrace-mcp.md): what it does and why. This document says what to
 change, in which order, and how to know it is done. Where the two differ, the design is right.

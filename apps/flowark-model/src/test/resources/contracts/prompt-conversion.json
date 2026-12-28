@@ -1,0 +1,12 @@
+{
+  "name": "Most common errors",
+  "text": "What are the most common errors of {system}?",
+  "source": "fetch logs | filter service.name == \"product-api\"",
+  "query": "fetch logs | filter service.name == \"{system}\"",
+  "steps": ["Reads logs"],
+  "notes": ["The query has no time range of its own"],
+  "values": [
+    { "value": "product-api", "field": "service.name", "choice": "system", "options": ["system", "fixed"] },
+    { "value": "abc", "field": "correlationId", "choice": "correlationId", "options": ["correlationId", "id", "fixed"] }
+  ]
+}

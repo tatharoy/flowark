@@ -17,7 +17,9 @@
 <ul>
   <li><b>Ask in plain words:</b> an id's outcome (<q>Why did order ORD-1234 fail?</q>), errors in a system or workflow, open problems, slowness, a trace, with time phrases such as <q>yesterday</q> or <q>last 2 hours</q>.</li>
   <li><b>A finding per system</b> with a status (OK, Failed, Affected, Unknown, Not read, Not reached, Not checked), a confidence (Confirmed, Inferred, Unknown), the evidence it was judged on, and the links. Then an overall verdict, the cause and impact in one sentence, and follow-ups.</li>
-  <li><b>Reads Dynatrace and Datadog</b>, and <b>Splunk as experimental</b>, read-only, through each vendor's official CLI. Other tools stay links only, and their systems show <span class="ui">Not checked</span> with their links.</li>
+  <li><b>Reads Dynatrace and Datadog</b>, and <b>Splunk as experimental</b>, read-only, through each vendor's official CLI, or Dynatrace's MCP server. Other tools stay links only, and their systems show <span class="ui">Not checked</span> with their links.</li>
+  <li><b>Saved prompts:</b> favorites and a shared library per product, including prompts made from a Dynatrace query (<a href="ai-assist.html#saved-prompts">how</a>; Dynatrace only).</li>
+  <li><b>Several checks in one question:</b> errors, response time, problems and dashboards side by side.</li>
   <li><b>Clarifying questions</b> with buttons or a short typed answer, when the question is vague (at most four per run by default).</li>
   <li><b>Follows the request:</b> an id alone is searched in every system, a correlation id found in one system's logs is followed into the others, and a trace shows where the request went.</li>
   <li><b>Streams as it works:</b> the plan and each system's row appear as soon as they are read. <span class="ui">Cancel</span> stops the run.</li>

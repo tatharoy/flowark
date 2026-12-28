@@ -1,13 +1,14 @@
 /**
- * Design (app mock only): answers the calls of AI Assist, Settings → Connectors and AI Model, and the prompt library, in the browser.
+ * App mock only: answers the calls of AI Assist, Settings → Connectors and AI Model, and the prompt library, in the browser.
  * The product is ShopFlark on Dynatrace, recorded from the real API; the answers are examples, nothing is read.
  */
 import type { AiModelSettings, ConnectorDto, ConnectorRequest } from '../../api/agentSettingsTypes';
-import type { AgentFinding, AskRequest, StreamEvent, TraceSpan } from '../../api/askTypes';
+import type { AgentCheck, AgentFinding, AskRequest, CheckKind, QueryRun, StreamEvent, TraceSpan } from '../../api/askTypes';
+import type { PromptChoice, PromptDto } from '../../api/promptTypes';
+import { NAME_MAX, TEXT_MAX, blanksOf, idIn, type Blank, type Values } from '../../components/ask/prompts';
 import { addRecordedProduct, handleApi, setExtraRoutes } from '../../mock/install';
 import shopflark from '../../mock/shopflark.json';
-import { blankMismatch, convertQuery, fillQuery, queryProblem, serviceOf, type Choices } from './convert';
-import { NAME_MAX, TEXT_MAX, idIn, parts, unknownBlanks, type Blank, type PromptDto, type Values } from './prompts';
+import { blankMismatch, convertQuery, fillQuery, queryProblem, serviceOf, unknownBlanks } from './convert';
 
 type Json = Record<string, unknown>;
 const reply = (body: unknown, status = 200) =>
@@ -15,29 +16,32 @@ const reply = (body: unknown, status = 200) =>
 const refuse = (status: number, message: string) => reply({ timestamp: new Date().toISOString(), status, error: 'Mock', message, details: [] }, status);
 
 // ---------------------------------------------------------------- prompts
-const BUILT_IN: Array<[string, string]> = [
-  ['Full health check', 'Check every system in {workflow}: response times, error logs and open problems.'],
-  ['What failed', 'What failed in {workflow}, and in which system did it start?'],
-  ['Is this system healthy', 'Is {system} healthy? Check response time, error logs and open problems.'],
-  ['Follow one id', 'What happened to {id}? Show where it stopped.'],
-  ['Follow a correlation id', 'Follow correlation id {correlationId} through every system. Show where it stopped.'],
+const BUILT_IN: Array<[string, string, string]> = [
+  ['full-health-check', 'Full health check', 'Check every system in {workflow}: response times, error logs and open problems.'],
+  ['what-failed', 'What failed', 'What failed in {workflow}, and in which system did it start?'],
+  ['system-healthy', 'Is this system healthy', 'Is {system} healthy? Check response time, error logs and open problems.'],
+  ['follow-id', 'Follow one id', 'What happened to {id}? Show where it stopped.'],
+  ['follow-correlation-id', 'Follow a correlation id', 'Follow correlation id {correlationId} through every system. Show where it stopped.'],
 ];
 /** Saving this one the first time answers "someone else changed it", so the mock can show that state. */
 const CONTESTED = 'Refund errors';
 const THEIRS = 'Did any refund fail in Process Refund since yesterday?';
 
 const libraries = new Map<number, PromptDto[]>();
-let nextPrompt = 100;
+let nextPrompt = 1;
 let contested = false;
+
+const own = (key: string, name: string, text: string, query?: string): PromptDto => (
+  { key, name, text, favorite: false, builtIn: false, changed: false, version: 1, ...(query ? { query, queryTool: 'dynatrace' } : {}) });
 
 function library(productId: number): PromptDto[] {
   if (!libraries.has(productId)) {
     libraries.set(productId, [
-      ...BUILT_IN.map(([name, text], i) => ({ id: i + 1, name, text, favorite: true, builtIn: true, version: 1 })),
-      { id: 11, name: 'Slower than usual', text: 'Is {system} slower than usual right now?', favorite: false, builtIn: false, version: 1 },
-      { id: 12, name: CONTESTED, text: 'Did any refund fail in Process Refund?', favorite: false, builtIn: false, version: 1 },
-      { id: 13, name: 'Slowest requests', text: 'Which requests of {system} take longest?', favorite: false, builtIn: false, version: 1, query: 'fetch spans\n| filter service.name == "{system}"\n| summarize p95 = percentile(duration, 95), by:{span.name}\n| sort p95 desc' },
-      { id: 14, name: 'Broken query', text: 'Which kinds of error does {system} log?', favorite: false, builtIn: false, version: 1, query: 'fetch logs\n| filter service.name == "{system}" and loglevel == "ERROR"\n| summarize count(), by:{exception.typ}' },
+      ...BUILT_IN.map(([key, name, text]) => ({ key, name, text, favorite: true, builtIn: true, changed: false, version: 0 })),
+      own('slower-than-usual', 'Slower than usual', 'Is {system} slower than usual right now?'),
+      own('refund-errors', CONTESTED, 'Did any refund fail in Process Refund?'),
+      own('slowest-requests', 'Slowest requests', 'Which requests of {system} take longest?', 'fetch spans\n| filter service.name == "{system}"\n| summarize p95 = percentile(duration, 95), by:{span.name}\n| sort p95 desc'),
+      own('broken-query', 'Broken query', 'Which kinds of error does {system} log?', 'fetch logs\n| filter service.name == "{system}" and loglevel == "ERROR"\n| summarize count(), by:{exception.typ}'),
     ]);
   }
   return libraries.get(productId)!;
@@ -46,7 +50,7 @@ const sorted = (l: PromptDto[]) => [...l].sort((a, b) => Number(b.favorite) - Nu
 
 const looksLikeToken = (text: string) => /dt0[a-z]\d\d\.|sk-ant-|\bBearer\s+\S{16,}/i.test(text);
 
-function checkPrompt(all: PromptDto[], body: Json, id?: number): string | undefined {
+function checkPrompt(all: PromptDto[], body: Json, key?: string): string | undefined {
   const name = String(body.name ?? '').trim();
   const text = String(body.text ?? '').trim();
   if (!name || !text) return 'A prompt needs a name and a text.';
@@ -58,7 +62,7 @@ function checkPrompt(all: PromptDto[], body: Json, id?: number): string | undefi
   if (looksLikeToken(text) || looksLikeToken(query)) return 'This looks like a token or a key. A prompt is visible to everyone, so take it out.';
   const wrong = query ? queryProblem(query) ?? blankMismatch(text, query) : undefined;
   if (wrong) return wrong;
-  if (all.some((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) return `A prompt named "${name}" already exists.`;
+  if (all.some((p) => p.key !== key && p.name.toLowerCase() === name.toLowerCase())) return `A prompt named "${name}" already exists.`;
   return undefined;
 }
 
@@ -69,7 +73,7 @@ async function convertRoute(productId: number, body: Json): Promise<Response> {
   const problem = queryProblem(query);
   if (problem) return refuse(400, problem);
   const systems = (await get<{ content: Sys[] }>(`/products/${productId}/systems`)).content.filter(isApp).map((s) => s.name);
-  return reply(convertQuery(query, systems, { again: !!body.again, choices: (body.choices ?? {}) as Choices }));
+  return reply(convertQuery(query, systems, { again: !!body.again, choices: (body.choices ?? {}) as Record<string, PromptChoice> }));
 }
 
 /** A test run: whether it works and how many rows, never the rows. */
@@ -83,27 +87,27 @@ async function testRoute(body: Json): Promise<Response> {
 const rowsFor = (query: string, system?: string) => (/error|exception/i.test(query) && system && system !== SLOW ? 0 : 3);
 
 
-function promptRoute(method: string, productId: number, id: number | undefined, body: Json): Response {
+function promptRoute(method: string, productId: number, key: string | undefined, body: Json): Response {
   const all = library(productId);
   if (method === 'GET') return reply(sorted(all));
   if (method === 'POST') {
     const wrong = checkPrompt(all, body);
     if (wrong) return refuse(400, wrong);
-    const created = { id: nextPrompt++, name: String(body.name).trim(), text: String(body.text).trim(), favorite: !!body.favorite, builtIn: false, version: 1, ...(body.query ? { query: String(body.query).trim() } : {}) };
+    const created = { ...own(`p-${nextPrompt++}`, String(body.name).trim(), String(body.text).trim(), body.query ? String(body.query).trim() : undefined), favorite: !!body.favorite };
     all.push(created);
     return reply(created, 201);
   }
-  const i = all.findIndex((p) => p.id === id);
+  const i = all.findIndex((p) => p.key === key);
   if (i < 0) return refuse(404, 'This prompt no longer exists.');
   const now = all[i];
   if (method === 'DELETE') {
     if (now.builtIn) {
-      const [name, text] = BUILT_IN[now.id - 1];
+      const [, name, text] = BUILT_IN.find(([k]) => k === now.key)!;
       all[i] = { ...now, name, text, changed: false, version: now.version + 1 };
     } else all.splice(i, 1);
     return reply(undefined, 204);
   }
-  const wrong = checkPrompt(all, body, id);
+  const wrong = checkPrompt(all, body, key);
   if (wrong) return refuse(400, wrong);
   if (now.name === CONTESTED && !contested && body.text !== now.text) {
     contested = true;
@@ -112,7 +116,13 @@ function promptRoute(method: string, productId: number, id: number | undefined, 
   if (Number(body.version) !== all[i].version) return refuse(409, 'Someone changed this prompt while you were editing.');
   const text = String(body.text).trim();
   const name = String(body.name).trim();
-  all[i] = { ...all[i], name, text, favorite: !!body.favorite, version: all[i].version + 1, ...(body.query ? { query: String(body.query).trim(), ...(now.query !== String(body.query).trim() ? { previousQuery: now.query } : {}) } : {}), ...(now.builtIn ? { changed: name !== BUILT_IN[now.id - 1][0] || text !== BUILT_IN[now.id - 1][1] } : {}) };
+  const query = body.query ? String(body.query).trim() : undefined;
+  const original = BUILT_IN.find(([k]) => k === now.key);
+  all[i] = {
+    ...all[i], name, text, favorite: !!body.favorite, version: all[i].version + 1,
+    ...(query ? { query, queryTool: 'dynatrace', ...(now.query !== query ? { previousQuery: now.query } : {}) } : {}),
+    ...(original ? { changed: name !== original[1] || text !== original[2] } : {}),
+  };
   return reply(all[i]);
 }
 
@@ -122,21 +132,14 @@ const connections = new Map<string, ConnectorRequest>();
 const aiModels = new Map<number, AiModelSettings>();
 
 const get = async <T,>(path: string): Promise<T> => (await handleApi('GET', path, new URLSearchParams(path.split('?')[1] ?? ''), {}).json()) as T;
-interface Tool { id: number; name: string; vendor?: string; baseUrl?: string | null }
-
-/** `https://<id>.apps.dynatrace.com` gives the address of Dynatrace's own MCP server. */
-export function dynatraceMcpUrl(baseUrl?: string | null): string | undefined {
-  const m = /^https:\/\/([\w-]+)\.(?:apps|live)\.dynatrace\.com/.exec(baseUrl ?? '');
-  return m ? `https://${m[1]}.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp` : undefined;
-}
+interface Tool { id: number; name: string; vendor?: string }
 
 async function connectorsOf(org: number): Promise<ConnectorDto[]> {
   const tools = await get<Tool[]>(`/organizations/${org}/tools`);
   return tools.map((t) => {
     const saved = connections.get(`${org}/${t.id}`);
     return {
-      toolId: t.id, toolName: t.name, vendor: t.vendor, capabilities: [], configured: !!saved,
-      ...(t.vendor === 'dynatrace' ? { mcpUrlDefault: dynatraceMcpUrl(t.baseUrl) } : {}), ...saved,
+      toolId: t.id, toolName: t.name, vendor: t.vendor, capabilities: [], configured: !!saved, ...saved,
     };
   });
 }
@@ -168,13 +171,6 @@ async function settingsRoute(method: string, org: number, rest: string, body: Js
 }
 
 // ---------------------------------------------------------------- AI Assist
-export type CheckKind = 'response_time' | 'errors' | 'problems' | 'dashboard';
-/** Design: one check of a combined question. `good` undefined: it could not be read. */
-export interface Check { kind: CheckKind; good?: boolean; value: string; note?: string; url?: string }
-/** Design: the native query that ran for an answer, for Show query. */
-export interface QueryRun { promptId: number; query: string; rows: number; durationMs: number; error?: string }
-export type CheckedFinding = AgentFinding & { checks?: Check[]; fromQuery?: boolean; run?: QueryRun };
-
 interface Sys { id: number; name: string; type: string; dashboards?: Array<{ name: string; url: string }> }
 interface Flow { id: number; name: string; systems?: Array<{ systemId: number }> }
 const SLOW = 'Product API';
@@ -194,19 +190,21 @@ export function kindsOf(question: string): CheckKind[] {
   return kinds;
 }
 
-function checksFor(s: Sys, kinds: CheckKind[]): Check[] {
+function checksFor(s: Sys, kinds: CheckKind[]): AgentCheck[] {
   const bad = s.name === SLOW;
   const app = isApp(s);
   const board = s.dashboards?.[0];
+  const measured = (kind: CheckKind, value: string, note?: string): AgentCheck => ({ kind, status: bad ? 'failed' : 'ok', value, ...(note ? { note } : {}) });
+  const unread = (kind: CheckKind, value: string): AgentCheck => ({ kind, status: 'not_applicable', value });
   return [
-    ...(kinds.includes('response_time') ? [app ? { kind: 'response_time' as const, good: !bad, value: bad ? '840 ms' : TIMES[s.name] ?? '140 ms', note: bad ? '3 times yesterday' : 'Same as yesterday' } : { kind: 'response_time' as const, value: 'Not measured' }] : []),
-    ...(kinds.includes('errors') ? [app ? { kind: 'errors' as const, good: !bad, value: bad ? '14 lines' : 'None', note: bad ? 'Timeout calling Products DB' : undefined } : { kind: 'errors' as const, value: 'No own logs' }] : []),
-    ...(kinds.includes('problems') ? [app ? { kind: 'problems' as const, good: !bad, value: bad ? '1 open' : 'None open', note: bad ? 'Response time degradation' : undefined } : { kind: 'problems' as const, value: 'Not read' }] : []),
-    board ? { kind: 'dashboard', good: true, value: board.name, note: /lag/i.test(board.name) ? 'Normal' : 'Within target', url: board.url } : { kind: 'dashboard', value: 'None attached' },
+    ...(kinds.includes('response_time') ? [app ? measured('response_time', bad ? '840 ms' : TIMES[s.name] ?? '140 ms', bad ? '3 times yesterday' : 'Same as yesterday') : unread('response_time', 'Not measured')] : []),
+    ...(kinds.includes('errors') ? [app ? measured('errors', bad ? '14 lines' : 'None', bad ? 'Timeout calling Products DB' : undefined) : unread('errors', 'No own logs')] : []),
+    ...(kinds.includes('problems') ? [app ? measured('problems', bad ? '1 open' : 'None open', bad ? 'Response time degradation' : undefined) : unread('problems', 'Not read')] : []),
+    board ? { kind: 'dashboard', status: 'ok', value: board.name, note: /lag/i.test(board.name) ? 'Normal' : 'Within target', url: board.url } : unread('dashboard', 'None attached'),
   ];
 }
 
-function findingFor(runId: string, s: Sys, tools: { logs: string; apm: string }, checks?: Check[], id?: string): CheckedFinding {
+function findingFor(runId: string, s: Sys, tools: { logs: string; apm: string }, checks?: AgentCheck[], id?: string): AgentFinding {
   const base = { runId, systemId: s.id, systemName: s.name, ...(checks ? { checks } : {}) };
   if (!isApp(s) && !s.dashboards?.length) {
     return { ...base, status: 'not_applicable', confidence: 'unknown', summary: 'No logs for this system. Attach a system dashboard to see its health.' };
@@ -229,17 +227,6 @@ function trail(systems: Sys[], checks: number, slow: string): StreamEvent['data'
     ...systems.map((s, i): TraceSpan => ({ id: `s${s.id}`, parentId: 'o', kind: 'subagent', name: s.name, agent: 'health', judge: 'code', startMs: 1400 + i * 120, durationMs: s.name === slow ? 1900 : 900, rows: s.name === slow ? 14 : 0, status: isApp(s) || s.dashboards?.length ? 'ok' : 'skipped' })),
   ];
   return { status: 'answered', startedAt: new Date().toISOString(), durationMs: 4200, tokens: { input: 5200, output: 410 }, cost: 0.03, reads: checks, readsLimit: 40, timeLimitMs: 120_000, level: 'metadata', spans } as unknown as StreamEvent['data'];
-}
-
-/** The saved prompt behind a question and the values picked for it. The app sends the prompt's key instead. */
-function madeFromQuery(productId: number, question: string): { prompt: PromptDto; values: Values } | undefined {
-  for (const prompt of library(productId).filter((p) => p.query)) {
-    const list = parts(prompt.text);
-    const names = list.flatMap((x) => ('blank' in x ? [x.blank] : []));
-    const hit = new RegExp(`^${list.map((x) => ('blank' in x ? '(.+?)' : x.words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')}$`).exec(question.trim());
-    if (hit) return { prompt, values: Object.fromEntries(names.map((n, i) => [n, hit[i + 1]])) };
-  }
-  return undefined;
 }
 
 /** What a saved query found, in words: examples. */
@@ -278,8 +265,9 @@ function askRoute(productId: number, body: AskRequest, signal: { closed: boolean
         const typed = /correlation id (\S+) through|What happened to (\S+)\? Show/.exec(question);
         const found = typed ? { value: typed[1] ?? typed[2], correlation: !!typed[1] || !!idIn(typed[2])?.correlation } : idIn(question);
         const id = found?.value;
-        let flow = find(flows.content, question);
-        const system = flow ? undefined : find(systems.content, question);
+        // a workflow or system the app picked wins over the words
+        let flow = flows.content.find((f) => f.id === body.workflowId) ?? (body.systemId ? undefined : find(flows.content, question));
+        const system = flow ? undefined : systems.content.find((s) => s.id === body.systemId) ?? find(systems.content, question);
         await pause(500);
         const org = (await get<Array<{ id: number; organizationId?: number }>>('/products')).find((p) => p.id === productId)?.organizationId ?? 1;
         if (!(await connectorsOf(org)).some((c) => c.configured && tools.some((t) => t.id === c.toolId))) {
@@ -287,25 +275,28 @@ function askRoute(productId: number, body: AskRequest, signal: { closed: boolean
           controller.close();
           return;
         }
-        const made = madeFromQuery(productId, body.question);
-        if (made) {
-          const chosen = systems.content.find((s) => s.name === made.values.system);
-          const fixed = systems.content.find((s) => isApp(s) && made.prompt.query!.includes(`"${serviceOf(s.name)}"`));
+        const prompt = library(productId).find((p) => p.key === body.promptKey && p.query);
+        if (prompt) {
+          const values = (body.promptValues ?? {}) as Values;
+          const chosen = systems.content.find((s) => s.name === values.system);
+          const fixed = systems.content.find((s) => isApp(s) && prompt.query!.includes(`"${serviceOf(s.name)}"`));
           const target = chosen ?? fixed ?? systems.content.find(isApp)!;
-          const typedId = made.values.correlationId ?? made.values.id;
-          const service = (name?: string) => (name ? serviceOf(name) : undefined);
-          const { system: one, system2: two, system3: three } = made.values;
-          const ran = fillQuery(made.prompt.query!, { ...made.values, system: service(one), system2: service(two), system3: service(three) } as Partial<Record<Blank, string>>);
+          const typedId = values.correlationId ?? values.id;
+          const filled: Values = { ...values };
+          (['system', 'system2', 'system3'] as Blank[]).forEach((b) => { if (values[b]) filled[b] = serviceOf(values[b]!); });
+          const ran = fillQuery(prompt.query!, filled);
           const error = isApp(target) ? queryProblem(ran) : undefined;
-          const run: QueryRun | undefined = isApp(target) ? { promptId: made.prompt.id, query: ran, rows: error ? 0 : rowsFor(ran, target.name), durationMs: 800, error } : undefined;
-          const said = error ? { headline: `The query behind "${made.prompt.name}" didn’t work`, summary: 'Nothing was read.' } : isApp(target) ? queryAnswer(made.prompt.query!, target.name, typedId, two)
-            : { headline: `${target.name} has no service name, so this prompt cannot check it`, summary: 'Set its service name in Attributes & Tools. Nothing was read.' };
+          const run: QueryRun | undefined = isApp(target) ? { promptKey: prompt.key, query: ran, rows: error ? 0 : rowsFor(ran, target.name), durationMs: 800, ...(error ? { error } : {}) } : undefined;
+          const said = error ? { headline: `The query behind "${prompt.name}" didn’t work`, summary: 'Nothing was read.' }
+            : isApp(target) ? queryAnswer(prompt.query!, target.name, typedId, values.system2 && blanksOf(prompt.text).includes('system2') ? values.system2 : undefined)
+              : { headline: `${target.name} has no service name, so this prompt cannot check it`, summary: 'Set its service name in Attributes & Tools. Nothing was read.' };
           send('plan', { runId, steps: [{ id: 's0', systemId: target.id, signal: 'logs' }] });
           await pause(900);
-          const row = { runId, systemId: target.id, systemName: target.name, status: 'unknown', confidence: 'unknown', summary: said.summary, fromQuery: true, run };
+          const status = run && !error ? 'info' : 'unknown';
+          const row = { runId, systemId: target.id, systemName: target.name, status, confidence: 'unknown', summary: said.summary, ...(run ? { run } : {}) };
           send('answer', {
-            runId, verdict: 'unclear', headline: said.headline, systems: [row], followUps: [],
-            scope: { environmentId: body.environmentId, systemId: target.id, ...(typedId ? { identifier: typedId, identifierRole: made.values.correlationId ? 'correlation_id' : 'object_id' } : {}), ...(body.timeFrom && body.timeTo ? { window: { from: body.timeFrom, to: body.timeTo } } : {}) },
+            runId, verdict: status === 'info' ? 'info' : 'unclear', headline: said.headline, systems: [row], followUps: [],
+            scope: { environmentId: body.environmentId, systemId: target.id, ...(typedId ? { identifier: typedId, identifierRole: values.correlationId ? 'correlation_id' : 'object_id' } : {}), ...(body.timeFrom && body.timeTo ? { window: { from: body.timeFrom, to: body.timeTo } } : {}) },
           });
           send('usage', { runId, total: { input: 1400, output: 90 }, agents: [], reads: isApp(target) ? 1 : 0, cost: { amount: 0.01, currency: 'USD', source: 'price_list' } });
           send('trace', trail([target], isApp(target) ? 1 : 0, ''));
@@ -357,8 +348,8 @@ export function designRoute(method: string, path: string, body: Json): Response 
   const converted = /^\/products\/(\d+)\/prompts\/convert$/.exec(path);
   if (converted) return lazily(convertRoute(Number(converted[1]), body));
   if (/^\/products\/\d+\/prompts\/test$/.test(path)) return lazily(testRoute(body));
-  const prompts = /^\/products\/(\d+)\/prompts(?:\/(\d+))?$/.exec(path);
-  if (prompts) return promptRoute(method, Number(prompts[1]), prompts[2] ? Number(prompts[2]) : undefined, body);
+  const prompts = /^\/products\/(\d+)\/prompts(?:\/([^/]+))?$/.exec(path);
+  if (prompts) return promptRoute(method, Number(prompts[1]), prompts[2] ? decodeURIComponent(prompts[2]) : undefined, body);
   const settings = /^\/organizations\/(\d+)\/(ai-model|connectors.*)$/.exec(path);
   if (settings) return lazily(settingsRoute(method, Number(settings[1]), settings[2], body));
   const ask = /^\/products\/(\d+)\/ask(?:\/([^/]+))?(\/clarification)?$/.exec(path);

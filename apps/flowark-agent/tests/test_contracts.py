@@ -31,6 +31,7 @@ MODULES = {
     "pulse.schema.json": "pulse_schema",
     "log-entry.schema.json": "log_entry_schema",
     "attributes.schema.json": "attributes_schema",
+    "queries.schema.json": "queries_schema",
 }
 
 

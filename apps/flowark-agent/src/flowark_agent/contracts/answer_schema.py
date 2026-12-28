@@ -14,12 +14,13 @@ class Model(RootModel[Any]):
 
 class Verdict(Enum):
     """
-    Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way).
+    Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected), unclear (no application has evidence either way) or info (the result of a saved query, neither success nor failure).
     """
 
     success = "success"
     failed = "failed"
     unclear = "unclear"
+    info = "info"
 
 
 class FollowUp(RootModel[str]):
@@ -94,7 +95,7 @@ class Answer(BaseModel):
     verdict: Annotated[
         Verdict | None,
         Field(
-            description="Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way)."
+            description="Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected), unclear (no application has evidence either way) or info (the result of a saved query, neither success nor failure)."
         ),
     ] = None
     headline: Annotated[str, Field(max_length=300, min_length=1)]

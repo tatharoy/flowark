@@ -1,0 +1,7 @@
+{
+  "tool": "dynatrace",
+  "query": "fetch logs | filter service.name == \"product-api\"",
+  "again": false,
+  "choices": { "product-api": "fixed" },
+  "environmentId": 4
+}

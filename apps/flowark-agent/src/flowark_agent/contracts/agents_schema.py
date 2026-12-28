@@ -4,6 +4,7 @@
 from __future__ import annotations
 from typing import Annotated, Any
 from pydantic import BaseModel, Field, RootModel
+from enum import Enum
 from . import common_schema
 
 
@@ -20,6 +21,29 @@ class Budgets(BaseModel):
 
 class EvidenceItem(RootModel[str]):
     root: Annotated[str, Field(max_length=1000)]
+
+
+class Kind(Enum):
+    response_time = "response_time"
+    errors = "errors"
+    problems = "problems"
+    dashboard = "dashboard"
+
+
+class QueryRun(BaseModel):
+    """
+    What a saved query did: the query that ran, never its rows.
+    """
+
+    promptKey: Annotated[str, Field(min_length=1)]
+    query: Annotated[
+        str, Field(description="The query that ran, with the values filled in. Empty when nothing was run.")
+    ]
+    rows: Annotated[int, Field(ge=0)]
+    durationMs: Annotated[int, Field(ge=0)]
+    error: Annotated[
+        str | None, Field(description="The tool's own message, or why nothing was read.", max_length=500)
+    ] = None
 
 
 class ClarifyOption(BaseModel):
@@ -64,6 +88,20 @@ class SubagentTask(BaseModel):
     ] = None
     window: common_schema.Window
     budgets: Budgets
+
+
+class Check(BaseModel):
+    kind: Kind
+    status: common_schema.Status
+    value: Annotated[str | None, Field(description="A short value, for example 840 ms.", max_length=100)] = (
+        None
+    )
+    note: Annotated[
+        str | None,
+        Field(description="For example 3 times yesterday, or why it was not checked.", max_length=200),
+    ] = None
+    linkId: str | None = None
+    url: str | None = None
 
 
 class Clarification(BaseModel):
@@ -134,4 +172,16 @@ class Finding(BaseModel):
     observedFrom: Annotated[
         str | None,
         Field(description="For an external system: the caller system the finding was observed from."),
+    ] = None
+    checks: Annotated[
+        list[Check] | None,
+        Field(
+            description="A health check question: one entry per kind of check. The row status is the worst of them; a check that could not be read is never ok."
+        ),
+    ] = None
+    run: Annotated[
+        QueryRun | None,
+        Field(
+            description="A saved query's run; the finding then has status info, or unknown when run.error is set."
+        ),
     ] = None

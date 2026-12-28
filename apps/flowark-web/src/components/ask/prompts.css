@@ -1,4 +1,4 @@
-/* Design (app mock only): favorites, the question with blanks, the prompt library and the combined answer. */
+/* Favorites, the question with blanks, the prompt library and the combined answer. */
 .fav-head { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
 .fav-head b { flex: 1; font-size: 13px; }
 .favs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
@@ -33,5 +33,6 @@ textarea.words { font-family: var(--font-body); font-size: 14px; min-height: 92p
 .checks td small { display: block; color: var(--fg-secondary); font-size: 12px; }
 .checks td a, .checks td b.v { font-weight: 600; }
 .checks .bad { color: var(--error); }
+.checks .warn { color: var(--warning); }
 .checks .none { color: var(--fg-tertiary); }
 @media (max-width: 760px) { .prow { flex-wrap: wrap; } .prow > div { flex-basis: calc(100% - 50px); } }

@@ -220,6 +220,18 @@ class ExportIT extends AbstractApiIT {
     }
 
     @Test
+    void shouldExportTheSavedPrompts() throws Exception {
+        long productId = product("Prompt Export");
+        postJson("/api/v1/products/" + productId + "/prompts", new com.flowark.model.prompt.PromptRequest(
+                "Export me", "Is {system} fine?", true, null,
+                "fetch logs | filter service.name == \"{system}\"", null)).andExpect(status().isCreated());
+
+        assertThat(script("postgresql", "full")).contains("CREATE TABLE \"prompts\"")
+                .contains("INSERT INTO \"prompts\"").contains("'Export me'").contains("service.name");
+        assertThat(script("oracle", "full")).contains("CREATE TABLE \"prompts\"");
+    }
+
+    @Test
     void shouldCreateEveryTableBeforeAnythingThatReferencesIt() throws Exception {
         product("Order Of Tables");
         String sql = script("postgresql", "full");

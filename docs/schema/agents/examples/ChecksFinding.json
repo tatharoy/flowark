@@ -1,0 +1,35 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "s1",
+  "systemId": 2,
+  "systemName": "Payment API",
+  "signal": "health",
+  "status": "affected",
+  "confidence": "inferred",
+  "summary": "Payment API: p95 840 ms; 0 error lines.",
+  "checks": [
+    {
+      "kind": "response_time",
+      "status": "affected",
+      "value": "840 ms",
+      "note": "4 times yesterday"
+    },
+    {
+      "kind": "errors",
+      "status": "ok",
+      "value": "0 error lines",
+      "linkId": "q-payment-splunk"
+    },
+    {
+      "kind": "problems",
+      "status": "not_checked",
+      "note": "No tool can read problems"
+    },
+    {
+      "kind": "dashboard",
+      "status": "not_applicable",
+      "note": "No dashboard attached"
+    }
+  ]
+}

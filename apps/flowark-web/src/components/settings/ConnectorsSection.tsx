@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import type { ConnectorDto, ConnectorOp, ConnectorRequest, ConnectorTransport } from '../../api/agentSettingsTypes';
-import { useConnectors, useDeleteConnector, useSaveConnector, useTestConnector } from '../../api/hooks';
-import { DESIGN } from '../../design/mode';
+import { useConnectors, useDeleteConnector, useOrgTools, useSaveConnector, useTestConnector } from '../../api/hooks';
 import { useProduct } from '../../product';
 import { readsTools } from '../../utils/investigationMode';
 import { ErrorAlert } from '../common';
 import { useConfirm } from '../ConfirmDialog';
 import { SwitchModeNote } from './AiModelSection';
-import { guideOf } from './connectorGuides';
+import { dynatraceMcpUrl, guideOf } from './connectorGuides';
 
 export const OPS: Array<[ConnectorOp, string]> = [
   ['search_logs', 'Search logs'],
@@ -42,10 +41,10 @@ interface Draft {
   concurrent: string;
 }
 
-const toDraft = (c: ConnectorDto): Draft => ({
+const toDraft = (c: ConnectorDto, mcpDefault?: string): Draft => ({
   transport: c.transport ?? 'cli',
   cliVersion: c.cliVersion ?? '',
-  mcpUrl: c.mcpUrl ?? c.mcpUrlDefault ?? '',
+  mcpUrl: c.mcpUrl ?? mcpDefault ?? '',
   secretRef: c.secretRef ?? '',
   capabilities: c.configured ? c.capabilities : defaultCapabilities(c.vendor),
   rate: c.rateLimitPerMinute != null ? String(c.rateLimitPerMinute) : '',
@@ -54,9 +53,11 @@ const toDraft = (c: ConnectorDto): Draft => ({
 
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
 
-function ConnectionDrawer({ organizationId, connector, twin, onClose }: {
+function ConnectionDrawer({ organizationId, connector, mcpDefault, twin, onClose }: {
   organizationId: number; connector: ConnectorDto;
-  /** App mock only: the vendor's other entry (Logs and APM), which can take the same connection. */
+  /** The address of the vendor's own MCP server, from the tool's address. */
+  mcpDefault?: string;
+  /** The other Dynatrace entry (Logs and APM), which can take the same connection. */
   twin?: ConnectorDto;
   onClose: () => void;
 }) {
@@ -64,7 +65,7 @@ function ConnectionDrawer({ organizationId, connector, twin, onClose }: {
   const save = useSaveConnector(organizationId);
   const remove = useDeleteConnector(organizationId);
   const test = useTestConnector(organizationId);
-  const [draft, setDraft] = useState<Draft>(() => toDraft(connector));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(connector, mcpDefault));
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const toggle = (op: ConnectorOp) => set({ capabilities: draft.capabilities.includes(op) ? draft.capabilities.filter((x) => x !== op) : [...draft.capabilities, op] });
   const [shared, setShared] = useState(true);
@@ -118,7 +119,7 @@ function ConnectionDrawer({ organizationId, connector, twin, onClose }: {
         {draft.transport === 'mcp' ? (
           <label className="field">MCP server address
             <input aria-label="MCP server address" value={draft.mcpUrl} onChange={(e) => set({ mcpUrl: e.target.value })} placeholder="https://dynatrace-mcp.example.internal" />
-            {connector.mcpUrlDefault && <span className="small muted" style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Filled in from this tool&apos;s address. Change it only if your company runs its own server.</span>}
+            {mcpDefault && draft.mcpUrl === mcpDefault && <span className="small muted" style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>Filled in from this tool&apos;s address. Change it only if your company runs its own server.</span>}
           </label>
         ) : (
           <label className="field">Pinned CLI version (optional)
@@ -137,7 +138,7 @@ function ConnectionDrawer({ organizationId, connector, twin, onClose }: {
           <details className="guide" data-testid="credential-guide" open={!connector.configured}>
             <summary><b>How to create the {guide.name} credential</b></summary>
             <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 20 }}>{guide.steps.map((step) => <li key={step}>{step}</li>)}
-              {connector.mcpUrlDefault && draft.transport === 'mcp' && <li>For the MCP server also tick <code>mcp-gateway:servers:read</code> and <code>mcp-gateway:servers:invoke</code>.</li>}</ol>
+              {connector.vendor?.toLowerCase() === 'dynatrace' && draft.transport === 'mcp' && <li>For the MCP server also tick <code>mcp-gateway:servers:read</code> and <code>mcp-gateway:servers:invoke</code>.</li>}</ol>
             <div className="small" style={{ marginTop: 8 }}>
               <b>Settings of the agent service that go with it</b>
               <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{guide.agentSettings.map((line) => <li key={line}><code>{line.split(':')[0]}</code>{line.slice(line.indexOf(':'))}</li>)}</ul>
@@ -210,12 +211,16 @@ export function ConnectorsSection() {
   const organizationId = product.organizationId ?? 0;
   const connectors = useConnectors(organizationId);
   const [editing, setEditing] = useState<number | null>(null);
+  const tools = useOrgTools(organizationId);
 
   if (!readsTools(product.investigationModeDefault)) return <SwitchModeNote />;
   if (connectors.isError) return <ErrorAlert error={connectors.error} />;
   if (!connectors.data) return <div className="empty">Loading…</div>;
   const list = connectors.data;
   const current = list.find((c) => c.toolId === editing);
+  const dynatrace = current?.vendor?.toLowerCase() === 'dynatrace';
+  const tool = tools.data?.find((t) => t.id === current?.toolId);
+  const mcpDefault = dynatrace ? dynatraceMcpUrl(tool?.baseUrl || tool?.environments?.[0]?.baseUrl) : undefined;
 
   return (
     <>
@@ -259,8 +264,8 @@ export function ConnectorsSection() {
         </p>
       </div>
       <div className="rules"><b>Read-only</b> Flowark only makes read and query calls with a read-only credential per tool. Write operations of an MCP server or CLI (apply, delete, create…) are never callable, whatever the credential allows.</div>
-      {current && <ConnectionDrawer key={current.toolId} organizationId={organizationId} connector={current}
-        twin={DESIGN && current.mcpUrlDefault ? list.find((c) => c.toolId !== current.toolId && c.vendor === current.vendor) : undefined} onClose={() => setEditing(null)} />}
+      {current && !tools.isLoading && <ConnectionDrawer key={current.toolId} organizationId={organizationId} connector={current} mcpDefault={mcpDefault}
+        twin={dynatrace ? list.find((c) => c.toolId !== current.toolId && c.vendor === current.vendor) : undefined} onClose={() => setEditing(null)} />}
     </>
   );
 }

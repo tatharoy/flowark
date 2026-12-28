@@ -5,6 +5,8 @@ POST   /v1/runs/{runId}/clarification ClarificationAnswer -> resumes the paused 
 DELETE /v1/runs/{runId}              cancels a run
 POST   /v1/connectors/test            ConnectorTestRequest -> ConnectorTestResult (one probe read, never a 500)
 POST   /v1/pulse                     PulseRequest -> PulseResult (fixed graph, no planning)
+POST   /v1/queries/convert           QueryConvertRequest -> PromptConversion or {error} (the query is run once)
+POST   /v1/queries/test              QueryTestRequest -> PromptTestResult or {error}
 POST   /v1/attributes/assist         AttributesAssistRequest -> AttributesAssistTurn (one model call, no tool read)
 GET    /healthz
 """
@@ -29,8 +31,10 @@ from .contracts.adapter_schema import ConnectorTestRequest, ConnectorTestResult
 from .contracts.agents_schema import ClarificationAnswer
 from .contracts.attributes_schema import AttributesAssistRequest
 from .contracts.pulse_schema import PulseRequest
+from .contracts.queries_schema import QueryConvertRequest, QueryTestRequest
 from .contracts.run_schema import RunRequest
 from .pulse import run_pulse
+from .queries import convert, test_query
 from .runlog import RunLogger
 from .runs import DuplicateRunError, RunManager
 
@@ -78,6 +82,14 @@ def create_app(settings: Settings | None = None, manager: RunManager | None = No
     @app.post("/v1/connectors/test")
     async def connector_test(body: ConnectorTestRequest) -> ConnectorTestResult:
         return await probe_connector(body, manager.registry(), settings.agent)
+
+    @app.post("/v1/queries/convert")
+    async def queries_convert(body: QueryConvertRequest) -> JSONResponse:
+        return JSONResponse(await convert(body, manager.registry(), manager.model(), settings.agent))
+
+    @app.post("/v1/queries/test")
+    async def queries_test(body: QueryTestRequest) -> JSONResponse:
+        return JSONResponse(await test_query(body, manager.registry(), settings.agent))
 
     @app.post("/v1/attributes/assist")
     async def attributes_assist(body: AttributesAssistRequest) -> JSONResponse:

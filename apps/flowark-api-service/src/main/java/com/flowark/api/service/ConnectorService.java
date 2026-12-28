@@ -9,6 +9,7 @@ import com.flowark.api.domain.model.AiConnector;
 import com.flowark.api.domain.model.Tool;
 import com.flowark.api.domain.repository.AiConnectorRepository;
 import com.flowark.api.support.JsonSupport;
+import com.flowark.api.support.TokenScan;
 import com.flowark.api.web.exception.BadRequestException;
 import com.flowark.api.web.exception.ResourceNotFoundException;
 import com.flowark.model.agent.AgentCommon.Connector;
@@ -42,7 +43,6 @@ public class ConnectorService {
 
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() { };
     private static final Pattern REFERENCE = Pattern.compile("^(env|file|vault|aws-sm|azure-kv|gcp-sm|cyberark):\\S+$");
-    private static final List<String> TOKEN_PREFIXES = List.of("dt0s16.", "dt0c01.", "sk-", "xox", "ghp_", "AKIA");
     /** Prefixes that cannot start a variable or path name, so they are also checked after the scheme. */
     private static final List<String> HARD_PREFIXES = List.of("dt0s16.", "dt0c01.", "sk-", "ghp_");
     private static final int MAX_REFERENCE = 300;
@@ -218,7 +218,7 @@ public class ConnectorService {
         if (ref.length() > MAX_REFERENCE) {
             return true;
         }
-        if (TOKEN_PREFIXES.stream().anyMatch(ref::startsWith)) {
+        if (TokenScan.PREFIXES.stream().anyMatch(ref::startsWith)) {
             return true;
         }
         int colon = ref.indexOf(':');

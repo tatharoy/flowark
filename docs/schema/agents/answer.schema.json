@@ -25,7 +25,7 @@
         "version": {"$ref": "common.schema.json#/$defs/Version"},
         "runId": {"$ref": "common.schema.json#/$defs/RunId"},
         "scope": {"$ref": "#/$defs/AnswerScope"},
-        "verdict": {"enum": ["success", "failed", "unclear"], "description": "Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected) or unclear (no application has evidence either way)."},
+        "verdict": {"enum": ["success", "failed", "unclear", "info"], "description": "Computed in code from the rows: failed (a system failed or is affected), success (an application is ok and none failed or is affected), unclear (no application has evidence either way) or info (the result of a saved query, neither success nor failure)."},
         "headline": {"type": "string", "minLength": 1, "maxLength": 300},
         "flow": {"type": "string", "maxLength": 400, "description": "One line on how the request moved through the systems and where a span failed, from the trace (for example: Trace: Order Gateway → Product API → Fulfillment Worker. No span failed.). Absent when no trace was read."},
         "cause": {"type": "string", "maxLength": 1000},

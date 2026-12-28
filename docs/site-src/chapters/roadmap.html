@@ -1,11 +1,12 @@
 <div class="callout planned"><div><p>Plans change. Nothing here has a date. Everything on this page is planned, not built.</p></div></div>
 
 <h2>Built in 1.0.0</h2>
-<p><a href="ai-assist.html">AI Assist</a> is built: ask in plain words, and Flowark's agent service reads Dynatrace, Datadog and Splunk (experimental) read-only through their CLIs and answers per system, with the links. Its settings (<span class="ui">AI Model</span>, <span class="ui">Connectors</span>) are built too. The <a href="release-notes.html">release notes</a> list the rest.</p>
+<p><a href="ai-assist.html">AI Assist</a> is built: ask in plain words, and Flowark's agent service reads Dynatrace, Datadog and Splunk (experimental) read-only through their CLIs (Dynatrace also through its MCP server) and answers per system, with the links. Its settings (<span class="ui">AI Model</span>, <span class="ui">Connectors</span>) are built too. The <a href="release-notes.html">release notes</a> list the rest.</p>
 
 <h2>Next for AI Assist</h2>
 <ul>
-  <li><b>MCP transport:</b> read a tool through its MCP server instead of its CLI. The Connectors drawer already offers the choice; the agent service does not use it yet. Splunk's own MCP server is the planned supported route for Splunk.</li>
+  <li><b>MCP for more vendors:</b> Dynatrace can already be read through its MCP server. Splunk's own MCP server is the planned supported route for Splunk.</li>
+  <li><b>Saved prompts for more tools:</b> today they need Dynatrace.</li>
   <li><b>More vendors:</b> AWS CloudWatch, Azure Monitor, Google Cloud, Grafana and Elastic. Each is a new adapter with its own live test, not a setting. Until then these tools are links only.</li>
   <li><b>Secret stores beyond <code>env:</code> and <code>file:</code>:</b> HashiCorp Vault, AWS Secrets Manager and Azure Key Vault.</li>
   <li><b>AI Assisted RCA mode:</b> root-cause suggestions on top of AI Assisted, with PII masking and incident history. The mode is shown in Setup but cannot be chosen yet.</li>

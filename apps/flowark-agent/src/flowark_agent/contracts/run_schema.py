@@ -11,6 +11,25 @@ class Model(RootModel[Any]):
     root: Any
 
 
+class SavedQuery(BaseModel):
+    promptKey: Annotated[str, Field(min_length=1)]
+    name: Annotated[str, Field(max_length=80, min_length=1)]
+    tool: Annotated[str | None, Field(description="Tool name of the logs entry the query is for.")] = None
+    query: Annotated[
+        str | None, Field(description="The final query, blanks filled in by the API.", max_length=20000)
+    ] = None
+    systemId: int | None = None
+    systemName: str | None = None
+    identifier: str | None = None
+    problem: Annotated[
+        str | None,
+        Field(
+            description="Why the query cannot run: read nothing and answer with this sentence.",
+            max_length=500,
+        ),
+    ] = None
+
+
 class Hints(BaseModel):
     """
     Optional pre-filled scope, for example from "Investigate this" in Flow Pulse.
@@ -42,6 +61,12 @@ class RunRequest(BaseModel):
     limits: common_schema.Limits
     connectors: list[common_schema.Connector]
     models: common_schema.ModelChoice | None = None
+    savedQuery: Annotated[
+        SavedQuery | None,
+        Field(
+            description="A library prompt with a query behind it: the query is run as it is, in place of the usual investigation."
+        ),
+    ] = None
     hints: Annotated[
         Hints | None,
         Field(description='Optional pre-filled scope, for example from "Investigate this" in Flow Pulse.'),

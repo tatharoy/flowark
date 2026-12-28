@@ -10,6 +10,35 @@ public final class ApiExamples {
               "organizationId": 1
             }""";
 
+    public static final String PROMPT_CREATE = """
+            {
+              "name": "Most common errors",
+              "text": "What are the most common errors of {system}?",
+              "favorite": true
+            }""";
+
+    public static final String PROMPT_FROM_QUERY = """
+            {
+              "name": "Errors by type",
+              "text": "Which errors does {system} have most?",
+              "favorite": true,
+              "query": "fetch logs | filter service.name == \\"{system}\\" | summarize count(), by:{exception.type}",
+              "queryTool": "dynatrace"
+            }""";
+
+    public static final String PROMPT_CONVERT = """
+            {
+              "tool": "dynatrace",
+              "query": "fetch logs | filter service.name == \\"product-api\\" and loglevel == \\"ERROR\\""
+            }""";
+
+    public static final String PROMPT_TEST = """
+            {
+              "tool": "dynatrace",
+              "query": "fetch logs | filter service.name == \\"{system}\\"",
+              "values": {"system": "Payment API"}
+            }""";
+
     public static final String ORGANIZATION = """
             {
               "name": "Acme Corp",

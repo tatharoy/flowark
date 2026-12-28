@@ -1,13 +1,15 @@
 import { useState } from 'react';
+import type { AgentFinding } from '../../api/askTypes';
 import type { InvestigationResult } from '../../api/types';
-import type { CheckedFinding } from './api';
 import { QueryDrawer } from './QueryDrawer';
 
 /**
- * Design: the result of a prompt made from a query. Plain words and the usual link; no rows, and no status, since Flowark cannot know which
+ * The result of a prompt made from a query. Plain words and the usual link; no rows, and no status, since Flowark cannot know which
  * result is good. The query itself is one click away, to debug or fix it.
  */
-export function QueryAnswer({ productId, rows, links, systems }: { productId: number; rows: CheckedFinding[]; links?: InvestigationResult; systems: string[] }) {
+export function QueryAnswer({ productId, rows, links, systems, environmentId }: {
+  productId: number; rows: AgentFinding[]; links?: InvestigationResult; systems: string[]; environmentId?: number;
+}) {
   const [open, setOpen] = useState<{ edit: boolean } | null>(null);
   const [saved, setSaved] = useState(false);
   const run = rows.find((r) => r.run)?.run;
@@ -34,7 +36,7 @@ export function QueryAnswer({ productId, rows, links, systems }: { productId: nu
           {saved && <span className="small prompt-saved" role="status">Query saved. Press Ask to run it again.</span>}
         </div>
       )}
-      {open && run && <QueryDrawer productId={productId} promptId={run.promptId} run={run} link={linkOf(rows[0].systemId)?.url} systems={systems} edit={open.edit} onClose={(done) => { setOpen(null); if (done) setSaved(true); }} />}
+      {open && run && <QueryDrawer productId={productId} promptKey={run.promptKey} run={run} link={linkOf(rows[0].systemId)?.url} systems={systems} environmentId={environmentId} edit={open.edit} onClose={(done) => { setOpen(null); if (done) setSaved(true); }} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@ export interface IncidentDraft {
 }
 
 const LABEL: Record<AgentFinding['status'], string> = {
-  ok: 'OK', failed: 'Failed', affected: 'Affected', unknown: 'Unknown', not_applicable: 'Not read', not_reached: 'Not reached', not_checked: 'Not checked',
+  ok: 'OK', failed: 'Failed', affected: 'Affected', unknown: 'Unknown', not_applicable: 'Not read', not_reached: 'Not reached', not_checked: 'Not checked', info: 'Info',
 };
 const CONF = { confirmed: 'Confirmed', inferred: 'Inferred', unknown: 'Unknown' } as const;
 
@@ -24,7 +24,9 @@ export function draftIncident(answer: AgentAnswer): IncidentDraft {
   const handed = rows.filter((f) => f.contact);
   const sources = [...new Set(rows.flatMap((f) => (f.sources ?? []).map((s) => `${s.tool} (${s.kind})`)))];
   const parts: string[] = [];
-  if (!failed.length && answer.verdict !== 'unclear') {
+  const found = rows.filter((f) => f.status === 'info');
+  if (found.length) parts.push(`Found:\n${found.map((f) => `- ${name(f)}: ${f.summary}`).join('\n')}`);
+  if (!failed.length && answer.verdict !== 'unclear' && answer.verdict !== 'info') {
     parts.push('No failure found.');
     if (ok.length) parts.push(`Checked: ${ok.map(name).join(', ')}.`);
   }

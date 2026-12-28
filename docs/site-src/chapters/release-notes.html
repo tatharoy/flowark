@@ -3,13 +3,16 @@
 <h3>AI Assist</h3>
 <ul>
   <li><b>AI Assist:</b> ask in plain words. Flowark reads your tools read-only and answers with a verdict, one row per system (OK, Failed, Affected, Unknown, Not read, Not reached, Not checked, each Confirmed or Inferred) and the same links as Manual search. Clarifying questions with buttons or typed answers, a followed correlation id, the trace path, tokens and cost per answer (<a href="ai-assist.html">AI Assist</a>).</li>
+  <li><b>Saved prompts:</b> favorites and a <span class="ui">Prompt library</span> per product, five built-in prompts, <span class="ui">Save as a prompt</span>, and prompts made from a Dynatrace query that anyone can see and fix (<a href="ai-assist.html#saved-prompts">Saved prompts</a>). For products that use Dynatrace for logs and APM.</li>
+  <li><b>Several checks in one question:</b> errors, response time, problems and dashboards, one column each.</li>
+  <li><b>Dynatrace through MCP</b> as an alternative to <code>dtctl</code>, tested only against a fake server (<a href="set-up-ai-assist.html#dynatrace-through-mcp">Set up AI Assist</a>).</li>
   <li><b>Incident summary:</b> an editable draft from the answer, to copy or download as Markdown. Nothing is posted.</li>
   <li><b>Agent trail:</b> every step of a run (model calls, Flowark calls, subagents, tool reads, retries) in a drawer. Not stored.</li>
   <li><b>Links fallback:</b> when AI is off, not set up, over the spend cap, in Links-Only mode or failing, the answer is the links with the reason.</li>
-  <li><b>Agent service</b> (<code>apps/flowark-agent</code>): Python and LangGraph, no database. Reads Dynatrace through <code>dtctl</code>, Datadog through <code>pup</code> and Splunk through <code>splunkctl</code> (experimental), each behind a read-only allowlist with retries, a circuit breaker and read and time budgets. Rows are judged in code; the model only plans and summarises. Log text is masked. Docker image with the CLIs bundled.</li>
+  <li><b>Agent service</b> (<code>apps/flowark-agent</code>): Python and LangGraph, no database. Reads Dynatrace through <code>dtctl</code> or its MCP server, Datadog through <code>pup</code> and Splunk through <code>splunkctl</code> (experimental), each behind a read-only allowlist with retries, a circuit breaker and read and time budgets. Rows are judged in code; the model only plans and summarises. Log text is masked. Docker image with the CLIs bundled.</li>
   <li><b>Modes:</b> Setup step 3 sets Links-Only or AI Assisted per product (AI Assisted RCA is shown, not available).</li>
   <li><b>Settings › AI Model:</b> AI on or off per environment, time and reads per investigation, monthly spend cap and the month's total.</li>
-  <li><b>Settings › Connectors:</b> per tool, the CLI, a secret reference (never the secret), the allowed reads, a rate cap and <span class="ui">Test read</span>, with how to create each vendor's read-only credential (<a href="set-up-ai-assist.html">Set up AI Assist</a>).</li>
+  <li><b>Settings › Connectors:</b> per tool, the CLI (or the MCP server for Dynatrace), a secret reference (never the secret), the allowed reads, a rate cap and <span class="ui">Test read</span>, with how to create each vendor's read-only credential (<a href="set-up-ai-assist.html">Set up AI Assist</a>).</li>
   <li><b>AI Assist</b> and <b>Manual search</b> as two entries in the left navigation. Manual search is the former Investigate form.</li>
 </ul>
 <h3>Model and setup</h3>

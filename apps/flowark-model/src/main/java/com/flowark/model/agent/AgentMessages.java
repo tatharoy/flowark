@@ -10,6 +10,7 @@ import com.flowark.model.agent.AgentCommon.QueryRef;
 import com.flowark.model.agent.AgentCommon.Source;
 import com.flowark.model.agent.AgentCommon.Tokens;
 import com.flowark.model.agent.AgentCommon.Window;
+import com.flowark.model.agent.AgentEnums.CheckKind;
 import com.flowark.model.agent.AgentEnums.Confidence;
 import com.flowark.model.agent.AgentEnums.ErrorCode;
 import com.flowark.model.agent.AgentEnums.EventType;
@@ -58,7 +59,17 @@ public final class AgentMessages {
             @Schema(description = "Budgets of the run.") Limits limits,
             @Schema(description = "How each tool can be read, without secrets.") List<Connector> connectors,
             @Schema(description = "Model per role; the agent default applies when absent.") ModelChoice models,
-            @Schema(description = "Optional pre-filled scope.") Hints hints) {
+            @Schema(description = "Optional pre-filled scope.") Hints hints,
+            @Schema(description = "The query of the saved prompt that was asked; absent for an ordinary question.")
+            QueryMessages.SavedQuery savedQuery) {
+
+        /** A run without a saved query. */
+        public RunRequest(String version, String runId, long productId, long environmentId, String environment,
+                          String question, Window window, String runToken, String callbackBaseUrl, Limits limits,
+                          List<Connector> connectors, ModelChoice models, Hints hints) {
+            this(version, runId, productId, environmentId, environment, question, window, runToken, callbackBaseUrl,
+                    limits, connectors, models, hints, null);
+        }
     }
 
     @Schema(description = "A read the agent asks a vendor adapter to make.")
@@ -168,7 +179,39 @@ public final class AgentMessages {
             @Schema(description = "Tokens the subagent used.") Tokens tokens,
             @Schema(description = "Contact of an external system's owner.") Contact contact,
             @Schema(description = "For an external system: the caller system the finding was observed from.",
-                    example = "Order API") String observedFrom) {
+                    example = "Order API") String observedFrom,
+            @Schema(description = "One entry per check of a combined question.") List<Check> checks,
+            @Schema(description = "The saved query that gave this finding.") QueryRun run) {
+
+        /** A finding of a single check, without a saved query. */
+        public Finding(String version, String runId, String stepId, long systemId, String systemName, Signal signal,
+                       Status status, Confidence confidence, String reason, String summary, List<String> evidence,
+                       List<Source> sources, List<String> linkIds, CheckError checkError, Tokens tokens,
+                       Contact contact, String observedFrom) {
+            this(version, runId, stepId, systemId, systemName, signal, status, confidence, reason, summary, evidence,
+                    sources, linkIds, checkError, tokens, contact, observedFrom, null, null);
+        }
+    }
+
+    @Schema(description = "The result of one kind of check for a system.")
+    public record Check(
+            @Schema(description = "What was checked.") CheckKind kind,
+            @Schema(description = "Result of this check.") Status status,
+            @Schema(description = "Short value.", example = "840 ms") String value,
+            @Schema(description = "Short note.", example = "3 times yesterday") String note,
+            @Schema(description = "Id of the Flowark link of this check.", example = "q-payment") String linkId,
+            @Schema(description = "Address of this check in the tool.",
+                    example = "https://abc12345.apps.dynatrace.com/ui") String url) {
+    }
+
+    @Schema(description = "The saved query behind a finding, for Show query.")
+    public record QueryRun(
+            @Schema(description = "Key of the prompt.", example = "p-4f1c2a9b7d3e4a10") String promptKey,
+            @Schema(description = "What ran.", example = "fetch logs") String query,
+            @Schema(description = "Rows it returned.", example = "3") int rows,
+            @Schema(description = "Time it took, in milliseconds.", example = "800") long durationMs,
+            @Schema(description = "The tool's message when it failed.", example = "Unknown field",
+                    nullable = true) String error) {
     }
 
     @Schema(description = "One button of a clarifying question.")

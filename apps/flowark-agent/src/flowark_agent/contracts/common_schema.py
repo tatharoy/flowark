@@ -59,7 +59,7 @@ class Signal(Enum):
 
 class Status(Enum):
     """
-    Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (an application that should have evidence and has none), not_reached (an external system the caller never reached), not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker, storage or similar system that is judged only from its dashboards, and none is attached: not a problem).
+    Result for one system: ok, failed, affected (healthy itself but hurt by another system), unknown (an application that should have evidence and has none), not_reached (an external system the caller never reached), not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker, storage or similar system that is judged only from its dashboards, and none is attached: not a problem). info is the result of a saved query: neither OK nor failed.
     """
 
     ok = "ok"
@@ -69,6 +69,7 @@ class Status(Enum):
     not_reached = "not_reached"
     not_checked = "not_checked"
     not_applicable = "not_applicable"
+    info = "info"
 
 
 class Confidence(Enum):

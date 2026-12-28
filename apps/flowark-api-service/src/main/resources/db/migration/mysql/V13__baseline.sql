@@ -167,6 +167,24 @@ CREATE TABLE `product_settings` (
   FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `prompts` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT NOT NULL,
+  `prompt_key` VARCHAR(80) NOT NULL,
+  `name` VARCHAR(80),
+  `text` LONGTEXT,
+  `query` LONGTEXT,
+  `query_tool` VARCHAR(40),
+  `previous_query` LONGTEXT,
+  `is_favorite` TINYINT(1) NOT NULL,
+  `version` BIGINT NOT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE (`product_id`, `prompt_key`),
+  FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `ai_connectors` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
   `organization_id` BIGINT NOT NULL,

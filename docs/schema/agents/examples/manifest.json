@@ -212,6 +212,66 @@
       "valid": true
     },
     {
+      "file": "ChecksFinding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
+      "file": "SavedQueryFinding.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": true
+    },
+    {
+      "file": "SavedQueryRunRequest.json",
+      "schema": "run.schema.json",
+      "def": "RunRequest",
+      "valid": true
+    },
+    {
+      "file": "SavedQueryProblemRunRequest.json",
+      "schema": "run.schema.json",
+      "def": "RunRequest",
+      "valid": true
+    },
+    {
+      "file": "InfoAnswer.json",
+      "schema": "answer.schema.json",
+      "def": "Answer",
+      "valid": true
+    },
+    {
+      "file": "QueryConvertRequest.json",
+      "schema": "queries.schema.json",
+      "def": "QueryConvertRequest",
+      "valid": true
+    },
+    {
+      "file": "PromptConversion.json",
+      "schema": "queries.schema.json",
+      "def": "PromptConversion",
+      "valid": true
+    },
+    {
+      "file": "QueryTestRequest.json",
+      "schema": "queries.schema.json",
+      "def": "QueryTestRequest",
+      "valid": true
+    },
+    {
+      "file": "PromptTestResult.json",
+      "schema": "queries.schema.json",
+      "def": "PromptTestResult",
+      "valid": true
+    },
+    {
+      "file": "QueryError.json",
+      "schema": "queries.schema.json",
+      "def": "QueryError",
+      "valid": true
+    },
+    {
       "file": "ClarificationAnswerText.json",
       "schema": "agents.schema.json",
       "def": "ClarificationAnswer",
@@ -237,6 +297,12 @@
     },
     {
       "file": "Finding.missing-confidence.json",
+      "schema": "agents.schema.json",
+      "def": "Finding",
+      "valid": false
+    },
+    {
+      "file": "Finding.bad-check-kind.json",
       "schema": "agents.schema.json",
       "def": "Finding",
       "valid": false
@@ -317,30 +383,6 @@
       "file": "StreamEvent.plan-step-without-signal.json",
       "schema": "events.schema.json",
       "def": "StreamEvent",
-      "valid": false
-    },
-    {
-      "file": "AttributesAssistRequest.json",
-      "schema": "attributes.schema.json",
-      "def": "AttributesAssistRequest",
-      "valid": true
-    },
-    {
-      "file": "AttributesAssistTurn.json",
-      "schema": "attributes.schema.json",
-      "def": "AttributesAssistTurn",
-      "valid": true
-    },
-    {
-      "file": "AttributesAssistTurn.question.json",
-      "schema": "attributes.schema.json",
-      "def": "AttributesAssistTurn",
-      "valid": true
-    },
-    {
-      "file": "AttributesAssistTurn.bad-owner.json",
-      "schema": "attributes.schema.json",
-      "def": "AttributesAssistTurn",
       "valid": false
     }
   ]

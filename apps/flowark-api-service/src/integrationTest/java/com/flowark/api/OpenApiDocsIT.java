@@ -62,7 +62,7 @@ class OpenApiDocsIT extends AbstractApiIT {
         }
         assertThat(names).containsExactly("Investigations", "Organizations", "Products", "Environments", "Tools",
                 "Platforms", "Systems", "Workflows", "Setup Wizard", "Settings", "Configuration", "Attributes",
-                "Catalog", "Schemas", "Onboarding", "Ask", "Agent tools", "Export");
+                "Catalog", "Schemas", "Onboarding", "Ask", "Prompts", "Agent tools", "Export");
         Set<String> used = new HashSet<>();
         operations().forEach(op -> operation(op).get("tags").forEach(t -> used.add(t.asText())));
         assertThat(names).containsAll(used);
@@ -152,7 +152,9 @@ class OpenApiDocsIT extends AbstractApiIT {
             if (key.startsWith("POST") && !key.contains("/investigations") && !key.contains("/validate")
                     && !key.contains("/import") && !key.contains("/complete") && !key.contains("/setup")
                     && !key.contains("/attributes/") && !key.contains("/ask")
-                    && !key.contains("/agent-tools") && !key.contains("/connectors/")) {
+                    && !key.contains("/agent-tools") && !key.contains("/connectors/")
+                    // converting or testing a query saves nothing, so there is nothing to conflict with
+                    && !key.contains("/prompts/")) {
                 assertThat(responses.has("409")).as(key + " documents 409").isTrue();
             }
         }

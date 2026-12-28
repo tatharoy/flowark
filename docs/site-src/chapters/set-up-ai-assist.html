@@ -37,7 +37,7 @@
 <p>Open <span class="ui">Settings</span> › <span class="ui">Connectors</span>. The table has one row per tool of the organization. A tool without a connection shows <span class="ui">Not set up (links only)</span> and still gets its links. Choose <span class="ui">Set up</span> (or <span class="ui">Edit</span>) on a row to open its drawer.</p>
 <figure data-shot="settings-connectors">Settings › Connectors with the connection drawer of a Dynatrace tool.</figure>
 <ol class="steps">
-  <li><b>Transport</b>Choose <span class="ui">Official CLI</span>. The drawer names the CLI bundled for the tool's vendor.</li>
+  <li><b>Transport</b>Choose <span class="ui">Official CLI</span>, which names the CLI bundled for the tool's vendor. For Dynatrace you can choose <span class="ui">MCP server</span> instead (see <a href="#dynatrace-through-mcp">Dynatrace through MCP</a>).</li>
   <li><b>Version</b><span class="ui">Pinned CLI version (optional)</span>, for example <code>0.40.0</code>, records the version you run.</li>
   <li><b>Secret reference</b>Type where the agent service finds the credential, never the credential itself: <code>env:NAME</code> (an environment variable of the agent service) or <code>file:/path</code> (a mounted file, such as a Kubernetes secret). Flowark refuses a value that looks like a real token or key (for example one that starts with <code>dt0s16.</code>, <code>sk-</code> or <code>ghp_</code>, or is longer than 300 characters).</li>
   <li><b>Allowed reads</b>Under <span class="ui">What Flowark may do</span>, tick the reads you allow. Only the reads the vendor supports are offered, each with the permission it <span class="ui">Needs</span>. Anything not ticked is refused before it runs.</li>
@@ -46,7 +46,17 @@
   <li><b>Test read</b>Choose <span class="ui">Test read</span>. It runs one read through the saved connection now (a log search over the last 15 minutes where allowed) and shows <span class="ui">Read worked</span> or <span class="ui">Read failed</span> with the time it took. The result is shown once and not stored. It proves the address and the credential work; the other reads need their own permissions.</li>
 </ol>
 <p><span class="ui">Remove</span> deletes the connection. The tool keeps its links; Flowark stops reading it.</p>
-<div class="callout planned"><div><p><b>Planned, not built:</b> the <span class="ui">MCP server</span> transport. The drawer offers it, but the agent service in 1.0.0 reads only through the vendor CLIs, so choose <span class="ui">Official CLI</span>. Secret stores beyond <code>env:</code> and <code>file:</code> (Vault, AWS Secrets Manager, Azure Key Vault) are planned too: Flowark accepts such a reference, but the agent service cannot resolve it yet.</p></div></div>
+<h3 id="dynatrace-through-mcp">Dynatrace through MCP</h3>
+<p>Each Dynatrace connection uses <code>dtctl</code> or Dynatrace's own MCP server, not both.</p>
+<ul>
+  <li><b>Address:</b> Flowark fills in <span class="ui">MCP server address</span> from the tool's address. Change it only if your company runs its own server. It must be <code>https</code>.</li>
+  <li><b>Token:</b> the same kind of platform token as below, with two more scopes: <code>mcp-gateway:servers:read</code> and <code>mcp-gateway:servers:invoke</code>.</li>
+  <li><b>Both entries:</b> tick <span class="ui">Use the same connection for</span> to copy it to the other Dynatrace entry (logs and APM).</li>
+  <li><b>What is called:</b> only the server's <code>execute-dql</code> tool, with the same queries <code>dtctl</code> runs. Dashboards are not read through MCP; they stay links.</li>
+</ul>
+<div class="callout planned"><div><p><b>Limitation:</b> Dynatrace through MCP is tested only against a fake server, not on a real tenant. Run <span class="ui">Test read</span>; if it fails, use <span class="ui">Official CLI</span>.</p></div></div>
+<p>To use <a href="ai-assist.html#saved-prompts">saved prompts made from a query</a>, allow <span class="ui">Run a dashboard panel query</span> on the Dynatrace logs connection.</p>
+<div class="callout planned"><div><p><b>Planned, not built:</b> MCP servers for Datadog and Splunk; choose <span class="ui">Official CLI</span> for them. Secret stores beyond <code>env:</code> and <code>file:</code> (Vault, AWS Secrets Manager, Azure Key Vault) are planned too: Flowark accepts such a reference, but the agent service cannot resolve it yet.</p></div></div>
 
 <h3>The reads</h3>
 <div class="table-wrap"><table>

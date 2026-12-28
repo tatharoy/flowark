@@ -2,7 +2,8 @@
  * Design (app mock only): a Dynatrace query as a prompt in plain language. In the app the values and blanks are found in code as here, the
  * query is run once, and the AI writes the steps and the words; the mock runs nothing and picks the words with a few rules.
  */
-import { BLANK_LABELS, blanksOf, type Blank, type Values } from './prompts';
+import type { PromptChoice, PromptConversion, PromptQueryValue } from '../../api/promptTypes';
+import { BLANK_LABELS, blanksOf, queryBlanks, type Blank, type Values } from '../../components/ask/prompts';
 
 export const EXAMPLE_QUERY = `fetch logs
 | filter service.name == "product-api" and loglevel == "ERROR"
@@ -15,21 +16,11 @@ export const JOINED_QUERY = `fetch logs
 | summarize count(), by:{endpoint}
 | sort count() desc`;
 
-/** What to do with a value of the query when someone asks. */
-export type Choice = 'fixed' | 'system' | 'id' | 'correlationId';
-export type Choices = Record<string, Choice>;
-export interface QueryValue { value: string; field: string; choice: Choice; options: Choice[] }
-/** `source`: the query as it was pasted. `query`: with blanks, which is what gets saved. */
-export interface Converted { name: string; text: string; source: string; query: string; steps: string[]; values: QueryValue[]; notes: string[] }
-
 const SYSTEM_BLANKS: Blank[] = ['system', 'system2', 'system3'];
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The service name Dynatrace knows a system by; only applications have one here. */
 export const serviceOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-/** The blanks of a query. Only in quotes: `by:{system}` is Dynatrace's own way to group by a field. */
-export const queryBlanks = (query: string): Blank[] => blanksOf((query.match(/"\{\w+\}"/g) ?? []).join(' '));
 
 /** The query as it runs. A value goes in as escaped text, so it can never become part of the query. */
 export const fillQuery = (query: string, values: Values): string =>
@@ -81,8 +72,8 @@ function step(stage: string): string {
   return `Works out extra values (${command})`;
 }
 
-function valuesOf(query: string, systems: string[], choices: Choices): QueryValue[] {
-  const found: QueryValue[] = [];
+function valuesOf(query: string, systems: string[], choices: Record<string, PromptChoice>): PromptQueryValue[] {
+  const found: PromptQueryValue[] = [];
   const taken = queryBlanks(query);
   let systemsLeft = SYSTEM_BLANKS.filter((b) => !taken.includes(b)).length;
   let idLeft = !taken.includes('id') && !taken.includes('correlationId');
@@ -91,8 +82,8 @@ function valuesOf(query: string, systems: string[], choices: Choices): QueryValu
     const value = text ?? number;
     if (found.some((v) => v.value === value)) continue;
     const isSystem = /service\.name$/i.test(field) && systems.some((s) => serviceOf(s) === value);
-    const options: Choice[] = text === undefined || operator !== '==' ? ['fixed'] : isSystem ? ['system', 'fixed'] : ['id', 'correlationId', 'fixed'];
-    const suggested: Choice = isSystem ? 'system' : !options.includes('id') ? 'fixed' : /correlation[._-]?id$/i.test(field) ? 'correlationId' : /[a-z][._-]?id$/i.test(field) ? 'id' : 'fixed';
+    const options: PromptChoice[] = text === undefined || operator !== '==' ? ['fixed'] : isSystem ? ['system', 'fixed'] : ['id', 'correlationId', 'fixed'];
+    const suggested: PromptChoice = isSystem ? 'system' : !options.includes('id') ? 'fixed' : /correlation[._-]?id$/i.test(field) ? 'correlationId' : /[a-z][._-]?id$/i.test(field) ? 'id' : 'fixed';
     let choice = options.includes(choices[value]) ? choices[value] : suggested;
     if (choice === 'system' && systemsLeft-- <= 0) choice = 'fixed';
     if (choice === 'id' || choice === 'correlationId') { if (idLeft) idLeft = false; else choice = 'fixed'; }
@@ -102,7 +93,7 @@ function valuesOf(query: string, systems: string[], choices: Choices): QueryValu
 }
 
 /** `systems`: the applications of the product. `again`: other words for the same query. `choices`: what the person decided per value. */
-export function convertQuery(input: string, systems: string[], { again = false, choices = {} }: { again?: boolean; choices?: Choices } = {}): Converted {
+export function convertQuery(input: string, systems: string[], { again = false, choices = {} }: { again?: boolean; choices?: Record<string, PromptChoice> } = {}): PromptConversion {
   const original = input.trim();
   const values = valuesOf(original, systems, choices);
   const free = SYSTEM_BLANKS.filter((b) => !queryBlanks(original).includes(b));
@@ -141,3 +132,7 @@ export function blankMismatch(text: string, query: string): string | undefined {
   const extra = words.find((b) => !wanted.includes(b));
   return extra ? `The query has no ${BLANK_LABELS[extra]} to fill in, so take that blank out of the prompt.` : undefined;
 }
+
+/** Words in braces that are not a blank, such as a misspelled one. */
+export const unknownBlanks = (text: string): string[] => [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).filter((b) => !(b in BLANK_LABELS));
+

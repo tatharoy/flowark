@@ -16,6 +16,9 @@ import com.flowark.model.agent.AgentMessages.ClarificationAnswer;
 import com.flowark.model.agent.AgentMessages.ConnectorTestRequest;
 import com.flowark.model.agent.AgentMessages.ConnectorTestResult;
 import com.flowark.model.agent.AgentMessages.RunRequest;
+import com.flowark.model.agent.QueryMessages.QueryConvertRequest;
+import com.flowark.model.agent.QueryMessages.QueryTestRequest;
+import com.flowark.model.prompt.PromptConversion;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -155,5 +158,43 @@ class HttpAgentClientServerTest {
         stub.testBody = "not json";
         assertThatThrownBy(() -> client(stub.url()).testConnector(testRequest())).isInstanceOf(AgentUnavailableException.class)
                 .hasMessageContaining("not valid");
+    }
+
+    private static QueryTestRequest queryTest() {
+        return new QueryTestRequest("flowark/v1", "Dynatrace Logs", "fetch logs", null, null);
+    }
+
+    @Test
+    void shouldAskTheAgentServiceToConvertAQueryAndReadItsAnswer() throws Exception {
+        stub.testBody = "{\"name\":\"Errors\",\"text\":\"Errors?\",\"source\":\"fetch logs\",\"query\":\"fetch logs\","
+                + "\"steps\":[\"Reads logs\"],\"notes\":[],\"values\":[]}";
+        PromptConversion result = client(stub.url()).convertQuery(new QueryConvertRequest("flowark/v1",
+                "Dynatrace Logs", "fetch logs", null, null, List.of(), null, false));
+        assertThat(result.steps()).containsExactly("Reads logs");
+        assertThat(stub.requests).containsExactly("POST /v1/queries/convert");
+        assertThat(mapper.readTree(stub.lastQueryBody).get("query").asText()).isEqualTo("fetch logs");
+    }
+
+    @Test
+    void shouldCountTheRowsOfAQueryTest() throws Exception {
+        stub.testBody = "{\"rows\":3,\"durationMs\":800}";
+        assertThat(client(stub.url()).testQuery(queryTest()).rows()).isEqualTo(3);
+        assertThat(stub.requests).containsExactly("POST /v1/queries/test");
+    }
+
+    @Test
+    void shouldTurnAnErrorSentenceIntoARefusal() {
+        stub.testBody = "{\"error\":\"Dynatrace: the field does not exist.\"}";
+        assertThatThrownBy(() -> client(stub.url()).testQuery(queryTest()))
+                .isInstanceOf(QueryRefusedException.class).hasMessage("Dynatrace: the field does not exist.");
+    }
+
+    @Test
+    void shouldFailAQueryWhenTheAgentServiceFailsOrSendsNonsense() {
+        stub.testStatus(500);
+        assertThatThrownBy(() -> client(stub.url()).testQuery(queryTest())).isInstanceOf(AgentUnavailableException.class);
+        stub.testStatus(200);
+        stub.testBody = "not json";
+        assertThatThrownBy(() -> client(stub.url()).testQuery(queryTest())).isInstanceOf(AgentUnavailableException.class);
     }
 }

@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AiModelSettings, ConnectorDto, ConnectorRequest, ConnectorTestResult } from './agentSettingsTypes';
 import { api } from './client';
+import type { PromptConversion, PromptConvertRequest, PromptDto, PromptRequest, PromptTestRequest, PromptTestResult } from './promptTypes';
 import type {
   OnboardingPromptDto,
   ExportContent,
@@ -674,3 +675,37 @@ export const useTestConnector = (organizationId: number) =>
   useMutation({
     mutationFn: (toolId: number) => api.post<ConnectorTestResult>(`/organizations/${organizationId}/connectors/${toolId}/test`),
   });
+
+// ---- Prompt library. A prompt is addressed by its string key.
+const promptPath = (productId: number, key?: string) => `${p(productId)}/prompts${key ? `/${encodeURIComponent(key)}` : ''}`;
+
+export const usePrompts = (productId: number, enabled = true) =>
+  useQuery({ queryKey: keys.scope(productId, 'prompts'), queryFn: () => api.get<PromptDto[]>(promptPath(productId)), enabled });
+
+/** Adds a prompt, or changes the one with `key`. */
+export function useSavePrompt(productId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, body }: { key?: string; body: PromptRequest }) =>
+      key ? api.put<PromptDto>(promptPath(productId, key), body) : api.post<PromptDto>(promptPath(productId), body),
+    // also after a failure: a 409 means the list on screen is old
+    onSettled: () => client.invalidateQueries({ queryKey: keys.scope(productId, 'prompts') }),
+  });
+}
+
+/** Deletes a saved prompt, or brings a default's name and text back. */
+export function useDeletePrompt(productId: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => api.del(promptPath(productId, key)),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.scope(productId, 'prompts') }),
+  });
+}
+
+/** Runs a query once and gets its steps, values, name and words. Nothing is saved. */
+export const useConvertQuery = (productId: number) =>
+  useMutation({ mutationFn: (body: PromptConvertRequest) => api.post<PromptConversion>(`${p(productId)}/prompts/convert`, body) });
+
+export const useTestQuery = (productId: number) =>
+  useMutation({ mutationFn: (body: PromptTestRequest) => api.post<PromptTestResult>(`${p(productId)}/prompts/test`, body) });
+

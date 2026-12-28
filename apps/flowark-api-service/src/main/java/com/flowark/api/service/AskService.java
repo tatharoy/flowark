@@ -63,11 +63,14 @@ public class AskService {
     private final ConnectorResolver connectors;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final PromptService prompts;
+    private final PromptRunService promptRuns;
 
     public AskService(ProductService products, EnvironmentCatalog environments, AiModelSettingsService settings,
                       InvestigationService investigations, RunTokenService tokens, AgentClient agent,
                       EventValidator validator, AgentProperties properties, ConnectorResolver connectors,
-                      ObjectMapper mapper, Clock clock) {
+                      ObjectMapper mapper, Clock clock, PromptService prompts,
+                      PromptRunService promptRuns) {
         this.products = products;
         this.environments = environments;
         this.settings = settings;
@@ -79,6 +82,8 @@ public class AskService {
         this.connectors = connectors;
         this.mapper = mapper;
         this.clock = clock;
+        this.prompts = prompts;
+        this.promptRuns = promptRuns;
     }
 
     /** A run id for the caller to return in a header before the stream starts. */
@@ -87,10 +92,13 @@ public class AskService {
     }
 
     /**
-     * Checks the request (404 for an unknown product or environment, so the caller can answer before streaming).
+     * Checks the request (404 for an unknown product, environment or prompt, so the caller can answer before streaming).
      */
     public Environment validate(Long productId, AskRequest request) {
         products.require(productId);
+        if (request.promptKey() != null) {
+            prompts.get(productId, request.promptKey());
+        }
         return environments.require(productId, request.environmentId());
     }
 
@@ -163,7 +171,8 @@ public class AskService {
         return new RunRequest(AgentEnums.VERSION, runId, productId, env.getId(), env.getName(), request.question(),
                 new Window(from, to), tokens.issue(runId, productId, env.getId()), properties.callbackBaseUrl(),
                 new com.flowark.model.agent.AgentCommon.Limits(limits.timeSeconds(), limits.reads(), null, null, null,
-                        null), connectors.forProduct(productId), null, hints);
+                        null), connectors.forProduct(productId), null, hints,
+                promptRuns.savedQuery(productId, env.getId(), request));
     }
 
     private void relay(Long organizationId, String runId, String json, EventSink sink, long[] seq, boolean[] got) {

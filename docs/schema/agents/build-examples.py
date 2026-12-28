@@ -93,6 +93,23 @@ not_applicable = {"version": V, "runId": R, "stepId": "s4", "systemId": 9, "syst
                   "summary": "No logs for this system. Attach a system dashboard to see its health.",
                   "evidence": [], "sources": [], "linkIds": [], "tokens": {"input": 0, "output": 0}}
 
+run_saved = {"promptKey": "common-errors", "name": "Most common errors", "tool": "Dynatrace",
+             "query": "fetch logs | filter service.name == \"product-api\"", "systemId": 2, "systemName": "Product API"}
+checked = {"version": V, "runId": R, "stepId": "s1", "systemId": 2, "systemName": "Payment API", "signal": "health",
+           "status": "affected", "confidence": "inferred", "summary": "Payment API: p95 840 ms; 0 error lines.",
+           "checks": [{"kind": "response_time", "status": "affected", "value": "840 ms", "note": "4 times yesterday"},
+                      {"kind": "errors", "status": "ok", "value": "0 error lines", "linkId": "q-payment-splunk"},
+                      {"kind": "problems", "status": "not_checked", "note": "No tool can read problems"},
+                      {"kind": "dashboard", "status": "not_applicable", "note": "No dashboard attached"}]}
+saved_finding = {"version": V, "runId": R, "stepId": "saved", "systemId": 2, "systemName": "Product API", "status": "info",
+                 "confidence": "confirmed", "summary": "Product API: mostly timeouts, 14 of 17 errors.",
+                 "run": {"promptKey": "common-errors", "query": run_saved["query"], "rows": 3, "durationMs": 800}}
+query_window = W
+convert_req = {"version": V, "tool": "Dynatrace", "query": "fetch logs | filter service.name == \"product-api\"",
+               "connector": conn_dt, "window": query_window,
+               "systems": [{"name": "Product API", "serviceName": "product-api"}], "choices": {"product-api": "system"},
+               "again": False}
+
 files = {
     "RunRequest": ("run.schema.json", {
         "version": V, "runId": R, "productId": 1, "environmentId": 3, "environment": "production",
@@ -209,6 +226,20 @@ def put(name, schema, doc, valid=True, defn=None, sub=""):
 for key, (schema_file, document) in files.items():
     put(key, schema_file, document)
 put("ExternalFinding", "agents.schema.json", ext, defn="Finding")
+put("ChecksFinding", "agents.schema.json", checked, defn="Finding")
+put("SavedQueryFinding", "agents.schema.json", saved_finding, defn="Finding")
+put("SavedQueryRunRequest", "run.schema.json", {**files["RunRequest"][1], "question": "Most common errors of Product API?", "savedQuery": run_saved}, defn="RunRequest")
+put("SavedQueryProblemRunRequest", "run.schema.json", {**files["RunRequest"][1], "savedQuery": {
+    "promptKey": "common-errors", "name": "Most common errors", "problem": "Payment API has no service name."}}, defn="RunRequest")
+put("InfoAnswer", "answer.schema.json", {"version": V, "runId": R, "verdict": "info", "headline": "Mostly timeouts.", "systems": [saved_finding]}, defn="Answer")
+put("QueryConvertRequest", "queries.schema.json", convert_req)
+put("PromptConversion", "queries.schema.json", {
+    "name": "Most common errors", "text": "Which errors does {system} log most?", "source": convert_req["query"],
+    "query": "fetch logs | filter service.name == \"{system}\"", "steps": ["Reads logs"], "notes": [],
+    "values": [{"value": "product-api", "field": "service.name", "choice": "system", "options": ["system", "fixed"]}]})
+put("QueryTestRequest", "queries.schema.json", {"version": V, "tool": "Dynatrace", "query": "fetch logs", "connector": conn_dt, "window": W})
+put("PromptTestResult", "queries.schema.json", {"rows": 3, "durationMs": 800})
+put("QueryError", "queries.schema.json", {"error": "Dynatrace: the field does not exist."})
 put("ClarificationAnswerText", "agents.schema.json",
     {"version": V, "runId": R, "optionId": "other", "text": "ORD-F58611"}, defn="ClarificationAnswer")
 put("NotApplicableFinding", "agents.schema.json", not_applicable, defn="Finding")
@@ -223,6 +254,7 @@ def broken(key, mutate, sub, defn=None, schema=None):
 
 broken("Finding", lambda d: d.update(status="green"), ".invalid-status")
 broken("Finding", lambda d: d.pop("confidence"), ".missing-confidence")
+broken("Finding", lambda d: d.update(checks=[{"kind": "latency", "status": "ok"}]), ".bad-check-kind")
 broken("RunRequest", lambda d: d.update(version="flowark/v2"), ".wrong-version")
 broken("Answer", lambda d: d["scope"].pop("environmentId"), ".scope-without-environment")
 broken("Answer", lambda d: d.update(verdict="great"), ".invalid-verdict")

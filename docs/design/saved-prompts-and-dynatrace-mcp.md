@@ -1,6 +1,9 @@
 # Saved prompts and the Dynatrace MCP connection: design
 
-**Status (2026-12-26): designed and mocked. Nothing here is built in the app.** Screens: `docs/wireframes/flowark-saved-prompts.html`
+**Status (2026-12-26): built** (web, API, agent). Verified on a real Dynatrace tenant through `dtctl`: log queries including a `lookup` join,
+the time window and the query error message. Limitations: Dynatrace MCP is tested only against a fake server; a value inside `in(...)`
+cannot become a blank; a count over logs includes whatever the query does not exclude (for example health-check probes), so read the
+steps. Screens: `docs/wireframes/flowark-saved-prompts.html`
 (rebuild with `python docs/wireframes/src/build-mocks.py`). They were agreed on 2026-12-26 and are clickable in the app mock, `docs/wireframes/flowark-app-mock.html`.
 
 **The additions marked New** below were agreed on 2026-12-26 too, and are in the mock. What to change and in which order is in

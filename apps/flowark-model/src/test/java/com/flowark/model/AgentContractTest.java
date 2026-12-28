@@ -14,6 +14,7 @@ import com.flowark.model.agent.AgentMessages;
 import com.flowark.model.agent.AttributesAssistMessages;
 import com.flowark.model.agent.FlowarkTools;
 import com.flowark.model.agent.PulseMessages;
+import com.flowark.model.agent.QueryMessages;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SchemaValidatorsConfig;
@@ -48,6 +49,12 @@ class AgentContractTest {
     /** Schema definition name to the Java record carrying it. */
     private static final Map<String, Class<?>> RECORDS = Map.ofEntries(
             Map.entry("RunRequest", AgentMessages.RunRequest.class),
+            Map.entry("SavedQuery", QueryMessages.SavedQuery.class),
+            Map.entry("QueryConvertRequest", QueryMessages.QueryConvertRequest.class),
+            Map.entry("QueryTestRequest", QueryMessages.QueryTestRequest.class),
+            Map.entry("PromptConversion", com.flowark.model.prompt.PromptConversion.class),
+            Map.entry("PromptTestResult", com.flowark.model.prompt.PromptTestResult.class),
+            Map.entry("QueryError", QueryMessages.QueryError.class),
             Map.entry("ListScopeRequest", FlowarkTools.ListScopeRequest.class),
             Map.entry("ListScopeResponse", FlowarkTools.ListScopeResponse.class),
             Map.entry("GetWorkflowRequest", FlowarkTools.GetWorkflowRequest.class),
@@ -244,7 +251,7 @@ class AgentContractTest {
     void shouldDocumentEveryRecordAndComponent() {
         List<String> problems = new ArrayList<>();
         for (Class<?> holder : List.of(AgentCommon.class, AgentMessages.class, FlowarkTools.class,
-                PulseMessages.class)) {
+                PulseMessages.class, QueryMessages.class)) {
             for (Class<?> type : holder.getDeclaredClasses()) {
                 Schema schema = type.getAnnotation(Schema.class);
                 if (schema == null || schema.description().isBlank()) {

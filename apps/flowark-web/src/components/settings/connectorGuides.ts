@@ -89,3 +89,10 @@ export const GUIDES: Record<string, VendorGuide> = {
 };
 
 export const guideOf = (vendor?: string | null): VendorGuide | undefined => GUIDES[(vendor ?? '').toLowerCase()];
+
+/** Dynatrace's own MCP server for an environment address: `https://<id>.apps.dynatrace.com` (or `.live.`). */
+export function dynatraceMcpUrl(baseUrl?: string | null): string | undefined {
+  const m = /^https:\/\/([\w-]+)\.(?:apps|live)\.dynatrace\.com/.exec(baseUrl ?? '');
+  return m ? `https://${m[1]}.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp` : undefined;
+}
+

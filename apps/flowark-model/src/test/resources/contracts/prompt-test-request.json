@@ -1,0 +1,6 @@
+{
+  "tool": "dynatrace",
+  "query": "fetch logs | filter service.name == \"{system}\"",
+  "values": { "system": "Product API" },
+  "environmentId": 4
+}

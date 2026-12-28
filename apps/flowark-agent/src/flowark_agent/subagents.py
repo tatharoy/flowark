@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import SimpleNamespace
@@ -391,41 +392,18 @@ def _shifted(window: dict[str, Any], delta: timedelta) -> dict[str, str]:
     return {"from": move(window["from"]), "to": move(window["to"])}
 
 
-async def _collect_health(ctx: RunContext, task: dict[str, Any], state: dict[str, Any]) -> Evidence:
-    ev = Evidence()
-    context = await _context_of(ctx, task["systemId"])
-    service = _service_name(context, task["systemName"])
-    ev.service = service
+async def _read_dashboards(
+    ctx: RunContext,
+    task: dict[str, Any],
+    ev: Evidence,
+    dashboards: list[dict[str, str]],
+    service: str,
+    problem_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The verdict of each relevant panel of each readable dashboard, computed in code."""
     base = _base(ctx, task)
-    problem_rows: list[dict[str, Any]] = []
-
-    for operation, kind in (("list_problems", "problem"), ("service_health", "monitor")):
-        for tool in _tools_with(ctx, operation)[:1]:
-            result = await ctx.hub.call(
-                AdapterRequest.model_validate(
-                    {**base, "operation": operation, "tool": tool, "services": [service]}
-                )
-            )
-            if result.error:
-                ev.note_error(result.error)
-                continue
-            ev.readable = True
-            ev.sources.append({"tool": tool, "kind": kind})
-            rows = result.rows or []
-            if operation == "list_problems":
-                problem_rows = [r for r in rows if service.lower() in json.dumps(r, default=str).lower()]
-                ev.problem_count, ev.open_total = len(problem_rows), len(rows)
-                lines = [row_text(r)[:300] for r in problem_rows[:5]]
-                text = (
-                    f"{len(problem_rows)} open problems mention {service} ({len(rows)} open in total)\n"
-                    + "\n".join(lines)
-                )
-            else:
-                text = f"service health of {service}\n" + "\n".join(row_text(r)[:300] for r in rows[:5])
-            ev.blocks.append(data_block(f"{tool}:{kind}", masked(text, ctx)))
-
     facts: list[dict[str, Any]] = []
-    for dash in _dashboards(context, task):
+    for dash in dashboards:
         if ev.budget_cut:
             break
         definition = await ctx.hub.call(
@@ -490,6 +468,43 @@ async def _collect_health(ctx: RunContext, task: dict[str, Any], state: dict[str
                     baseline=baseline,
                 ).as_dict()
             )
+    return facts
+
+
+async def _collect_health(ctx: RunContext, task: dict[str, Any], state: dict[str, Any]) -> Evidence:
+    ev = Evidence()
+    context = await _context_of(ctx, task["systemId"])
+    service = _service_name(context, task["systemName"])
+    ev.service = service
+    base = _base(ctx, task)
+    problem_rows: list[dict[str, Any]] = []
+
+    for operation, kind in (("list_problems", "problem"), ("service_health", "monitor")):
+        for tool in _tools_with(ctx, operation)[:1]:
+            result = await ctx.hub.call(
+                AdapterRequest.model_validate(
+                    {**base, "operation": operation, "tool": tool, "services": [service]}
+                )
+            )
+            if result.error:
+                ev.note_error(result.error)
+                continue
+            ev.readable = True
+            ev.sources.append({"tool": tool, "kind": kind})
+            rows = result.rows or []
+            if operation == "list_problems":
+                problem_rows = [r for r in rows if service.lower() in json.dumps(r, default=str).lower()]
+                ev.problem_count, ev.open_total = len(problem_rows), len(rows)
+                lines = [row_text(r)[:300] for r in problem_rows[:5]]
+                text = (
+                    f"{len(problem_rows)} open problems mention {service} ({len(rows)} open in total)\n"
+                    + "\n".join(lines)
+                )
+            else:
+                text = f"service health of {service}\n" + "\n".join(row_text(r)[:300] for r in rows[:5])
+            ev.blocks.append(data_block(f"{tool}:{kind}", masked(text, ctx)))
+
+    facts = await _read_dashboards(ctx, task, ev, _dashboards(context, task), service, problem_rows)
     ev.facts = facts
     if facts:
         ev.blocks.append(data_block("dashboards", masked(json.dumps(facts, ensure_ascii=False)[:3000], ctx)))
@@ -625,7 +640,14 @@ def _collector_for(signal: str, system: dict[str, Any], state: dict[str, Any]) -
 SIGNAL_NAMES = {"logs": "Log", "trace": "Trace", "health": "Health"}
 
 
-async def run_step(ctx: RunContext, state: dict[str, Any]) -> dict[str, Any]:
+StepRunner = Callable[
+    [RunContext, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]], Awaitable[dict[str, Any]]
+]
+
+
+async def run_step(
+    ctx: RunContext, state: dict[str, Any], runner: StepRunner | None = None
+) -> dict[str, Any]:
     """Runs one plan step and returns {"findings": [finding], "done": [stepId]}."""
     task, step, system = state["task"], state["step"], state["system"]
     signal = str(step.get("signal") or "logs")
@@ -636,7 +658,7 @@ async def run_step(ctx: RunContext, state: dict[str, Any]) -> dict[str, Any]:
         judge="code" if ctx.config.subagents.judge == "rules" else "model",
         input=ctx.trace.text({"system": system["name"], "signal": signal, "window": task.get("window")}),
     ) as span:
-        finding = await _run_step(ctx, task, step, system, state)
+        finding = await (runner or _run_step)(ctx, task, step, system, state)
         span["output"] = ctx.trace.text(
             {
                 "status": finding["status"],

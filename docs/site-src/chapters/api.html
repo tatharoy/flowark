@@ -55,6 +55,7 @@ curl -N -s -X POST http://localhost:8080/api/v1/products/1/ask   -H "Content-Typ
     <tr><td>Investigate</td><td><code>/api/v1/products/{productId}/investigations</code>, <code>/investigations/context</code></td></tr>
     <tr><td>Setup</td><td><code>/api/v1/products/{productId}/setup/state</code>, <code>/setup/complete</code></td></tr>
     <tr><td>AI Assist</td><td><code>/api/v1/products/{productId}/ask</code>, <code>/ask/{runId}/clarification</code>, <code>/ask/{runId}</code> (cancel)</td></tr>
+    <tr><td>Prompt library</td><td><code>/api/v1/products/{productId}/prompts</code>, <code>/prompts/{key}</code>, <code>/prompts/convert</code>, <code>/prompts/test</code></td></tr>
     <tr><td>AI settings (per organization)</td><td><code>/api/v1/organizations/{organizationId}/connectors</code>, <code>/connectors/{toolId}</code>, <code>/connectors/{toolId}/test</code>, <code>/api/v1/organizations/{organizationId}/ai-model</code></td></tr>
     <tr><td>Agent callbacks (internal)</td><td><code>/api/v1/internal/agent-tools/list_scope</code>, <code>get_workflow</code>, <code>get_queries</code>, <code>get_system_context</code>, <code>get_connectors</code>. For the agent service only, with a run token; not for scripts.</td></tr>
     <tr><td>Settings</td><td><code>/api/v1/products/{productId}/settings/essential</code>, <code>/settings/analysis</code>, <code>/settings/advanced</code></td></tr>

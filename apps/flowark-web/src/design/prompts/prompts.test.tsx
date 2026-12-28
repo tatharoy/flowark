@@ -2,15 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { streamAsk } from '../../api/ask';
-import type { StreamEvent } from '../../api/askTypes';
+import type { AgentFinding, AskRequest, StreamEvent } from '../../api/askTypes';
 import { ConnectorsSection } from '../../components/settings/ConnectorsSection';
 import { install, resetMock, setExtraRoutes } from '../../mock/install';
 import { ProductTestProvider } from '../../product';
 import { PRODUCT, renderPage } from '../../test/helpers';
-import { dynatraceMcpUrl, installDesign, kindsOf, type CheckedFinding } from './api';
-import { blankMismatch, convertQuery, EXAMPLE_QUERY, fillQuery, JOINED_QUERY, queryBlanks, queryProblem } from './convert';
-import { DesignAskPanel } from './DesignAskPanel';
-import { compose, parts, toPrompt } from './prompts';
+import { AssistPanel } from '../../components/ask/AssistPanel';
+import { compose, parts, queryBlanks, toPrompt } from '../../components/ask/prompts';
+import { dynatraceMcpUrl } from '../../components/settings/connectorGuides';
+import { installDesign, kindsOf } from './api';
+import { blankMismatch, convertQuery, EXAMPLE_QUERY, fillQuery, JOINED_QUERY, queryProblem } from './convert';
 
 describe('prompt text', () => {
   it('shouldFillEveryBlankAndStayEmptyWhileOneIsMissing', () => {
@@ -29,6 +30,7 @@ describe('prompt text', () => {
     expect(toPrompt('Follow correlation id abc123xyz please', [], [])).toBe('Follow correlation id {correlationId} please');
     expect(toPrompt('What happened to 7f3a9c10-2b4e-4c1d-9a55-0c6f1e2d3b4a?', [], [])).toBe('What happened to {correlationId}?');
     expect(toPrompt('Where is gen-134521-5-order?', [], [])).toBe('Where is {correlationId}?');
+    expect(toPrompt('Where is order id 7f3a9c10-2b4e-4c1d-9a55-0c6f1e2d3b4a?', [], [])).toBe('Where is order id {id}?');
   });
   it('shouldSeeWhichChecksAQuestionNames', () => {
     expect(kindsOf('response times, error logs and open problems')).toEqual(['response_time', 'errors', 'problems']);
@@ -97,11 +99,11 @@ describe('the designed screens on the mock API', () => {
   afterAll(() => { window.fetch = realFetch; setExtraRoutes(undefined); resetMock(); });
   beforeEach(() => window.localStorage.clear());
   const panel = () => renderPage(
-    <ProductTestProvider value={{ product: shop, productId: shop.id, products: [shop], select: () => undefined }}><DesignAskPanel onUseFields={() => undefined} /></ProductTestProvider>,
+    <ProductTestProvider value={{ product: shop, productId: shop.id, products: [shop], select: () => undefined }}><AssistPanel onUseFields={() => undefined} /></ProductTestProvider>,
   );
-  const ask = async (question: string, productId = shop.id) => {
+  const ask = async (question: string, productId = shop.id, more: Partial<AskRequest> = {}) => {
     const events: StreamEvent[] = [];
-    await streamAsk(productId, { question, environmentId: 4 }, (e) => events.push(e));
+    await streamAsk(productId, { question, environmentId: 4, ...more }, (e) => events.push(e));
     return events;
   };
 
@@ -112,9 +114,9 @@ describe('the designed screens on the mock API', () => {
 
   it('shouldAnswerACombinedQuestionWithOneCheckPerKind', async () => {
     const answer = (await ask('Check every system in Place Order: response times, error logs and open problems.')).find((e) => e.type === 'answer');
-    const rows = (answer!.data as { systems: CheckedFinding[] }).systems;
+    const rows = (answer!.data as { systems: AgentFinding[] }).systems;
     expect(rows.find((r) => r.systemName === 'Product API')!.checks!.map((c) => c.kind)).toEqual(['response_time', 'errors', 'problems', 'dashboard']);
-    expect(rows.find((r) => r.systemName === 'Order Gateway')!.checks!.at(-1)).toMatchObject({ value: 'Order SLA', good: true });
+    expect(rows.find((r) => r.systemName === 'Order Gateway')!.checks!.at(-1)).toMatchObject({ value: 'Order SLA', status: 'ok' });
   }, 15_000);
 
   it('shouldFallBackWhenNoToolOfTheProductIsConnected', async () => {
@@ -161,7 +163,8 @@ describe('the designed screens on the mock API', () => {
     panel();
     await user.click(await screen.findByRole('button', { name: 'Prompt library' }));
     await user.click(await screen.findByRole('button', { name: '+ From a query' }));
-    await user.click(screen.getByRole('button', { name: 'Fill in an example' }));
+    await user.click(screen.getByRole('textbox', { name: 'Dynatrace query' }));
+    await user.paste(EXAMPLE_QUERY);
     await user.click(screen.getByRole('button', { name: 'Check and convert' }));
     expect(await screen.findByRole('textbox', { name: 'Prompt' }, { timeout: 5000 })).toHaveValue('Which errors does {system} log most? Count them by type.');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -232,7 +235,7 @@ describe('the designed screens on the mock API', () => {
 
   it('shouldSayWhyAProductWithOtherToolsHasNoLibrary', async () => {
     const other = (await (await fetch('/api/v1/products')).json() as typeof PRODUCT[]).find((p) => p.name === 'Logistics Platform')!;
-    renderPage(<ProductTestProvider value={{ product: other, productId: other.id, products: [other], select: () => undefined }}><DesignAskPanel onUseFields={() => undefined} /></ProductTestProvider>);
+    renderPage(<ProductTestProvider value={{ product: other, productId: other.id, products: [other], select: () => undefined }}><AssistPanel onUseFields={() => undefined} /></ProductTestProvider>);
     expect(await screen.findByTestId('prompts-need-dynatrace')).toHaveTextContent('Saved prompts need Dynatrace for logs and APM.');
     expect(screen.queryByRole('button', { name: 'Prompt library' })).not.toBeInTheDocument();
   });
@@ -282,9 +285,9 @@ describe('the designed screens on the mock API', () => {
     expect(await screen.findByText('Connect Dynatrace to use AI Assist')).toBeInTheDocument();
   });
 
-  it('shouldLeaveTheRealConnectorScreenWithoutTheMockOnlyTick', async () => {
+  it('shouldOfferTheSameConnectionForTheOtherDynatraceEntry', async () => {
     renderPage(<ProductTestProvider value={{ product: shop, productId: shop.id, products: [shop], select: () => undefined }}><ConnectorsSection /></ProductTestProvider>);
     await userEvent.click((await screen.findAllByRole('button', { name: 'Set up' }))[0]);
-    expect(screen.queryByText(/Use the same connection for/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: /Use the same connection for/ })).toBeChecked();
   });
 });

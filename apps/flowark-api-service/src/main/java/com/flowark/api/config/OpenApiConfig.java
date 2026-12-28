@@ -117,6 +117,8 @@ public class OpenApiConfig {
                                 + "repositories and writes one JSON file to load."),
                         tag("Ask", "Natural-language Investigate: ask a question in plain words and read the "
                                 + "answer as it streams in. Falls back to the links when AI is off or fails."),
+                        tag("Prompts", "The Prompt library of a product: the questions people save and ask again, and the "
+                                + "Dynatrace queries behind some of them."),
                         tag("Agent tools", "Internal callbacks of the agent service: the Flowark tools, called "
                                 + "with a short-lived signed run token. Not for users."),
                         tag("Export", "Everything in Flowark's database as a SQL script for PostgreSQL, MySQL (and variants) "
@@ -178,6 +180,7 @@ public class OpenApiConfig {
             case 404 -> "Product 99 was not found";
             case 409 -> "A system named 'Payment API' already exists";
             case 413 -> "The uploaded file is too large";
+            case 503 -> "The agent service could not be reached";
             default -> "An unexpected error occurred";
         };
         String details = code == 400 ? "[ { \"field\": \"name\", \"message\": \"must not be blank\" } ]" : "[]";
@@ -196,6 +199,8 @@ public class OpenApiConfig {
             case 409 -> "The request conflicts with existing data, for example a duplicate name or an item that "
                     + "is still in use. `details` names the items involved.";
             case 413 -> "The uploaded file is larger than 5 MB.";
+            case 503 -> "Flowark cannot read the tool now: the agent service or a connection is missing, or reading is "
+                    + "switched off.";
             default -> "Unexpected server error. The body is generic and never contains internals.";
         };
     }
@@ -203,6 +208,7 @@ public class OpenApiConfig {
     private static final Set<String> PAGING = Set.of("page", "size", "sort");
 
     private static final Map<String, String[]> PARAMETERS = Map.ofEntries(
+            Map.entry("key", new String[] {"Key of the prompt, as listed by `GET /prompts`.", "full-health-check"}),
             Map.entry("productId", new String[] {"Product the request applies to.", "1"}),
             Map.entry("runId", new String[] {"Id of the question's run, returned in the X-Flowark-Request "
                     + "header of the ask call.", "run-7f3a"}),

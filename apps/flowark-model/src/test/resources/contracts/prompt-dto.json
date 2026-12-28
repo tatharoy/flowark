@@ -1,0 +1,12 @@
+{
+  "key": "p-4f1c2a9b7d3e4a10",
+  "name": "Most common errors",
+  "text": "What are the most common errors of {system}?",
+  "favorite": true,
+  "builtIn": false,
+  "changed": false,
+  "version": 2,
+  "query": "fetch logs | filter service.name == \"{system}\" | summarize count(), by:{exception.type}",
+  "queryTool": "dynatrace",
+  "previousQuery": "fetch logs | filter service.name == \"{system}\""
+}

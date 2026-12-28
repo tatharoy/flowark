@@ -1,0 +1,8 @@
+{
+  "name": "Most common errors",
+  "text": "What are the most common errors of {system}?",
+  "favorite": true,
+  "version": 2,
+  "query": "fetch logs | filter service.name == \"{system}\"",
+  "queryTool": "dynatrace"
+}

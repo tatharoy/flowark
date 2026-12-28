@@ -68,7 +68,7 @@ async def probe_connector(
     started = time.monotonic()
     connector = request.connector
     try:
-        adapter = registry.get(connector.tool, connector.vendor)
+        adapter = registry.get(connector.tool, connector.vendor, connector.transport.value)
         if adapter is None:
             who = f"vendor {connector.vendor}" if connector.vendor else f"tool {connector.tool}"
             return _result(request, False, f"no adapter for {who}", started)

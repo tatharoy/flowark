@@ -73,6 +73,21 @@ describe('agent trail', () => {
     expect(screen.queryByRole('complementary', { name: 'Agent trail' })).not.toBeInTheDocument();
   });
 
+  it('shouldAlsoOpenTheTrailFromTheLinkNextToTheTokenLine', async () => {
+    const usage = { total: { input: 2380, output: 889 }, cost: { amount: 0.04 }, reads: 1 };
+    mockApi([
+      ['GET', /\/environments$/, ENVS],
+      ['POST', /\/products\/1\/ask$/, () => sse([event(0, 'answer', { headline: 'Order went through', systems: [] }), event(1, 'usage', usage), event(2, 'trace', ANSWERED)])],
+    ]);
+    renderPage(<AskPanel onUseFields={() => undefined} />);
+    await userEvent.type(screen.getByLabelText('Ask Flowark'), 'what happened to ORD-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    const link = await within(await screen.findByTestId('ask-answer')).findByRole('button', { name: 'Agent trail' });
+    expect(link.closest('.meta')).toHaveTextContent('tokens in');
+    await userEvent.click(link);
+    expect(screen.getByRole('complementary', { name: 'Agent trail' })).toBeInTheDocument();
+  });
+
   it('shouldIndentChildrenAndOpenEachRowToItsDetails', async () => {
     renderPage(<AgentTrailDrawer trace={ANSWERED} runId={RUN} onClose={() => undefined} />);
     const subagent = screen.getByTestId('trail-s4');

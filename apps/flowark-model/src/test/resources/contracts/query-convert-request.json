@@ -1,0 +1,10 @@
+{
+  "version": "flowark/v1",
+  "tool": "Dynatrace Logs",
+  "query": "fetch logs",
+  "connector": { "tool": "Dynatrace Logs", "transport": "cli", "capabilities": ["run_panel_query"], "secretRef": "env:DT", "vendor": "dynatrace" },
+  "window": { "from": "2026-11-05T09:00:00Z", "to": "2026-11-05T10:00:00Z" },
+  "systems": [ { "name": "Product API", "serviceName": "product-api" } ],
+  "choices": { "product-api": "system" },
+  "again": true
+}

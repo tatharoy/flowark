@@ -132,31 +132,34 @@ class DynatraceAdapter(VendorAdapter, ConnectorAware):
             "--default-timeframe-end",
             _iso(request.window.to),
         ]
-        limit = min(request.maxRows or self._settings.max_rows, self._settings.max_rows)
-        if op in ("search_logs", "run_panel_query"):
-            if not request.query:
-                raise ValueError(f"{op} needs a query")
-            return self._query(request.query, window), request.query, "records"
-        if op == "get_trace":
-            if not request.traceId or not _ID.match(request.traceId):
-                raise ValueError("get_trace needs a valid trace id")
-            dql = _TRACE_DQL.format(trace_id=json.dumps(request.traceId), limit=limit)
-            return self._query(dql, window), dql, "records"
-        if op == "list_problems":
-            dql = _PROBLEMS_DQL.format(limit=limit)
-            return self._query(dql, window), dql, "records"
-        if op == "service_health":
-            services = request.services or []
-            if not services or any(not _SERVICE.match(s) for s in services):
-                raise ValueError("service_health needs valid service names")
-            dql = _HEALTH_DQL.format(services=", ".join(json.dumps(s) for s in services))
-            return self._query(dql, window), dql, "records"
         if op == "get_dashboard":
             if not request.dashboardRef or not _ID.match(request.dashboardRef):
                 raise ValueError("get_dashboard needs a valid dashboard reference")
             ALLOWED_COMMANDS.check("get dashboard")
             argv = [self._settings.binary, "get", "dashboard", request.dashboardRef, "-A", "-o", "json"]
             return argv, None, "dashboard"
+        dql = self.dql(request)
+        return self._query(dql, window), dql, "records"
+
+    def dql(self, request: AdapterRequest) -> str:
+        """The DQL of a read: Flowark's own query as it is, or a fixed template. The MCP adapter runs the same."""
+        op = request.operation.value
+        limit = min(request.maxRows or self._settings.max_rows, self._settings.max_rows)
+        if op in ("search_logs", "run_panel_query"):
+            if not request.query:
+                raise ValueError(f"{op} needs a query")
+            return str(request.query)
+        if op == "get_trace":
+            if not request.traceId or not _ID.match(request.traceId):
+                raise ValueError("get_trace needs a valid trace id")
+            return _TRACE_DQL.format(trace_id=json.dumps(request.traceId), limit=limit)
+        if op == "list_problems":
+            return _PROBLEMS_DQL.format(limit=limit)
+        if op == "service_health":
+            services = request.services or []
+            if not services or any(not _SERVICE.match(s) for s in services):
+                raise ValueError("service_health needs valid service names")
+            return _HEALTH_DQL.format(services=", ".join(json.dumps(s) for s in services))
         raise ValueError(f"operation {op} is not supported")
 
     def _query(self, _dql: str, window: list[str]) -> list[str]:

@@ -12,6 +12,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface Errors {
 
-    /** HTTP status codes (400, 404, 409, 413). 500 is always documented. */
+    /** HTTP status codes (400, 404, 409, 413, 503). 500 is always documented. */
     int[] value();
 }

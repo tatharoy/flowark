@@ -1,0 +1,21 @@
+{
+  "name": "Most common errors",
+  "text": "Which errors does {system} log most?",
+  "source": "fetch logs | filter service.name == \"product-api\"",
+  "query": "fetch logs | filter service.name == \"{system}\"",
+  "steps": [
+    "Reads logs"
+  ],
+  "notes": [],
+  "values": [
+    {
+      "value": "product-api",
+      "field": "service.name",
+      "choice": "system",
+      "options": [
+        "system",
+        "fixed"
+      ]
+    }
+  ]
+}

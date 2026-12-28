@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DESIGN, POST_MVP } from '../design/mode';
-import { AskPanel as LiveAskPanel } from '../components/ask/AskPanel';
+import { POST_MVP } from '../design/mode';
+import { AssistPanel } from '../components/ask/AssistPanel';
 import { readsTools } from '../utils/investigationMode';
 import { DEFAULT_TIMEFRAME, TIME_RANGES, resolveTimeframe, type Timeframe } from './investigate/timeRanges';
 import { TimeframePicker } from './investigate/TimeframePicker';
@@ -13,9 +13,6 @@ import { InvestigationResults, type RequestView } from './investigate/Investigat
 
 // Post-MVP mock only (mock-post build): ask in plain words above the fields.
 const AskPanel = lazy(() => import('../post/AskPanel').then((m) => ({ default: m.AskPanel })));
-
-// App mock only: AI Assist with the prompt library, which is designed but not built.
-const DesignAskPanel = lazy(() => import('../design/prompts/DesignAskPanel').then((m) => ({ default: m.DesignAskPanel })));
 
 export { TIME_RANGES };
 
@@ -113,9 +110,7 @@ export function InvestigatePage() {
     return (
       <div>
         <PageHead title="AI Assist" description="Ask in your own words. Flowark reads your tools read-only and shows the answer with the same results as Manual search." />
-        {DESIGN
-          ? <Suspense fallback={null}><DesignAskPanel key={productId} onUseFields={() => setParams({ mode: 'fields' })} /></Suspense>
-          : <LiveAskPanel onUseFields={() => setParams({ mode: 'fields' })} />}
+        <AssistPanel key={productId} onUseFields={() => setParams({ mode: 'fields' })} />
       </div>
     );
   }

@@ -1,0 +1,32 @@
+{
+  "version": "flowark/v1",
+  "tool": "Dynatrace",
+  "query": "fetch logs | filter service.name == \"product-api\"",
+  "connector": {
+    "tool": "Dynatrace",
+    "vendor": "dynatrace",
+    "transport": "mcp",
+    "capabilities": [
+      "search_logs",
+      "get_trace",
+      "list_problems",
+      "service_health"
+    ],
+    "mcpUrl": "https://dt-mcp.internal.example",
+    "secretRef": "vault:secret/flowark/dynatrace-ro"
+  },
+  "window": {
+    "from": "2026-11-05T09:00:00Z",
+    "to": "2026-11-05T10:00:00Z"
+  },
+  "systems": [
+    {
+      "name": "Product API",
+      "serviceName": "product-api"
+    }
+  ],
+  "choices": {
+    "product-api": "system"
+  },
+  "again": false
+}

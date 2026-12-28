@@ -3,7 +3,7 @@ import { useEnvironments, useEssentialSettings, useOrganizations, useSaveEssenti
 import type { InvestigationMode } from '../api/types';
 import { Suspense, lazy } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DESIGN, POST_MVP } from '../design/mode';
+import { POST_MVP } from '../design/mode';
 import { AiModelSection } from '../components/settings/AiModelSection';
 import { ConnectorsSection } from '../components/settings/ConnectorsSection';
 import { Empty, ErrorAlert, Field, PageHead } from '../components/common';
@@ -143,7 +143,7 @@ function TeamsSection() {
 export function SettingsPage() {
   const { productId } = useProduct();
   const [params] = useSearchParams();
-  const [section, setSection] = useState<Section>(DESIGN && params.get('section') === 'connectors' ? 'connectors' : 'product');
+  const [section, setSection] = useState<Section>(params.get('section') === 'connectors' ? 'connectors' : 'product');
   return (
     <div>
       <PageHead title="Settings" />

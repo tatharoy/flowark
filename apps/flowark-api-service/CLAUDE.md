@@ -165,6 +165,14 @@ Design: `docs/design/ai-agents.md`; contracts: `docs/schema/agents` (Java record
 - `Answer.scope` (identifier, workflowId, systemId, environmentId, window) is an optional field of the answer, so the UI can show the links of the
   same scope.
 
+## Prompt library
+
+`PromptController` (`/products/{id}/prompts`, plus `/convert` and `/test`), table `prompts` (V16). `PromptService` merges the defaults
+(`resources/prompts/default-prompts.json`, a row only after a change, version 0 until then) with saved ones; `PromptRunService` and
+`DynatraceLogs` fill the blanks with service names (escaped, `QueryBlanks`) and call the agent; `ask` takes `promptKey`/`promptValues` and
+sends `savedQuery`. Tokens are refused (`TokenScan`). Not transactional while the agent reads. Dynatrace only. Spec:
+`docs/design/saved-prompts-contracts.md`; tests `PromptIT`, `PromptRunIT`, `QueryBlanksTest`, `TokenScanTest`.
+
 ## Onboarding prompts
 
 `OnboardingController` serves `onboarding/dist` (copied onto the classpath as `onboarding/` by `processResources`):

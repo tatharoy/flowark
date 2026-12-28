@@ -8,7 +8,7 @@
     <tr><td><b>Web app</b></td><td>React 18 single-page app: Investigate (AI Assist and Manual search), Setup, Platforms, Systems, Workflows, Attributes &amp; Tools, Settings, Organizations, Data export.</td><td>Static files behind any web server; the Vite dev server in development.</td></tr>
     <tr><td><b>API</b></td><td>Spring Boot 3.5 on Java 21. Every read and write, the link engine, validation of JSON definitions, the onboarding prompts, the data export, and the front door of AI Assist: it checks the question, starts the run in the agent service and passes its events on to the browser.</td><td>One JVM process on port 8080.</td></tr>
     <tr><td><b>Database</b></td><td>Configuration only: organizations, products, environments, tools, platforms, systems, workflows, settings, connectors (secret references, never secrets) and the AI settings with this month's spend. Schema managed by Flyway.</td><td>PostgreSQL, MySQL (and MariaDB) or Oracle for real use; H2 (in memory or a file) or a SQLite file for trying Flowark.</td></tr>
-    <tr><td><b>Agent service</b></td><td>Python 3.12, FastAPI and LangGraph (<code>apps/flowark-agent</code>). Answers AI Assist questions: plans the reads, runs them through the vendor CLIs (<code>dtctl</code> for Dynatrace, <code>pup</code> for Datadog, <code>splunkctl</code> for Splunk), judges the results, and asks the AI model to plan and summarise. No database, no user-facing port.</td><td>One process on port 8090, reached only by the API. Optional.</td></tr>
+    <tr><td><b>Agent service</b></td><td>Python 3.12, FastAPI and LangGraph (<code>apps/flowark-agent</code>). Answers AI Assist questions: plans the reads, runs them through the vendor CLIs (<code>dtctl</code> for Dynatrace, <code>pup</code> for Datadog, <code>splunkctl</code> for Splunk; Dynatrace also through its MCP server), judges the results, and asks the AI model to plan and summarise. No database, no user-facing port.</td><td>One process on port 8090, reached only by the API. Optional.</td></tr>
     <tr><td><b>Dialects</b></td><td>YAML files describing each vendor's URLs. Shipped inside the API; more can be added from a folder.</td><td>Loaded once at start.</td></tr>
   </tbody>
 </table></div>
@@ -18,7 +18,7 @@
   <li><b>The browser asks the API</b><code>POST /api/v1/products/{productId}/ask</code> with the question and the environment. The API checks the product's mode, that the agent service is configured, that AI is on for the environment and that the monthly cap is not reached. If not, it answers at once with the links (a fallback).</li>
   <li><b>The API starts a run</b>It signs a short-lived run token with <code>FLOWARK_SECURITY_SECRET</code> (valid for one product and environment, 10 minutes by default) and calls the agent service with the question, the connectors of the product's tools and the limits.</li>
   <li><b>The agent calls back for Flowark's knowledge</b>Through <code>/api/v1/internal/agent-tools/*</code> with the run token: the scope, the workflow, the queries Flowark would put in its links, a system's context, the connectors.</li>
-  <li><b>The agent reads the tools</b>Read-only, through the vendor CLIs, with the queries Flowark built. Text is masked before it reaches a model.</li>
+  <li><b>The agent reads the tools</b>Read-only, through the vendor CLIs (or Dynatrace's MCP server), with the queries Flowark built or a person saved. Text is masked before it reaches a model.</li>
   <li><b>The answer streams back</b>The agent sends events (plan, progress, one result per system, clarifying questions, the answer, usage and the agent trail) to the API, which checks each against the <code>flowark/v1</code> contract and passes it to the browser as server-sent events.</li>
 </ol>
 <p>Nothing about the run is stored, only this month's running spend total. How to use AI Assist: <a href="ai-assist.html">AI Assist</a>. How to turn it on: <a href="set-up-ai-assist.html">Set up AI Assist</a>.</p>
@@ -43,7 +43,7 @@
     <tr><td>API</td><td>Database</td><td>Configuration.</td></tr>
     <tr><td>API</td><td>Agent service (<code>FLOWARK_AGENT_URL</code>)</td><td>Start, answer, cancel and test runs. Only when AI Assist is set up.</td></tr>
     <tr><td>Agent service</td><td>API (<code>FLOWARK_AGENT_CALLBACK_URL</code>)</td><td>Flowark's knowledge for a run, with the run token.</td></tr>
-    <tr><td>Agent service</td><td>Dynatrace, Datadog, Splunk</td><td>Read-only reads through the vendor CLIs.</td></tr>
+    <tr><td>Agent service</td><td>Dynatrace, Datadog, Splunk</td><td>Read-only reads through the vendor CLIs, or Dynatrace's MCP server.</td></tr>
     <tr><td>Agent service</td><td>The AI model: Anthropic, or your company's AI gateway</td><td>Plan the reads and write the answer, with masked text.</td></tr>
   </tbody>
 </table></div>

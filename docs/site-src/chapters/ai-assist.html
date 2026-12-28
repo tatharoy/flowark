@@ -18,7 +18,7 @@
 <ol class="steps">
   <li><b>Open AI Assist</b>Choose <span class="ui">AI Assist</span> in the left navigation and pick the product.</li>
   <li><b>Check the defaults</b>Under the question box, <span class="ui">Unless you say otherwise</span> shows the environment and the time range. The question can override the time range, for example <q>yesterday</q> or <q>in the last 3 hours</q>. Time phrases are read in UTC.</li>
-  <li><b>Ask</b>Type the question and choose <span class="ui">Ask</span>, or choose one of the example questions.</li>
+  <li><b>Ask</b>Type the question and choose <span class="ui">Ask</span>, or pick a favorite prompt (see <a href="#saved-prompts">Saved prompts</a>). Products that cannot use saved prompts show example questions instead.</li>
   <li><b>Watch it work</b>The card shows <q>Checking N systems</q> and each system as it is checked. <span class="ui">Cancel</span> stops the run.</li>
 </ol>
 <p>Questions AI Assist answers well:</p>
@@ -29,6 +29,53 @@
   <li>Speed: <q>Are settlements slow right now?</q>, <q>Which system is slowest?</q></li>
 </ul>
 <p>AI Assist cannot compare two time frames. A question such as <q>Is it slower than yesterday?</q> ends without a read and says so: ask for each time frame on its own and compare the answers.</p>
+
+<h2 id="saved-prompts">Saved prompts</h2>
+<p>A saved prompt is a question you ask often, with a blank for the part that changes, such as <q>Check every system in (workflow): response times, error logs and open problems.</q> Saved prompts need a product that uses Dynatrace for both logs and APM, with a Dynatrace connection set up. Other products see a message saying so, and still ask in their own words.</p>
+<p>Each product has one <span class="ui">Prompt library</span>. Everyone who opens the product sees, edits and stars the same prompts, because Flowark has no sign-in yet. Five prompts come with Flowark and start as favorites: <span class="ui">Full health check</span>, <span class="ui">What failed</span>, <span class="ui">Is this system healthy</span>, <span class="ui">Follow one id</span> and <span class="ui">Follow a correlation id</span>.</p>
+
+<h3>Ask a saved prompt</h3>
+<ol class="steps">
+  <li><b>Pick one</b>Choose it under <span class="ui">Favorites</span>, or open <span class="ui">Prompt library</span> and choose <span class="ui">Use</span>.</li>
+  <li><b>Fill the blanks</b>Choose the workflow or system, or type the id.</li>
+  <li><b>Ask</b>Choose <span class="ui">Ask</span>. <span class="ui">Edit the words</span> turns it into an ordinary question, and <span class="ui">Clear</span> empties the box.</li>
+</ol>
+
+<h3>Save your own question</h3>
+<ol class="steps">
+  <li><b>Type a question</b>Then choose <span class="ui">Save as a prompt</span> under the box, before or after you ask it.</li>
+  <li><b>Check the blanks</b>Flowark turns a workflow name, a system name or an id into a blank. Change the text if you need to.</li>
+  <li><b>Save</b>Give it a name and choose <span class="ui">Save</span>. Only the words are saved, not the answer.</li>
+</ol>
+<p>In the library you can also search, add, edit, star and delete prompts. A built-in prompt cannot be deleted; after a change, <span class="ui">Reset to original</span> brings Flowark's text back.</p>
+
+<h3>Make a prompt from a Dynatrace query</h3>
+<p>If you know Dynatrace, you can share a query that works, as a question anyone can ask. The connection needs the read <span class="ui">Run a dashboard panel query</span>.</p>
+<ol class="steps">
+  <li><b>Paste it</b>In <span class="ui">Prompt library</span> choose <span class="ui">+ From a query</span>. The query must start with <code>fetch</code> or <code>timeseries</code>.</li>
+  <li><b>Check and convert</b>Choose <span class="ui">Check and convert</span>. Flowark runs the query once over the last hour and explains its steps. No rows or log lines are shown.</li>
+  <li><b>Choose what changes</b>For each value in the query, keep it fixed or ask for it each time.</li>
+  <li><b>Check and save</b>Read the steps, tick <span class="ui">I checked that this describes the query correctly</span> and choose <span class="ui">Save</span>.</li>
+</ol>
+<p>Flowark stores your query with the prompt and runs exactly that query. It is not written again by AI. The answer is in plain words with the usual link, marked <span class="ui">Info</span>: Flowark cannot know which result is good.</p>
+
+<h3>See and fix the query</h3>
+<ul>
+  <li><span class="ui">Show query</span> under the answer shows the exact query that ran, how long it took and how many rows it found. Everyone who uses the product can see it.</li>
+  <li><span class="ui">Edit query</span> changes it for everyone. Choose <span class="ui">Run test</span> first; <span class="ui">Save</span> stays off until the test works. <span class="ui">Restore previous query</span> puts the one before back in the box, to test and save.</li>
+  <li>When a saved query fails, the answer shows Dynatrace's own message. Flowark does not guess an answer.</li>
+</ul>
+
+<h3>Limits to know</h3>
+<ul>
+  <li>Saved queries work with Dynatrace only.</li>
+  <li>A value inside <code>in(...)</code> cannot become a blank. Only a quoted value after <code>==</code> can.</li>
+  <li>A count over logs includes everything your query does not exclude, for example health-check probes. Read the steps before you trust the number.</li>
+  <li>Through <code>dtctl</code>, log queries (including a join with <code>lookup</code>), the time window and the query error message were checked on a real Dynatrace tenant. Dynatrace through MCP is tested only against a fake server.</li>
+</ul>
+
+<h2>Several checks in one question</h2>
+<p>Ask for two or more of errors, response time and open problems, without an id, and Flowark checks them all, plus attached dashboards. The table has one column per check, and a system's status is the worst of its checks. This check is not limited to 8 systems; the time and reads limits still apply, and a check that could not run says <span class="ui">Not checked</span> or <span class="ui">Unknown</span>, never <span class="ui">OK</span>.</p>
 
 <h2>Clarifying questions</h2>
 <p>When the question does not say enough, Flowark asks before it reads anything. The questions appear as a chat inside the AI Assist card.</p>
@@ -126,19 +173,19 @@
 <ul>
   <li><b>Read-only.</b> Flowark calls only read operations, through an allowlist per tool. Write commands of a CLI or an MCP server are refused before they run, whatever the credential allows. Flowark never restarts, acknowledges or changes anything.</li>
   <li><b>Read-only credentials.</b> Each tool is read with a credential that has read scopes only. Flowark stores only a reference to it, never the secret.</li>
-  <li><b>Flowark's own queries.</b> Log searches are the same queries Manual search builds. The AI model never writes a vendor query.</li>
-  <li><b>What the model sees.</b> The model plans and summarises. It gets the question, the product's workflows and systems, and the one-line finding per system. Log text is masked (e-mail addresses, IBANs, card and phone numbers) and passed as quoted data, never as instructions.</li>
-  <li><b>Nothing stored.</b> Flowark keeps no record of a question, an answer or a trail. It keeps one running spend total per month. The agent service writes its steps to its own logs, as much as its logging level allows: <code>off</code>, <code>metadata</code> (no text) or <code>full</code> (masked text).</li>
+  <li><b>Flowark's own queries.</b> Log searches are the same queries Manual search builds. The AI model never writes a vendor query. A <a href="#saved-prompts">prompt made from a query</a> runs the query a person saved.</li>
+  <li><b>What the model sees.</b> The model plans and summarises. It gets the question, the product's workflows and systems, and the one-line finding per system. Log text is masked (e-mail addresses, IBANs, card and phone numbers) and passed as quoted data, never as instructions. For a prompt made from a query, the model sees the query when you convert it, and at most 50 masked rows when you ask it.</li>
+  <li><b>No history.</b> Flowark keeps no record of what was asked or answered, and no trail. It stores only the prompts and queries you choose to save. It keeps one running spend total per month. The agent service writes its steps to its own logs, as much as its logging level allows: <code>off</code>, <code>metadata</code> (no text) or <code>full</code> (masked text).</li>
 </ul>
 
 <h2>Which tools AI Assist reads in 1.0.0</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>Tool</th><th>Read through</th><th>Reads</th><th>Status</th></tr></thead>
   <tbody>
-    <tr><td>Dynatrace</td><td><code>dtctl</code></td><td>Logs, traces, problems, service health, dashboards and their panel queries</td><td>Supported</td></tr>
+    <tr><td>Dynatrace</td><td><code>dtctl</code> or Dynatrace's MCP server</td><td>Logs, traces, problems, service health, dashboards and their panel queries. Through MCP, dashboards are not read.</td><td>Supported</td></tr>
     <tr><td>Datadog</td><td><code>pup</code></td><td>Logs, traces, monitors in Alert or Warn as problems, dashboards and their panel queries. No service health.</td><td>Supported</td></tr>
     <tr><td>Splunk</td><td><code>splunkctl</code></td><td>Logs, fired alerts as problems, dashboards and their panel queries. No traces or service health.</td><td>Experimental: <code>splunkctl</code> is not generally available. Every answer that read Splunk says so.</td></tr>
     <tr><td>Every other tool</td><td>none</td><td>Links only</td><td>Grafana, Elastic, AWS CloudWatch, Jaeger and custom tools keep their deep links; AI Assist does not read them.</td></tr>
   </tbody>
 </table></div>
-<div class="callout planned"><div><p><b>Planned, not built:</b> reading tools through an MCP server instead of a CLI. <span class="ui">Settings</span> › <span class="ui">Connectors</span> already shows the MCP option, but the agent service in 1.0.0 reads only through the vendor CLIs. More vendors (AWS CloudWatch, Azure Monitor, Google Cloud, Grafana, Elastic) and choosing a region in the question are planned too.</p></div></div>
+<div class="callout planned"><div><p><b>Planned, not built:</b> MCP servers for Datadog and Splunk; in 1.0.0 they are read through their CLIs only. More vendors (AWS CloudWatch, Azure Monitor, Google Cloud, Grafana, Elastic) and choosing a region in the question are planned too.</p></div></div>

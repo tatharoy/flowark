@@ -29,6 +29,7 @@ public final class StubAgentServer implements AutoCloseable {
     public volatile String lastRunBody;
     public volatile String lastRunRequestId;
     public volatile String lastTestBody;
+    public volatile String lastQueryBody;
     public volatile String lastClarificationBody;
 
     private StubAgentServer(HttpServer server) {
@@ -41,6 +42,7 @@ public final class StubAgentServer implements AutoCloseable {
             StubAgentServer stub = new StubAgentServer(http);
             http.createContext("/v1/runs", stub::runs);
             http.createContext("/v1/connectors/test", stub::connectorTest);
+            http.createContext("/v1/queries", stub::queries);
             http.start();
             return stub;
         } catch (IOException e) {
@@ -74,6 +76,7 @@ public final class StubAgentServer implements AutoCloseable {
         lastRunBody = null;
         lastRunRequestId = null;
         lastTestBody = null;
+        lastQueryBody = null;
         lastClarificationBody = null;
     }
 
@@ -106,6 +109,13 @@ public final class StubAgentServer implements AutoCloseable {
             lastClarificationBody = body;
         }
         reply(exchange, otherStatus, "{}");
+    }
+
+    private void queries(HttpExchange exchange) throws IOException {
+        requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+        lastQueryBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        reply(exchange, testStatus, testBody);
     }
 
     private void connectorTest(HttpExchange exchange) throws IOException {

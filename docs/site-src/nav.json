@@ -234,7 +234,7 @@
         {
           "slug": "roadmap",
           "title": "Roadmap",
-          "summary": "What comes after 1.0.0: MCP transport, more AI vendors, secret stores, Flow Pulse, sign-in and roles.",
+          "summary": "What comes after 1.0.0: MCP for more vendors, more AI vendors, secret stores, Flow Pulse, sign-in and roles.",
           "lede": "What is planned after 1.0.0. Nothing on this page is built yet."
         },
         {

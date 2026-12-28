@@ -50,7 +50,7 @@ No `docker` runs are part of M1; the Dockerfile builds from the repo root (`dock
 - Config `agent.dynatrace.*` (`binary`, `environment-url`, `config-file`, `timeout-seconds`, `max-rows`); the token is the connector's `secretRef`, passed to `dtctl` as `DT_API_TOKEN` (platform token, read scopes only: `storage:logs:read`, `storage:spans:read`, `storage:events:read`, `storage:entities:read`, `document:documents:read`, `storage:metrics:read` for metric panels). Full table of scopes per read: `docs/design/ai-agents.md` "Access each read needs". `config-file` is a `dtctl config init` file with `${DT_ENVIRONMENT_URL}`/`${DT_API_TOKEN}` placeholders and safety level `readonly`.
 - `dtctl query` always gets `--spill=never`: above 50 KB it otherwise writes the rows to a file and answers with its path, which read as "no records" for any busy system (found on a trial tenant).
 - Flowark's DQL runs as it is on stdin; trace, problems and service-health use fixed templates marked UNVERIFIED in `adapters/dynatrace.py` (field names, `dt.davis.problems`, dashboard tile shape): confirm them in the live test against a real tenant. `dtctl` documents no problems command, so problems go through DQL.
-- Not done yet: the MCP transport for Dynatrace, a Vault/cloud secret resolver, an OAuth client-credentials flow, and the Windows binary.
+- Not done yet: a Vault/cloud secret resolver, an OAuth client-credentials flow, and the Windows binary.
 
 ### Probe, subagents and tests (M2c)
 
@@ -211,6 +211,23 @@ Found by the live 35-question run (`docs/design/ai-assist-test-questions.md`).
   once at the end of every run (runs.py `finally`, also after a failure or a cancel; harness too); text only at logging level `full`, masked
   and capped (4,000 characters, 600 spans). Tests `test_trace.py`. An id in the question (`_ID_IN_TEXT`, ids with several dash parts) is used
   even when the model's focus named nothing, and Splunk's `null` (no results) is an empty answer.
+
+### Saved prompts, health check and Dynatrace through MCP
+
+Spec: `docs/design/saved-prompts-and-dynatrace-mcp.md`, contracts `docs/design/saved-prompts-contracts.md`.
+
+- **`health_check`** (`intent.check_kinds`): no id and two or more of errors, response time, problems named; decided before `performance`. One step per system runs every check
+  (`healthcheck.py`, always judged in code): error lines, p95 against the day before, open problems, attached dashboards. `Finding.checks[]`; the row is the worst check, and an
+  unread check is `unknown`/`not_checked`, never `ok`. Not capped by `MAX_SCOPED_SYSTEMS`. A whole-product question asks `get_queries` once per application system. The
+  verdict is `success` only when every system was fully checked.
+- **Hints win** over the model's choice: a hinted workflow or system replaces the model's scope as a whole.
+- **Saved query** (`RunRequest.savedQuery`, `saved_query.py`): no scope or plan; the query runs as it is through `run_panel_query`, at most 50 masked rows go to the model; status and
+  verdict `info`; on a tool error or `problem` nothing is made up. `Finding.systemId` is 0 when the query is about no single system.
+- **`POST /v1/queries/convert` and `/test`** (`queries.py`, `queries.schema.json`): blanks are found in code (same rules as the web mock's `convert.ts`); the model sees the query, never
+  rows; words without exactly the query's blanks are retried once, then made in code. Both need `run_panel_query` on the connection.
+- **Dynatrace MCP** (`adapters/dynatrace_mcp.py`): the registry is keyed by tool and transport. Only `execute-dql`; the window is written into the query as `timeframe:`; no dashboards.
+  Argument name, result shape and the `timeframe:` form are UNVERIFIED on a tenant; only the `initialize`-based MCP revisions are spoken.
+- Tests `test_health_check.py`, `test_queries.py`, `test_dynatrace_mcp.py`.
 
 ### AI services beyond Anthropic
 

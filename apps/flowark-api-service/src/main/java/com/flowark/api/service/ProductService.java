@@ -4,6 +4,7 @@ import com.flowark.api.domain.model.Product;
 import com.flowark.api.domain.model.ProductSettings;
 import com.flowark.api.catalog.EnvironmentCatalog;
 import com.flowark.api.domain.repository.ProductRepository;
+import com.flowark.api.domain.repository.PromptRepository;
 import com.flowark.api.domain.repository.ProductSettingsRepository;
 import com.flowark.api.domain.repository.SystemRepository;
 import com.flowark.api.catalog.ToolCatalog;
@@ -39,11 +40,13 @@ public class ProductService {
     private final ProductSettingsRepository settings;
     private final AttributeSupport attributes;
     private final DtoMapper mapper;
+    private final PromptRepository prompts;
 
     public ProductService(ProductRepository products, EnvironmentCatalog environments, ToolCatalog tools,
                           OrganizationService organizations, ProductEnvironmentLinkRepository environmentLinks,
                           ProductToolLinkRepository toolLinks, SystemRepository systems, WorkflowRepository workflows,
-                          ProductSettingsRepository settings, AttributeSupport attributes, DtoMapper mapper) {
+                          ProductSettingsRepository settings, AttributeSupport attributes, DtoMapper mapper,
+                          PromptRepository prompts) {
         this.products = products;
         this.environments = environments;
         this.tools = tools;
@@ -55,6 +58,7 @@ public class ProductService {
         this.settings = settings;
         this.attributes = attributes;
         this.mapper = mapper;
+        this.prompts = prompts;
     }
 
     /** Loads a product or fails with 404; every product-scoped service starts here. */
@@ -153,6 +157,7 @@ public class ProductService {
         }
         environmentLinks.deleteAll(environmentLinks.findByProductId(id));
         toolLinks.deleteAll(toolLinks.findByProductId(id));
+        prompts.deleteAll(prompts.findByProductId(id));
         products.delete(product);
         products.flush();
     }

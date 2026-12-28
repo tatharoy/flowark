@@ -229,6 +229,26 @@
       "minLength": 0,
       "type": "string"
      },
+     "promptKey": {
+      "description": "Key of the saved prompt that was asked unchanged, so its stored query is used.",
+      "example": "p-4f1c2a9b7d3e4a10",
+      "maxLength": 80,
+      "minLength": 0,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "promptValues": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "What was picked for each blank of the prompt, by the blank's name: system and workflow names, ids as typed.",
+      "type": [
+       "object",
+       "null"
+      ]
+     },
      "question": {
       "description": "The question in plain words.",
       "example": "what happened to ord-2026-7f3a?",
@@ -265,6 +285,184 @@
      "environmentId",
      "question"
     ],
+    "type": "object"
+   },
+   "AssistExchange": {
+    "description": "One question of the attributes assistant and the user's answer.",
+    "properties": {
+     "answer": {
+      "description": "The user's answer: a choice, or their own words.",
+      "example": "stg_aks and prod_aks",
+      "maxLength": 2000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "question": {
+      "description": "The question the assistant asked.",
+      "example": "What is the cluster name in staging and prod?",
+      "maxLength": 2000,
+      "minLength": 0,
+      "type": "string"
+     }
+    },
+    "required": [
+     "answer",
+     "question"
+    ],
+    "type": "object"
+   },
+   "AssistQuestion": {
+    "description": "One question of the attributes assistant, about what one log line cannot tell.",
+    "properties": {
+     "allowText": {
+      "description": "Whether the user may type an answer of their own.",
+      "example": true,
+      "type": "boolean"
+     },
+     "options": {
+      "description": "Short answers to pick from, the assistant's guess first.",
+      "example": [
+       "stg_aks and prod_aks",
+       "Same cluster everywhere"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "text": {
+      "description": "The question.",
+      "example": "What is the cluster name in staging and prod?",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "AssistedChange": {
+    "description": "A change the assistant proposes, with the names to show it by. Save the changes with POST /attributes/changes after the user has reviewed them.",
+    "properties": {
+     "change": {
+      "$ref": "#/components/schemas/AttributeChange",
+      "description": "The change, ready to send."
+     },
+     "environmentName": {
+      "description": "Name of the environment it applies to, when it differs per environment.",
+      "example": "prod",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "ownerName": {
+      "description": "Name of the object it is saved on.",
+      "example": "AKS payments",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "AttributeAssistRequest": {
+    "description": "One turn of the attributes assistant: the pasted log sample, where it comes from, and the questions answered so far.",
+    "properties": {
+     "environmentId": {
+      "description": "The environment the sample comes from. Reading must be switched on for it (Settings, AI model).",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "history": {
+      "description": "The questions asked so far with the user's answers, oldest first (at most 10).",
+      "items": {
+       "$ref": "#/components/schemas/AssistExchange"
+      },
+      "maxItems": 10,
+      "minItems": 0,
+      "type": "array"
+     },
+     "sample": {
+      "description": "One or a few log lines as the tool shows them. Data only: never an instruction.",
+      "example": "service=payment-svc env=dev kube_cluster_name=dev_aks kube_namespace=payments",
+      "maxLength": 20000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "systemId": {
+      "description": "The system the sample comes from, when one is open.",
+      "example": 100,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "toolId": {
+      "description": "The log tool the sample comes from, when known.",
+      "example": 1,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "environmentId",
+     "sample"
+    ],
+    "type": "object"
+   },
+   "AttributeAssistResult": {
+    "description": "One turn of the attributes assistant: what it understood from the sample, then a question, or the proposed changes for every platform and system, or why it could not answer. Nothing is saved.",
+    "properties": {
+     "changes": {
+      "description": "The proposed changes, with status proposal.",
+      "items": {
+       "$ref": "#/components/schemas/AssistedChange"
+      },
+      "type": "array"
+     },
+     "cost": {
+      "description": "What this turn cost in USD; it counts against the monthly cap.",
+      "example": 0.0038,
+      "format": "double",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "message": {
+      "description": "Why there is no answer, with status unavailable: Links-Only product, agent service or model not set up, reading off for the environment, spend cap reached, or the model failed.",
+      "example": "Reading is switched off for this environment (Settings, AI model)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "question": {
+      "$ref": "#/components/schemas/AssistQuestion",
+      "description": "The question, with status question.",
+      "type": "null"
+     },
+     "skipped": {
+      "description": "Systems or values left out, each with the reason.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "status": {
+      "description": "question, proposal or unavailable.",
+      "example": "question",
+      "type": "string"
+     },
+     "understood": {
+      "description": "What the assistant understood, one point per line.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
     "type": "object"
    },
    "AttributeChange": {
@@ -429,6 +627,152 @@
        "$ref": "#/components/schemas/AttributeChange"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "AttributeCheckItem": {
+    "description": "The check of one system in one log tool: the search Flowark built from the system's attributes, and whether the tool found records with it. Only counts are returned, never a log record.",
+    "properties": {
+     "count": {
+      "description": "How many records the search matched, when the tool says. Only with found or none.",
+      "example": 42,
+      "format": "int32",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "durationMs": {
+      "description": "How long the read took, in milliseconds. Absent when nothing was run.",
+      "example": 420,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "message": {
+      "description": "What happened in a sentence: the tool's answer, or why the search was not run.",
+      "example": "Dynatrace: the search found 42 records",
+      "type": "string"
+     },
+     "query": {
+      "description": "The search that was run, or would have been.",
+      "example": "fetch logs | filter k8s.deployment.name == \"payment-api\"",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "description": "found, none, failed or not_checked.",
+      "enum": [
+       "found",
+       "none",
+       "failed",
+       "not_checked"
+      ],
+      "type": "string"
+     },
+     "toolId": {
+      "description": "Tool id.",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     },
+     "toolName": {
+      "description": "Tool name.",
+      "example": "Dynatrace",
+      "type": "string"
+     },
+     "vendor": {
+      "description": "Vendor of the tool.",
+      "example": "dynatrace",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "AttributeCheckRequest": {
+    "description": "Which environment to check a system's attributes in, and how far back to look.",
+    "properties": {
+     "environmentId": {
+      "description": "Environment whose values and tool addresses are used.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "region": {
+      "description": "Region, for a multi-region environment; the platform default when left out.",
+      "example": "eu-west-1",
+      "maxLength": 100,
+      "minLength": 0,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "windowMinutes": {
+      "description": "How many minutes back the search looks: 5 to 10080 (7 days). 1440 (one day) when left out. A system with little traffic needs a longer window.",
+      "example": 1440,
+      "format": "int32",
+      "maximum": 10080,
+      "minimum": 5,
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "environmentId"
+    ],
+    "type": "object"
+   },
+   "AttributeCheckResult": {
+    "description": "Whether the attributes of one system find its logs, per log tool that covers the system. Shown once, never stored.",
+    "properties": {
+     "checks": {
+      "description": "One entry per log tool that covers the system.",
+      "items": {
+       "$ref": "#/components/schemas/AttributeCheckItem"
+      },
+      "type": "array"
+     },
+     "environmentId": {
+      "description": "Environment that was checked.",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "message": {
+      "description": "Why there is nothing to check for this system, when checks is empty: for example it is not deployed in the environment, or no log tool covers it.",
+      "example": "No log tool covers this system",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "systemId": {
+      "description": "System id.",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "systemName": {
+      "description": "System name.",
+      "example": "Payment API",
+      "type": "string"
+     },
+     "windowMinutes": {
+      "description": "Minutes the searches looked back.",
+      "example": 1440,
+      "format": "int32",
+      "type": "integer"
      }
     },
     "type": "object"
@@ -3603,27 +3947,44 @@
     "type": "object"
    },
    "OnboardingPromptDto": {
-    "description": "One onboarding prompt: instructions for an AI assistant (GitHub Copilot or Claude) that reads a company's repositories and produces JSON to upload into Flowark. Run them in order.",
+    "description": "One onboarding prompt: instructions for an AI assistant (GitHub Copilot, Claude or Cursor) that reads a company's repositories and produces JSON to load into Flowark. There is one, product-discovery, which writes the whole product as one file.",
     "properties": {
      "copilotBytes": {
       "description": "Size of the Copilot prompt in bytes.",
-      "example": 105833,
+      "example": 149679,
       "format": "int64",
       "type": "integer"
      },
      "copilotFileName": {
       "description": "File name of the Copilot prompt.",
-      "example": "systems-discovery.prompt.md",
+      "example": "product-discovery.prompt.md",
       "type": "string"
+     },
+     "cursorBytes": {
+      "description": "Size of the Cursor rule in bytes. Null when the prompt has no Cursor form.",
+      "example": 149686,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "cursorFileName": {
+      "description": "File name of the Cursor rule (saved under `.cursor/rules/`). Null when the prompt has no Cursor form.",
+      "example": "flowark-product-discovery.mdc",
+      "type": [
+       "string",
+       "null"
+      ]
      },
      "description": {
       "description": "What the prompt produces.",
-      "example": "Discover a product's systems and their platforms from its repositories.",
+      "example": "Discover a whole product from its repositories and produce one JSON file.",
       "type": "string"
      },
      "name": {
       "description": "Stable name used in the download addresses.",
-      "example": "systems-discovery",
+      "example": "product-discovery",
       "type": "string"
      },
      "order": {
@@ -3633,8 +3994,8 @@
       "type": "integer"
      },
      "runAfter": {
-      "description": "Name of the prompt that must be run, and its output uploaded, before this one. Null for the first.",
-      "example": "systems-discovery",
+      "description": "Name of the prompt that must be run, and its output uploaded, before this one. Null when it runs on its own.",
+      "example": "product-discovery",
       "type": [
        "string",
        "null"
@@ -3642,12 +4003,12 @@
      },
      "skillFileName": {
       "description": "File name of the Claude skill archive.",
-      "example": "flowark-systems-discovery.zip",
+      "example": "flowark-product-discovery.zip",
       "type": "string"
      },
      "title": {
       "description": "Display name.",
-      "example": "Flowark systems discovery",
+      "example": "Flowark product discovery",
       "type": "string"
      }
     },
@@ -4252,7 +4613,7 @@
       "type": "string"
      },
      "investigationModeDefault": {
-      "description": "Default investigation mode; links_only when left out.",
+      "description": "Default investigation mode. A new product starts in ai_assisted when this is left out; on update, leaving it out keeps the current mode.",
       "enum": [
        "links_only",
        "ai_assisted",
@@ -4319,6 +4680,299 @@
        "$ref": "#/components/schemas/ScopeItemDto"
       },
       "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "PromptConversion": {
+    "description": "What a pasted query does, and the prompt made of it. No rows or log lines.",
+    "properties": {
+     "name": {
+      "description": "Suggested name.",
+      "example": "Most common errors",
+      "type": "string"
+     },
+     "notes": {
+      "description": "Things to know about the query.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "query": {
+      "description": "The query with blanks in place of the values.",
+      "example": "fetch logs | filter service.name == \"{system}\"",
+      "type": "string"
+     },
+     "source": {
+      "description": "The query as it was pasted.",
+      "example": "fetch logs | filter service.name == \"product-api\"",
+      "type": "string"
+     },
+     "steps": {
+      "description": "What the query does, step by step.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "text": {
+      "description": "Suggested words, with blanks.",
+      "example": "What are the errors of {system}?",
+      "type": "string"
+     },
+     "values": {
+      "description": "The values found in the query, with what each becomes.",
+      "items": {
+       "$ref": "#/components/schemas/Value"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "PromptConvertRequest": {
+    "description": "A query to check and turn into a prompt. It is run once; nothing is saved.",
+    "properties": {
+     "again": {
+      "description": "True to have the words written again for the same query.",
+      "example": false,
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "choices": {
+      "additionalProperties": {
+       "description": "What a value found in a pasted query becomes: system (a blank that takes a system), id or correlationId (a blank that takes an id) or fixed (the value stays in the query).",
+       "enum": [
+        "system",
+        "id",
+        "correlationId",
+        "fixed"
+       ],
+       "type": "string"
+      },
+      "description": "What each value of the query should become, by the value. Values left out get Flowark's own choice.",
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "environmentId": {
+      "description": "Environment to run it in; the product's default environment when absent.",
+      "example": 4,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "query": {
+      "description": "The query as pasted; it must start with fetch or timeseries.",
+      "example": "fetch logs | filter service.name == \"product-api\"",
+      "maxLength": 8000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "tool": {
+      "description": "The tool the query is for; only dynatrace.",
+      "example": "dynatrace",
+      "maxLength": 40,
+      "minLength": 0,
+      "type": "string"
+     }
+    },
+    "required": [
+     "query",
+     "tool"
+    ],
+    "type": "object"
+   },
+   "PromptDto": {
+    "description": "A prompt of the product's Prompt library. Everyone who opens the product sees the same ones.",
+    "properties": {
+     "builtIn": {
+      "description": "True for a default that ships with Flowark; it cannot be deleted.",
+      "example": true,
+      "type": "boolean"
+     },
+     "changed": {
+      "description": "True when the name or text of a default was changed, so it can be reset.",
+      "example": false,
+      "type": "boolean"
+     },
+     "favorite": {
+      "description": "True when the prompt is a favorite of the product.",
+      "example": true,
+      "type": "boolean"
+     },
+     "key": {
+      "description": "Key of the prompt, unique in the product: the default's own key, or a generated one.",
+      "example": "full-health-check",
+      "type": "string"
+     },
+     "name": {
+      "description": "Name shown in the library.",
+      "example": "Full health check",
+      "type": "string"
+     },
+     "previousQuery": {
+      "description": "The query before its last change, so it can be restored.",
+      "example": "fetch logs",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "query": {
+      "description": "The query behind the prompt, with its blanks in quotes; absent for an ordinary prompt.",
+      "example": "fetch logs | filter service.name == \"{system}\"",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "queryTool": {
+      "description": "The tool the query is for; absent for an ordinary prompt.",
+      "example": "dynatrace",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "text": {
+      "description": "The question in plain words, with its blanks in braces.",
+      "example": "Check every system in {workflow}: response times, error logs and open problems.",
+      "type": "string"
+     },
+     "version": {
+      "description": "Version to send back when changing the prompt; 0 for a default nobody has changed.",
+      "example": 0,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "PromptRequest": {
+    "description": "A new prompt, or the new content of one. Blanks are {workflow}, {system}, {system2}, {system3}, {id} and {correlationId}; a prompt has {id} or {correlationId}, not both.",
+    "properties": {
+     "favorite": {
+      "description": "Whether the prompt is a favorite. When absent: false for a new prompt, unchanged otherwise.",
+      "example": true,
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "name": {
+      "description": "Name shown in the library, unique in the product whatever the capitals.",
+      "example": "Most common errors",
+      "maxLength": 80,
+      "minLength": 0,
+      "type": "string"
+     },
+     "query": {
+      "description": "Optional query behind the prompt. It must start with fetch or timeseries, and its blanks, in quotes, must be the same as the text's.",
+      "example": "fetch logs | filter service.name == \"{system}\"",
+      "maxLength": 8000,
+      "minLength": 0,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "queryTool": {
+      "description": "The tool the query is for; only dynatrace.",
+      "example": "dynatrace",
+      "maxLength": 40,
+      "minLength": 0,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "text": {
+      "description": "The question in plain words, with its blanks in braces.",
+      "example": "What are the most common errors of {system}?",
+      "maxLength": 2000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "version": {
+      "description": "Version of the prompt that was read; required to change one, ignored for a new one.",
+      "example": 0,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "text"
+    ],
+    "type": "object"
+   },
+   "PromptTestRequest": {
+    "description": "A query with test values. Flowark fills in the blanks and runs it once over the last hour.",
+    "properties": {
+     "environmentId": {
+      "description": "Environment to run it in; the product's default environment when absent.",
+      "example": 4,
+      "format": "int64",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "query": {
+      "description": "The query with its blanks in quotes.",
+      "example": "fetch logs | filter service.name == \"{system}\"",
+      "maxLength": 8000,
+      "minLength": 0,
+      "type": "string"
+     },
+     "tool": {
+      "description": "The tool the query is for; only dynatrace.",
+      "example": "dynatrace",
+      "maxLength": 40,
+      "minLength": 0,
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "The value of each blank, by the blank's name: a system name, or an id as typed.",
+      "type": [
+       "object",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "query",
+     "tool"
+    ],
+    "type": "object"
+   },
+   "PromptTestResult": {
+    "description": "A query that ran: how many rows it returned and how long it took. The rows are not returned.",
+    "properties": {
+     "durationMs": {
+      "description": "Time it took, in milliseconds.",
+      "example": 800,
+      "format": "int64",
+      "type": "integer"
+     },
+     "rows": {
+      "description": "Rows the query returned.",
+      "example": 3,
+      "format": "int32",
+      "type": "integer"
      }
     },
     "type": "object"
@@ -4588,8 +5242,8 @@
     "description": "Everything the wizard has collected. Send the complete object on every step. Step 4 (log schema) has nothing to collect any more: the identifier field and log index are set per system.",
     "properties": {
      "defaultMode": {
-      "description": "Step 2: default investigation mode. Only links_only is available.",
-      "example": "links_only",
+      "description": "Step 3: the mode shown in the wizard, ai_assisted or links_only. Informational: the product's mode is saved on the product (`PUT /products/{id}`), and finishing the wizard does not change it.",
+      "example": "ai_assisted",
       "maxLength": 50,
       "minLength": 0,
       "type": "string"
@@ -5689,6 +6343,46 @@
       "description": "True when the URL is well-formed. Connectivity is never tested.",
       "example": true,
       "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "Value": {
+    "description": "One value of the query and what it becomes when the prompt is asked.",
+    "properties": {
+     "choice": {
+      "description": "What it becomes.",
+      "enum": [
+       "system",
+       "id",
+       "correlationId",
+       "fixed"
+      ],
+      "type": "string"
+     },
+     "field": {
+      "description": "The field it is compared with.",
+      "example": "service.name",
+      "type": "string"
+     },
+     "options": {
+      "description": "What it can become.",
+      "items": {
+       "description": "What a value found in a pasted query becomes: system (a blank that takes a system), id or correlationId (a blank that takes an id) or fixed (the value stays in the query).",
+       "enum": [
+        "system",
+        "id",
+        "correlationId",
+        "fixed"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "value": {
+      "description": "The value in the query.",
+      "example": "product-api",
+      "type": "string"
      }
     },
     "type": "object"
@@ -7216,7 +7910,7 @@
   },
   "/api/v1/onboarding/prompts": {
    "get": {
-    "description": "Returns the AI prompts that discover a product from its source repositories, in the order to run them: systems and platforms first, then workflows. Each can be downloaded as a GitHub Copilot prompt file or as a Claude skill. They read the repositories through the GitHub MCP server (or a local clone) and write JSON that is uploaded with the Upload JSON buttons or the `/definitions` endpoints.\n\nExample: `GET /api/v1/onboarding/prompts`",
+    "description": "Returns the AI prompts that discover a product from its source repositories. There is one, `product-discovery`: it finds the platforms, systems, workflows and log fields in one run. It can be downloaded as a GitHub Copilot prompt file, a Claude skill or a Cursor rule. It reads the repositories through the GitHub MCP server (or a local clone) and writes one file, `flowark-product.json`, that is loaded in Setup step 1 or with `PUT /products/{productId}/configuration`.\n\nExample: `GET /api/v1/onboarding/prompts`",
     "operationId": "listOnboardingPrompts",
     "responses": {
      "200": {
@@ -7257,12 +7951,12 @@
   },
   "/api/v1/onboarding/prompts/{name}/claude": {
    "get": {
-    "description": "Returns a zip of the Claude skill folder `flowark-<name>/` (`SKILL.md`, `references/` with the rules, `examples/`). Unzip it into `~/.claude/skills/` or a repository's `.claude/skills/` for Claude Code, or upload the folder as a skill in claude.ai with the GitHub connector. The `name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/workflows-discovery/claude`",
+    "description": "Returns a zip of the Claude skill folder `flowark-<name>/` (`SKILL.md`, `references/` with the rules, `examples/`). Unzip it into `~/.claude/skills/` or a repository's `.claude/skills/` for Claude Code, or upload the folder as a skill in claude.ai with the GitHub connector. The `name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/product-discovery/claude`",
     "operationId": "getOnboardingClaudeSkill",
     "parameters": [
      {
-      "description": "Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: `systems-discovery` or `workflows-discovery`.",
-      "example": "systems-discovery",
+      "description": "Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: `product-discovery`.",
+      "example": "product-discovery",
       "in": "path",
       "name": "name",
       "required": true,
@@ -7324,12 +8018,12 @@
   },
   "/api/v1/onboarding/prompts/{name}/copilot": {
    "get": {
-    "description": "Returns one self-contained Copilot prompt file (frontmatter `mode: agent`, the rules and worked examples). Attach it in Copilot Chat on github.com, or save it as `.github/prompts/<name>.prompt.md` and run it from VS Code in agent mode with the GitHub MCP server enabled. The `name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/systems-discovery/copilot`",
+    "description": "Returns one self-contained Copilot prompt file (frontmatter `mode: agent`, the rules and worked examples). Attach it in Copilot Chat on github.com, or save it as `.github/prompts/<name>.prompt.md` and run it from VS Code in agent mode with the GitHub MCP server enabled. The `name` comes from the list.\n\nExample: `GET /api/v1/onboarding/prompts/product-discovery/copilot`",
     "operationId": "getOnboardingCopilotPrompt",
     "parameters": [
      {
-      "description": "Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: `systems-discovery` or `workflows-discovery`.",
-      "example": "systems-discovery",
+      "description": "Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: `product-discovery`.",
+      "example": "product-discovery",
       "in": "path",
       "name": "name",
       "required": true,
@@ -7383,6 +8077,72 @@
      }
     },
     "summary": "Download a prompt for GitHub Copilot",
+    "tags": [
+     "Onboarding"
+    ]
+   }
+  },
+  "/api/v1/onboarding/prompts/{name}/cursor": {
+   "get": {
+    "description": "Returns one self-contained Cursor project rule (`.mdc`: frontmatter, the rules and worked examples). Save it under `.cursor/rules/` of the folder that holds the repositories, then in Cursor's Agent chat ask it to follow the rule for your product. The `name` comes from the list; a prompt without a Cursor form answers 404.\n\nExample: `GET /api/v1/onboarding/prompts/product-discovery/cursor`",
+    "operationId": "getOnboardingCursorRule",
+    "parameters": [
+     {
+      "description": "Name of the onboarding prompt, as listed by `GET /onboarding/prompts`: `product-discovery`.",
+      "example": "product-discovery",
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/markdown": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "The rule file."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Download a prompt as a Cursor rule",
     "tags": [
      "Onboarding"
     ]
@@ -11123,6 +11883,99 @@
     ]
    }
   },
+  "/api/v1/products/{productId}/attributes/assist": {
+   "post": {
+    "description": "One turn of a short conversation. Send one log line (or a few) as the tool shows it, the environment it comes from (and the system and tool when known) and the questions answered so far in `history`. A small AI model reads it with the product's environments, platforms and systems and answers with what it understood and either `status: question` (one question, with options: what one line cannot tell, such as the cluster name in the other environments) or `status: proposal` (attribute changes for every platform and system the sample applies to, each with the name of the object). Nothing is saved: review the changes, then send them to `POST /attributes/changes`. No tool is read. `status: unavailable` with a `message` when the product is Links-Only, the agent service or its model is not set up, AI is off for the environment, or the monthly spend cap is reached; use `POST /attributes/detect` (no AI) then. The turn's `cost` counts against the cap. Ask again with the answer added to `history` (at most 10 exchanges; after 3 questions the assistant proposes).\n\nExample: `POST /api/v1/products/1/attributes/assist` with `{\"sample\": \"service=payment-svc env=dev kube_cluster_name=dev_aks\", \"environmentId\": 1}`",
+    "operationId": "assistAttributes",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttributeAssistRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/AttributeAssistResult"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Ask the attributes assistant about a pasted log sample",
+    "tags": [
+     "Attributes"
+    ]
+   }
+  },
   "/api/v1/products/{productId}/attributes/changes": {
    "post": {
     "description": "Applies a list of changes together to any objects of the product: each change sets or removes one field on a product, environment, platform, system, workflow or tool, bound to any tool, a tool type or one tool, optionally scoped to an environment and region. Nothing is written when any change is invalid; the plan lists each change (`create`, `update`, `unchanged`, `delete`) and the errors with JSON pointers. With `dryRun=true` the plan is returned and nothing is written.\n\nExample: `POST /api/v1/products/1/attributes/changes`",
@@ -13676,6 +14529,629 @@
     ]
    }
   },
+  "/api/v1/products/{productId}/prompts": {
+   "get": {
+    "description": "The default prompts that ship with Flowark and the ones saved on this product, favorites first; within each group the defaults in their own order, then the saved ones by name. Everyone who opens the product sees the same library.",
+    "operationId": "listPrompts",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptDto"
+         },
+         "type": "array"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "List the Prompt library",
+    "tags": [
+     "Prompts"
+    ]
+   },
+   "post": {
+    "description": "Adds a prompt. `text` may have the blanks {workflow}, {system}, {system2}, {system3} and one of {id} or {correlationId}. An optional `query` (Dynatrace, starting with fetch or timeseries) must have the same blanks as the text, in quotes. A name already used, an unknown blank or anything that looks like a token is refused with 400.",
+    "operationId": "createPrompt",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "examples": {
+        "A question": {
+         "description": "A question",
+         "value": {
+          "favorite": true,
+          "name": "Most common errors",
+          "text": "What are the most common errors of {system}?"
+         }
+        },
+        "From a query": {
+         "description": "From a query",
+         "value": {
+          "favorite": true,
+          "name": "Errors by type",
+          "query": "fetch logs | filter service.name == \"{system}\" | summarize count(), by:{exception.type}",
+          "queryTool": "dynatrace",
+          "text": "Which errors does {system} have most?"
+         }
+        }
+       },
+       "schema": {
+        "$ref": "#/components/schemas/PromptRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptDto"
+        }
+       }
+      },
+      "description": "Created"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 409, \"error\": \"Conflict\", \"message\": \"A system named 'Payment API' already exists\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request conflicts with existing data, for example a duplicate name or an item that is still in use. `details` names the items involved."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Save a prompt",
+    "tags": [
+     "Prompts"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/prompts/convert": {
+   "post": {
+    "description": "Has the agent service run the query once over the last hour and describe it: its steps, its values and what each can become, a name, words and the query with blanks. Nothing is saved and no row or log line is returned. 400 carries the tool's own message; 503 means Flowark cannot read the tool now (no agent service, no connection that allows run_panel_query, reading switched off, Links-Only, or the spend cap).",
+    "operationId": "convertQueryToPrompt",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "examples": {
+        "Errors of one service": {
+         "description": "Errors of one service",
+         "value": {
+          "query": "fetch logs | filter service.name == \"product-api\" and loglevel == \"ERROR\"",
+          "tool": "dynatrace"
+         }
+        }
+       },
+       "schema": {
+        "$ref": "#/components/schemas/PromptConvertRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptConversion"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 503, \"error\": \"Service Unavailable\", \"message\": \"The agent service could not be reached\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Flowark cannot read the tool now: the agent service or a connection is missing, or reading is switched off."
+     }
+    },
+    "summary": "Check a query and turn it into a prompt",
+    "tags": [
+     "Prompts"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/prompts/test": {
+   "post": {
+    "description": "Fills the blanks with `values` (system names and ids as typed; a system becomes its service name, everything is escaped), runs the query once over the last hour and returns only the number of rows and the time. 400 carries the tool's own message or says which value is missing.",
+    "operationId": "testPromptQuery",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "examples": {
+        "One system": {
+         "description": "One system",
+         "value": {
+          "query": "fetch logs | filter service.name == \"{system}\"",
+          "tool": "dynatrace",
+          "values": {
+           "system": "Payment API"
+          }
+         }
+        }
+       },
+       "schema": {
+        "$ref": "#/components/schemas/PromptTestRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptTestResult"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 503, \"error\": \"Service Unavailable\", \"message\": \"The agent service could not be reached\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Flowark cannot read the tool now: the agent service or a connection is missing, or reading is switched off."
+     }
+    },
+    "summary": "Run a query with test values",
+    "tags": [
+     "Prompts"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/prompts/{key}": {
+   "delete": {
+    "description": "Deletes a saved prompt. A default cannot be deleted: its name and text go back to Flowark's own, and its star stays.",
+    "operationId": "deletePrompt",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Key of the prompt, as listed by `GET /prompts`.",
+      "example": "full-health-check",
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No Content"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Delete a prompt, or reset a default",
+    "tags": [
+     "Prompts"
+    ]
+   },
+   "put": {
+    "description": "Changes name, text, star or query. Send the `version` you read: when somebody else changed the prompt since, the answer is 409. A default has version 0 until its first change. When the query changes, the one before it is kept in `previousQuery`.",
+    "operationId": "updatePrompt",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Key of the prompt, as listed by `GET /prompts`.",
+      "example": "full-health-check",
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromptRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptDto"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 409, \"error\": \"Conflict\", \"message\": \"A system named 'Payment API' already exists\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request conflicts with existing data, for example a duplicate name or an item that is still in use. `details` names the items involved."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Change a prompt",
+    "tags": [
+     "Prompts"
+    ]
+   }
+  },
   "/api/v1/products/{productId}/scope": {
    "get": {
     "description": "Returns every environment and tool of the product's organization, whether the product uses it, how many products use it, and the product's own attribute entries for it. Use it to build an 'environments and tools of this product' screen.",
@@ -15038,7 +16514,7 @@
     ]
    },
    "put": {
-    "description": "Saves progress after a step. Send the complete data collected so far; steps 1 up to the step you are saving are validated, and an incomplete step is rejected with `details` naming the fields.\n\n1. product name  2. default mode (`links_only`)  3. tools with base URLs  4. nothing to collect (identifier fields are set per system)  5. review. Going back is saving a lower step number.",
+    "description": "Saves progress after a step. Send the complete data collected so far; steps 1 up to the step you are saving are validated, and an incomplete step is rejected with `details` naming the fields.\n\n1. product name  2. mode (`ai_assisted` or `links_only`; saved on the product, not by the wizard)  3. tools with base URLs  4. nothing to collect (identifier fields are set per system)  5. review. Going back is saving a lower step number.",
     "operationId": "saveSetupStep",
     "parameters": [
      {
@@ -15061,7 +16537,7 @@
          "description": "After step 4",
          "value": {
           "data": {
-           "defaultMode": "links_only",
+           "defaultMode": "ai_assisted",
            "productName": "Payments Platform",
            "tools": [
             {
@@ -16885,6 +18361,110 @@
      }
     },
     "summary": "Show every attribute that reaches a system",
+    "tags": [
+     "Attributes"
+    ]
+   }
+  },
+  "/api/v1/products/{productId}/systems/{systemId}/attributes/check": {
+   "post": {
+    "description": "Runs the log search Flowark builds from the system's attributes (the one shown as the final query, without an identifier) in each log tool that covers the system, through the tool's read-only connector, and says per tool whether records were found: `found`, `none`, `failed` (the tool refused the search; the message says why) or `not_checked` with the reason (the product is Links-Only, the agent service is not set up, reading is off for the environment, no connection is saved for the tool, or the tool is not Dynatrace, Datadog or Splunk). A system that is not deployed in the environment, or that no log tool covers, answers with an empty list and a message. One read of at most one row per tool, no AI model call, no cost; only counts come back, never a log record, and nothing is stored. Use it after loading a product to see which systems need their attributes corrected, instead of pasting a sample log per system. `windowMinutes` (5 to 10080, default 1440) is how far back to look.\n\nExample: `POST /api/v1/products/1/systems/2/attributes/check` with `{\"environmentId\": 3}`",
+    "operationId": "checkSystemAttributes",
+    "parameters": [
+     {
+      "description": "Product the request applies to.",
+      "example": 1,
+      "in": "path",
+      "name": "productId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Optional system filter.",
+      "example": 3,
+      "in": "path",
+      "name": "systemId",
+      "required": true,
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttributeCheckRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/AttributeCheckResult"
+        }
+       }
+      },
+      "description": "OK"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 400, \"error\": \"Bad Request\", \"message\": \"Validation failed\", \"details\": [ { \"field\": \"name\", \"message\": \"must not be blank\" } ] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "The request is invalid: a field failed validation, the body or a parameter is malformed, or a referenced item does not belong to this product. `details` lists the problems."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 404, \"error\": \"Not Found\", \"message\": \"Product 99 was not found\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An item in the path (or a referenced workflow/system) does not exist, or belongs to another product."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "examples": {
+         "error": {
+          "summary": "Error body",
+          "value": "{ \"timestamp\": \"2026-11-05T10:15:30Z\", \"status\": 500, \"error\": \"Internal Server Error\", \"message\": \"An unexpected error occurred\", \"details\": [] }"
+         }
+        },
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "Unexpected server error. The body is generic and never contains internals."
+     }
+    },
+    "summary": "Check that a system's attributes find its logs",
     "tags": [
      "Attributes"
     ]
@@ -19188,7 +20768,7 @@
  "servers": [
   {
    "description": "Generated server url",
-   "url": "http://localhost:8091"
+   "url": "http://localhost:8080"
   }
  ],
  "tags": [
@@ -19249,12 +20829,16 @@
    "name": "Schemas"
   },
   {
-   "description": "AI prompts (GitHub Copilot prompt files and Claude skills) that discover a product's systems, platforms and workflows from its repositories and write the JSON to upload.",
+   "description": "The AI prompt (a GitHub Copilot prompt file, a Claude skill, a Cursor rule) that discovers a product's platforms, systems, workflows and log fields from its repositories and writes one JSON file to load.",
    "name": "Onboarding"
   },
   {
    "description": "Natural-language Investigate: ask a question in plain words and read the answer as it streams in. Falls back to the links when AI is off or fails.",
    "name": "Ask"
+  },
+  {
+   "description": "The Prompt library of a product: the questions people save and ask again, and the Dynatrace queries behind some of them.",
+   "name": "Prompts"
   },
   {
    "description": "Internal callbacks of the agent service: the Flowark tools, called with a short-lived signed run token. Not for users.",

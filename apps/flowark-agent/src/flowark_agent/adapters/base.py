@@ -87,18 +87,19 @@ class AdapterRegistry:
     """Maps (tool, transport) to an adapter. M2 plugs the real dtctl, pup and MCP adapters in here."""
 
     def __init__(self) -> None:
-        self._adapters: dict[str, VendorAdapter] = {}
+        self._adapters: dict[tuple[str, str], VendorAdapter] = {}
 
     def register(self, adapter: VendorAdapter) -> None:
-        self._adapters[adapter.tool] = adapter
+        self._adapters[(adapter.tool, adapter.transport)] = adapter
 
-    def get(self, tool: str, vendor: str | None = None) -> VendorAdapter | None:
+    def get(self, tool: str, vendor: str | None = None, transport: str | None = None) -> VendorAdapter | None:
         """The adapter of the tool's vendor (the admin names tools freely, so the vendor decides); without a vendor, the adapter
         registered under that exact tool name."""
+        candidates = [a for a in self._adapters.values() if transport is None or a.transport == transport]
         if vendor:
             wanted = vendor.strip().lower()
-            return next((a for a in self._adapters.values() if a.vendor == wanted), None)
-        return self._adapters.get(tool)
+            return next((a for a in candidates if a.vendor == wanted), None)
+        return next((a for a in candidates if a.tool == tool), None)
 
 
 def default_registry() -> AdapterRegistry:
@@ -111,11 +112,13 @@ def build_registry(settings: Any) -> AdapterRegistry:
     """The registry of real adapters for this installation. Datadog and Splunk are registered the same way."""
     from .datadog import DatadogAdapter  # noqa: PLC0415 - avoids an import cycle
     from .dynatrace import DynatraceAdapter  # noqa: PLC0415 - avoids an import cycle
+    from .dynatrace_mcp import DynatraceMcpAdapter  # noqa: PLC0415 - avoids an import cycle
     from .splunk import SplunkAdapter  # noqa: PLC0415 - avoids an import cycle
 
     registry = AdapterRegistry()
     if settings.agent.dynatrace.enabled:
         registry.register(DynatraceAdapter(settings.agent.dynatrace))
+        registry.register(DynatraceMcpAdapter(settings.agent.dynatrace))
     if settings.agent.datadog.enabled:
         registry.register(DatadogAdapter(settings.agent.datadog))
     if settings.agent.splunk.enabled:
@@ -221,7 +224,9 @@ class AdapterHub:
         if (exhausted := self.budget_exhausted()) is not None:
             return error_result(request, "budget_reached", f"{exhausted} budget reached")
         connector = self._connectors.get(tool)
-        adapter = self._registry.get(tool, connector.vendor if connector else None)
+        adapter = self._registry.get(
+            tool, connector.vendor if connector else None, connector.transport.value if connector else None
+        )
         if adapter is None or not self.can_read(tool, operation) or operation not in adapter.supports:
             return error_result(request, "not_supported", f"{tool}: {operation} is not available, links only")
         if isinstance(adapter, ConnectorAware):

@@ -1,0 +1,9 @@
+{
+  "key": "full-health-check",
+  "name": "Full health check",
+  "text": "Check every system in {workflow}: response times, error logs and open problems.",
+  "favorite": true,
+  "builtIn": true,
+  "changed": false,
+  "version": 0
+}

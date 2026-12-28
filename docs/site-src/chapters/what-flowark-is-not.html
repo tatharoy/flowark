@@ -16,7 +16,7 @@
 <ul>
   <li><b>Sign-in and roles.</b> Anyone who can reach Flowark can read and change its configuration, and ask AI Assist. Put it behind your SSO proxy or network controls (<a href="kubernetes.html">Kubernetes and Helm</a>).</li>
   <li><b>AI Assist for other tools.</b> In this version the agents read Dynatrace, Datadog and Splunk (experimental, because its CLI <code>splunkctl</code> is not generally available). Grafana, Elastic, CloudWatch, Jaeger and every other tool are links only: their systems show <span class="ui">Not checked</span> with their links.</li>
-  <li><b>MCP transport.</b> A connector can name an MCP server, but the agent service reads tools through their CLIs only for now.</li>
+  <li><b>MCP for every tool.</b> Only Dynatrace can be read through an MCP server (tested only against a fake server). Datadog and Splunk are read through their CLIs.</li>
   <li><b>Secret stores beyond <code>env:</code> and <code>file:</code>.</b> The API accepts references such as <code>vault:</code> or <code>aws-sm:</code>, but the agent service resolves only environment variables and files today.</li>
   <li><b>Root-cause analysis.</b> The <b>AI Assisted RCA</b> mode is shown in Setup but not available.</li>
   <li><b>PII Masking, API Keys and Deployment settings.</b> Shown as Post-MVP in Settings. The agent service masks log text with built-in rules that cannot be edited yet.</li>

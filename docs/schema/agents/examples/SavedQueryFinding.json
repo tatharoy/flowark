@@ -1,0 +1,16 @@
+{
+  "version": "flowark/v1",
+  "runId": "run-7f3a",
+  "stepId": "saved",
+  "systemId": 2,
+  "systemName": "Product API",
+  "status": "info",
+  "confidence": "confirmed",
+  "summary": "Product API: mostly timeouts, 14 of 17 errors.",
+  "run": {
+    "promptKey": "common-errors",
+    "query": "fetch logs | filter service.name == \"product-api\"",
+    "rows": 3,
+    "durationMs": 800
+  }
+}

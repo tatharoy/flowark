@@ -38,15 +38,18 @@ from .contracts.adapter_schema import AdapterRequest
 from .contracts.agents_schema import Clarification, SubagentTask
 from .contracts.answer_schema import Answer
 from .flowark_tools import ToolError
+from .healthcheck import health_step
 from .identifier import classify_identifier
 from .intent import INTENTS, NO_IDENTIFIER_INTENTS, detect_intent, is_ranking, is_slowness
 from .llm import ModelError
 from .reduce_signals import extract_trace_ids
 from .rules import flow_line
+from .saved_query import run_saved_query
 from .subagents import _context_of, _service_name, read_flow, run_step
 from .systemkind import is_infrastructure
 from .windowphrase import parse_baseline, parse_window_phrase
 
+HEALTH_CHECK = "health_check"
 MAX_SCOPED_SYSTEMS = 8  # problems and performance: at most this many systems per run (one read each)
 SCOPE_WIDE_INTENTS = frozenset({"problems", "performance"})
 
@@ -243,10 +246,10 @@ async def focus_node(state: State, config: RunnableConfig) -> State:
         focus.identifier = named_id.group(
             0
         )  # an id in the question is never "nothing named", whatever the model replied
-    if hints:
-        focus.identifier = focus.identifier or hints.identifier
-        focus.workflowId = focus.workflowId or hints.workflowId
-        focus.systemId = focus.systemId or hints.systemId
+    if hints:  # what the person picked wins over the model's choice
+        focus.identifier = hints.identifier or focus.identifier
+        if hints.workflowId or hints.systemId:  # a picked scope replaces the model's scope as a whole
+            focus.workflowId, focus.systemId = hints.workflowId, hints.systemId
     ctx.identifier = focus.identifier
     role = classify_identifier(ctx.request.question, focus.identifier, focus.identifierRole)
     focus.identifierRole = role if focus.identifier else None
@@ -418,6 +421,26 @@ def route_scope(state: State, config: RunnableConfig) -> str:
     return "limit" if _ctx(config).baseline is not None else "focus"
 
 
+async def saved_node(state: State, config: RunnableConfig) -> State:
+    """A library prompt with a query behind it: the query is run as it is; no scope, plan or subagents."""
+    ctx = _ctx(config)
+    end = getattr(ctx.request.window, "to", None)
+    if (
+        end is not None
+        and (phrase := parse_window_phrase(ctx.request.question, end.astimezone(UTC))) is not None
+    ):
+        ctx.window, ctx.window_label = phrase.as_window(), phrase.label
+    answer, finding = await run_saved_query(ctx)
+    await ctx.emit("system_result", finding)
+    await ctx.emit("answer", dump(answer))
+    await ctx.emit("usage", usage_payload(ctx))
+    return {"final": [finding]}
+
+
+def route_start(state: State, config: RunnableConfig) -> str:
+    return "saved" if _ctx(config).request.savedQuery is not None else "scope"
+
+
 async def limit_node(state: State, config: RunnableConfig) -> State:
     """Comparing two time frames ("slower than yesterday") is not supported: ask the user to check each time frame on its own."""
     ctx = _ctx(config)
@@ -467,6 +490,8 @@ async def resolve_node(state: State, config: RunnableConfig) -> State:
         workflow = (
             dump(await ctx.tools.get_workflow(focus["workflowId"])) if focus.get("workflowId") else None
         )
+        if focus.get("intent") == HEALTH_CHECK and not focus.get("workflowId") and not focus.get("systemId"):
+            return {"workflow": workflow, "queries": await _queries_per_system(ctx, state)}
         if (
             focus.get("intent") in SCOPE_WIDE_INTENTS
             and not focus.get("identifier")
@@ -617,8 +642,35 @@ async def _discover(ctx: RunContext, state: State, queries: dict[str, Any]) -> S
 
 
 def _no_identifier_flow(focus: dict[str, Any]) -> bool:
-    """system_issues / workflow_issues: no identifier, the log steps read the error lines of a system or workflow."""
-    return focus.get("intent") in NO_IDENTIFIER_INTENTS and not focus.get("identifier")
+    """system_issues / workflow_issues / health_check: no identifier, the logs are the error lines of a system or workflow."""
+    return focus.get("intent") in {*NO_IDENTIFIER_INTENTS, HEALTH_CHECK} and not focus.get("identifier")
+
+
+def _applications(scope: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        s
+        for s in scope["systems"]
+        if s.get("boundary") != "external" and not is_infrastructure(s.get("type"))
+    ]
+
+
+async def _queries_per_system(ctx: RunContext, state: State) -> dict[str, Any] | None:
+    """A health check of the whole product: Flowark builds queries for a named system or workflow only, so the errors query of
+    each application system is asked for on its own (calls to Flowark, not tool reads). A system whose query cannot be built
+    keeps an errors check that says so."""
+    entries: list[dict[str, Any]] = []
+    merged: dict[str, Any] | None = None
+    for system in _applications(state["scope"]):
+        try:
+            one = dump(
+                await ctx.tools.get_queries(system_id=system["id"], window=_window(ctx), errors_only=True)
+            )
+        except ToolError as exc:
+            ctx.log.log("error", step="queries", status=exc.code, content=exc.message)
+            continue
+        merged = merged or {k: v for k, v in one.items() if k not in ("dashboards", "systems")}
+        entries += [e for e in one.get("systems", []) if e["systemId"] == system["id"]]
+    return {**merged, "systems": entries} if merged else None
 
 
 def _systems(state: State) -> dict[int, dict[str, Any]]:
@@ -634,20 +686,17 @@ def _systems(state: State) -> dict[int, dict[str, Any]]:
     if focus.get("systemId"):
         ids.append(focus["systemId"])
     if (
-        focus.get("intent") in SCOPE_WIDE_INTENTS
+        focus.get("intent") in {*SCOPE_WIDE_INTENTS, HEALTH_CHECK}
         and not focus.get("systemId")
         and not focus.get("workflowId")
         and not focus.get("identifier")
-    ):  # the product's application systems
-        ids += [
-            s["id"]
-            for s in state["scope"]["systems"]
-            if s.get("boundary") != "external" and not is_infrastructure(s.get("type"))
-        ][:MAX_SCOPED_SYSTEMS]
+    ):  # the product's application systems; "check every system" is bounded by the read and time limits, not by a count
+        limit = None if focus.get("intent") == HEALTH_CHECK else MAX_SCOPED_SYSTEMS
+        ids += [s["id"] for s in _applications(state["scope"])][:limit]
     if (
         focus.get("systemId")
         and not focus.get("identifier")
-        and focus.get("intent") in {*NO_IDENTIFIER_INTENTS, *SCOPE_WIDE_INTENTS, "infra"}
+        and focus.get("intent") in {*NO_IDENTIFIER_INTENTS, *SCOPE_WIDE_INTENTS, HEALTH_CHECK, "infra"}
     ):  # one system named: the rows are that system only, even when a workflow was named too (the workflow's other systems,
         # its databases and brokers included, are not part of the question)
         ids = [focus["systemId"]]
@@ -705,7 +754,10 @@ def _steps_for_intent(
             }
         )
 
-    if intent in NO_IDENTIFIER_INTENTS:
+    if intent == HEALTH_CHECK:  # one step per system: it runs every check and gives one row
+        for system in internal:
+            add(system, "health")
+    elif intent in NO_IDENTIFIER_INTENTS:
         for system in internal:
             if not system["infra"]:
                 add(system, "logs")
@@ -808,7 +860,7 @@ async def plan_node(state: State, config: RunnableConfig) -> State:
     for entry in steps:  # a dependency on an unknown step would never finish
         entry["dependsOn"] = [d for d in entry.get("dependsOn", []) if d in seen and d != entry["id"]]
     intent = state["focus"].get("intent")
-    if intent in NO_IDENTIFIER_INTENTS or intent in SCOPE_WIDE_INTENTS:
+    if intent in NO_IDENTIFIER_INTENTS or intent in SCOPE_WIDE_INTENTS or intent == HEALTH_CHECK:
         steps = _steps_for_intent(intent, systems, state["focus"].get("systemId")) or steps
     elif _slow_trace(state["focus"]):
         steps = _steps_for_slow_trace(systems) or steps
@@ -924,7 +976,8 @@ def route_waves(state: State, config: RunnableConfig) -> list[Send] | str:
 
 async def subagent_node(state: dict[str, Any], config: RunnableConfig) -> State:
     ctx = _ctx(config)
-    return await run_step(ctx, state)  # type: ignore[return-value]
+    runner = health_step if state.get("intent") == HEALTH_CHECK else None
+    return await run_step(ctx, state, runner)  # type: ignore[return-value]
 
 
 def _log_findings_of_applications(state: State) -> list[dict[str, Any]]:
@@ -1080,7 +1133,7 @@ async def flow_node(state: State, config: RunnableConfig) -> State:
 # A system seen by several signals: a failure beats everything, then an effect, then a confirmed ok; "could not tell" and
 # "not checked" only stand when nothing better was read (logs say ok, the trace had no spans: the row says ok).
 MERGE_PRIORITY = {
-    "failed": 0, "affected": 1, "ok": 2, "unknown": 3, "not_reached": 4, "not_checked": 5, "not_applicable": 6,
+    "failed": 0, "affected": 1, "ok": 2, "info": 2, "unknown": 3, "not_reached": 4, "not_checked": 5, "not_applicable": 6,
 }  # fmt: skip
 
 
@@ -1179,6 +1232,33 @@ def verdict_of(rows: list[dict[str, Any]], systems: dict[int, dict[str, Any]]) -
     return "unclear"
 
 
+def health_verdict(rows: list[dict[str, Any]], systems: dict[int, dict[str, Any]]) -> Verdict:
+    """A health check succeeds only when every system it covers was fully checked and is ok."""
+    if any(r["status"] in ("failed", "affected") for r in rows):
+        return "failed"
+    covered = [r for r in rows if r["status"] != "not_applicable" and "observedFrom" not in r
+               and (systems.get(r["systemId"]) or {}).get("boundary") != "external"]  # fmt: skip
+    return "success" if covered and all(r["status"] == "ok" for r in covered) else "unclear"
+
+
+def _unchecked_headline(rows: list[dict[str, Any]], systems: dict[int, dict[str, Any]]) -> str:
+    covered = [r for r in rows if r["status"] != "not_applicable"
+               and (systems.get(r["systemId"]) or {}).get("boundary") != "external"]  # fmt: skip
+    missing = sum(1 for r in covered if r["status"] != "ok")
+    return f"No problem found, but {missing} of {len(covered)} systems were not fully checked."
+
+
+def _no_dashboard_note(rows: list[dict[str, Any]]) -> str | None:
+    bare = [
+        r["systemName"]
+        for r in rows
+        if any(c["kind"] == "dashboard" and c["status"] == "not_applicable" for c in r.get("checks") or [])
+    ]
+    if not bare:
+        return None
+    return _cut(f"No dashboard is attached to {_names(bare)}; attach one to include it in the check.", 200)
+
+
 def _success_headline(
     rows: list[dict[str, Any]],
     systems: dict[int, dict[str, Any]],
@@ -1188,6 +1268,10 @@ def _success_headline(
 ) -> str:
     if intent in NO_IDENTIFIER_INTENTS and subject:
         return _cut(f"No errors found in {subject} {window_text}".rstrip() + ".", HEADLINE_MAX)
+    if intent == HEALTH_CHECK:
+        return _cut(
+            f"No errors, slowness or open problems found in {subject or 'the checked systems'}.", HEADLINE_MAX
+        )
     if intent == "problems":
         return _cut(f"No open problems in {subject or 'the checked systems'}.", HEADLINE_MAX)
     if intent == "performance":
@@ -1334,10 +1418,10 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
                     "tokens": {"input": 0, "output": 0},
                 }
             )
-    verdict = verdict_of(rows, systems)
     focus = state.get("focus") or {}
     identifier = focus.get("identifier")
     intent = focus.get("intent")
+    verdict = health_verdict(rows, systems) if intent == HEALTH_CHECK else verdict_of(rows, systems)
     subject, window_text = _subject_of(state, systems), _window_text(ctx)
     slowest: str | None = None
     if intent == "performance" and ctx.p95_ms and is_ranking(ctx.request.question):
@@ -1349,6 +1433,8 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
         _slow_trace(focus) and verdict == "success"
     ):  # where did the time go: the slowest system, never "no slowness" without durations
         slowest = _slowest_headline(ctx, rows)
+    if intent == HEALTH_CHECK and verdict == "unclear":
+        slowest = _unchecked_headline(rows, systems)
     searched_all = verdict == "unclear" and _every_application_returned_no_lines(rows, systems)
     unread = [r["systemName"] for r in rows if r["status"] == "not_applicable"]
     if rows and len(unread) == len(
@@ -1358,7 +1444,17 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
     compact = [
         {
             k: r.get(k)
-            for k in ("systemId", "systemName", "status", "confidence", "reason", "summary", "observedFrom")
+            for k in (
+                "systemId",
+                "systemName",
+                "status",
+                "confidence",
+                "reason",
+                "summary",
+                "observedFrom",
+                "checks",
+            )
+            if k != "checks" or k in r
         }
         for r in rows
         if r["status"] != "not_applicable"
@@ -1429,6 +1525,8 @@ async def answer_node(state: State, config: RunnableConfig) -> State:
         notes.append(
             f"Followed correlation id {followed['correlationId']} found in {followed['from']}'s logs."
         )
+    if note := _no_dashboard_note(rows):
+        notes.append(note)
     if note := _zero_rows_note(state.get("findings", [])):
         notes.append(note)
     if unread:
@@ -1509,7 +1607,9 @@ def build_graph() -> Any:
     g.add_node("follow", follow_node)
     g.add_node("externals", externals_node)
     g.add_node("answer", answer_node)
-    g.add_edge(START, "scope")
+    g.add_node("saved", saved_node)
+    g.add_conditional_edges(START, route_start, {"saved": "saved", "scope": "scope"})
+    g.add_edge("saved", END)
     g.add_node("limit", limit_node)
     g.add_conditional_edges("scope", route_scope, {"focus": "focus", "limit": "limit"})
     g.add_edge("limit", END)

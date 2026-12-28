@@ -4,6 +4,20 @@
   "title": "Run request contract",
   "description": "API to agent service: start one run of the orchestrator.",
   "$defs": {
+    "SavedQuery": {
+      "type": "object",
+      "required": ["promptKey", "name"],
+      "properties": {
+        "promptKey": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1, "maxLength": 80},
+        "tool": {"type": ["string", "null"], "description": "Tool name of the logs entry the query is for."},
+        "query": {"type": ["string", "null"], "maxLength": 20000, "description": "The final query, blanks filled in by the API."},
+        "systemId": {"type": ["integer", "null"]},
+        "systemName": {"type": ["string", "null"]},
+        "identifier": {"type": ["string", "null"]},
+        "problem": {"type": ["string", "null"], "maxLength": 500, "description": "Why the query cannot run: read nothing and answer with this sentence."}
+      }
+    },
     "RunRequest": {
       "type": "object",
       "required": ["version", "runId", "productId", "environmentId", "environment", "question", "window", "runToken", "callbackBaseUrl", "limits", "connectors"],
@@ -20,6 +34,7 @@
         "limits": {"$ref": "common.schema.json#/$defs/Limits"},
         "connectors": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/Connector"}},
         "models": {"$ref": "common.schema.json#/$defs/ModelChoice"},
+        "savedQuery": {"$ref": "#/$defs/SavedQuery", "description": "A library prompt with a query behind it: the query is run as it is, in place of the usual investigation."},
         "hints": {
           "description": "Optional pre-filled scope, for example from \"Investigate this\" in Flow Pulse.",
           "type": "object",

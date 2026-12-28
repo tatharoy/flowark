@@ -28,9 +28,21 @@ public final class AgentEnums {
     @Schema(description = "Result for one system: ok, failed, affected (healthy itself but hurt by another system), "
             + "unknown (checked, cannot tell), not_reached (an external system the caller never reached) or "
             + "not_checked (budget reached, skipped or no readable tool) or not_applicable (a database, broker or other system "
-            + "judged from its dashboards, with none attached: not a problem).")
+            + "judged from its dashboards, with none attached: not a problem) or info (the result of a saved query: "
+            + "neither OK nor failed).")
     public enum Status {
-        OK, FAILED, AFFECTED, UNKNOWN, NOT_REACHED, NOT_CHECKED, NOT_APPLICABLE;
+        OK, FAILED, AFFECTED, UNKNOWN, NOT_REACHED, NOT_CHECKED, NOT_APPLICABLE, INFO;
+
+        @JsonValue
+        public String value() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** One kind of check of a combined question. */
+    @Schema(description = "A kind of check: response_time, errors, problems or dashboard.")
+    public enum CheckKind {
+        RESPONSE_TIME, ERRORS, PROBLEMS, DASHBOARD;
 
         @JsonValue
         public String value() {
@@ -109,9 +121,10 @@ public final class AgentEnums {
     }
 
     /** The overall result of an answer. */
-    @Schema(description = "The overall result of an answer, computed in code from the rows: failed, success or unclear.")
+    @Schema(description = "The overall result of an answer, computed in code from the rows: failed, success, unclear or info "
+            + "(a saved query).")
     public enum Verdict {
-        SUCCESS, FAILED, UNCLEAR;
+        SUCCESS, FAILED, UNCLEAR, INFO;
 
         @JsonValue
         public String value() {

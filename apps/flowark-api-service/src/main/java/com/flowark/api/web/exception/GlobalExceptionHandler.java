@@ -60,6 +60,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "The run is not active any more", List.of());
     }
 
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> unavailable(ServiceUnavailableException e, HttpServletRequest request) {
+        rejected(request, HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), List.of());
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> conflict(ConflictException e, HttpServletRequest request) {
         rejected(request, HttpStatus.CONFLICT, withDetails(e.getMessage(), e.getDetails()));

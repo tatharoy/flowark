@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CLARIFY_TEXT_MAX, answerClarification, cancelAsk, streamAsk } from '../../api/ask';
-import type { AgentAnswer, AgentFinding } from '../../api/askTypes';
+import type { AgentAnswer, AgentFinding, AskRequest } from '../../api/askTypes';
 import { useEnvironments, useInvestigate } from '../../api/hooks';
 import type { InvestigationResult } from '../../api/types';
 import { DEFAULT_TIMEFRAME, resolveTimeframe, type Timeframe } from '../../pages/investigate/timeRanges';
@@ -79,7 +79,7 @@ export function toFinding(f: AgentFinding): Finding {
     label: s.label,
     txt: findingText(f),
     src: (f.sources ?? []).map((x) => `${x.tool} · ${x.kind}`),
-    conf: f.status === 'not_applicable' ? undefined : confOf(f.confidence),
+    conf: f.status === 'not_applicable' || f.status === 'info' ? undefined : confOf(f.confidence),
     ev: (f.evidence ?? []).join('\n') || undefined,
     extra: (check || f.contact) ? <>{check}<ContactBlock f={f} /></> : undefined,
   };
@@ -91,7 +91,7 @@ function FindingRow({ f }: { f: AgentFinding }) {
     <tr data-testid={`ask-row-${f.systemName ?? f.systemId}`}>
       <td className="keep"><b>{f.systemName ?? `System ${f.systemId}`}</b>{f.observedFrom && <div className="dr-sysmeta">seen from {f.observedFrom}</div>}</td>
       <td className="stc">
-        <Status finding={f} />{f.status !== 'not_applicable' && <> <span className={`conf ${conf}`}>{CONF_LABEL[conf]}</span></>}
+        <Status finding={f} />{f.status !== 'not_applicable' && f.status !== 'info' && <> <span className={`conf ${conf}`}>{CONF_LABEL[conf]}</span></>}
         <div title={f.summary}>{findingText(f)}</div>
         {f.checkError && <div className="small muted">{f.checkError.message}</div>}
         {(f.sources ?? []).length > 0 && <div className="srcs">{(f.sources ?? []).map((s) => <span key={`${s.tool}${s.queryId ?? s.kind}`}>{s.tool} · {s.kind}</span>)}</div>}
@@ -130,15 +130,16 @@ export function verdictClass(answer: AgentAnswer, rows: AgentFinding[]): string 
   const affected = rows.some((r) => r.status === 'affected');
   switch (answer.verdict) {
     case 'success': return ' ok';
-    case 'unclear': return ' unclear';
+    case 'unclear':
+    case 'info': return ' unclear';
     case 'failed': return failed ? '' : affected ? ' warn' : '';
     default: return failed ? '' : affected ? ' warn' : ' ok';
   }
 }
 
 /** The summary of a finished run: the headline on top, then cause, impact, usage, assumptions and the follow-up buttons. */
-function Summary({ answer, rows, usage, runId, onSummary, onAsk }: {
-  answer: AgentAnswer; rows: AgentFinding[]; usage?: Parameters<typeof tokensLine>[0]; runId?: string; onSummary: () => void; onAsk: (q: string) => void;
+function Summary({ answer, rows, usage, runId, onTrail, onSummary, onAsk }: {
+  answer: AgentAnswer; rows: AgentFinding[]; usage?: Parameters<typeof tokensLine>[0]; runId?: string; onTrail?: () => void; onSummary: () => void; onAsk: (q: string) => void;
 }) {
   return (
     <div className={`answer${verdictClass(answer, rows)}`} data-testid="ask-answer">
@@ -146,6 +147,7 @@ function Summary({ answer, rows, usage, runId, onSummary, onAsk }: {
         <span>{rows.length} system{rows.length === 1 ? '' : 's'}</span>
         <span style={{ flex: 1 }} />
         {usage && <span className="usage" title={`Run ${runId ?? ''} · ${usage.reads} reads`}>{tokensLine(usage)}</span>}
+        {onTrail && <button className="link small" type="button" onClick={onTrail}>Agent trail</button>}
       </div>
       <h2 style={{ marginTop: 8 }}>{answer.headline}</h2>
       {answer.flow && <p className="flow" data-testid="ask-flow">{answer.flow}</p>}
@@ -172,7 +174,7 @@ export interface AskApi {
   phase: ReturnType<typeof askReducer>['phase'];
   answer?: AgentAnswer;
 }
-/** Optional parts that replace or join the panel's own. Only the app mock passes them (`src/design/prompts`); without them nothing changes. */
+/** Optional parts that replace or join the panel's own (the prompt library, `AssistPanel`); without them nothing changes. */
 export interface AskExtension {
   /** In place of the question's text box. */
   composer?: ReactNode;
@@ -183,7 +185,9 @@ export interface AskExtension {
   /** Under the question box, in every phase. */
   under?: ReactNode;
   /** In place of the per-system results of a finished run; undefined keeps the panel's own. */
-  results?: (answer: AgentAnswer, links?: InvestigationResult) => ReactNode;
+  results?: (answer: AgentAnswer, links?: InvestigationResult, runId?: string) => ReactNode;
+  /** More of the request for this question, for example the prompt it was made from. */
+  fields?: (question: string) => Partial<AskRequest> | undefined;
   onAsk?: () => void;
 }
 
@@ -227,6 +231,7 @@ export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; ext
   }, [state.phase, state.answer, mutate]);
 
   const onAsk = useRef<(() => void) | undefined>(undefined);
+  const fields = useRef<AskExtension['fields']>(undefined);
   const ask = (question: string) => {
     const q = question.trim();
     if (!q || !envId) return;
@@ -245,7 +250,7 @@ export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; ext
     const controller = new AbortController();
     abort.current = controller;
     dispatch({ type: 'start' });
-    const body = { question: q, environmentId: envId, timeFrom: range.from.toISOString(), timeTo: range.to.toISOString() };
+    const body = { question: q, environmentId: envId, timeFrom: range.from.toISOString(), timeTo: range.to.toISOString(), ...fields.current?.(q) };
     streamAsk(productId, body, (event) => dispatch({ type: 'event', event }), controller.signal)
       .then(() => dispatch({ type: 'end' }))
       .catch((error: unknown) => {
@@ -276,6 +281,7 @@ export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; ext
 
   const ext = extend?.({ text, setText, ask, phase: state.phase, answer: state.answer });
   onAsk.current = ext?.onAsk;
+  fields.current = ext?.fields;
 
   const planned = new Set((state.plan?.steps ?? []).map((s) => s.systemId));
   const answerRows = state.answer?.systems ?? state.findings;
@@ -296,7 +302,7 @@ export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; ext
   const findings: Record<string, Finding> = Object.fromEntries(answerRows.filter((r) => r.systemName).map((r) => [r.systemName as string, toFinding(r)]));
   const agentOnly = scopedResult ? answerRows.filter((r) => !listedNames(scopedResult).has(r.systemName ?? '')) : [];
 
-  const ownResults = state.phase === 'done' && state.answer ? ext?.results?.(state.answer, scopedResult) : undefined;
+  const ownResults = state.phase === 'done' && state.answer ? ext?.results?.(state.answer, scopedResult, state.runId) : undefined;
 
   return (
     <div data-testid="ask-panel">
@@ -406,7 +412,7 @@ export function AskPanel({ onUseFields, extend }: { onUseFields: () => void; ext
       )}
 
       {state.phase === 'done' && state.answer && (
-        <Summary answer={state.answer} rows={answerRows} usage={state.usage} runId={state.runId} onSummary={() => setSummary(true)} onAsk={ask} />
+        <Summary answer={state.answer} rows={answerRows} usage={state.usage} runId={state.runId} onTrail={state.trace ? () => setTrail(true) : undefined} onSummary={() => setSummary(true)} onAsk={ask} />
       )}
 
       {state.phase === 'done' && state.answer && <StatusLegend />}

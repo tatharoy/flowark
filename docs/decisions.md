@@ -513,6 +513,18 @@ in 1.0.0 ("AI agents in Flowark 1.0.0"). Read-only toward tools is unchanged, an
 - **Not verified live.** There are no keys here: the clients are tested with fakes, and the constructor arguments were checked against the installed `langchain-openai`,
   `langchain-google-genai` and `langchain-anthropic` only (no request was sent).
 
+## Saved prompts: a native query behind a plain question (decided and built 2026-12-26)
+
+A prompt made from a Dynatrace query stores the query behind a natural-language prompt. The stored query is what runs; AI never writes,
+changes or rebuilds it (it only describes it), so "agents never write vendor queries" stays true. The query is visible and editable by
+everyone who opens the product (no sign-in yet); hiding it from the form is for simplicity, not protection. People are shown no raw logs
+or rows, only counts, time and a plain answer; the model gets at most 50 masked rows. **Dynatrace only first**, read through `dtctl` or
+its MCP server. Design: `docs/design/saved-prompts-and-dynatrace-mcp.md`.
+
+Known limits: Dynatrace MCP is tested only against a fake server; a value inside `in(...)` cannot become a blank; a count over logs
+includes whatever the query does not exclude (for example health-check probes), so read the steps. Verified on a real tenant through
+`dtctl`: log queries including a `lookup` join, the time window and the query error message.
+
 ## Post-MVP UI (designed in mocks, not built)
 
 The decisions for the post-MVP screens (plain-word Investigate, Flow Pulse, Settings sections, sign-in and roles, audit log) are in

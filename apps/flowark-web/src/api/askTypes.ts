@@ -9,12 +9,18 @@ export interface AskRequest {
   identifier?: string;
   workflowId?: number;
   systemId?: number;
+  /** The library prompt the question was made from, unchanged: the server finds its query. */
+  promptKey?: string;
+  /** Blank name to what was picked: system and workflow names, ids as typed. */
+  promptValues?: Record<string, string>;
 }
 
 /** `not_applicable`: a system judged from dashboards only (database, broker, storage...) with none attached: shown as "Not read". */
-export type AgentStatus = 'ok' | 'failed' | 'affected' | 'unknown' | 'not_applicable' | 'not_reached' | 'not_checked';
+export type AgentStatus = 'ok' | 'failed' | 'affected' | 'unknown' | 'not_applicable' | 'not_reached' | 'not_checked'
+  /** A saved query's result: neither OK nor failed. */
+  | 'info';
 /** The overall verdict, computed by the agent from the findings. */
-export type AgentVerdict = 'success' | 'failed' | 'unclear';
+export type AgentVerdict = 'success' | 'failed' | 'unclear' | 'info';
 export type AgentConfidence = 'confirmed' | 'inferred' | 'unknown';
 
 export interface AgentContact {
@@ -24,6 +30,25 @@ export interface AgentContact {
   docsUrl?: string;
   sla?: string;
   statusPageUrl?: string;
+}
+
+export type CheckKind = 'response_time' | 'errors' | 'problems' | 'dashboard';
+/** One check of a question that names several. */
+export interface AgentCheck {
+  kind: CheckKind;
+  status: AgentStatus;
+  value?: string | null;
+  note?: string | null;
+  linkId?: string | null;
+  url?: string | null;
+}
+/** What the saved query behind a prompt did, for Show query. Never any rows. */
+export interface QueryRun {
+  promptKey: string;
+  query: string;
+  rows: number;
+  durationMs: number;
+  error?: string | null;
 }
 
 /** One system's typed result (the `Finding` contract). */
@@ -44,6 +69,8 @@ export interface AgentFinding {
   tokens?: { input: number; output: number };
   contact?: AgentContact;
   observedFrom?: string;
+  checks?: AgentCheck[];
+  run?: QueryRun;
 }
 
 export interface AgentPlan {
