@@ -36,6 +36,8 @@ type Env struct {
 	HasFile func(path string) bool
 	// Getenv reads an environment variable (os.Getenv in the real tool; nil means none are set).
 	Getenv func(key string) string
+	// Version is flowcli's own version: the release it installs by default when it is one.
+	Version string
 }
 
 // Compose is the Docker Compose installation (implemented by docker.Project).
@@ -84,6 +86,12 @@ type Kube interface {
 // Local is the installation that runs as programs (implemented by processes.Project).
 type Local interface {
 	SetSource(dir string)
+	// UseRelease runs the downloaded release of this version ("" runs what is built from source). baseURL is a mirror folder.
+	UseRelease(version, baseURL string)
+	// LatestRelease is the version of the latest stable release.
+	LatestRelease(baseURL string) (string, error)
+	// Fetch downloads and verifies the files of the release in use; files that are there already are kept.
+	Fetch(ai bool) error
 	SavedPorts() processes.Ports
 	// FreePorts gives the preferred ports, moved where another program has them.
 	FreePorts(want processes.Ports) (processes.Ports, error)

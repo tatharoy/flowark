@@ -1,0 +1,41 @@
+# Answers for a full non-interactive `flowcli setup`: Flowark as programs on this machine, from a downloaded release, H2,
+# demo data, AI Assist with Anthropic reading Dynatrace logs and APM. No secret values: the environment variables
+# ANTHROPIC_API_KEY, FLOWARK_DT_URL and FLOWARK_DT_READ_TOKEN must be set when flowcli runs (and on later `flowcli start`).
+# A private repository also needs GITHUB_TOKEN (or GH_TOKEN). To install from a folder instead of GitHub, set
+# FLOWCLI_BASE_URL (for example http://127.0.0.1:8000).
+#
+#   flowcli setup --answers answers-processes-release.yaml
+#
+# A question that is not asked on your machine (a tool that is already there) is simply not used.
+target.where: local
+target: processes
+
+# only asked when something of an earlier Flowark is found (for example Docker containers): leave it and carry on
+existing.action: keep
+
+# prerequisites that are missing are installed (winget, Homebrew, apt or dnf); false refuses
+prereq.install.java: true
+prereq.install.uv: true
+prereq.again.java: quit
+prereq.again.uv: quit
+
+version: release
+version.release: '0.0.1'   # or latest
+secrets.store: envfile
+
+database.kind: h2          # or sqlite
+security.cors: 'http://localhost:5173'
+security.seed: true
+
+ai.enabled: true
+ai.tools.logs: [dynatrace]
+ai.tools.apm: [dynatrace]
+ai.seed.keep: true
+ai.FLOWARK_DT_URL: 'env:FLOWARK_DT_URL'
+llm.provider: anthropic
+ai.loglevel: metadata
+
+# download dtctl into <flowcli home>/tools when no suitable one is found (checksum verified); false runs without it
+tools.install.dtctl: true
+
+install.now: true

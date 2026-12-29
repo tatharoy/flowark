@@ -15,9 +15,15 @@ type fakeLocal struct {
 	builds, ups, stops int
 	logsFor            []string
 	source             string
+	release            string
 }
 
-func (f *fakeLocal) SetSource(d string)          { f.source = d }
+func (f *fakeLocal) SetSource(d string)     { f.source = d }
+func (f *fakeLocal) UseRelease(v, _ string) { f.release = v }
+func (f *fakeLocal) LatestRelease(string) (string, error) {
+	return "0.0.9", nil
+}
+func (f *fakeLocal) Fetch(bool) error            { return nil }
 func (f *fakeLocal) SavedPorts() processes.Ports { return processes.Ports{} }
 func (f *fakeLocal) FreePorts(w processes.Ports) (processes.Ports, error) {
 	return w, nil
@@ -62,6 +68,41 @@ func TestShouldStartStopAndShowTheProgramsOfFlowark(t *testing.T) {
 	}
 	if strings.Join(local.logsFor, ",") != "agent" || !strings.Contains(h.out.String(), "api    running") || local.source == "" {
 		t.Errorf("%v %q", local.logsFor, local.source)
+	}
+}
+
+func TestShouldMoveToAnotherReleaseWithStartVersion(t *testing.T) {
+	a := dockerAnswers()
+	a["target"], a["database.kind"] = "processes", "h2"
+	a["version"], a["version.release"] = "release", "0.0.1"
+	h := newHarness(t, a)
+	local := &fakeLocal{}
+	envFile := h.dir + "/flowark.env"
+	root := func(args ...string) error {
+		cmd := NewRoot(Deps{
+			Out: h.out, StatePath: h.state, Version: "0.0.1",
+			Prompter: func() prompt.Prompter { return h.p },
+			Env: func() steps.Env {
+				return steps.Env{GOOS: "linux", Tools: okTools{}, EnvFile: secrets.EnvFileStore{Path: envFile},
+					Resolver: &secrets.Resolver{EnvFile: envFile}, Local: local}
+			},
+		})
+		cmd.SetArgs(args)
+		return cmd.Execute()
+	}
+	for _, args := range [][]string{{"setup"}, {"start", "--version", "v0.0.2"}, {"start"}} {
+		if err := root(args...); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if local.release != "0.0.2" {
+		t.Errorf("the new version is kept: %s", local.release)
+	}
+	if err := root("start", "--version", "latest"); err != nil || local.release != "0.0.9" {
+		t.Errorf("%v %s", err, local.release)
+	}
+	if err := root("start", "--version", "../x"); err == nil {
+		t.Error("not a version")
 	}
 }
 

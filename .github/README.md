@@ -30,7 +30,8 @@ Runs on a tag `v*` and on every push to `main`.
   commit message to skip a push. These runs are not gated on CI: they build, but do not run the test suites.
 
 1. **build**: the API boot jar (`flowark-api-<version>.jar`), the web build (`flowark-web-<version>.tar.gz`, the contents
-   of `dist`), the agent wheel (`flowark_agent-<version>-py3-none-any.whl`), the Helm chart package
+   of `dist`), the agent wheel (`flowark_agent-<version>-py3-none-any.whl`) with its pinned dependencies and hashes
+   (`flowark-agent-<version>-requirements.txt`; `flowcli` installs both for a run without containers), the Helm chart package
    (`flowark-<version>.tgz`) and `SHA256SUMS` for all of them.
 2. **images**: pushes `ghcr.io/<owner>/flowark-api`, `flowark-web` (linux/amd64 and linux/arm64) and `flowark-agent`
    (linux/amd64 only, because it bundles amd64-only vendor CLIs). Tags: `<version>`, plus `latest` unless the tag is a

@@ -75,7 +75,7 @@ func (OS) Run(argv []string) error {
 }
 
 var names = map[string]string{
-	Java: "Java 21 (JDK)", JDK: "JDK 21 (to build Flowark)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
+	Java: "Java 21", JDK: "JDK 21 (to build Flowark)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
 	Compose: "Docker Compose v2", Kubectl: "kubectl", Helm: "Helm", Minikube: "minikube",
 }
 

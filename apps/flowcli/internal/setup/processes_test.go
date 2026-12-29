@@ -2,6 +2,7 @@ package setup
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -27,6 +28,23 @@ type fakeLocal struct {
 	existing docker.Existing
 	removed  []bool
 	calls    []string
+
+	release, baseURL, latest string
+	fetched                  []string // "version ai"
+	fetchErr                 error
+}
+
+func (f *fakeLocal) UseRelease(v, base string) { f.release, f.baseURL = v, base }
+func (f *fakeLocal) LatestRelease(string) (string, error) {
+	if f.latest == "" {
+		return "", errors.New("GitHub answered 404: set GITHUB_TOKEN")
+	}
+	return f.latest, nil
+}
+func (f *fakeLocal) Fetch(ai bool) error {
+	f.calls = append(f.calls, "fetch")
+	f.fetched = append(f.fetched, fmt.Sprint(f.release, " ", ai))
+	return f.fetchErr
 }
 
 func (f *fakeLocal) SetSource(d string)          { f.source = d }
@@ -204,7 +222,7 @@ func TestShouldOfferPupForDatadogAndSaySplunkctlIsNotSetUp(t *testing.T) {
 	}
 }
 
-func TestShouldAskForTheSourceBecauseThereIsNoDownloadYet(t *testing.T) {
+func TestShouldOfferTheReleaseFirstAndTheSourceToo(t *testing.T) {
 	a := exampleAnswers(t)
 	a["install.now"] = false
 	r, local, _ := programsRig(t, a)
@@ -212,11 +230,117 @@ func TestShouldAskForTheSourceBecauseThereIsNoDownloadYet(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := r.script.Questions["version"]
-	if !q.Options[0].Disabled || q.Default != "source" || !r.said("no ready-made download") || r.said("releases/latest") {
+	if q.Options[0].Disabled || q.Options[1].Disabled || q.Default != "release" || !r.said("github.com/tatharoy/flowark/releases") {
 		t.Errorf("%+v %v", q, r.script.Said)
 	}
 	if len(local.calls) != 0 {
 		t.Error("nothing is built or started without a yes")
+	}
+}
+
+// releaseAnswers is testdata/answers-processes-release.yaml, so that file stays a complete replay too.
+func releaseAnswers(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile("../../testdata/answers-processes-release.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := map[string]any{}
+	if err := yaml.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestShouldDownloadTheReleaseAndStartItWithoutJdkOrNode(t *testing.T) {
+	r, local, clis := programsRig(t, releaseAnswers(t))
+	// only a Java runtime, and no Node at all
+	for _, id := range []string{prereq.JDK, prereq.Node} {
+		r.tools.status[id] = prereq.Status{Detail: id + " was not found."}
+	}
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(local.calls, ",") != "fetch,stop,build,up" || strings.Join(local.fetched, ",") != "0.0.1 true" {
+		t.Errorf("%v %v", local.calls, local.fetched)
+	}
+	if strings.Join(clis.installed, ",") != "dtctl" || local.ups[0].Tools.Dtctl != "/tools/dtctl" {
+		t.Errorf("%v", clis.installed)
+	}
+	if _, ok := local.ups[0].APIEnv["FLOWARK_DIALECTS_DIR"]; ok {
+		t.Error("there is no source folder")
+	}
+	if r.ctx.State.Str("version.release") != "0.0.1" || !r.said("flowcli start --version") {
+		t.Errorf("%v", r.script.Said)
+	}
+	// a later start stays on the version and does not build again
+	local.calls = nil
+	r.ctx.Env.Version = "0.0.2"
+	if err := Start(r.ctx, mustCatalog(t)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(local.calls, ",") != "fetch,stop,up" || local.release != "0.0.1" || !r.said("flowcli start --version 0.0.2") {
+		t.Errorf("%v %s", local.calls, local.release)
+	}
+}
+
+func TestShouldSuggestTheReleaseOfFlowcliElseTheLatestAndLetTheEnvironmentOverride(t *testing.T) {
+	cases := []struct{ own, env, answer, latest, suggested, fetched string }{
+		{"0.0.1", "", "", "0.0.9", "0.0.1", "0.0.1"},
+		{"0.1.0-dev", "", "", "0.0.9", "latest", "0.0.9"},
+		{"dev", "", "latest", "0.0.9", "latest", "0.0.9"},
+		{"0.0.1", "v0.0.3", "", "0.0.9", "0.0.3", "0.0.3"},
+		{"0.0.1", "", "v0.0.4", "0.0.9", "0.0.1", "0.0.4"},
+	}
+	for _, c := range cases {
+		a := releaseAnswers(t)
+		a["version.release"] = c.answer
+		r, local, _ := programsRig(t, a)
+		r.ctx.Env.Version, local.latest = c.own, c.latest
+		if c.env != "" {
+			r.env["FLOWCLI_VERSION"] = c.env
+		}
+		if err := r.run(); err != nil {
+			t.Fatalf("%+v: %v", c, err)
+		}
+		if got := r.script.Questions["version.release"].Default; got != c.suggested || local.release != c.fetched {
+			t.Errorf("%+v: suggested %s, fetched %s", c, got, local.release)
+		}
+	}
+}
+
+func TestShouldRememberAMirrorFolderAndNeedTheVersionWithIt(t *testing.T) {
+	a := releaseAnswers(t)
+	r, local, _ := programsRig(t, a)
+	r.env["FLOWCLI_BASE_URL"] = "http://127.0.0.1:8000"
+	if err := r.run(); err != nil {
+		t.Fatal(err)
+	}
+	delete(r.env, "FLOWCLI_BASE_URL")
+	if err := Start(r.ctx, mustCatalog(t)); err != nil {
+		t.Fatal(err)
+	}
+	if local.baseURL != "http://127.0.0.1:8000" {
+		t.Errorf("base %q", local.baseURL)
+	}
+
+	a = releaseAnswers(t)
+	a["version.release"] = "latest"
+	r, _, _ = programsRig(t, a)
+	r.env["FLOWCLI_BASE_URL"] = "http://127.0.0.1:8000"
+	if err := r.run(); err == nil || !strings.Contains(err.Error(), "give the version") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestShouldLeaveARunningFlowarkAloneWhenTheDownloadFails(t *testing.T) {
+	r, local, _ := programsRig(t, releaseAnswers(t))
+	local.fetchErr = errors.New("checksum of x is wrong")
+	if err := r.run(); err == nil || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("err = %v", err)
+	}
+	if strings.Join(local.calls, ",") != "fetch" || r.ctx.State.Bool("install.done") {
+		t.Errorf("%v", local.calls)
 	}
 }
 

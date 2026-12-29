@@ -14,6 +14,7 @@ import (
 
 	"github.com/tatharoy/flowark/apps/flowcli/internal/catalog"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/prompt"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/releases"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/secrets"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
@@ -184,7 +185,12 @@ func (v versionStep) Run(c *steps.Context) error {
 	tg, _ := v.cat.Target(c.State.Str("target"))
 	if tg.SourceOnly {
 		c.Prompter.Say("There is no ready-made download for this way of running Flowark yet, so flowcli builds it from its source code: you need a checkout of the repository.")
-	} else if c.State.Str("target") == "docker" {
+	} else if c.State.Str("target") == "processes" {
+		c.Prompter.Say("A release is downloaded from " + releaseSource(c, v.cat) + " (the API program, the web app and the agent), and every file is checked against its SHA256SUMS before it is used. It needs Java 21 to run, and no Node.")
+		if c.Env.Get("FLOWCLI_BASE_URL") == "" {
+			c.Prompter.Say("While the repository is private, set GITHUB_TOKEN (or GH_TOKEN) in your environment first.")
+		}
+	} else if c.State.Str("target") == "docker" || c.State.Str("target") == "minikube" {
 		c.Prompter.Say("The latest release is a set of ready-made container images, pulled from " + strings.Join(r.ImageNames(), ", ") + ".")
 	} else {
 		c.Prompter.Say("The latest release is downloaded from " + r.AssetsURL + " (" + r.AssetsWhat + "). flowcli checks every file against the checksums before it uses it.")
@@ -210,7 +216,19 @@ func (v versionStep) Run(c *steps.Context) error {
 	c.State.Set("version.source", choice)
 	if choice != "source" {
 		delete(c.State.Answers, "version.sourcepath") // an earlier source folder no longer matters
+		if tg.ID == "processes" {
+			return askReleaseVersion(c)
+		}
 		return nil
+	}
+	delete(c.State.Answers, "version.release")
+	delete(c.State.Answers, "version.baseurl")
+	if tg.ID == "processes" { // building needs more than running: not checked before the choice was known
+		for _, id := range tg.NeedsSource {
+			if err := ensureTool(c, id); err != nil {
+				return err
+			}
+		}
 	}
 	return askSourcePath(c)
 }
@@ -262,6 +280,66 @@ func FindSource(start string, has func(path string) bool) string {
 		}
 		dir = parent
 	}
+}
+
+// releaseSource names where the release files come from.
+func releaseSource(c *steps.Context, cat *catalog.Catalog) string {
+	if base := c.Env.Get("FLOWCLI_BASE_URL"); base != "" {
+		return "your folder in FLOWCLI_BASE_URL"
+	}
+	return strings.TrimSuffix(cat.Release.AssetsURL, "/latest")
+}
+
+const latest = "latest"
+
+// ownRelease is flowcli's version when it is one that was released, else "latest".
+func ownRelease(c *steps.Context) string {
+	if releases.IsRelease(c.Env.Version) {
+		return c.Env.Version
+	}
+	return latest
+}
+
+// askReleaseVersion asks which release the programs run. FLOWCLI_VERSION, an earlier answer and flowcli's own version are
+// suggested, in that order. A mirror folder (FLOWCLI_BASE_URL) is remembered for later starts.
+func askReleaseVersion(c *steps.Context) error {
+	def := c.State.Str("version.release")
+	if v := c.Env.Get("FLOWCLI_VERSION"); v != "" {
+		def = strings.TrimPrefix(v, "v")
+	}
+	if def == "" {
+		def = ownRelease(c)
+	}
+	base := c.Env.Get("FLOWCLI_BASE_URL")
+	check := func(v string) error {
+		v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+		if v == "" {
+			v = def
+		}
+		if v == latest && base != "" {
+			return fmt.Errorf("with a download folder (FLOWCLI_BASE_URL), give the version number, like 1.2.3")
+		}
+		if v != latest && !releases.ValidVersion(v) {
+			return fmt.Errorf("give a version like 1.2.3, or latest")
+		}
+		return nil
+	}
+	v, err := c.Prompter.Input(prompt.Question{
+		ID: "version.release", Title: "Which release? (a version number, or latest)", Default: def, Validate: check,
+	})
+	if err != nil {
+		return err
+	}
+	if v = strings.TrimPrefix(strings.TrimSpace(v), "v"); v == "" {
+		v = def
+	}
+	c.State.Set("version.release", v)
+	delete(c.State.Answers, "version.baseurl")
+	// an address with a login in it is not written down: it stays in the environment only
+	if u, err := url.Parse(base); base != "" && err == nil && u.User == nil {
+		c.State.Set("version.baseurl", base)
+	}
+	return nil
 }
 
 // ---- 4. where secrets live -----------------------------------------------------------------------------------------

@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/tatharoy/flowark/apps/flowcli/internal/releases"
 )
 
 // Builder runs a build command with its output going to a log file.
@@ -39,16 +41,35 @@ func venvPython(venv string) string {
 	return filepath.Join(venv, "bin", "python")
 }
 
-func (p *Project) jar() string     { return filepath.Join(p.Dir, "flowark-api.jar") }
-func (p *Project) webDir() string  { return filepath.Join(p.Dir, "web") }
-func (p *Project) venv() string    { return filepath.Join(p.Dir, "agent-venv") }
+// A release's files and what is made from them stay in its own folder; a build from source goes into Dir.
+func (p *Project) home() string {
+	if p.Release != "" {
+		return filepath.Join(p.Releases, p.Release)
+	}
+	return p.Dir
+}
+
+func (p *Project) jar() string {
+	if p.Release != "" {
+		return filepath.Join(p.home(), releases.JarName(p.Release))
+	}
+	return filepath.Join(p.Dir, "flowark-api.jar")
+}
+func (p *Project) webDir() string  { return filepath.Join(p.home(), "web") }
+func (p *Project) venv() string    { return filepath.Join(p.home(), "agent-venv") }
 func (p *Project) logsDir() string { return filepath.Join(p.Dir, "logs") }
+
+// installedMark is written into the agent's environment when everything is installed in it.
+func (p *Project) installedMark() string { return filepath.Join(p.venv(), ".flowcli-installed") }
 
 // Built reports whether the programs are there to run.
 func (p *Project) Built(ai bool) bool {
 	files := []string{p.jar(), filepath.Join(p.webDir(), "index.html")}
 	if ai {
 		files = append(files, venvPython(p.venv()))
+		if p.Release != "" {
+			files = append(files, p.installedMark())
+		}
 	}
 	for _, f := range files {
 		if _, err := os.Stat(f); err != nil {
@@ -58,8 +79,12 @@ func (p *Project) Built(ai bool) bool {
 	return true
 }
 
-// Build builds the API, the web app and, with AI Assist, the agent's Python environment from the source code.
+// Build makes the programs ready to run: from a release, or by building the API, the web app and, with AI Assist, the agent's
+// Python environment from the source code.
 func (p *Project) Build(spec Spec) error {
+	if p.Release != "" {
+		return p.install(spec)
+	}
 	if p.Source == "" {
 		return fmt.Errorf("building from source needs the folder of the Flowark source code: run flowcli setup --restart and give it")
 	}
@@ -132,10 +157,14 @@ func (p *Project) Build(spec Spec) error {
 }
 
 func (p *Project) step(what, log, dir string, env, argv []string) error {
+	return p.run("Building", what, log, dir, env, argv)
+}
+
+func (p *Project) run(doing, what, log, dir string, env, argv []string) error {
 	path := filepath.Join(p.logsDir(), log)
-	fmt.Fprintf(p.Out, "Building %s... (log: %s)\n", what, path)
+	fmt.Fprintf(p.Out, "%s %s... (log: %s)\n", doing, what, path)
 	if err := p.Builder.RunLogged(dir, env, path, argv); err != nil {
-		return fmt.Errorf("building %s failed: %w\n%s\nThe whole log: %s", what, err, tail(path, 30), path)
+		return fmt.Errorf("%s %s failed: %w\n%s\nThe whole log: %s", strings.ToLower(doing), what, err, tail(path, 30), path)
 	}
 	return nil
 }

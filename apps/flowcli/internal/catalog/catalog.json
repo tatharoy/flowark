@@ -4,17 +4,17 @@
     {
       "id": "processes",
       "group": "local",
-      "name": "As programs on this machine (Java, Python, Node)",
+      "name": "As programs on this machine (Java, Python)",
       "available": true,
-      "help": "Builds Flowark from its source code and runs the API, the web app and (optionally) the AI Assist agent as programs. Needs a JDK 21 and Node.",
-      "sourceOnly": true,
+      "help": "Downloads a release (or builds Flowark from its source code) and runs the API, the web app and (optionally) the AI Assist agent as programs. A release needs Java 21; a build needs a JDK 21 and Node.",
       "needs": [
-        "jdk"
+        "java"
       ],
       "needsAi": [
         "uv"
       ],
       "needsSource": [
+        "jdk",
         "node"
       ]
     },

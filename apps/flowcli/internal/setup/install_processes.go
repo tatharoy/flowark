@@ -12,8 +12,8 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/processes"
 )
 
-// StartProcesses runs Flowark as programs on this machine: it checks the tools, builds from the source code when asked or when
-// something is not built yet, starts the API, the agent and the web app, and waits until they answer. A running Flowark is
+// StartProcesses runs Flowark as programs on this machine: it checks the tools, downloads the release or builds from the source
+// code (when asked, or when something is not there yet), starts the API, the agent and the web app, and waits until they answer. A running Flowark is
 // stopped first, so `flowcli start` applies changes, such as a key added later.
 func StartProcesses(c *steps.Context, cat *catalog.Catalog, rebuild bool) error {
 	k := c.Env.Local
@@ -24,7 +24,11 @@ func StartProcesses(c *steps.Context, cat *catalog.Catalog, rebuild bool) error 
 	k.SetSource(s.Str("version.sourcepath"))
 	ai := s.Bool("ai.enabled")
 
-	need := []string{prereq.JDK, prereq.Node}
+	fromRelease := s.Str("version.source") != "source"
+	need, what := []string{prereq.JDK, prereq.Node}, "build and run"
+	if fromRelease {
+		need, what = []string{prereq.Java}, "run"
+	}
 	if ai {
 		need = append(need, prereq.UV)
 	}
@@ -35,11 +39,20 @@ func StartProcesses(c *steps.Context, cat *catalog.Catalog, rebuild bool) error 
 		}
 		st := c.Env.Tools.Check(id)
 		if !st.OK {
-			return fmt.Errorf("%s is needed to build and run Flowark: install it, then run flowcli start", c.Env.Tools.Name(id))
+			return fmt.Errorf("%s is needed to %s Flowark: install it, then run flowcli start", c.Env.Tools.Name(id), what)
 		}
 		paths[id] = st.Path
 	}
 	tools := processes.Tools{Java: paths[prereq.JDK], Node: paths[prereq.Node], UV: paths[prereq.UV]}
+	if fromRelease {
+		tools.Java = paths[prereq.Java]
+		// downloaded before anything is stopped, so a failed download leaves a running Flowark alone
+		if err := fetchRelease(c, k, ai); err != nil {
+			return err
+		}
+	} else {
+		k.UseRelease("", "")
+	}
 	var unread []string
 	if ai && c.Env.CLIs != nil {
 		chosen := s.List("ai.tools")
@@ -111,7 +124,11 @@ func StartProcesses(c *steps.Context, cat *catalog.Catalog, rebuild bool) error 
 		return err
 	}
 	s.Set("install.done", true)
-	c.Prompter.Say("Flowark is running: " + k.WebURL() + " (flowcli stop stops it; after changing the source, flowcli start --build)")
+	hint := "after changing the source, flowcli start --build"
+	if fromRelease {
+		hint = "version " + s.Str("version.release") + "; to change it, flowcli start --version 1.2.3, and the data stays"
+	}
+	c.Prompter.Say("Flowark is running: " + k.WebURL() + " (flowcli stop stops it; " + hint + ")")
 	for _, line := range unread {
 		c.Prompter.Say(line)
 	}
@@ -124,6 +141,35 @@ func StartProcesses(c *steps.Context, cat *catalog.Catalog, rebuild bool) error 
 				c.Prompter.Say("    set the environment variable " + n)
 			}
 		}
+	}
+	return nil
+}
+
+// fetchRelease settles which version runs (the saved one; at first flowcli's own, else the latest) and downloads its files.
+func fetchRelease(c *steps.Context, k steps.Local, ai bool) error {
+	s := c.State
+	base := c.Env.Get("FLOWCLI_BASE_URL")
+	if base == "" {
+		base = s.Str("version.baseurl")
+	}
+	version := s.Str("version.release")
+	if version == "" {
+		version = ownRelease(c)
+	}
+	if version == latest {
+		v, err := k.LatestRelease(base)
+		if err != nil {
+			return err
+		}
+		version = v
+	}
+	k.UseRelease(version, base)
+	if err := k.Fetch(ai); err != nil {
+		return err
+	}
+	s.Set("version.release", version)
+	if own := ownRelease(c); own != latest && own != version {
+		c.Prompter.Say(fmt.Sprintf("Flowark %s runs; this flowcli is %s. To move to it: flowcli start --version %s", version, own, own))
 	}
 	return nil
 }

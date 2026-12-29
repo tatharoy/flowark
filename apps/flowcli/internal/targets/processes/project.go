@@ -14,19 +14,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tatharoy/flowark/apps/flowcli/internal/releases"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/targets/docker"
 )
 
 // Project is one Flowark installation that runs as programs.
 type Project struct {
-	Dir     string // ~/.flowark/processes
-	Source  string // the repository checkout
-	Out     io.Writer
-	Builder Builder
-	Procs   Processes
-	Probe   func(url string) error
-	Sleep   func(time.Duration)
-	Timeout time.Duration // how long to wait for the programs to answer
+	Dir    string // ~/.flowark/processes
+	Source string // the repository checkout
+	// Releases holds the downloaded releases, one folder per version. Release is the version that runs, or "" to run what
+	// was built from the source code; BaseURL is a mirror folder to download from ("" for GitHub).
+	Releases, Release, BaseURL string
+	// NewSource is where releases are downloaded from (replaceable in tests).
+	NewSource func(baseURL string) *releases.Source
+	Out       io.Writer
+	Builder   Builder
+	Procs     Processes
+	Probe     func(url string) error
+	Sleep     func(time.Duration)
+	Timeout   time.Duration // how long to wait for the programs to answer
 	// PortBusy reports whether another program has a port on this machine.
 	PortBusy func(port int) bool
 	// Executable is flowcli itself, which also serves the web app.
@@ -36,10 +42,13 @@ type Project struct {
 
 // NewProject is a project in dir that builds and runs real programs.
 func NewProject(dir string) *Project {
-	return &Project{
-		Dir: dir, Out: os.Stdout, Builder: OSBuilder{}, Procs: OSProcesses{}, Probe: httpProbe, Sleep: time.Sleep,
+	p := &Project{
+		Releases: filepath.Join(filepath.Dir(dir), "releases"),
+		Dir:      dir, Out: os.Stdout, Builder: OSBuilder{}, Procs: OSProcesses{}, Probe: httpProbe, Sleep: time.Sleep,
 		Timeout: 5 * time.Minute, PortBusy: portBusy, Executable: os.Executable, Getenv: os.Getenv,
 	}
+	p.NewSource = p.githubSource
+	return p
 }
 
 func httpProbe(url string) error {
@@ -371,7 +380,14 @@ func (p *Project) Logs(service string) error {
 // Existing is what an earlier installation left in flowcli's folder.
 func (p *Project) Existing() (docker.Existing, error) {
 	var e docker.Existing
-	if fileExists(p.jar()) {
+	if versions, err := os.ReadDir(p.Releases); err == nil {
+		for _, v := range versions {
+			if v.IsDir() {
+				e.Containers = append(e.Containers, "Flowark "+v.Name()+" downloaded in "+p.Releases)
+			}
+		}
+	}
+	if fileExists(filepath.Join(p.Dir, "flowark-api.jar")) {
 		e.Containers = append(e.Containers, "Flowark built in "+p.Dir)
 	}
 	for _, name := range services {
@@ -386,15 +402,18 @@ func (p *Project) Existing() (docker.Existing, error) {
 	return e, nil
 }
 
-// Remove stops the programs and deletes what flowcli built and wrote; the database files only when keepData is false.
+// Remove stops the programs and deletes what flowcli built, downloaded and wrote; the database files only when keepData is false.
 func (p *Project) Remove(keepData bool) error {
 	if err := p.Stop(); err != nil {
 		return err
 	}
 	// only what flowcli made, by name
-	gone := []string{p.jar(), p.webDir(), p.venv(), p.logsDir(), p.dtctlConfig(), filepath.Join(p.Dir, "bin"), filepath.Join(p.Dir, "run")}
+	gone := []string{filepath.Join(p.Dir, "flowark-api.jar"), filepath.Join(p.Dir, "web"), filepath.Join(p.Dir, "agent-venv"), p.logsDir(), p.dtctlConfig(), filepath.Join(p.Dir, "bin"), filepath.Join(p.Dir, "run")}
 	if !keepData {
 		gone = append(gone, filepath.Join(p.Dir, "data"))
+	}
+	if p.Releases != "" {
+		gone = append(gone, p.Releases)
 	}
 	for _, path := range gone {
 		if err := os.RemoveAll(path); err != nil {

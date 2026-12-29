@@ -12,6 +12,7 @@ import (
 	"github.com/tatharoy/flowark/apps/flowcli/internal/catalog"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/prereq"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/prompt"
+	"github.com/tatharoy/flowark/apps/flowcli/internal/releases"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/setup"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/state"
 	"github.com/tatharoy/flowark/apps/flowcli/internal/steps"
@@ -28,6 +29,13 @@ type Deps struct {
 	Prompter func() prompt.Prompter
 	// Env returns the machine setup runs on.
 	Env func() steps.Env
+}
+
+// env is the machine, with flowcli's own version.
+func (d Deps) env() steps.Env {
+	e := d.Env()
+	e.Version = d.Version
+	return e
 }
 
 // NewRoot builds the command tree.
@@ -86,7 +94,7 @@ func setupCmd(d Deps) *cobra.Command {
 			}}
 
 			// An earlier setup on this machine (answers, containers, database data, secrets): keep it, or delete it and start again.
-			existing, err := setup.HandleExisting(&steps.Context{State: st, Prompter: p, Env: d.Env()}, restart)
+			existing, err := setup.HandleExisting(&steps.Context{State: st, Prompter: p, Env: d.env()}, restart)
 			if err != nil {
 				if err == prompt.ErrAborted {
 					return nil
@@ -124,7 +132,7 @@ func setupCmd(d Deps) *cobra.Command {
 				}
 			}
 
-			ctx := &steps.Context{State: st, Prompter: p, Env: d.Env()}
+			ctx := &steps.Context{State: st, Prompter: p, Env: d.env()}
 			err = engine.Run(ctx)
 			if err == steps.ErrPaused {
 				p.Say("\nStopped. Your answers are saved: run flowcli setup to continue where you left off.")
@@ -170,7 +178,7 @@ func runContext(d Deps) (*steps.Context, running, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	env := d.Env()
+	env := d.env()
 	fromSource := st.Str("version.source") == "source"
 	var p prompt.Prompter = prompt.Terminal{Out: d.Out}
 	if d.Prompter != nil {
@@ -208,11 +216,13 @@ func runContext(d Deps) (*steps.Context, running, error) {
 
 func startCmd(d Deps) *cobra.Command {
 	var build bool
+	var version string
 	cmd := &cobra.Command{
 		Use:   "start",
 		Short: "Start Flowark (and apply changes, like a key you added)",
 		Long: "Writes the settings from your setup, pulls or builds the images if needed, starts Flowark (as programs, with Docker Compose or in minikube), and waits until it answers.\n" +
-			"Run it again after adding a key with flowcli secret set, so Flowark picks it up.",
+			"Run it again after adding a key with flowcli secret set, so Flowark picks it up.\n" +
+			"Flowark run as programs from a release: --version 1.2.3 (or latest) downloads that release and runs it, with the same data.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, _, err := runContext(d)
@@ -222,6 +232,16 @@ func startCmd(d Deps) *cobra.Command {
 			cat, err := catalog.Load()
 			if err != nil {
 				return err
+			}
+			if version != "" {
+				if ctx.State.Str("target") != "processes" || ctx.State.Str("version.source") == "source" {
+					return fmt.Errorf("--version is for Flowark run as programs from a release")
+				}
+				v := strings.TrimPrefix(version, "v")
+				if v != "latest" && !releases.ValidVersion(v) {
+					return fmt.Errorf("%q is not a version like 1.2.3, or latest", version)
+				}
+				ctx.State.Set("version.release", v) // saved only when the start succeeds
 			}
 			start := setup.Start
 			if build {
@@ -236,7 +256,8 @@ func startCmd(d Deps) *cobra.Command {
 			return ctx.State.Save()
 		},
 	}
-	cmd.Flags().BoolVar(&build, "build", false, "build again from the source code first (Flowark run as programs)")
+	cmd.Flags().BoolVar(&build, "build", false, "build again from the source code, or install the release again (Flowark run as programs)")
+	cmd.Flags().StringVar(&version, "version", "", "run another release, like 1.2.3 or latest (Flowark run as programs)")
 	return cmd
 }
 

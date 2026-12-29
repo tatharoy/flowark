@@ -2,6 +2,7 @@ package setup
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 
 	"github.com/tatharoy/flowark/apps/flowcli/internal/catalog"
@@ -20,7 +21,9 @@ func (installStep) ID() string                  { return "install" }
 func (installStep) Title() string               { return "Install and start Flowark" }
 func (installStep) Applies(s *state.State) bool { return installable(s) }
 func (i installStep) Run(c *steps.Context) error {
-	if c.State.Str("target") == "processes" {
+	if c.State.Str("target") == "processes" && c.State.Str("version.source") != "source" {
+		c.Prompter.Say("flowcli downloads the release, checks it and runs it as programs in the background." + dirNote(c.Env.Local != nil, func() string { return filepath.Dir(c.Env.Local.Directory()) }))
+	} else if c.State.Str("target") == "processes" {
 		c.Prompter.Say("flowcli builds Flowark from your source code and runs it as programs in the background. The first build takes several minutes." + dirNote(c.Env.Local != nil, func() string { return c.Env.Local.Directory() }))
 	} else if c.State.Str("target") == "minikube" {
 		c.Prompter.Say("Flowark runs in your local minikube cluster, installed with Helm." + dirNote(c.Env.Kube != nil, func() string { return c.Env.Kube.Directory() }))

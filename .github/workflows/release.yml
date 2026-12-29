@@ -71,7 +71,7 @@ jobs:
           echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------------------------------------
-  # Release files: API boot jar, web build, agent wheel, Helm chart package, flowcli install scripts.
+  # Release files: API boot jar, web build, agent wheel and requirements, Helm chart package, flowcli install scripts.
   # ------------------------------------------------------------------------------------------------
   build:
     name: Build the release files
@@ -109,14 +109,17 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
-      # Agent: the wheel. The version in pyproject.toml is replaced for this build only.
+      # Agent: the wheel, and its pinned dependencies with their hashes (flowcli installs the two into a virtual
+      # environment). The version in pyproject.toml is replaced for this build only; a main pre-release such as
+      # 1.0.1-main.42 is not a Python version, so the wheel calls it 1.0.1.dev42.
       - uses: astral-sh/setup-uv@v6
       - name: Build the agent wheel
         working-directory: apps/flowark-agent
         run: |
-          sed -i -E "0,/^version = \".*\"/s//version = \"$VERSION\"/" pyproject.toml
+          sed -i -E "0,/^version = \".*\"/s//version = \"${VERSION/-main./.dev}\"/" pyproject.toml
           grep -m1 '^version = ' pyproject.toml
           uv build --wheel
+          uv export --frozen --no-dev --no-emit-project --extra anthropic --format requirements-txt -o "dist/flowark-agent-$VERSION-requirements.txt"
 
       # Helm chart: chart version and appVersion follow the tag, so the default image tag is the release.
       - uses: azure/setup-helm@v4
@@ -131,7 +134,7 @@ jobs:
           test "$(echo "$jar" | wc -l)" = 1
           cp "$jar" "dist-release/flowark-api-$VERSION.jar"
           tar -czf "dist-release/flowark-web-$VERSION.tar.gz" -C apps/flowark-web/dist .
-          cp apps/flowark-agent/dist/*.whl dist-release/
+          cp apps/flowark-agent/dist/*.whl apps/flowark-agent/dist/*-requirements.txt dist-release/
           # SHA256SUMS is written by the release job, once flowcli's files are there too.
           cp apps/flowcli/scripts/install.sh apps/flowcli/scripts/install.ps1 dist-release/
 
