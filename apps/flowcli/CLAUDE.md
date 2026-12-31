@@ -6,7 +6,7 @@ starts Flowark. Plan and phases: the approved plan of 2026-12-05 (see "Status").
 
 ## Run
 
-Go is installed with `winget install GoLang.Go`; on this machine it is at `C:\Program Files\Go\bin` (add it to `PATH` in Git Bash).
+Go is installed with `winget install GoLang.Go` (Windows) or `brew install go` (macOS); on the Windows machine it is at `C:\Program Files\Go\bin` (add it to `PATH` in Git Bash).
 
 ```bash
 cd apps/flowcli
@@ -25,6 +25,9 @@ FLOWARK_HOME=/tmp/fx ./bin/flowcli.exe setup        # state goes to $FLOWARK_HOM
 - `setup`: the steps in order: target, prerequisites, version, secrets, database, security, AI Assist, AI prerequisites, review.
 - `prereq`: finds Java 21, uv, Node 20, Docker, Compose v2, kubectl, Helm and minikube; `InstallCommand` says how to install one from its
   standard source (winget, Homebrew, apt, dnf; Docker on Linux is never installed). Installation always asks first.
+  `Status.Outdated` (too old, or a JRE where a JDK is needed) is offered an install like a missing tool; a tool that only needs starting is not.
+  On macOS: `/usr/bin/java` exists without any Java (a stub, so it counts as missing); Node is `node@24`, which Homebrew keeps apart from an
+  older Node (found in `opt/node@24/bin`); a Docker Desktop that Homebrew did not install is updated by the person, never replaced.
 - `secrets`: references (`keychain:flowark/NAME`, `env:NAME`, `file:/path`, `vault:mount/path#field`), the keychain, private `.env` and
   Vault KV v2 stores, and a resolver. `LooksLikeSecret` refuses a token where only a reference belongs.
 - `state`: `~/.flowark/state.yaml` (answers, finished steps, secret **references**). It never holds a secret value.

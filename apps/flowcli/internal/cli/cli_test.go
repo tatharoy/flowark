@@ -63,6 +63,7 @@ func (okTools) Check(id string) prereq.Status {
 }
 func (okTools) InstallCommand(string) ([]string, string, bool) { return nil, "", false }
 func (okTools) Install([]string) error                         { return nil }
+func (okTools) Available(string) string                        { return "" }
 func (okTools) Name(id string) string                          { return strings.ToUpper(id) }
 
 // fakeKube records what the commands ask minikube to do.

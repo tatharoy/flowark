@@ -128,7 +128,10 @@ func ensureTool(c *steps.Context, id string) error {
 			return nil
 		}
 		c.Prompter.Say(st.Detail)
-		if !st.Found {
+		if !st.Found || st.Outdated {
+			if v := tools.Available(id); v != "" {
+				c.Prompter.Say("Homebrew has " + v + ".")
+			}
 			if cmd, note, ok := tools.InstallCommand(id); ok {
 				line := strings.Join(cmd, " ")
 				if note != "" {
@@ -141,9 +144,11 @@ func ensureTool(c *steps.Context, id string) error {
 				}
 				if yes {
 					if err := tools.Install(cmd); err != nil {
-						c.Prompter.Say("The installation failed: " + err.Error())
+						c.Prompter.Say("The installation failed: " + err.Error() + ". The lines above say why. You can also run the command yourself in another terminal, then choose Check again.")
 					} else if tools.Check(id).OK {
 						continue
+					} else if now := tools.Check(id); now.Found {
+						c.Prompter.Say("The installation finished, but there is one more thing to do. " + now.Detail)
 					} else {
 						c.Prompter.Say("It was installed, but this window cannot see it yet. Open a new terminal and run flowcli setup again: your answers are saved and setup continues here.")
 					}

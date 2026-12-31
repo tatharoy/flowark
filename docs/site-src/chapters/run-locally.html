@@ -5,6 +5,17 @@
 <p>Open a new terminal if the script says it changed your <code>PATH</code>, then run <code>flowcli setup</code>. To install a given version, set <code>FLOWCLI_VERSION</code> (for example <code>1.0.0</code>) first. The files are named <code>flowcli_&lt;version&gt;_&lt;os&gt;_&lt;arch&gt;</code> (<code>.zip</code> on Windows, <code>.tar.gz</code> elsewhere; windows, darwin and linux on amd64 and arm64), so you can also download one by hand from the release page.</p>
 <div class="callout"><div><p>If a download answers <b>404</b>, the Flowark repository or its releases are not public. Either ask for a public release, or create a GitHub token that can read the repository and set it in your own environment (<code>$env:GITHUB_TOKEN</code> in PowerShell, <code>export GITHUB_TOKEN=...</code> in a shell) before running the script from a copy of the repository (<code>apps/flowcli/scripts</code>). The scripts only read the variable for that run; they never ask for a token and never store it.</p></div></div>
 
+<h3>Build flowcli from the code (macOS)</h3>
+<p>To try changes that are not released yet, build flowcli yourself. Only this needs Go and Git; flowcli then checks everything else (Java, Node, uv or Docker), says which version it found and which one Homebrew has, and asks before it installs anything.</p>
+<pre data-lang="bash">brew install go git
+git clone https://github.com/tatharoy/flowark.git
+cd flowark/apps/flowcli
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/flowcli ./cmd/flowcli
+~/.local/bin/flowcli doctor
+~/.local/bin/flowcli setup</pre>
+<p><code>flowcli doctor</code> only looks and changes nothing. In setup, choose <b>Build it from source</b> to run your own code, as programs or with Docker Compose. Docker Desktop must be installed, started and recent enough to have Docker Compose v2.</p>
+
 <h2>Prerequisites</h2>
 <div class="table-wrap"><table>
   <thead><tr><th>Need</th><th>Version</th><th>For</th></tr></thead>

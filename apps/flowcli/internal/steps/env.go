@@ -131,6 +131,8 @@ type Tools interface {
 	// InstallCommand describes how a missing tool is installed on this machine; ok is false when flowcli will not or
 	// cannot, and the note then says what the person should do.
 	InstallCommand(id string) (cmd []string, note string, ok bool)
+	// Available is the version InstallCommand would install, or "" when that is not known.
+	Available(id string) string
 	// Install runs the command and returns once it finished.
 	Install(cmd []string) error
 	Name(id string) string

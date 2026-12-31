@@ -71,7 +71,7 @@ func TestShouldRemoveTheContainersAndKeepTheVolume(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(r.ran, "\n")
-	if !strings.Contains(joined, "docker rm -f abc123 def456") || !strings.Contains(joined, "docker network rm flowark_default") {
+	if !strings.Contains(joined, "docker rm -f -v abc123 def456") || !strings.Contains(joined, "docker network rm flowark_default") {
 		t.Errorf("commands:\n%s", joined)
 	}
 	if strings.Contains(joined, "volume rm") {

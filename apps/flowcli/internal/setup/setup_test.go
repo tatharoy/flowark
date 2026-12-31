@@ -40,7 +40,8 @@ func (f *fakeTools) Install(cmd []string) error {
 	f.status[cmd[1]] = prereq.Status{Found: true, OK: true, Version: "1"}
 	return nil
 }
-func (f *fakeTools) Name(id string) string { return strings.ToUpper(id) }
+func (f *fakeTools) Available(string) string { return "" }
+func (f *fakeTools) Name(id string) string   { return strings.ToUpper(id) }
 
 type rig struct {
 	t      *testing.T

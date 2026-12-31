@@ -349,7 +349,7 @@ func TestShouldExplainAFailedPull(t *testing.T) {
 	f.failOn = " pull"
 	_ = p.Prepare(Env{Values: map[string]string{}}, false)
 	err := p.Up()
-	if err == nil || !strings.Contains(err.Error(), "published yet") || !strings.Contains(err.Error(), "build from source") {
+	if err == nil || !strings.Contains(err.Error(), "docker login ghcr.io") || !strings.Contains(err.Error(), "build from source") {
 		t.Fatalf("err = %v", err)
 	}
 	if len(f.runs) != 1 {

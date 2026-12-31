@@ -3,6 +3,7 @@
 package prereq
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -34,9 +35,11 @@ var All = []string{Java, JDK, UV, Node, Docker, Compose, Kubectl, Helm, Minikube
 type Status struct {
 	Found   bool
 	Version string
-	OK      bool   // found and new enough (and running, for Docker)
-	Detail  string // why it is not OK, for the person
-	Path    string // where the usable program is (java, jdk, node and uv), so it can be run even when PATH does not show it
+	OK      bool // found and new enough (and running, for Docker)
+	// Outdated: it is there, but only installing a current one helps (too old, or a Java runtime where a JDK is needed).
+	Outdated bool
+	Detail   string // why it is not OK, for the person
+	Path     string // where the usable program is (java, jdk, node and uv), so it can be run even when PATH does not show it
 }
 
 // Runner is the operating system, so tests can replace it.
@@ -75,7 +78,7 @@ func (OS) Run(argv []string) error {
 }
 
 var names = map[string]string{
-	Java: "Java 21", JDK: "JDK 21 (to build Flowark)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
+	Java: "Java 21 or newer", JDK: "JDK 21 (to build Flowark)", UV: "uv (installs Python 3.12)", Node: "Node.js 20 or newer", Docker: "Docker",
 	Compose: "Docker Compose v2", Kubectl: "kubectl", Helm: "Helm", Minikube: "minikube",
 }
 
@@ -110,7 +113,7 @@ func (t *Tools) Check(id string) Status {
 			out, _ := t.r.Output(run, "--version")
 			v := strings.TrimPrefix(strings.TrimSpace(out), "v")
 			if majorOf(v) < 20 {
-				return Status{Found: true, Version: v, Detail: "Node " + v + " is too old: Flowark needs Node 20 or newer."}
+				return Status{Found: true, Outdated: true, Version: v, Detail: "Node " + v + " is too old: Flowark needs Node 20 or newer."}
 			}
 			return Status{Found: true, Version: v, OK: true, Path: path}
 		})
@@ -120,20 +123,32 @@ func (t *Tools) Check(id string) Status {
 		}
 		out, err := t.r.Output("docker", "info", "--format", "{{.ServerVersion}}")
 		if err != nil {
-			return Status{Found: true, Detail: "Docker is installed but not running: start Docker Desktop (or the Docker service) and check again."}
+			client := t.dockerClient()
+			// Docker Desktop brings Compose, so an old one is reported before the person starts it for nothing.
+			if client != "" && t.r.GOOS() != "linux" && majorOf(t.composeVersion()) < 2 {
+				return Status{Found: true, Outdated: true, Version: client, Detail: "Docker " + client + " is too old: it has no Docker Compose v2, which Flowark needs."}
+			}
+			start := "start Docker Desktop (or the Docker service) and check again."
+			if t.r.GOOS() == "darwin" {
+				start = "start Docker Desktop (open it from Applications, or run: open -a Docker), wait until it says it is running, and check again."
+			}
+			return Status{Found: true, Version: client, Detail: strings.TrimSpace("Docker "+client) + " is installed but not running: " + start}
 		}
 		return Status{Found: true, Version: strings.TrimSpace(out), OK: true}
 	case Compose:
 		if _, err := t.r.LookPath("docker"); err != nil {
 			return missing
 		}
-		out, err := t.r.Output("docker", "compose", "version", "--short")
-		if err != nil {
-			return Status{Found: true, Detail: "Docker Compose v2 was not found (the docker compose command)."}
+		v := t.composeVersion()
+		if v == "" {
+			with := ""
+			if client := t.dockerClient(); client != "" {
+				with = " in Docker " + client
+			}
+			return Status{Found: true, Outdated: true, Detail: "Docker Compose v2 was not found" + with + ": Flowark needs the docker compose command, version 2 or newer."}
 		}
-		v := strings.TrimPrefix(strings.TrimSpace(out), "v")
 		if majorOf(v) < 2 {
-			return Status{Found: true, Version: v, Detail: "Docker Compose " + v + " is too old: Flowark needs Compose v2."}
+			return Status{Found: true, Outdated: true, Version: v, Detail: "Docker Compose " + v + " is too old: Flowark needs Compose v2."}
 		}
 		return Status{Found: true, Version: v, OK: true}
 	case Kubectl:
@@ -154,6 +169,31 @@ func (t *Tools) Check(id string) Status {
 	return Status{Detail: "unknown tool " + id}
 }
 
+// composeVersion is the version of the docker compose command, or "" when there is none. Early Docker releases answer
+// "docker compose version" with their help text and no error, so only something that looks like a version counts.
+func (t *Tools) composeVersion() string {
+	out, err := t.r.Output("docker", "compose", "version", "--short")
+	if err != nil {
+		return ""
+	}
+	return versionLine(out)
+}
+
+// dockerClient is the version of the docker program, which answers when the engine is not running too.
+func (t *Tools) dockerClient() string {
+	out, _ := t.r.Output("docker", "version", "--format", "{{.Client.Version}}")
+	return versionLine(out)
+}
+
+var versionLineRe = regexp.MustCompile(`(?m)^v?(\d+\.\d+[0-9A-Za-z.+-]*)\s*$`)
+
+func versionLine(out string) string {
+	if m := versionLineRe.FindStringSubmatch(out); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // best checks the program on the PATH and then the other places it may be installed, and gives the first usable one; when none is,
 // what was wrong with the first one found.
 func (t *Tools) best(name string, check func(run, path string) Status) Status {
@@ -164,7 +204,7 @@ func (t *Tools) best(name string, check func(run, path string) Status) Status {
 		if st.OK {
 			return st, true
 		}
-		if first == nil {
+		if first == nil || (!first.Found && st.Found) {
 			first = &st
 		}
 		return st, false
@@ -187,7 +227,7 @@ func (t *Tools) best(name string, check func(run, path string) Status) Status {
 			}
 		}
 	}
-	if first != nil {
+	if first != nil && first.Found {
 		return *first
 	}
 	return Status{Detail: t.Name(id) + " was not found."}
@@ -195,17 +235,21 @@ func (t *Tools) best(name string, check func(run, path string) Status) Status {
 
 func (t *Tools) java(id, run, path string) Status {
 	out, _ := t.r.Output(run, "-version")
+	// every Mac has /usr/bin/java: without a Java installation it only prints this
+	if strings.Contains(out, "Unable to locate a Java Runtime") {
+		return Status{}
+	}
 	m := regexp.MustCompile(`version "([^"]+)"`).FindStringSubmatch(out)
 	if m == nil {
 		return Status{Found: true, Detail: "Java is installed but its version could not be read."}
 	}
 	v := m[1]
 	if majorOf(v) < 21 { // also covers the old 1.8.0_391 style, whose major is 1
-		return Status{Found: true, Version: v, Detail: "Java " + v + " is too old: Flowark needs Java 21."}
+		return Status{Found: true, Outdated: true, Version: v, Detail: "Java " + v + " is too old: Flowark needs " + t.Name(id) + "."}
 	}
 	if id == JDK {
 		if majorOf(v) != 21 {
-			return Status{Found: true, Version: v, Detail: "Java " + v + " was found, but building Flowark needs a JDK 21."}
+			return Status{Found: true, Outdated: true, Version: v, Detail: "Java " + v + " was found, but building Flowark needs a JDK 21."}
 		}
 		javac := strings.TrimSuffix(path, ".exe")
 		javac += "c"
@@ -213,7 +257,7 @@ func (t *Tools) java(id, run, path string) Status {
 			javac += ".exe"
 		}
 		if _, err := t.r.Output(javac, "-version"); err != nil {
-			return Status{Found: true, Version: v, Detail: "Only a Java runtime was found: building Flowark needs the JDK 21 (with javac)."}
+			return Status{Found: true, Outdated: true, Version: v, Detail: "Only a Java runtime was found: building Flowark needs the JDK 21 (with javac)."}
 		}
 	}
 	return Status{Found: true, Version: v, OK: true, Path: path}
@@ -233,6 +277,57 @@ func (t *Tools) simple(bin string, args []string, minMajor int, label string) St
 		return Status{Found: true, Version: v, Detail: fmt.Sprintf("%s %s is too old.", label, v)}
 	}
 	return Status{Found: true, Version: v, OK: true}
+}
+
+// downloads are the official pages, for people who install a tool themselves.
+var downloads = map[string]string{
+	Java: "https://adoptium.net/temurin/releases/?version=21", UV: "https://docs.astral.sh/uv/", Node: "https://nodejs.org/",
+	Docker: "https://www.docker.com/products/docker-desktop/", Compose: "https://www.docker.com/products/docker-desktop/",
+	Kubectl: "https://kubernetes.io/docs/tasks/tools/", Helm: "https://helm.sh/docs/intro/install/", Minikube: "https://minikube.sigs.k8s.io/docs/start/",
+}
+
+// Available is the version Homebrew would install, or "" when that is not known (another system, no Homebrew, no answer).
+func (t *Tools) Available(id string) string {
+	if t.r.GOOS() != "darwin" {
+		return ""
+	}
+	if _, err := t.r.LookPath("brew"); err != nil {
+		return ""
+	}
+	kind, name := "--formula", id
+	switch id {
+	case Java, JDK:
+		kind, name = "--cask", "temurin@21"
+	case Docker, Compose:
+		kind, name = "--cask", "docker-desktop"
+	case Node:
+		name = "node@24"
+	case Kubectl:
+		name = "kubernetes-cli"
+	}
+	out, err := t.r.Output("brew", "info", "--json=v2", kind, name)
+	if err != nil {
+		return ""
+	}
+	var info struct {
+		Formulae []struct {
+			Versions struct{ Stable string }
+		}
+		Casks []struct{ Version string }
+	}
+	if i := strings.Index(out, "{"); i < 0 || json.NewDecoder(strings.NewReader(out[i:])).Decode(&info) != nil {
+		return ""
+	}
+	v := ""
+	if len(info.Casks) > 0 {
+		v, _, _ = strings.Cut(info.Casks[0].Version, ",") // "4.103.0,249122" also holds a build number
+	} else if len(info.Formulae) > 0 {
+		v = info.Formulae[0].Versions.Stable
+	}
+	if v != "" && (id == Docker || id == Compose) {
+		return "Docker Desktop " + v
+	}
+	return v
 }
 
 // InstallCommand says how to install a missing tool from its standard source on this machine. ok is false when flowcli
@@ -260,18 +355,35 @@ func (t *Tools) InstallCommand(id string) (cmd []string, note string, ok bool) {
 		return []string{"winget", "install", "--id", pkg, "--exact", "--accept-source-agreements", "--accept-package-agreements"}, "", true
 	case "darwin":
 		if !has("brew") {
-			return nil, "Install Homebrew from https://brew.sh first, or install " + t.Name(id) + " yourself.", false
+			return nil, "flowcli installs it with Homebrew, which was not found. Install Homebrew from https://brew.sh, open a new terminal and run flowcli setup again. Or install " +
+				t.Name(id) + " yourself from " + downloads[id] + ".", false
+		}
+		if (id == Docker || id == Compose) && has("docker") {
+			// Homebrew only updates a Docker Desktop it installed; it would refuse to replace another one.
+			if _, err := t.r.Output("brew", "list", "--cask", "docker-desktop"); err == nil {
+				return []string{"brew", "upgrade", "--cask", "docker-desktop"}, "quit Docker Desktop first; it may ask for your Mac password", true
+			}
+			// A new app cannot talk to an old engine that still runs in the background, so quitting comes first.
+			return nil, "This Docker was not installed with Homebrew, so update it yourself:\n" +
+				"  1. Quit the old Docker completely: the whale in the menu bar, then Quit Docker Desktop. If it keeps running, restart your Mac.\n" +
+				"  2. In another terminal run: brew install --cask --force docker-desktop\n" +
+				"     (or download it from " + downloads[Docker] + "). It replaces the app; back up containers and volumes you need first.\n" +
+				"  3. Start it with: open -a Docker, wait until it says it is running, then check again here.", false
 		}
 		formula := map[string][]string{
-			Java: {"install", "--cask", "temurin@21"}, UV: {"install", "uv"}, Node: {"install", "node"},
-			Docker: {"install", "--cask", "docker"}, Kubectl: {"install", "kubectl"}, Helm: {"install", "helm"},
+			Java: {"install", "--cask", "temurin@21"}, UV: {"install", "uv"}, Node: {"install", "node@24"},
+			Docker: {"install", "--cask", "docker-desktop"}, Kubectl: {"install", "kubectl"}, Helm: {"install", "helm"},
 			Minikube: {"install", "minikube"},
 		}
 		args, known := formula[id]
 		if !known {
 			return nil, "Docker Compose v2 comes with Docker Desktop: update Docker Desktop.", false
 		}
-		return append([]string{"brew"}, args...), "", true
+		note := ""
+		if id == Java || id == Docker {
+			note = "it may ask for your Mac password"
+		}
+		return append([]string{"brew"}, args...), note, true
 	case "linux":
 		if id == Docker || id == Compose {
 			return nil, "Install Docker with your distribution's instructions (https://docs.docker.com/engine/install/): flowcli does not install the Docker engine itself, because it needs your system's own repository and a service start.", false

@@ -125,7 +125,7 @@ func (p *Project) Up() error {
 		return p.Runner.Run(p.workDir(), append(p.base(), "up", "-d", "--build")...)
 	}
 	if err := p.Runner.Run(p.workDir(), append(p.base(), "pull")...); err != nil {
-		return fmt.Errorf("could not pull the Flowark images (are they published yet? you can build from source instead): %w", err)
+		return fmt.Errorf("could not pull the Flowark images (the lines above say why). \"unauthorized\" or \"denied\" means they are private: run docker login ghcr.io with a GitHub token that has read:packages (or log in to your own registry), then flowcli start. \"not found\" means they are not published: run flowcli setup --restart and build from source: %w", err)
 	}
 	return p.Runner.Run(p.workDir(), append(p.base(), "up", "-d")...)
 }
@@ -214,7 +214,8 @@ func (p *Project) Existing() (Existing, error) {
 func (p *Project) Remove(keepData bool) error {
 	ids, _ := p.Runner.Output("", "docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+ProjectName)
 	if list := strings.Fields(ids); len(list) > 0 {
-		if out, err := p.Runner.Output("", append([]string{"docker", "rm", "-f"}, list...)...); err != nil {
+		// -v removes the unnamed volumes the images declare; the database volume has a name, so it stays
+		if out, err := p.Runner.Output("", append([]string{"docker", "rm", "-f", "-v"}, list...)...); err != nil {
 			return fmt.Errorf("could not remove the containers: %w\n%s", err, out)
 		}
 	}
